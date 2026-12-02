@@ -22,7 +22,11 @@ const CONFIG = {
     facingBuckets: 24,    // rotating bodies redraw only when the facing crosses into another of these directions
     shadowAlpha: 0.3,
     sideShade: 0.6,       // side/front faces: base color × this
+    towerShade: 0.8,      // lane tower front face (lighter: its top face is dark)
     tree: 26,             // canopy centre above the trunk foot
+    canopyR: 15,          // largest canopy radius...
+    canopyJitter: 3,      // ...canopies shrink and shift by up to this (px)
+    occluderChunk: 8,     // tiles per occluder image along a row
     rock: 18,             // cliff height
     tower: 44,            // lane tower
     building: 26,

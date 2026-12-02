@@ -34,23 +34,22 @@ class Building {
     const g = this.gfx, d = this.def, h = CONFIG.px(this.fp / 2), H = this.height;
     g.clear();
     const base = flash ? 0xff8080 : d.color, inset = this.type === 'mine' ? 4 : 3;
-    g.fillStyle(0x000000, CONFIG.view.shadowAlpha); g.fillEllipse(0, h - inset, h * 2.3, 14);
-    g.fillStyle(shade(base, CONFIG.view.sideShade), 1); g.fillRect(-h + inset, h - inset - H, h * 2 - inset * 2, H);   // front face
-    g.lineStyle(2, 0x2a2f38, 1); g.strokeRect(-h + inset, h - inset - H, h * 2 - inset * 2, H);
-    g.save(); g.translateCanvas(0, -H);   // top face
-    if (this.type === 'mine') {
-      g.fillStyle(base, 1); g.fillRect(-h + 4, -h + 4, h * 2 - 8, h * 2 - 8);
-      g.lineStyle(3, 0x8a6d00, 1); g.strokeRect(-h + 4, -h + 4, h * 2 - 8, h * 2 - 8);
-      g.fillStyle(0xfff3a0, 1); g.fillCircle(-8, 4, 8); g.fillCircle(8, -6, 6);
-    } else {
-      g.fillStyle(base, 1); g.fillRect(-h + 3, -h + 3, h * 2 - 6, h * 2 - 6);
-      g.lineStyle(3, 0x2a2f38, 1); g.strokeRect(-h + 3, -h + 3, h * 2 - 6, h * 2 - 6);
-      g.fillStyle(d.core, 1); g.fillCircle(0, 0, 10 + this.level * 2);
-    }
-    // level pips
-    g.fillStyle(0xffd23f, 1);
-    for (let i = 0; i < this.level; i++) g.fillRect(-h + 7 + i * 9, h - 12, 6, 6);
-    g.restore();
+    drawShadow(g, 0, h - inset, h * 2.3, 14);
+    drawFace(g, -h + inset, h - inset, h * 2 - inset * 2, H, shade(base, CONFIG.view.sideShade), 2, 0x2a2f38);
+    drawRaisedTop(g, H, () => {
+      if (this.type === 'mine') {
+        g.fillStyle(base, 1); g.fillRect(-h + 4, -h + 4, h * 2 - 8, h * 2 - 8);
+        g.lineStyle(3, 0x8a6d00, 1); g.strokeRect(-h + 4, -h + 4, h * 2 - 8, h * 2 - 8);
+        g.fillStyle(0xfff3a0, 1); g.fillCircle(-8, 4, 8); g.fillCircle(8, -6, 6);
+      } else {
+        g.fillStyle(base, 1); g.fillRect(-h + 3, -h + 3, h * 2 - 6, h * 2 - 6);
+        g.lineStyle(3, 0x2a2f38, 1); g.strokeRect(-h + 3, -h + 3, h * 2 - 6, h * 2 - 6);
+        g.fillStyle(d.core, 1); g.fillCircle(0, 0, 10 + this.level * 2);
+      }
+      // level pips
+      g.fillStyle(0xffd23f, 1);
+      for (let i = 0; i < this.level; i++) g.fillRect(-h + 7 + i * 9, h - 12, 6, 6);
+    });
   }
 
   edgeDist(x, y) {
@@ -80,7 +79,7 @@ class Building {
     const dmg = this.damage;
     if (this.type === 'arrow') {
       sc.spawnProjectile({
-        x: this.x, y: this.y, z: this.height, target, speed: d.projSpeed, color: 0xffffff, kind: 'arrow',
+        x: this.x, y: this.y, launchHeight: this.height, target, speed: d.projSpeed, color: 0xffffff, kind: 'arrow',
         onHit: (p, t) => { if (t) Combat.dealDamage(t, dmg, { source: this }); },
       });
       Sfx.play('arrow');
@@ -89,7 +88,7 @@ class Building {
       const lead = Math.hypot(target.x - this.x, target.y - this.y) / d.projSpeed;
       const tx = target.x + target.vx * lead * 0.8, ty = target.y + target.vy * lead * 0.8;
       sc.spawnProjectile({
-        x: this.x, y: this.y, z: this.height, tx, ty, speed: d.projSpeed, color: 0x222222, kind: 'ball', radius: 6,
+        x: this.x, y: this.y, launchHeight: this.height, tx, ty, speed: d.projSpeed, color: 0x222222, kind: 'ball', radius: 6,
         onHit: (p, t, x, y) => {
           for (const e of Combat.enemiesInRadius(x, y, d.aoe, true)) Combat.dealDamage(e, dmg, { source: this, knock: { x: e.x - x, y: e.y - y, force: 120 } });
           Feel.ring(x, y, d.aoe, 0xff9a3c, { duration: 280, fill: true });
@@ -100,7 +99,7 @@ class Building {
       });
     } else if (this.type === 'frost') {
       sc.spawnProjectile({
-        x: this.x, y: this.y, z: this.height, target, speed: d.projSpeed, color: 0x5ee0ff, kind: 'ball', radius: 5,
+        x: this.x, y: this.y, launchHeight: this.height, target, speed: d.projSpeed, color: 0x5ee0ff, kind: 'ball', radius: 5,
         onHit: (p, t, x, y) => {
           for (const e of Combat.enemiesInRadius(x, y, d.aoe, true)) {
             Combat.dealDamage(e, dmg, { source: this, color: '#9fe9ff' });

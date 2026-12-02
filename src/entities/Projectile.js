@@ -2,7 +2,7 @@
 //
 // opts: {
 //   x, y, speed, color, radius, kind: 'arrow' | 'ball' | 'bolt',
-//   z                 - drawn height at launch (a structure's top); homing/point shots descend to view.projLift
+//   launchHeight      - drawn height at launch (a structure's top); homing/point shots descend to view.projLift
 //   target            - homing target (unit or structure)
 //   tx, ty            - point target (non homing)
 //   dir: {x,y}, maxDist, hitTeam: 'enemy' | 'player', pierce  - skillshot
@@ -12,7 +12,7 @@
 class Projectile {
   constructor(scene, o) {
     this.scene = scene;
-    Object.assign(this, { pierce: 0, radius: 4, kind: 'ball', color: 0xffffff, z: CONFIG.view.projLift }, o);
+    Object.assign(this, { pierce: 0, radius: 4, kind: 'ball', color: 0xffffff, launchHeight: CONFIG.view.projLift }, o);
     this.alive = true;
     this.traveled = 0;
     this.hitSet = new Set();
@@ -34,13 +34,13 @@ class Projectile {
     if (this.dir) { this.vx = this.dir.x * this.speed; this.vy = this.dir.y * this.speed; }
     this.lastTx = o.target ? o.target.x : o.tx;
     this.lastTy = o.target ? o.target.y : o.ty;
-    this.d0 = Math.hypot(this.lastTx - this.x, this.lastTy - this.y) || 1;   // homing/point shots: launch distance
-    this.height = this.z;
+    this.launchDist = Math.hypot(this.lastTx - this.x, this.lastTy - this.y) || 1;   // homing/point shots: launch distance
+    this.height = this.launchHeight;
     this.place();
   }
 
   // Drawn `height` px above its ground point, sorted by the ground y.
-  place() { this.gfx.setPosition(this.x, this.y - this.height).setDepth(CONFIG.depthY(this.y)); }
+  place() { this.gfx.setPosition(this.x, bodyY(this)).setDepth(CONFIG.depthY(this.y)); }
 
   update(dt) {
     if (!this.alive) return;
@@ -62,7 +62,7 @@ class Projectile {
     }
     this.x += dx / d * step; this.y += dy / d * step;
     const low = CONFIG.view.projLift;
-    this.height = low + (this.z - low) * Math.min(1, (d - step) / this.d0);
+    this.height = low + (this.launchHeight - low) * Math.min(1, (d - step) / this.launchDist);
     this.place();
   }
 
@@ -90,7 +90,7 @@ class Projectile {
       }
     }
     this.trailT -= dt;
-    if (this.trailT <= 0) { this.trailT = 0.025; Feel.burst(this.x, this.y - this.height, this.color, 1); }
+    if (this.trailT <= 0) { this.trailT = 0.025; Feel.burst(this.x, bodyY(this), this.color, 1); }
     this.place();
   }
 

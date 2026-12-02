@@ -73,7 +73,7 @@ class HeroKit {
     let best = null, bestD = 90;
     for (const e of this.scene.enemies) {
       if (!e.alive || e.invulnerable || e.edgeDist(h.x, h.y) > range) continue;
-      const d = segDist(x, y, e.x, e.y, e.x, e.y - e.height) - e.radius;   // the feet or the visible body
+      const d = e.pickDist(x, y);
       if (d < bestD) { bestD = d; best = e; }
     }
     return best;
@@ -171,11 +171,4 @@ class HeroKit {
     const nx = d < 1 ? Math.cos(h.facing) : (c.x - h.x) / d, ny = d < 1 ? Math.sin(h.facing) : (c.y - h.y) / d;
     return { ax: c.x - ny * half, ay: c.y + nx * half, bx: c.x + ny * half, by: c.y - nx * half };
   }
-}
-
-// Distance from point (px, py) to segment a-b.
-function segDist(px, py, ax, ay, bx, by) {
-  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
-  const t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
-  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
 }

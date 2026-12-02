@@ -114,12 +114,36 @@ function shade(c, k) { return ((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 25
 // Height of a unit body's top face above its feet.
 function bodyHeight(r) { return r * (CONFIG.view.unitLift + CONFIG.view.unitThick); }
 
+// Screen y of a raised thing's visible body (`height` above its ground point) and just above its top
+// (hp bars, damage numbers, status marks). Works for units, structures and projectiles.
+function bodyY(o) { return o.y - o.height; }
+function headY(o) { return o.y - o.height - o.radius; }
+
+// Distance from point (px, py) to segment a-b.
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
+  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+}
+
+// Ground shadow: an ellipse w × h centred on (x, y).
+function drawShadow(g, x, y, w, h) { g.fillStyle(0x000000, CONFIG.view.shadowAlpha); g.fillEllipse(x, y, w, h); }
+
+// A box's south face: w wide from left edge x, from ground y up H px, outlined.
+function drawFace(g, x, groundY, w, H, color, lineW, lineColor) {
+  g.fillStyle(color, 1); g.fillRect(x, groundY - H, w, H);
+  g.lineStyle(lineW, lineColor, 1); g.strokeRect(x, groundY - H, w, H);
+}
+
+// Runs drawTop() with the canvas raised H px: a structure's top face, drawn in its ground-plane layout.
+function drawRaisedTop(g, H, drawTop) { g.save(); g.translateCanvas(0, -H); drawTop(); g.restore(); }
+
 // A unit body standing at (0,0): ground shadow, `shape` extruded from unitLift to the top (darker side), then the top
 // face turned to `rot` and squashed. drawTop(g) draws the top face in the shape's own frame (drawShape, emblems).
 function drawBody(g, shape, r, color, rot, drawTop) {
   if (!Feel.enabled) return;   // balance sim: nothing is seen
   const V = CONFIG.view, sq = V.squash, lo = r * V.unitLift, hi = bodyHeight(r);
-  g.fillStyle(0x000000, V.shadowAlpha); g.fillEllipse(0, 0, r * 2.3, r * 2.3 * sq);
+  drawShadow(g, 0, 0, r * 2.3, r * 2.3 * sq);
   g.fillStyle(shade(color, V.sideShade), 1);
   const pts = shapePoints(shape, r);
   if (!pts) { g.fillEllipse(0, -lo, r * 2, r * 2 * sq); g.fillRect(-r, -hi, r * 2, hi - lo); }

@@ -74,7 +74,7 @@ class WarriorKit extends HeroKit {
         t = Math.min(T, t + dt);
         const k = t / T;
         h.x = sx + (land.x - sx) * k; h.y = sy + (land.y - sy) * k;
-        shadow.clear(); shadow.fillStyle(0x000000, 0.3); shadow.fillEllipse(h.x, h.y + 4, 30, 14);
+        shadow.clear(); drawShadow(shadow, h.x, h.y + 4, 30, 14);
         if (h.gfx) h.gfx.setScale(1 + 0.5 * Math.sin(Math.PI * k));
         h.syncGfx();
         if (k < 1) return false;
@@ -150,7 +150,7 @@ class WarriorKit extends HeroKit {
       chain.g.clear();
       const end = chain.pulled || (chain.proj.alive ? chain.proj : null);
       if (!end || !end.alive || !h.alive) return false;
-      chain.g.lineStyle(3, 0xc0c6d0, 0.9); chain.g.lineBetween(h.x, h.y - h.height, end.x, end.y - end.height);
+      chain.g.lineStyle(3, 0xc0c6d0, 0.9); chain.g.lineBetween(h.x, bodyY(h), end.x, bodyY(end));
       if (!chain.pulled) return true;
       const e = chain.pulled, dx = h.x - e.x, dy = h.y - e.y, d = Math.hypot(dx, dy), stop = h.radius + e.radius + 4;
       chain.t += dt;

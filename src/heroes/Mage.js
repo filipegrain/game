@@ -104,7 +104,7 @@ class MageKit extends HeroKit {
   }
 
   bolt(a, b) {
-    const g = this.scene.add.graphics().setDepth(33), ay = a.y - a.height, by = b.y - b.height;   // body to body
+    const g = this.scene.add.graphics().setDepth(33), ay = bodyY(a), by = bodyY(b);   // body to body
     const draw = (w, col) => {
       g.lineStyle(w, col, 1);
       g.beginPath(); g.moveTo(a.x, ay);

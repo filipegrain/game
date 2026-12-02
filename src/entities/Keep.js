@@ -33,31 +33,27 @@ class Keep {
     const wallC = flash ? 0xff6060 : [0x6b7280, 0x7b8494, 0x8c96a8, 0xa3aec2][this.tier - 1];
     const ts = 18 + this.tier * 4;   // corner towers grow with tier
     // ground shadow and the south faces of the wall and the two front corner towers
-    g.fillStyle(0x000000, CONFIG.view.shadowAlpha); g.fillEllipse(x + w / 2, y + h + 6, w + 40, 24);
+    drawShadow(g, x + w / 2, y + h + 6, w + 40, 24);
     const front = shade(wallC, CONFIG.view.sideShade);
-    g.fillStyle(front, 1); g.fillRect(x - 6, y + h + 6 - H, w + 12, H);
-    g.lineStyle(2, 0x1f2329, 1); g.strokeRect(x - 6, y + h + 6 - H, w + 12, H);
-    [x, x + w].forEach(cx => {
-      g.fillStyle(front, 1); g.fillRect(cx - ts / 2, y + h + ts / 2 - H, ts, H);
-      g.lineStyle(2, 0x1f2329, 1); g.strokeRect(cx - ts / 2, y + h + ts / 2 - H, ts, H);
+    drawFace(g, x - 6, y + h + 6, w + 12, H, front, 2, 0x1f2329);
+    [x, x + w].forEach(cx => drawFace(g, cx - ts / 2, y + h + ts / 2, ts, H, front, 2, 0x1f2329));
+    drawRaisedTop(g, H, () => {
+      g.fillStyle(0x2a2f38, 1); g.fillRect(x - 6, y - 6, w + 12, h + 12);
+      g.fillStyle(wallC, 1); g.fillRect(x, y, w, h);
+      g.lineStyle(3, 0x1f2329, 1); g.strokeRect(x, y, w, h);
+      // inner keep
+      g.fillStyle(flash ? 0xff9090 : 0x4b5563, 1); g.fillRect(x + w * 0.25, y + h * 0.25, w * 0.5, h * 0.5);
+      g.fillStyle(0x3b82f6, 1); g.fillRect(x + w * 0.42, y + h * 0.42, w * 0.16, h * 0.16);
+      // corner towers
+      g.fillStyle(flash ? 0xffb0b0 : 0x9ca3af, 1);
+      [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].forEach(([cx, cy]) => {
+        g.fillRect(cx - ts / 2, cy - ts / 2, ts, ts);
+        g.lineStyle(2, 0x1f2329, 1); g.strokeRect(cx - ts / 2, cy - ts / 2, ts, ts);
+      });
+      // tier banners
+      g.fillStyle(0xffd23f, 1);
+      for (let i = 0; i < this.tier; i++) g.fillRect(x + 8 + i * 12, y + h - 14, 8, 8);
     });
-    g.save(); g.translateCanvas(0, -H);   // top face
-    g.fillStyle(0x2a2f38, 1); g.fillRect(x - 6, y - 6, w + 12, h + 12);
-    g.fillStyle(wallC, 1); g.fillRect(x, y, w, h);
-    g.lineStyle(3, 0x1f2329, 1); g.strokeRect(x, y, w, h);
-    // inner keep
-    g.fillStyle(flash ? 0xff9090 : 0x4b5563, 1); g.fillRect(x + w * 0.25, y + h * 0.25, w * 0.5, h * 0.5);
-    g.fillStyle(0x3b82f6, 1); g.fillRect(x + w * 0.42, y + h * 0.42, w * 0.16, h * 0.16);
-    // corner towers
-    g.fillStyle(flash ? 0xffb0b0 : 0x9ca3af, 1);
-    [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].forEach(([cx, cy]) => {
-      g.fillRect(cx - ts / 2, cy - ts / 2, ts, ts);
-      g.lineStyle(2, 0x1f2329, 1); g.strokeRect(cx - ts / 2, cy - ts / 2, ts, ts);
-    });
-    // tier banners
-    g.fillStyle(0xffd23f, 1);
-    for (let i = 0; i < this.tier; i++) g.fillRect(x + 8 + i * 12, y + h - 14, 8, 8);
-    g.restore();
   }
 
   edgeDist(px, py) {
@@ -106,7 +102,7 @@ class Keep {
           this.atkCd = 1 / td.attack.rate;
           for (const t of targets) {
             this.scene.spawnProjectile({
-              x: this.x, y: this.y - 20, z: this.height - 20, target: t, speed: 800, color: 0xffe08a, kind: 'arrow',
+              x: this.x, y: this.y - 20, launchHeight: this.height - 20, target: t, speed: 800, color: 0xffe08a, kind: 'arrow',
               onHit: (p, tgt) => { if (tgt) Combat.dealDamage(tgt, td.attack.damage, { source: this }); },
             });
           }

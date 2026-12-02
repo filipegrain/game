@@ -388,7 +388,7 @@ class Hero extends Unit {
       hitSet.add(next);
       const g = this.scene.add.graphics().setDepth(33);
       g.lineStyle(3, 0x7ee8ff, 1);
-      const fy = from.y - from.height, ny = next.y - next.height;   // body to body
+      const fy = bodyY(from), ny = bodyY(next);   // body to body
       const mx = (from.x + next.x) / 2 + (Math.random() - 0.5) * 30, my = (fy + ny) / 2 + (Math.random() - 0.5) * 30;
       g.beginPath(); g.moveTo(from.x, fy); g.lineTo(mx, my); g.lineTo(next.x, ny); g.strokePath();
       this.scene.tweens.add({ targets: g, alpha: 0, duration: 200, onComplete: () => g.destroy() });

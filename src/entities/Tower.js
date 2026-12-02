@@ -37,17 +37,16 @@ class Tower {
   redraw(flash) {
     const g = this.gfx, r = this.radius, H = this.height;
     g.clear();
-    g.fillStyle(0x000000, CONFIG.view.shadowAlpha); g.fillEllipse(0, r, r * 2.5, 16);
-    g.fillStyle(flash ? 0xc06060 : shade(0x4b5568, 0.8), 1); g.fillRect(-r, r - H, r * 2, H);   // front face
-    g.lineStyle(3, 0x11151c, 1); g.strokeRect(-r, r - H, r * 2, H);
+    drawShadow(g, 0, r, r * 2.5, 16);
+    drawFace(g, -r, r, r * 2, H, flash ? 0xc06060 : shade(0x4b5568, CONFIG.view.towerShade), 3, 0x11151c);
     g.fillStyle(0x11151c, 1); g.fillRect(-3, r - H + 10, 6, Math.min(16, H - 16));   // arrow slit
-    g.save(); g.translateCanvas(0, -H);   // top face
-    g.fillStyle(flash ? 0xff8080 : 0x2b3140, 1); g.fillRect(-r, -r, r * 2, r * 2);
-    g.lineStyle(3, 0x11151c, 1); g.strokeRect(-r, -r, r * 2, r * 2);
-    g.fillStyle(flash ? 0xffb0b0 : 0x4b5568, 1); g.fillRect(-r + 6, -r + 6, r * 2 - 12, r * 2 - 12);
-    g.fillStyle(0x3b82f6, 1); g.fillCircle(0, 0, 8);
-    if (this.order === 0) { g.lineStyle(2, 0x93c5fd, 0.9); g.strokeCircle(0, 0, 13); }   // creep spawner
-    g.restore();
+    drawRaisedTop(g, H, () => {
+      g.fillStyle(flash ? 0xff8080 : 0x2b3140, 1); g.fillRect(-r, -r, r * 2, r * 2);
+      g.lineStyle(3, 0x11151c, 1); g.strokeRect(-r, -r, r * 2, r * 2);
+      g.fillStyle(flash ? 0xffb0b0 : 0x4b5568, 1); g.fillRect(-r + 6, -r + 6, r * 2 - 12, r * 2 - 12);
+      g.fillStyle(0x3b82f6, 1); g.fillCircle(0, 0, 8);
+      if (this.order === 0) { g.lineStyle(2, 0x93c5fd, 0.9); g.strokeCircle(0, 0, 13); }   // creep spawner
+    });
   }
 
   edgeDist(px, py) {
@@ -68,8 +67,8 @@ class Tower {
     if (!target) return;
     this.cd = 1 / CONFIG.tower.rate;
     const dmg = this.damage;
-    this.scene.spawnProjectile({   // ground origin as before (gameplay); z puts the drawn arrow on the roof
-      x: this.x, y: this.y - 10, z: this.height - 10, target, speed: CONFIG.tower.projSpeed, color: 0x9fd0ff, kind: 'arrow',
+    this.scene.spawnProjectile({   // ground origin as before (gameplay); launchHeight puts the drawn arrow on the roof
+      x: this.x, y: this.y - 10, launchHeight: this.height - 10, target, speed: CONFIG.tower.projSpeed, color: 0x9fd0ff, kind: 'arrow',
       onHit: (p, t) => { if (t) Combat.dealDamage(t, dmg, { source: this }); },
     });
     Sfx.play('arrow');

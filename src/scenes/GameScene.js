@@ -76,8 +76,11 @@ class GameScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- map
+  // Ground texture (everything at ground level, plus trees and rock cliffs as seen from above), then occluders:
+  // where a tree or cliff rises over walkable ground, its tile row is redrawn into a chunk image sorted with the
+  // units (CONFIG.depthY of the row bottom), so a unit north of it walks behind it.
   drawMap() {
-    const T = CONFIG.TILE, W = CONFIG.MAP_W, H = CONFIG.MAP_H, p = this.pathing, m = CONFIG.map;
+    const T = CONFIG.TILE, W = CONFIG.MAP_W, H = CONFIG.MAP_H, V = CONFIG.view, p = this.pathing, m = CONFIG.map;
     const g = this.make.graphics({ x: 0, y: 0, add: false });
     const rnd = new Phaser.Math.RandomDataGenerator(['castle']);
     const COLORS = {
@@ -93,17 +96,18 @@ class GameScene extends Phaser.Scene {
       const cs = COLORS[p.tileType(x, y)];
       g.fillStyle(cs[rnd.between(0, cs.length - 1)], 1); g.fillRect(x * T, y * T, T, T);
     }
-    // details: rock bumps, tree canopies, water ripples, bridge planks
+    // ground details: water banks and ripples, bridge planks, grass tufts, tree shadows
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const t = p.tileType(x, y), cx = x * T + T / 2, cy = y * T + T / 2;
-      if (t === TILE_T.ROCK && rnd.frac() < 0.35) {
-        g.fillStyle(0x767e88, 1); g.fillCircle(cx + rnd.between(-8, 8), cy + rnd.between(-8, 8), rnd.between(5, 10));
+      if (t === TILE_T.WATER) {
+        const n = p.tileType(x, y - 1);
+        if (n !== TILE_T.WATER) {   // the land's face drops into the water: a sunken river
+          g.fillStyle(n === TILE_T.BRIDGE ? 0x2a5f66 : 0x4a3424, 1); g.fillRect(x * T, y * T, T, V.waterBank);
+          g.fillStyle(0x3a8b96, 1); g.fillRect(x * T, y * T + V.waterBank, T, 3);
+        }
+        if (rnd.frac() < 0.25) { g.lineStyle(2, 0x8ad6de, 0.6); g.lineBetween(cx - 8, cy + 4, cx + 6, cy + 4); }
       } else if (t === TILE_T.TREE) {
-        g.fillStyle(0x1f5a35, 1); g.fillCircle(cx + 2, cy + 4, 15);
-        g.fillStyle([0x8fbf3c, 0x9ccb45, 0x82b337][rnd.between(0, 2)], 1); g.fillCircle(cx + rnd.between(-3, 3), cy + rnd.between(-3, 3), rnd.between(12, 15));
-        g.fillStyle(0xb4d65a, 0.6); g.fillCircle(cx - 4, cy - 4, 5);
-      } else if (t === TILE_T.WATER && rnd.frac() < 0.25) {
-        g.lineStyle(2, 0x8ad6de, 0.6); g.lineBetween(cx - 8, cy, cx + 6, cy);
+        g.fillStyle(0x000000, V.shadowAlpha); g.fillEllipse(cx + 3, cy + 2, 30, 14);
       } else if (t === TILE_T.BRIDGE) {
         g.lineStyle(2, 0x7d5638, 0.8);
         const vert = p.tileType(x, y - 1) === TILE_T.WATER || p.tileType(x, y + 1) === TILE_T.WATER;
@@ -123,10 +127,62 @@ class GameScene extends Phaser.Scene {
       g.lineStyle(4, 0xff3030, 0.8); g.strokeCircle(sx, sy, 40);
       g.lineStyle(2, 0xff8080, 0.5); g.strokeCircle(sx, sy, 28);
     }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) this.drawRaised(g, x, y);
     g.generateTexture('map', CONFIG.WORLD_W, CONFIG.WORLD_H);
-    g.destroy();
     this.add.image(0, 0, 'map').setOrigin(0).setDepth(0);
     this.gridG = this.add.graphics().setDepth(1).setVisible(false);
+    if (!this.simJob) this.drawOccluders(g);   // the sim camera is invisible
+    g.destroy();
+  }
+
+  // A tree (trunk, raised canopy) or rock tile (raised top face, dark south cliff face) in world coordinates.
+  // Its looks come from a hash of the tile, so the ground texture and the occluders draw it identically.
+  drawRaised(g, x, y) {
+    const T = CONFIG.TILE, V = CONFIG.view, p = this.pathing, t = p.tileType(x, y);
+    if (t !== TILE_T.TREE && t !== TILE_T.ROCK) return;
+    const rand = (k) => { let h = Math.imul(x * 73856093 ^ y * 19349663 ^ k * 83492791, 0x9e3779b1); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
+    const x0 = x * T, y0 = y * T;
+    if (t === TILE_T.ROCK) {
+      const H = V.rock;
+      if (p.tileType(x, y + 1) !== TILE_T.ROCK) {   // cliff face toward the viewer
+        g.fillStyle(0x3b4048, 1); g.fillRect(x0, y0 + T - H, T, H);
+        g.fillStyle(0x2c3036, 1); g.fillRect(x0, y0 + T - 3, T, 3);
+      }
+      g.fillStyle([0x6b737c, 0x6f7780, 0x676f78][Math.floor(rand(1) * 3)], 1); g.fillRect(x0, y0 - H, T, T);
+      if (rand(2) < 0.35) { g.fillStyle(0x7c848e, 1); g.fillCircle(x0 + T / 2 + (rand(3) - 0.5) * 16, y0 - H + T / 2 + (rand(4) - 0.5) * 16, 5 + rand(5) * 5); }
+      if (p.tileType(x, y - 1) !== TILE_T.ROCK) { g.fillStyle(0x949ca6, 1); g.fillRect(x0, y0 - H, T, 3); }   // lit rim
+    } else {
+      const cx = x0 + T / 2, cy = y0 + T / 2, top = cy - V.tree;
+      g.fillStyle(0x5a3d26, 1); g.fillRect(cx - 3, top + 8, 6, V.tree - 8);
+      g.fillStyle(0x1f5a35, 1); g.fillCircle(cx + 2, top + 4, 15);
+      g.fillStyle([0x8fbf3c, 0x9ccb45, 0x82b337][Math.floor(rand(1) * 3)], 1);
+      g.fillCircle(cx + Math.round((rand(2) - 0.5) * 6), top + Math.round((rand(3) - 0.5) * 6), 12 + Math.floor(rand(4) * 4));
+      g.fillStyle(0xb4d65a, 0.6); g.fillCircle(cx - 4, top - 4, 5);
+    }
+  }
+
+  // Occluder chunks: a tree or cliff whose top rises over walkable ground marks its chunk (one tile row, CHUNK tiles
+  // wide). The chunk image redraws that row and the next one (whose tops reach up into it) over the ground texture.
+  drawOccluders(g) {
+    const T = CONFIG.TILE, V = CONFIG.view, p = this.pathing, CHUNK = 8;
+    const over = Math.ceil(Math.max(V.rock, V.tree + 18 - T / 2));   // how far a top rises above its own tile
+    const raised = (x, y) => { const t = p.tileType(x, y); return t === TILE_T.TREE || t === TILE_T.ROCK; };
+    const exposed = (x, y) => raised(x, y) && (p.isGround(x, y - 1) || p.isGround(x - 1, y - 1) || p.isGround(x + 1, y - 1));
+    for (let y = 0; y < CONFIG.MAP_H; y++) {
+      for (let xa = 0; xa < CONFIG.MAP_W; xa += CHUNK) {
+        const xb = Math.min(CONFIG.MAP_W, xa + CHUNK);
+        let any = false;
+        for (let x = xa; x < xb && !any; x++) any = exposed(x, y);
+        if (!any) continue;
+        const key = 'occ_' + xa + '_' + y, ox = xa * T, oy = y * T - over;
+        g.clear();
+        g.translateCanvas(-ox, -oy);
+        for (const ry of [y, y + 1]) for (let x = xa - 1; x <= xb; x++) this.drawRaised(g, x, ry);
+        if (this.textures.exists(key)) this.textures.remove(key);   // the map editor may have changed the map
+        g.generateTexture(key, (xb - xa) * T, T + over);
+        this.add.image(ox, oy, key).setOrigin(0).setDepth(CONFIG.depthY((y + 1) * T));
+      }
+    }
   }
 
   drawBuildGrid() {
@@ -217,7 +273,7 @@ class GameScene extends Phaser.Scene {
     let best = null, bestD = Infinity;
     for (const e of this.enemies) {
       if (!e.alive) continue;
-      const d = Math.hypot(e.x - wx, e.y - wy);
+      const d = segDist(wx, wy, e.x, e.y, e.x, e.y - e.height);   // the feet or the visible body
       if (d < e.radius + 10 && d < bestD) { bestD = d; best = e; }
     }
     return best;
@@ -398,7 +454,7 @@ class GameScene extends Phaser.Scene {
   onEnemyKilled(e, killer) {
     this.stats.kills++;
     if (killer === this.hero) this.hero.kills++;
-    this.economy.add(e.gold, e.x, e.y - e.radius - 4);
+    this.economy.add(e.gold, e.x, e.y - e.height - e.radius - 4);
     if (this.recorder) this.recorder.goldEarned('bounty', e.gold);
     if (e.neutral) this.leveling.addXp(e.xp);   // wave enemies pay their XP when the whole wave is cleared (WaveManager)
   }
@@ -508,28 +564,29 @@ class GameScene extends Phaser.Scene {
       g.fillStyle(color, 1); g.fillRect(x - w / 2, y, w * Phaser.Math.Clamp(frac, 0, 1), h);
     };
     const cam = this.cameras.main;
+    const top = (u) => u.y - u.height - u.radius;   // just above the raised body or roof
     const vis = (x, y) => x > cam.scrollX - 60 && x < cam.scrollX + CONFIG.VIEW_W + 60 && y > cam.scrollY - 60 && y < cam.scrollY + CONFIG.VIEW_H + 60;
     for (const e of this.enemies) {
       if (!e.alive || !vis(e.x, e.y)) continue;
-      if (e.hp < e.maxHp || e.isBoss) bar(e.x, e.y - e.radius - 8, e.isBoss ? 70 : Math.max(20, e.radius * 2.2), e.isBoss ? 6 : 4, e.hp / e.maxHp, e.isBoss ? 0xff3030 : e.neutral ? 0x5fd3c6 : 0xe04040);
-      if (e.stunned) { g.fillStyle(e.status.frozen ? 0x9fe9ff : 0xffd23f, 1); g.fillCircle(e.x - 5, e.y - e.radius - 14, 2.5); g.fillCircle(e.x + 5, e.y - e.radius - 14, 2.5); }
-      if (e.status.tauntT > 0) { g.fillStyle(0xffb347, 1); g.fillRect(e.x - 1.5, e.y - e.radius - 20, 3, 7); g.fillRect(e.x - 1.5, e.y - e.radius - 11, 3, 2.5); }
+      if (e.hp < e.maxHp || e.isBoss) bar(e.x, top(e) - 8, e.isBoss ? 70 : Math.max(20, e.radius * 2.2), e.isBoss ? 6 : 4, e.hp / e.maxHp, e.isBoss ? 0xff3030 : e.neutral ? 0x5fd3c6 : 0xe04040);
+      if (e.stunned) { g.fillStyle(e.status.frozen ? 0x9fe9ff : 0xffd23f, 1); g.fillCircle(e.x - 5, top(e) - 14, 2.5); g.fillCircle(e.x + 5, top(e) - 14, 2.5); }
+      if (e.status.tauntT > 0) { g.fillStyle(0xffb347, 1); g.fillRect(e.x - 1.5, top(e) - 20, 3, 7); g.fillRect(e.x - 1.5, top(e) - 11, 3, 2.5); }
     }
     for (const a of this.allies) {
       if (!a.alive || !vis(a.x, a.y)) continue;
-      if (a.hp < a.maxHp) bar(a.x, a.y - a.radius - 7, 20, 3, a.hp / a.maxHp, 0x4ade80);
+      if (a.hp < a.maxHp) bar(a.x, top(a) - 7, 20, 3, a.hp / a.maxHp, 0x4ade80);
       if (a.status.atkSpeedT > 0) { g.lineStyle(1.5, 0xffb347, 0.8); g.strokeCircle(a.x, a.y, a.radius + 3); }
     }
     const k = this.keep;
-    bar(k.x, k.ry - 22, 140, 8, k.hp / k.maxHp, 0x4ade80);
-    for (const s of this.towers) if (s.alive && vis(s.x, s.y)) bar(s.x, s.y - s.radius - 10, 56, 5, s.hp / s.maxHp, 0x4ade80);
-    for (const s of this.buildings) if (s.alive && s.hp < s.maxHp && vis(s.x, s.y)) bar(s.x, s.y - s.radius - 6, 44, 4, s.hp / s.maxHp, 0x4ade80);
+    bar(k.x, k.ry - k.height - 22, 140, 8, k.hp / k.maxHp, 0x4ade80);
+    for (const s of this.towers) if (s.alive && vis(s.x, s.y)) bar(s.x, top(s) - 10, 56, 5, s.hp / s.maxHp, 0x4ade80);
+    for (const s of this.buildings) if (s.alive && s.hp < s.maxHp && vis(s.x, s.y)) bar(s.x, top(s) - 6, 44, 4, s.hp / s.maxHp, 0x4ade80);
     const h = this.hero;
     if (h.alive) {
-      bar(h.x, h.y - h.radius - 12, 44, 5, h.hp / h.maxHp, 0x22c55e);
+      bar(h.x, top(h) - 12, 44, 5, h.hp / h.maxHp, 0x22c55e);
       if (h.status.armorT > 0) { g.lineStyle(3, 0xffb347, 0.7); g.strokeCircle(h.x, h.y, h.radius + 5); }
       if (h.windCloakT > 0) { g.lineStyle(2, 0x9be8c9, 0.7); g.strokeCircle(h.x, h.y, h.radius + 8); }
-      if (h.stunned) { g.fillStyle(0xffd23f, 1); g.fillCircle(h.x - 6, h.y - h.radius - 20, 3); g.fillCircle(h.x + 6, h.y - h.radius - 20, 3); }
+      if (h.stunned) { g.fillStyle(0xffd23f, 1); g.fillCircle(h.x - 6, top(h) - 20, 3); g.fillCircle(h.x + 6, top(h) - 20, 3); }
     }
 
     // indicators

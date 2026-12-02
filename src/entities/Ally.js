@@ -5,7 +5,7 @@ class Ally extends Unit {
   constructor(scene, kind, x, y, tier, lane) {
     const d = CONFIG.allies[kind];
     const mul = 1 + CONFIG.keep.tierScaling * (tier - 1);
-    super(scene, x, y, { radius: d.radius, hp: Math.round(d.hp * mul), armor: d.armor, team: 'player', color: d.color, shape: d.shape, depth: 19 });
+    super(scene, x, y, { radius: d.radius, hp: Math.round(d.hp * mul), armor: d.armor, team: 'player', color: d.color, shape: d.shape });
     this.kind = kind;
     this.def = d;
     this.lane = lane;

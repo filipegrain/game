@@ -7,7 +7,7 @@ class Hero extends Unit {
   // loadout: skill ids from CONFIG.skills[heroKey], bound to SKILL_KEYS in order
   constructor(scene, heroKey, loadout, x, y) {
     const d = CONFIG.heroes[heroKey];
-    super(scene, x, y, { radius: d.radius, hp: d.hp, armor: d.armor, team: 'player', color: d.color, shape: 'circle', depth: 24 });
+    super(scene, x, y, { radius: d.radius, hp: d.hp, armor: d.armor, team: 'player', color: d.color, shape: 'circle' });
     this.isHero = true;
     this.heroKey = heroKey;
     this.def = d;
@@ -51,12 +51,13 @@ class Hero extends Unit {
     g.clear();
     const c = color != null ? color : this.color;
     const r = this.radius;
-    g.fillStyle(0x000000, 0.25); g.fillCircle(2, 3, r + 1);
-    g.fillStyle(c, 1); g.fillCircle(0, 0, r);
-    g.lineStyle(2.5, 0xffffff, 0.95); g.strokeCircle(0, 0, r);
-    g.fillStyle(0xffffff, 1);
-    g.fillTriangle(r + 7, 0, r - 2, -6, r - 2, 6);
-    if (this.kit) this.kit.drawEmblem(g);   // the first redraw (from Unit) comes before the kit exists
+    drawBody(g, 'circle', r, c, this.faceAngle(), (g) => {
+      g.fillStyle(c, 1); g.fillCircle(0, 0, r);
+      g.lineStyle(2.5, 0xffffff, 0.95); g.strokeCircle(0, 0, r);
+      g.fillStyle(0xffffff, 1);
+      g.fillTriangle(r + 7, 0, r - 2, -6, r - 2, 6);
+      if (this.kit) this.kit.drawEmblem(g);   // the first redraw (from Unit) comes before the kit exists
+    });
   }
 
   // ------------------------------------------------------------ stats
@@ -387,8 +388,9 @@ class Hero extends Unit {
       hitSet.add(next);
       const g = this.scene.add.graphics().setDepth(33);
       g.lineStyle(3, 0x7ee8ff, 1);
-      const mx = (from.x + next.x) / 2 + (Math.random() - 0.5) * 30, my = (from.y + next.y) / 2 + (Math.random() - 0.5) * 30;
-      g.beginPath(); g.moveTo(from.x, from.y); g.lineTo(mx, my); g.lineTo(next.x, next.y); g.strokePath();
+      const fy = from.y - from.height, ny = next.y - next.height;   // body to body
+      const mx = (from.x + next.x) / 2 + (Math.random() - 0.5) * 30, my = (fy + ny) / 2 + (Math.random() - 0.5) * 30;
+      g.beginPath(); g.moveTo(from.x, fy); g.lineTo(mx, my); g.lineTo(next.x, ny); g.strokePath();
       this.scene.tweens.add({ targets: g, alpha: 0, duration: 200, onComplete: () => g.destroy() });
       Combat.dealDamage(next, dmg * 0.6, { source: this, color: '#7ee8ff' });
       from = next;

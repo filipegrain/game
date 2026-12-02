@@ -104,15 +104,15 @@ class MageKit extends HeroKit {
   }
 
   bolt(a, b) {
-    const g = this.scene.add.graphics().setDepth(33);
+    const g = this.scene.add.graphics().setDepth(33), ay = a.y - a.height, by = b.y - b.height;   // body to body
     const draw = (w, col) => {
       g.lineStyle(w, col, 1);
-      g.beginPath(); g.moveTo(a.x, a.y);
+      g.beginPath(); g.moveTo(a.x, ay);
       for (let k = 1; k < 4; k++) {
         const t = k / 4;
-        g.lineTo(a.x + (b.x - a.x) * t + (Math.random() - 0.5) * 26, a.y + (b.y - a.y) * t + (Math.random() - 0.5) * 26);
+        g.lineTo(a.x + (b.x - a.x) * t + (Math.random() - 0.5) * 26, ay + (by - ay) * t + (Math.random() - 0.5) * 26);
       }
-      g.lineTo(b.x, b.y); g.strokePath();
+      g.lineTo(b.x, by); g.strokePath();
     };
     draw(5, 0x7ee8ff); draw(2, 0xffffff);
     let t = 0.22;

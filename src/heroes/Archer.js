@@ -162,7 +162,7 @@ class ArcherKit extends HeroKit {
       this.markRing(next);
       m.e = next;
     }
-    const e = m.e, y = e.y - e.radius - 22, s = 6 + Math.sin(this.scene.stats.time * 8);
+    const e = m.e, y = e.y - e.height - e.radius - 22, s = 6 + Math.sin(this.scene.stats.time * 8);
     g.lineStyle(2, 0xef4444, 0.9); g.strokeCircle(e.x, e.y, e.radius + 6);
     g.fillStyle(0xef4444, 1); g.fillTriangle(e.x - s, y - s, e.x + s, y - s, e.x, y + 2);
     return true;
@@ -213,13 +213,13 @@ class ArcherKit extends HeroKit {
         h.facing = Math.atan2(t.y - h.y, t.x - h.x);
         h.syncGfx();
         const k = 1 - left / def.channel;
-        g.lineStyle(1 + 2 * k, 0xff3030, 0.3 + 0.6 * k); g.lineBetween(h.x, h.y, t.x, t.y);
+        g.lineStyle(1 + 2 * k, 0xff3030, 0.3 + 0.6 * k); g.lineBetween(h.x, h.y - h.height, t.x, t.y - t.height);
         g.lineStyle(2, 0xff3030, 0.9); g.strokeCircle(t.x, t.y, t.radius + 22 * (1 - k) + 4);
         if (left > 0) return false;
         g.destroy();
         this.hit(t, this.dmg(def), def, { crit: true, knock: { x: t.x - h.x, y: t.y - h.y, force: def.knock } });
         const tr = this.scene.add.graphics().setDepth(34);
-        tr.lineStyle(4, 0xffffff, 1); tr.lineBetween(h.x, h.y, t.x, t.y);
+        tr.lineStyle(4, 0xffffff, 1); tr.lineBetween(h.x, h.y - h.height, t.x, t.y - t.height);
         let f = 0.25;
         this.addEffect({ g: tr, update: (d) => { f -= d; tr.setAlpha(Math.max(0, f / 0.25)); return f > 0; } });
         Feel.burst(t.x, t.y, 0xffffff, 14);

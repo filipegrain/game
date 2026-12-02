@@ -21,23 +21,41 @@ class Unit {
       vuln: 0, vulnT: 0, markVuln: 0, markT: 0, polyT: 0,   // extra damage taken (War Banner, Hunter's Mark); Polymorph
     };
     this.flashT = 0;
-    this.gfx = scene.add.graphics().setDepth(o.depth || 20);
+    this.gfx = scene.add.graphics();
     this.nav = { goal: null, path: null, idx: 0, repath: 0 };
     this.redraw();
     this.syncGfx();
   }
 
+  // Height of the body's top face above the feet (hp bars, damage numbers and picking sit on it).
+  get height() { return bodyHeight(this.radius); }
+
+  // Facing as one of CONFIG.view.facingBuckets directions (0 for bodies that don't turn).
+  faceIndex() {
+    const n = CONFIG.view.facingBuckets;
+    return this.rotates ? ((Math.round(this.facing / (2 * Math.PI) * n) % n) + n) % n : 0;
+  }
+  // Angle the body is drawn at; remembers its bucket so syncGfx redraws only when it changes.
+  faceAngle() {
+    this.faceIdx = this.faceIndex();
+    return this.faceIdx * 2 * Math.PI / CONFIG.view.facingBuckets;
+  }
+
   redraw(color) {
     const g = this.gfx;
+    if (!g) return;
     g.clear();
+    const rot = this.faceAngle();
     if (this.status.polyT > 0 && color == null) {   // Polymorph: a little critter
-      g.fillStyle(0xffd1ec, 1); g.fillCircle(0, 0, 8);
-      g.fillStyle(0xff9ad5, 1); g.fillCircle(-5, -6, 3.5); g.fillCircle(5, -6, 3.5);
-      g.fillStyle(0x000000, 1); g.fillCircle(-2.5, -1, 1.2); g.fillCircle(2.5, -1, 1.2);
+      drawBody(g, 'circle', 8, 0xffd1ec, 0, (g) => {
+        g.fillStyle(0xffd1ec, 1); g.fillCircle(0, 0, 8);
+        g.fillStyle(0xff9ad5, 1); g.fillCircle(-5, -6, 3.5); g.fillCircle(5, -6, 3.5);
+        g.fillStyle(0x000000, 1); g.fillCircle(-2.5, -1, 1.2); g.fillCircle(2.5, -1, 1.2);
+      });
       return;
     }
     const c = color != null ? color : (this.status.frozen ? 0x9fe9ff : this.color);
-    drawShape(g, this.shape, this.radius, c, { line: 2, lineColor: 0x000000, lineAlpha: 0.5 });
+    drawBody(g, this.shape, this.radius, c, rot, (g) => drawShape(g, this.shape, this.radius, c, { line: 2, lineColor: 0x000000, lineAlpha: 0.5 }));
   }
 
   flash() {
@@ -160,8 +178,8 @@ class Unit {
 
   syncGfx() {
     if (!this.gfx) return;   // destroyed mid-update (e.g. killed by Thorn Mail while attacking)
-    this.gfx.setPosition(this.x, this.y);
-    if (this.rotates) this.gfx.setRotation(this.facing);
+    this.gfx.setPosition(this.x, this.y).setDepth(CONFIG.depthY(this.y));
+    if (this.rotates && this.faceIdx !== this.faceIndex()) this.redraw(this.flashT > 0 ? 0xffffff : null);
   }
 
   destroy() {

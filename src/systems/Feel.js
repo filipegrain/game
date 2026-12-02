@@ -108,6 +108,34 @@ function drawShape(g, shape, r, color, opts = {}) {
   }
 }
 
+// ------------------------------------------------------------------ 2.5D BODIES (CONFIG.view)
+function shade(c, k) { return ((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255) * k) << 8) | ((c & 255) * k); }
+
+// Height of a unit body's top face above its feet.
+function bodyHeight(r) { return r * (CONFIG.view.unitLift + CONFIG.view.unitThick); }
+
+// A unit body standing at (0,0): ground shadow, `shape` extruded from unitLift to the top (darker side), then the top
+// face turned to `rot` and squashed. drawTop(g) draws the top face in the shape's own frame (drawShape, emblems).
+function drawBody(g, shape, r, color, rot, drawTop) {
+  if (!Feel.enabled) return;   // balance sim: nothing is seen
+  const V = CONFIG.view, sq = V.squash, lo = r * V.unitLift, hi = bodyHeight(r);
+  g.fillStyle(0x000000, V.shadowAlpha); g.fillEllipse(0, 0, r * 2.3, r * 2.3 * sq);
+  g.fillStyle(shade(color, V.sideShade), 1);
+  const pts = shapePoints(shape, r);
+  if (!pts) { g.fillEllipse(0, -lo, r * 2, r * 2 * sq); g.fillRect(-r, -hi, r * 2, hi - lo); }
+  else {
+    const c = Math.cos(rot), s = Math.sin(rot);
+    const p = pts.map(q => ({ x: q.x * c - q.y * s, y: (q.x * s + q.y * c) * sq }));
+    p.forEach((a, i) => {   // one quad per edge: their union with the top face is the extruded silhouette
+      const b = p[(i + 1) % p.length];
+      g.fillPoints([{ x: a.x, y: a.y - lo }, { x: b.x, y: b.y - lo }, { x: b.x, y: b.y - hi }, { x: a.x, y: a.y - hi }], true);
+    });
+  }
+  g.save(); g.translateCanvas(0, -hi); g.scaleCanvas(1, sq); g.rotateCanvas(rot);
+  drawTop(g);
+  g.restore();
+}
+
 function shapePoints(shape, r) {
   switch (shape) {
     case 'triangle': return [{ x: r * 1.15, y: 0 }, { x: -r * 0.8, y: r * 0.95 }, { x: -r * 0.8, y: -r * 0.95 }];
@@ -237,8 +265,10 @@ const Feel = {
 
   afterimage(x, y, shape, r, color, rotation = 0, alpha = 0.5) {
     if (!this.enabled) return;
-    const g = this.scene.add.graphics().setDepth(18).setPosition(x, y).setRotation(rotation);
+    const g = this.scene.add.graphics().setDepth(CONFIG.depthY(y)).setPosition(x, y);
+    g.save(); g.translateCanvas(0, -bodyHeight(r)); g.scaleCanvas(1, CONFIG.view.squash); g.rotateCanvas(rotation);
     drawShape(g, shape, r, color, { alpha });
+    g.restore();
     this.scene.tweens.add({ targets: g, alpha: 0, scale: 0.8, duration: 220, onComplete: () => g.destroy() });
   },
 

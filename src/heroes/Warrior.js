@@ -150,7 +150,7 @@ class WarriorKit extends HeroKit {
       chain.g.clear();
       const end = chain.pulled || (chain.proj.alive ? chain.proj : null);
       if (!end || !end.alive || !h.alive) return false;
-      chain.g.lineStyle(3, 0xc0c6d0, 0.9); chain.g.lineBetween(h.x, h.y, end.x, end.y);
+      chain.g.lineStyle(3, 0xc0c6d0, 0.9); chain.g.lineBetween(h.x, h.y - h.height, end.x, end.y - end.height);
       if (!chain.pulled) return true;
       const e = chain.pulled, dx = h.x - e.x, dy = h.y - e.y, d = Math.hypot(dx, dy), stop = h.radius + e.radius + 4;
       chain.t += dt;

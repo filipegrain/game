@@ -73,7 +73,7 @@ class HeroKit {
     let best = null, bestD = 90;
     for (const e of this.scene.enemies) {
       if (!e.alive || e.invulnerable || e.edgeDist(h.x, h.y) > range) continue;
-      const d = e.edgeDist(x, y);
+      const d = segDist(x, y, e.x, e.y, e.x, e.y - e.height) - e.radius;   // the feet or the visible body
       if (d < bestD) { bestD = d; best = e; }
     }
     return best;

@@ -12,6 +12,25 @@ const CONFIG = {
     smoothing: 16,      // higher = snappier camera follow
   },
 
+  // 2.5D view (rendering only): every x,y stays a ground-plane point. Things that stand on the ground draw a shadow
+  // at their feet, a darker south/side face and a top face raised by their height (px), and sort by ground y
+  // (CONFIG.depthY) so things further south draw in front.
+  view: {
+    squash: 0.8,          // unit top faces and shadows: y scale (seen at an angle)
+    unitLift: 0.2,        // unit body: bottom this × radius above the feet...
+    unitThick: 0.6,       // ...and this × radius thick (side face)
+    facingBuckets: 24,    // rotating bodies redraw only when the facing crosses into another of these directions
+    shadowAlpha: 0.3,
+    sideShade: 0.6,       // side/front faces: base color × this
+    tree: 26,             // canopy centre above the trunk foot
+    rock: 18,             // cliff height
+    tower: 44,            // lane tower
+    building: 26,
+    keep: 40,
+    projLift: 14,         // projectiles fly this high (from a structure: start at its top, descend to this)
+    waterBank: 7,         // dark bank where water meets land to the north (sunken water)
+  },
+
   // ---------------------------------------------------------------- MAP
   // Terrain and markers live in src/map.js (MAP), edited with the map editor. Buildings go on grass or dirt.
   map: {
@@ -351,3 +370,6 @@ CONFIG.MAP_W = CONFIG.map.grid[0].length;
 CONFIG.MAP_H = CONFIG.map.grid.length;
 CONFIG.WORLD_W = CONFIG.MAP_W * CONFIG.TILE;
 CONFIG.WORLD_H = CONFIG.MAP_H * CONFIG.TILE;
+// Display depth of something standing at ground y: inside the 20..21 sort band, above ground effects (< 20) and
+// below overlays (particles, rings, indicators, hp bars, numbers: 29+).
+CONFIG.depthY = (y) => 20 + y / CONFIG.WORLD_H;

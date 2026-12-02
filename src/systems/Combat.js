@@ -24,9 +24,9 @@ const Combat = {
     // damage numbers
     if (!opts.noNumber) {
       if (target.team === 'enemy') {
-        Feel.damageNumber(target.x, target.y - target.radius - 6, dmg, { crit: opts.crit, color: opts.color, small: !opts.source || !opts.source.isHero && !opts.skill });
+        Feel.damageNumber(target.x, target.y - target.height - target.radius - 6, dmg, { crit: opts.crit, color: opts.color, small: !opts.source || !opts.source.isHero && !opts.skill });
       } else if (target.isHero) {
-        Feel.damageNumber(target.x, target.y - target.radius - 6, dmg, { color: '#ff5c5c' });
+        Feel.damageNumber(target.x, target.y - target.height - target.radius - 6, dmg, { color: '#ff5c5c' });
       }
     }
 

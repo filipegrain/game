@@ -10,6 +10,7 @@ class Building {
     this.fp = fp;
     this.x = CONFIG.px(tx + fp / 2); this.y = CONFIG.px(ty + fp / 2);
     this.radius = CONFIG.px(fp / 2);
+    this.height = CONFIG.view.building;
     this.level = 1;
     this.invested = this.def.cost;
     this.alive = true;
@@ -20,7 +21,7 @@ class Building {
     this.armor = CONFIG.buildings.armor;
     this.maxHp = this.hp = this.def.hp;
     this.flashT = 0;
-    this.gfx = scene.add.graphics().setDepth(14).setPosition(this.x, this.y);
+    this.gfx = scene.add.graphics().setDepth(CONFIG.depthY(this.y + this.radius)).setPosition(this.x, this.y);
     this.redraw();
     Feel.popScale(this.gfx, 1.25, 100);
   }
@@ -30,9 +31,13 @@ class Building {
   get rate() { return (this.def.rate || 0) * CONFIG.buildings.levelMul.rate[this.level - 1]; }
 
   redraw(flash) {
-    const g = this.gfx, d = this.def, h = CONFIG.px(this.fp / 2);
+    const g = this.gfx, d = this.def, h = CONFIG.px(this.fp / 2), H = this.height;
     g.clear();
-    const base = flash ? 0xff8080 : d.color;
+    const base = flash ? 0xff8080 : d.color, inset = this.type === 'mine' ? 4 : 3;
+    g.fillStyle(0x000000, CONFIG.view.shadowAlpha); g.fillEllipse(0, h - inset, h * 2.3, 14);
+    g.fillStyle(shade(base, CONFIG.view.sideShade), 1); g.fillRect(-h + inset, h - inset - H, h * 2 - inset * 2, H);   // front face
+    g.lineStyle(2, 0x2a2f38, 1); g.strokeRect(-h + inset, h - inset - H, h * 2 - inset * 2, H);
+    g.save(); g.translateCanvas(0, -H);   // top face
     if (this.type === 'mine') {
       g.fillStyle(base, 1); g.fillRect(-h + 4, -h + 4, h * 2 - 8, h * 2 - 8);
       g.lineStyle(3, 0x8a6d00, 1); g.strokeRect(-h + 4, -h + 4, h * 2 - 8, h * 2 - 8);
@@ -45,6 +50,7 @@ class Building {
     // level pips
     g.fillStyle(0xffd23f, 1);
     for (let i = 0; i < this.level; i++) g.fillRect(-h + 7 + i * 9, h - 12, 6, 6);
+    g.restore();
   }
 
   edgeDist(x, y) {
@@ -74,7 +80,7 @@ class Building {
     const dmg = this.damage;
     if (this.type === 'arrow') {
       sc.spawnProjectile({
-        x: this.x, y: this.y, target, speed: d.projSpeed, color: 0xffffff, kind: 'arrow',
+        x: this.x, y: this.y, z: this.height, target, speed: d.projSpeed, color: 0xffffff, kind: 'arrow',
         onHit: (p, t) => { if (t) Combat.dealDamage(t, dmg, { source: this }); },
       });
       Sfx.play('arrow');
@@ -83,7 +89,7 @@ class Building {
       const lead = Math.hypot(target.x - this.x, target.y - this.y) / d.projSpeed;
       const tx = target.x + target.vx * lead * 0.8, ty = target.y + target.vy * lead * 0.8;
       sc.spawnProjectile({
-        x: this.x, y: this.y, tx, ty, speed: d.projSpeed, color: 0x222222, kind: 'ball', radius: 6,
+        x: this.x, y: this.y, z: this.height, tx, ty, speed: d.projSpeed, color: 0x222222, kind: 'ball', radius: 6,
         onHit: (p, t, x, y) => {
           for (const e of Combat.enemiesInRadius(x, y, d.aoe, true)) Combat.dealDamage(e, dmg, { source: this, knock: { x: e.x - x, y: e.y - y, force: 120 } });
           Feel.ring(x, y, d.aoe, 0xff9a3c, { duration: 280, fill: true });
@@ -94,7 +100,7 @@ class Building {
       });
     } else if (this.type === 'frost') {
       sc.spawnProjectile({
-        x: this.x, y: this.y, target, speed: d.projSpeed, color: 0x5ee0ff, kind: 'ball', radius: 5,
+        x: this.x, y: this.y, z: this.height, target, speed: d.projSpeed, color: 0x5ee0ff, kind: 'ball', radius: 5,
         onHit: (p, t, x, y) => {
           for (const e of Combat.enemiesInRadius(x, y, d.aoe, true)) {
             Combat.dealDamage(e, dmg, { source: this, color: '#9fe9ff' });

@@ -7,7 +7,7 @@ class Enemy extends Unit {
     const d = camp ? CONFIG.neutrals[type] : CONFIG.enemies[type];
     super(scene, x, y, {
       radius: d.radius, hp: Math.round(d.hp * mods.hp), armor: d.armor, team: 'enemy',
-      color: d.color, shape: d.shape, depth: type === 'boss' ? 22 : 19,
+      color: d.color, shape: d.shape,
     });
     this.type = type;
     this.def = d;

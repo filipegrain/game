@@ -2,7 +2,18 @@
 
 const SimReport = {
   mean(a) { return a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0; },
-  median(a) { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; },
+  // standard error of the mean (0 below two samples)
+  se(a) { if (a.length < 2) return 0; const m = this.mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1) / a.length); },
+  // the middle one or two items of `a` ordered by key(item): the items the median averages
+  medianItems(a, key = (x) => x) { const s = a.slice().sort((x, y) => key(x) - key(y)), m = s.length >> 1; return s.length % 2 ? [s[m]] : s.slice(m - 1, m + 1); },
+  median(a) { return this.mean(this.medianItems(a)); },
+  // A stat is { mean, se }: a mean over seeds and its standard error.
+  // mean of independent stats, with the standard error carried through
+  meanStat(a) { return { mean: this.mean(a.map(x => x.mean)), se: Math.hypot(...a.map(x => x.se)) / (a.length || 1) }; },
+  // median of stats (the mean of the middle one or two)
+  medianStat(a) { return this.meanStat(this.medianItems(a, x => x.mean)); },
+  // is the gap between two stats beyond `k` standard errors of the difference? (smaller gaps are seed luck)
+  beyondNoise(a, b, k) { return Math.abs(a.mean - b.mean) > k * Math.hypot(a.se, b.se); },
   sumInto(dst, src) { for (const k in src) dst[k] = (dst[k] || 0) + src[k]; return dst; },
   pct(x, total) { return total > 0 ? Math.round(x / total * 1000) / 10 : 0; },
   // k: a hero key or a build 'hero/loadout'
@@ -56,7 +67,7 @@ const SimReport = {
     for (const k in firstItem) firstItem[k] = Math.round(this.mean(firstItem[k]) * 10) / 10;
     return {
       build: c.build, hero: c.hero, strategy: c.strategy, n: R.length,
-      waves: { mean: Math.round(this.mean(waves) * 10) / 10, min: Math.min(...waves), max: Math.max(...waves) },
+      waves: { mean: Math.round(this.mean(waves) * 10) / 10, se: this.se(waves), min: Math.min(...waves), max: Math.max(...waves) },
       capped: R.filter(r => r.end === 'cap').length, stalled: R.filter(r => r.end === 'stalled').length,
       errors: R.filter(r => r.end === 'error').length, errorText: (R.find(r => r.error) || {}).error || '',
       time: Math.round(this.mean(R.map(r => r.time))),
@@ -123,26 +134,29 @@ const SimReport = {
     const cap = rep.settings.waveCap;
     const add = (severity, area, text) => flags.push({ severity, area, text });
 
-    // class vs class: median build of each class (build = mean waves over active strategies)
-    const avg = (h) => this.mean(active.map(s => get(h, s)).filter(Boolean).map(c => c.waves.mean));
+    // class vs class: median build of each class (build = mean waves over active strategies),
+    // with the standard error carried through the same mean and median
+    const buildStat = (h) => this.meanStat(active.map(s => get(h, s)).filter(Boolean).map(c => c.waves));
     const classes = [...new Set(C.map(c => c.hero))];
-    const classScore = {};
-    for (const k of classes) classScore[k] = this.median(builds.filter(b => b.startsWith(k + '/')).map(avg));
-    rep.classScore = classScore;
+    const classStat = {};
+    for (const k of classes) classStat[k] = this.medianStat(builds.filter(b => b.startsWith(k + '/')).map(buildStat));
+    rep.classStat = classStat;
+    rep.noiseSe = F.noiseSe;
+    // gaps flag only beyond F.noiseSe standard errors (beyondNoise), here and for strategies below
     for (let i = 0; i < classes.length; i++) for (let j = i + 1; j < classes.length; j++) {
-      const a = classes[i], b = classes[j], wa = classScore[a], wb = classScore[b];
+      const a = classes[i], b = classes[j], wa = classStat[a].mean, wb = classStat[b].mean;
       if (!wa || !wb) continue;
-      const hi = wa >= wb ? a : b, ratio = Math.max(wa, wb) / Math.min(wa, wb);
-      if (ratio >= F.heroRatio) add('high', 'Heroes', `${this.heroName(hi)} survives ${ratio.toFixed(2)}× longer than ${this.heroName(hi === a ? b : a)} (median build ${Math.max(wa, wb).toFixed(1)} vs ${Math.min(wa, wb).toFixed(1)} waves over active strategies).`);
+      const hi = wa >= wb ? a : b, ratio = Math.max(wa, wb) / Math.min(wa, wb), noise = F.noiseSe * Math.hypot(classStat[a].se, classStat[b].se);
+      if (ratio >= F.heroRatio && this.beyondNoise(classStat[a], classStat[b], F.noiseSe)) add('high', 'Heroes', `${this.heroName(hi)} survives ${ratio.toFixed(2)}× longer than ${this.heroName(hi === a ? b : a)} (median build ${Math.max(wa, wb).toFixed(1)} vs ${Math.min(wa, wb).toFixed(1)} waves over active strategies, noise ±${noise.toFixed(1)}).`);
     }
     // strategy dominance / traps
     for (const h of builds) {
       const cs = active.map(s => get(h, s)).filter(Boolean);
       if (cs.length < 3) continue;
-      const med = this.median(cs.map(c => c.waves.mean));
+      const medStat = this.medianStat(cs.map(c => c.waves)), med = medStat.mean;
       const best = cs.reduce((a, b) => b.waves.mean > a.waves.mean ? b : a), worst = cs.reduce((a, b) => b.waves.mean < a.waves.mean ? b : a);
-      if (med > 0 && best.waves.mean / med >= F.strategyRatio) add('medium', 'Strategies', `${this.heroName(h)}: ${this.stratName(best.strategy)} dominates (${best.waves.mean} waves vs median ${med}).`);
-      if (worst.waves.mean > 0 && med / worst.waves.mean >= F.strategyRatio) add('medium', 'Strategies', `${this.heroName(h)}: ${this.stratName(worst.strategy)} is a trap (${worst.waves.mean} waves vs median ${med}).`);
+      if (med > 0 && best.waves.mean / med >= F.strategyRatio && this.beyondNoise(best.waves, medStat, F.noiseSe)) add('medium', 'Strategies', `${this.heroName(h)}: ${this.stratName(best.strategy)} dominates (${best.waves.mean} waves vs median ${med}).`);
+      if (worst.waves.mean > 0 && med / worst.waves.mean >= F.strategyRatio && this.beyondNoise(worst.waves, medStat, F.noiseSe)) add('medium', 'Strategies', `${this.heroName(h)}: ${this.stratName(worst.strategy)} is a trap (${worst.waves.mean} waves vs median ${med}).`);
       const idle = get(h, 'idle');
       if (idle && best.waves.mean > 0 && idle.waves.mean / best.waves.mean >= F.idleShare) add('high', 'Heroes', `${this.heroName(h)}: an idle hero reaches ${idle.waves.mean} waves, ${Math.round(idle.waves.mean / best.waves.mean * 100)}% of the best active strategy (${best.waves.mean}). The hero matters little.`);
     }
@@ -188,23 +202,23 @@ const SimReport = {
     L.push('# Balance simulation report', '');
     L.push(`Generated ${rep.generated}. ${m.completed}/${m.planned} runs${m.cancelled ? ' (cancelled early)' : ''} in ${fmtT(m.realTime)} real time.`);
     L.push(`Heroes: ${s.heroes.map(h => this.heroName(h)).join(', ')} · Loadouts: ${s.heroes.map(h => h + ' ' + SimRunner.loadoutsOf(s, h).join('/')).join(', ')} · Strategies: ${s.strategies.map(x => this.stratName(x)).join(', ')} · Seeds: ${s.seeds} · Wave cap: ${s.waveCap}`, '');
-    L.push('Waves are waves cleared. "+" marks a run that hit the wave cap. A bot plays the hero (see `CONFIG.sim.bot`), so absolute numbers reflect the bot, not a skilled player. Compare rows and columns rather than reading single values.', '');
+    L.push('Waves are waves cleared; ± is the standard error over seeds (gaps under about ' + rep.noiseSe + '× that are seed luck). "+" marks a run that hit the wave cap. A bot plays the hero (see `CONFIG.sim.bot`), so absolute numbers reflect the bot, not a skilled player. Compare rows and columns rather than reading single values.', '');
 
     L.push('## Flags', '');
     if (!rep.flags.length) L.push('No flags raised.');
     for (const f of rep.flags) L.push(`- **${f.severity.toUpperCase()}** [${f.area}] ${f.text}`);
     L.push('');
 
-    if (rep.classScore) {
+    if (rep.classStat) {
       L.push('## Classes (median build, mean waves over active strategies)', '');
-      table(['Class', 'Waves'], Object.entries(rep.classScore).map(([k, v]) => [this.heroName(k), Math.round(v * 10) / 10]));
+      table(['Class', 'Waves'], Object.entries(rep.classStat).map(([k, v]) => [this.heroName(k), `${Math.round(v.mean * 10) / 10} ±${v.se.toFixed(1)}`]));
     }
 
-    L.push('## Waves cleared (mean [min–max])', '');
+    L.push('## Waves cleared (mean ±SE [min–max])', '');
     const rows = [], builds = [...new Set(C.map(c => c.build))];
     for (const h of builds) for (const st of s.strategies) {
       const c = get(h, st);
-      rows.push([this.heroName(h), this.stratName(st), c ? `${c.waves.mean} [${c.waves.min}–${c.waves.max}]${c.capped ? ' +' + c.capped : ''}` : '–']);
+      rows.push([this.heroName(h), this.stratName(st), c ? `${c.waves.mean} ±${c.waves.se.toFixed(1)} [${c.waves.min}–${c.waves.max}]${c.capped ? ' +' + c.capped : ''}` : '–']);
     }
     table(['Hero', 'Strategy', 'Waves'], rows);
 

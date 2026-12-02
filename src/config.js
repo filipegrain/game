@@ -135,6 +135,7 @@ const CONFIG = {
       riposte:   { name: 'Riposte', cast: 'instant', cd: 15, duration: 1.5, range: 190, arc: 2.1, damage: 40, adMul: 1, reflect: 2, knock: 220,
                    icon: ['diamond', 0xe8d9a0], desc: 'Block all damage for 1.5s, then release a cone blast: base damage plus twice what you blocked.' },
       execute:   { name: 'Execute', cast: 'aim', aim: 'target', cd: 8, range: 260, speed: 1500, damage: 40, adMul: 2, missingMul: 3, overshoot: 60, knock: 120,
+                   contactSlack: 0.5,   // px: the dash strikes within this gap; an exact 0 can be missed by a sub-ulp gap that never closes, locking the hero mid-dash
                    icon: ['triangle', 0xd02020], desc: 'Leap at an enemy for one huge strike, up to 4x stronger at low HP. A kill resets the cooldown.' },
       banner:    { name: 'War Banner', cast: 'aim', aim: 'circle', cd: 25, range: 400, radius: 190, duration: 8, atkSpeed: 0.4, vuln: 0.25, utility: true,
                    icon: ['square', 0xffd23f], desc: 'Plant a banner for 8s: you and your creeps inside attack 40% faster, enemies inside take 25% more damage.' },
@@ -272,8 +273,8 @@ const CONFIG = {
   // Headless only (tools/simpar.mjs). A bot plays every selected hero × loadout × strategy × seed in the real GameScene.
   sim: {
     step: 1 / 30,            // fixed sim tick (s). Kept below the game's 0.05 clamp so Charge/skillshots don't tunnel.
-    frameBudgetMs: 14,       // real ms per frame spent stepping the simulation (at 60 fps)
-    defaultSeeds: 3,
+    frameBudgetMs: 40,       // real ms of sim steps per frame; longer frames spread Phaser's per-frame overhead over more steps
+    defaultSeeds: 8,         // runs per hero × loadout × strategy; the report shows each mean's standard error as ±
     defaultWaveCap: 30,      // a run that clears this many waves ends as "cap"
     baseSeed: 1000,          // seed index i uses baseSeed + i (same seeds for every combination)
     stallTime: 240,          // a wave still alive after this many s ends the run as "stalled"
@@ -329,6 +330,7 @@ const CONFIG = {
 
     // Report flags
     flags: {
+      noiseSe: 2,              // hero/strategy gaps flag only beyond this many standard errors (smaller ones are seed luck)
       heroRatio: 1.1,          // one class (median loadout) survives this × longer than another
       strategyRatio: 1.5,      // best strategy vs median strategy (same hero)
       idleShare: 0.85,         // idle hero reaches this fraction of the best active strategy → hero matters little

@@ -20,8 +20,8 @@ const FILES = ['src/map.js', 'src/config.js', 'src/systems/Pathing.js', 'src/ent
 const MUTANTS = {
   'build-allows-trees-and-rocks': { file: 'src/systems/BuildSystem.js', find: 'else if (!p.isBuildable(x, y)) terrain = true;', replace: '', expect: 'P3' },
   'route-rule-skipped': { file: 'src/systems/BuildSystem.js', find: 'if (this.scene.pathing.wouldDisconnect(tx, ty, CONFIG.buildings.footprint))', replace: 'if (false)', expect: 'P4' },
-  'spawn-inside-rock': { file: 'src/map.js', find: "{ name: 'MID', x: 114.5, y: 32 }", replace: "{ name: 'MID', x: 119.5, y: 67 }", expect: 'P1' },
-  'flow-field-hole': { file: 'src/systems/Pathing.js', find: 'if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }', replace: 'if (nd < field[ni] && !(nx === 60 && ny === 60)) { field[ni] = nd; heap.push(ni, nd); }', expect: 'P1' },
+  'spawn-inside-rock': { file: 'src/map.js', find: "{ name: 'MID', x: 109, y: 32.5 }", replace: "{ name: 'MID', x: 3.5, y: 38.5 }", expect: 'P1' },
+  'flow-field-hole': { file: 'src/systems/Pathing.js', find: 'if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }', replace: 'if (nd < field[ni] && ni !== 33 * W + 71) { field[ni] = nd; heap.push(ni, nd); }', expect: 'P1' },   // (71,33): mid-lane dirt
   'bridge-waypoint-skipped': { file: 'src/systems/Pathing.js', find: 'if (unit.viaBridge) {', replace: 'if (false) {', expect: 'P2' },
 };
 
@@ -89,10 +89,14 @@ function run(mutant) {
 
   // P2: lane routes. An enemy from spawn i (Pathing.laneNext via the lane's bridge) reaches the Keep and passes
   // every tower of lane i; a creep from lane i's first tower reaches spawn i the same way in reverse.
+  // "Passes" = comes within PASS_R, the radius at which laneNext counts the bridge as reached (flow distance 3).
+  // A looser radius lets any route into the Keep pass every tower that stands near it, so dropping the
+  // bridge waypoint would go unnoticed (the bridge-waypoint-skipped mutant).
+  const PASS_R = 3 * T;
   const walk = (x, y, lane, field) => {
     const u = { x, y, lane, viaBridge: true }, near = new Set();
     for (let steps = 0; steps < W * H; steps++) {
-      for (const t of scene.towers) if (t.lane === lane && Math.hypot(t.x - u.x, t.y - u.y) < 200) near.add(t.order);
+      for (const t of scene.towers) if (t.lane === lane && Math.hypot(t.x - u.x, t.y - u.y) <= PASS_R) near.add(t.order);
       const n = p.laneNext(u, field);
       if (!n) return { done: field[p.idx(p.tileOf(u.x), p.tileOf(u.y))] <= 3 || field[p.idx(p.tileOf(u.x), p.tileOf(u.y))] === 0, near };
       u.x = n.tx * T + 16; u.y = n.ty * T + 16;
@@ -125,10 +129,10 @@ function run(mutant) {
     p.forEachFootprint(tx, ty, fp, (x, y) => { if (!p.isBuildable(x, y)) terrain = false; });
     if (!terrain) { fail('P3', `${ok[0]} accepted at (${tx},${ty}) on rock, trees, water or a bridge`); continue; }
     const idx = [];
-    p.forEachFootprint(tx, ty, fp, (x, y) => { idx.push(p.idx(x, y)); p.building[p.idx(x, y)] = true; });
+    p.forEachFootprint(tx, ty, fp, (x, y) => { const i = p.idx(x, y); idx.push(i); p.setBuilding(i, true); });
     p.fillField(p.dist, p.keepGoals);
     for (const [i, si] of p.spawnTiles.entries()) if (!Number.isFinite(p.dist[si])) fail('P3', `${ok[0]} accepted at (${tx},${ty}) cuts ${m.spawns[i].name} off from the Keep`);
-    for (const i of idx) p.building[i] = null;
+    for (const i of idx) p.setBuilding(i, null);
   }
   p.computeFlowField();
 

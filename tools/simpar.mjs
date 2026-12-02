@@ -1,6 +1,6 @@
-// Run the balance simulation split across several tabs of the headless Chrome that `cdg launch` started,
-// then merge the runs into one report. Each tab runs every n-th job (SimRunner `shard`), so the results match
-// a single-tab run of the same settings.
+// Run the balance simulation split across several windows of the headless Chrome that `cdg launch` started,
+// then merge the runs into one report. The windows pull jobs one at a time from a shared queue, so a window that
+// drew short runs takes more of them. Every run is seeded by its job alone: the results match a single-window run.
 // Usage: node .claude/skills/verify-castle-defense/scripts/cdg.mjs launch
 //        node tools/simpar.mjs [tabs=cores/2] ['{"heroes":["warrior"],"seeds":5,...}']
 // Settings default to the full sweep: every hero and strategy, CONFIG.sim.defaultSeeds and defaultWaveCap.
@@ -31,13 +31,13 @@ async function connect(wsUrl) {
   return { send, close: () => ws.close() };
 }
 
-// Each shard gets its own window: a background tab is hidden, and Phaser stops its loop on hidden pages.
+// Each worker gets its own window: a background tab is hidden, and Phaser stops its loop on hidden pages.
 const browser = await connect((await (await fetch(`${cdp}/json/version`)).json()).webSocketDebuggerUrl);
 async function openTab() {
   const { targetId } = await browser.send('Target.createTarget', { url: st.url, newWindow: true });
   const page = await connect(`ws://127.0.0.1:${st.cdpPort}/devtools/page/${targetId}`);
   const ev = async (expression) => {
-    const r = await page.send('Runtime.evaluate', { expression, returnByValue: true });
+    const r = await page.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
     return r.result.value;
   };
@@ -52,24 +52,19 @@ const pages = await Promise.all(Array.from({ length: tabs }, openTab));
 const settings = Object.assign(await pages[0].ev(`({ heroes: Object.keys(CONFIG.heroes),
   strategies: Object.keys(CONFIG.sim.strategies), seeds: CONFIG.sim.defaultSeeds, waveCap: CONFIG.sim.defaultWaveCap })`), overrides);
 
+const jobs = await pages[0].ev(`SimRunner.jobsFor(${JSON.stringify(settings)})`);
+const slots = new Array(jobs.length);
+let next = 0;
 const t0 = performance.now();
-const shards = await Promise.all(pages.map(async (p, i) => {
-  const shard = JSON.stringify(Object.assign({}, settings, { shard: { i, n: tabs } }));
-  if (!(await p.ev(`SimRunner.start(game.scene.getScene('MenuScene'), ${shard})`))) return [];   // fewer jobs than tabs
-  while (await p.ev('SimRunner.active')) await sleep(250);
-  return p.ev('SimRunner.results');
+await Promise.all(pages.map(async (p) => {
+  await p.ev(`SimRunner.open(game.scene.getScene('MenuScene'))`);
+  for (let k; (k = next++) < jobs.length;) slots[k] = await p.ev(`SimRunner.runJob(${JSON.stringify(jobs[k])})`);
+  await p.ev('SimRunner.close()');
 }));
 const realTime = (performance.now() - t0) / 1000;
-
-const loadouts = await pages[0].ev(`(${JSON.stringify(settings.heroes)}).map(h => SimRunner.loadoutsOf(${JSON.stringify(settings)}, h))`);
-const order = (r) => { const h = settings.heroes.indexOf(r.hero); return [h, loadouts[h].indexOf(r.loadout), settings.strategies.indexOf(r.strategy), r.seed]; };
-const runs = shards.flat().sort((a, b) => {
-  const x = order(a), y = order(b), k = x.findIndex((v, j) => v !== y[j]);
-  return k < 0 ? 0 : x[k] - y[k];
-});
-const jobs = loadouts.reduce((a, l) => a + l.length, 0) * settings.strategies.length * settings.seeds;
+const runs = slots.filter(Boolean);   // a cancelled run resolves null
 const { rep, md } = await pages[0].ev(`(() => { const rep = SimReport.build(${JSON.stringify(runs)}, ${JSON.stringify(settings)},
-  { cancelled: false, realTime: ${realTime}, planned: ${jobs}, tabs: ${tabs} }); return { rep, md: SimReport.markdown(rep) }; })()`);
+  { cancelled: ${runs.length < jobs.length}, realTime: ${realTime}, planned: ${jobs.length}, tabs: ${tabs} }); return { rep, md: SimReport.markdown(rep) }; })()`);
 await Promise.all(pages.map(p => p.close()));
 browser.close();
 
@@ -78,5 +73,5 @@ const stem = path.join(OUT, 'balance-report-' + rep.generated.slice(0, 19).repla
 fs.writeFileSync(stem + '.json', JSON.stringify(rep, null, 2));
 fs.writeFileSync(stem + '.md', md);
 const gameS = runs.reduce((a, r) => a + r.time, 0);
-console.log(JSON.stringify({ tabs, runs: runs.length, planned: jobs, realS: +realTime.toFixed(2), gameS, speed: Math.round(gameS / realTime),
+console.log(JSON.stringify({ tabs, runs: runs.length, planned: jobs.length, realS: +realTime.toFixed(2), gameS, speed: Math.round(gameS / realTime),
   errors: runs.filter(r => r.error).length, report: stem + '.md' }));

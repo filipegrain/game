@@ -1,6 +1,5 @@
-// Balance simulation orchestrator: runs every selected hero × loadout × strategy × seed through the real
-// GameScene (driven by SimBot) and collects SimRecorder results in `results`. Headless only: tools/simpar.mjs
-// drives it and builds the SimReport.
+// Balance simulation orchestrator: runs hero × loadout × strategy × seed jobs through the real GameScene
+// (driven by SimBot) and returns SimRecorder results. Headless only: tools/simpar.mjs drives it and builds the SimReport.
 // While it runs: Math.random is seeded per run, Feel effects and sound are off, best scores are not written.
 
 function mulberry32(seed) {
@@ -15,40 +14,68 @@ function mulberry32(seed) {
 }
 
 const SimRunner = {
-  active: false,
-  jobs: [],
-  idx: 0,
-  results: [],
-  settings: null,
-  current: null,
+  active: false,      // a sim session is open: Feel and sound off, best scores not written
+  results: [],        // runs finished by start()
+  current: null,      // GameScene of the run in progress
+  launchScene: null,  // scene the next run launches from (the menu, then the last run's GameScene)
+  pending: null,      // resolves runJob's promise
   origRandom: null,
   cancelled: false,
 
-  // settings: { heroes: [], loadouts?: { hero: [names] }, strategies: [], seeds, waveCap, shard? }
+  // settings: { heroes: [], loadouts?: { hero: [names] }, strategies: [], seeds, waveCap }
   // Loadouts default to every one in CONFIG.sim.loadouts[hero].
-  // shard { i, n } keeps every n-th job from i on, so n windows (tools/simpar.mjs) split one job list.
-  start(fromScene, settings) {
-    let jobs = [];
+  // Throws on an unknown hero, loadout or strategy: a bad name would crash GameScene.create, and that run would never end.
+  jobsFor(settings) {
+    const unknown = (kind, name) => { throw new Error(`SimRunner: unknown ${kind} '${name}'`); };
+    for (const s of settings.strategies) if (!CONFIG.sim.strategies[s]) unknown('strategy', s);
+    for (const hero of settings.heroes) {
+      if (!CONFIG.sim.loadouts[hero]) unknown('hero', hero);
+      for (const l of SimRunner.loadoutsOf(settings, hero)) if (!CONFIG.sim.loadouts[hero][l]) unknown(`${hero} loadout`, l);
+    }
+    const jobs = [];
     for (const hero of settings.heroes)
       for (const loadout of SimRunner.loadoutsOf(settings, hero))
         for (const strategy of settings.strategies)
           for (let i = 0; i < settings.seeds; i++)
-            jobs.push({ hero, loadout, strategy, seed: CONFIG.sim.baseSeed + i });
-    if (settings.shard) jobs = jobs.filter((_, k) => k % settings.shard.n === settings.shard.i);
-    if (!jobs.length) return false;
-    Object.assign(this, { active: true, jobs, idx: 0, results: [], settings, current: null, cancelled: false });
-    Feel.enabled = false;
-    Sfx.suppressed = true;
-    this.launchJob(fromScene, jobs[0]);
-    return true;
+            jobs.push({ hero, loadout, strategy, seed: CONFIG.sim.baseSeed + i, waveCap: settings.waveCap });
+    return jobs;
   },
 
   loadoutsOf(settings, hero) {
     return (settings.loadouts && settings.loadouts[hero]) || Object.keys(CONFIG.sim.loadouts[hero]);
   },
 
-  launchJob(fromScene, job) {
-    fromScene.scene.start('GameScene', { hero: job.hero, skills: CONFIG.sim.loadouts[job.hero][job.loadout], sim: job });
+  // Whole sweep in this window (tools/simprofile.mjs, simbench.sh): poll `active`, `results` fills as runs end.
+  start(fromScene, settings) {
+    const jobs = this.jobsFor(settings);
+    if (!jobs.length) return false;
+    this.open(fromScene);
+    this.results = [];
+    (async () => {
+      try {
+        for (const job of jobs) {
+          const r = await this.runJob(job);
+          if (!r) break;
+          this.results.push(r);
+        }
+      } finally { this.close(); }   // pollers wait on `active`: always clear it
+    })();
+    return true;
+  },
+
+  open(fromScene) {
+    Object.assign(this, { active: true, launchScene: fromScene, current: null, pending: null, cancelled: false });
+    Feel.enabled = false;
+    Sfx.suppressed = true;
+  },
+
+  // One run in a fresh GameScene; resolves with its SimRecorder result (null if cancelled).
+  // tools/simpar.mjs feeds each window one job at a time from a shared queue.
+  runJob(job) {
+    return new Promise((resolve) => {
+      this.pending = resolve;
+      this.launchScene.scene.start('GameScene', { hero: job.hero, skills: CONFIG.sim.loadouts[job.hero][job.loadout], sim: job });
+    });
   },
 
   // GameScene.create (first thing): deterministic dice for this run.
@@ -59,33 +86,28 @@ const SimRunner = {
   },
 
   checkRunEnd(scene) {
-    if (scene.stats.wavesCleared >= this.settings.waveCap) this.endRun(scene, 'cap');
+    if (this.cancelled) this.endRun(scene, 'cancelled');
+    else if (scene.stats.wavesCleared >= scene.simJob.waveCap) this.endRun(scene, 'cap');
     else if (scene.waves.nextIn == null && scene.stats.time - scene.recorder.waveStartT > CONFIG.sim.stallTime) this.endRun(scene, 'stalled');
   },
 
   endRun(scene, reason) {
     scene.ended = true;
-    if (this.cancelled) return;
-    this.results.push(scene.recorder.result(reason));
-    this.idx++;
-    if (this.idx >= this.jobs.length) { this.finish(scene); return; }
-    this.launchJob(scene, this.jobs[this.idx]);
+    this.launchScene = scene;
+    this.current = null;
+    const resolve = this.pending;
+    this.pending = null;
+    if (resolve) resolve(this.cancelled ? null : scene.recorder.result(reason));
   },
 
-  // Stop now; `results` keeps the runs that finished.
-  cancel() {
-    if (!this.active) return;
-    this.cancelled = true;
-    const sc = this.current;
-    if (sc) { sc.ended = true; this.finish(sc); }
-  },
+  // Stop at the next sim tick; `results` keeps the runs that finished.
+  cancel() { if (this.active) this.cancelled = true; },
 
-  finish(scene) {
+  close() {
     if (this.origRandom) { Math.random = this.origRandom; this.origRandom = null; }
     Feel.enabled = true;
     Sfx.suppressed = false;
     this.active = false;
-    this.current = null;
-    scene.scene.start('MenuScene');
+    this.launchScene.scene.start('MenuScene');
   },
 };

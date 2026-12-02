@@ -244,7 +244,7 @@ class WarriorKit extends HeroKit {
         if (!t.alive) return true;
         const dx = t.x - h.x, dy = t.y - h.y, d = Math.hypot(dx, dy), gap = d - t.radius - h.radius - 6;
         h.facing = Math.atan2(dy, dx);
-        if (gap <= 0) { strike(); return true; }
+        if (gap <= def.contactSlack) { strike(); return true; }
         const step = Math.min(gap, def.speed * dt);
         this.scene.pathing.moveUnit(h, dx / d * step, dy / d * step);
         travelled += step;

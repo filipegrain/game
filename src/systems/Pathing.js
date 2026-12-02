@@ -3,40 +3,42 @@
 const TILE_T = { GRASS: 0, DIRT: 1, BRIDGE: 2, WATER: 3, ROCK: 4, TREE: 5, KEEP: 6 };
 const TILE_CHARS = { '.': TILE_T.GRASS, ':': TILE_T.DIRT, '=': TILE_T.BRIDGE, '~': TILE_T.WATER, '#': TILE_T.ROCK, 'T': TILE_T.TREE };
 
+// Binary min-heap of int items on typed arrays (flow fields and A* run it hot). Grows when full:
+// typed arrays drop out-of-range writes silently. pop() leaves the popped priority in `lastPrio`.
 class MinHeap {
-  constructor() { this.items = []; this.prio = []; }
-  get size() { return this.items.length; }
+  constructor(capacity = 1024) { this.items = new Int32Array(capacity); this.prio = new Float64Array(capacity); this.size = 0; this.lastPrio = 0; }
+  clear() { this.size = 0; }
   push(item, p) {
-    const it = this.items, pr = this.prio;
-    it.push(item); pr.push(p);
-    let i = it.length - 1;
-    while (i > 0) {
-      const parent = (i - 1) >> 1;
-      if (pr[parent] <= pr[i]) break;
-      [it[parent], it[i]] = [it[i], it[parent]];
-      [pr[parent], pr[i]] = [pr[i], pr[parent]];
-      i = parent;
+    if (this.size === this.items.length) {
+      const ni = new Int32Array(this.size * 2), np = new Float64Array(this.size * 2);
+      ni.set(this.items); np.set(this.prio);
+      this.items = ni; this.prio = np;
     }
+    const it = this.items, pr = this.prio;
+    let k = this.size++;
+    while (k > 0) {
+      const parent = (k - 1) >> 1;
+      if (pr[parent] <= p) break;
+      it[k] = it[parent]; pr[k] = pr[parent];
+      k = parent;
+    }
+    it[k] = item; pr[k] = p;
   }
   pop() {
-    const it = this.items, pr = this.prio;
-    const top = it[0];
-    const lastI = it.pop(), lastP = pr.pop();
-    if (it.length > 0) {
-      it[0] = lastI; pr[0] = lastP;
-      let i = 0;
-      const n = it.length;
-      for (;;) {
-        const l = i * 2 + 1, r = l + 1;
-        let m = i;
-        if (l < n && pr[l] < pr[m]) m = l;
-        if (r < n && pr[r] < pr[m]) m = r;
-        if (m === i) break;
-        [it[m], it[i]] = [it[i], it[m]];
-        [pr[m], pr[i]] = [pr[i], pr[m]];
-        i = m;
-      }
+    const it = this.items, pr = this.prio, top = it[0];
+    this.lastPrio = pr[0];
+    const n = --this.size, li = it[n], lp = pr[n];   // move the last entry down from the root
+    let k = 0;
+    for (;;) {
+      const l = 2 * k + 1, r = l + 1;
+      let m = -1, mp = lp;
+      if (l < n && pr[l] < mp) { m = l; mp = pr[l]; }
+      if (r < n && pr[r] < mp) m = r;
+      if (m < 0) break;
+      it[k] = it[m]; pr[k] = pr[m];
+      k = m;
     }
+    it[k] = li; pr[k] = lp;
     return top;
   }
 }
@@ -55,6 +57,10 @@ class Pathing {
     const n = this.W * this.H;
     this.tiles = new Uint8Array(n);
     this.building = new Array(n).fill(null);
+    this.walk = new Uint8Array(n);                                      // 1 = walkable: ground without a building
+    this.cost = new Float32Array(n);                                    // flow-field step cost per tile (tileCost)
+    this.heap = new MinHeap(9 * n);                                     // fillField's queue
+    this.pathHeap = new MinHeap(1024);                                  // findPath's own queue, so neither can corrupt the other
     this.dist = new Float32Array(n);                                    // flow distance to the Keep
     this.spawnDist = CONFIG.map.spawns.map(() => new Float32Array(n));  // flow distance to each enemy spawn
     this.bridgeDist = CONFIG.map.spawns.map(() => new Float32Array(n)); // flow distance to each lane's bridge (its outermost tower)
@@ -70,6 +76,7 @@ class Pathing {
     m.grid.forEach((row, y) => { for (let x = 0; x < this.W; x++) this.tiles[this.idx(x, y)] = TILE_CHARS[row[x]] ?? TILE_T.ROCK; });
     const k = m.keep;
     for (let y = k.y; y < k.y + k.h; y++) for (let x = k.x; x < k.x + k.w; x++) this.tiles[this.idx(x, y)] = TILE_T.KEEP;
+    for (let i = 0; i < this.tiles.length; i++) { this.refreshWalk(i); this.cost[i] = this.tileCost(i); }
     this.keepGoals = [];   // walkable tiles touching the Keep
     for (let y = k.y - 1; y <= k.y + k.h; y++) for (let x = k.x - 1; x <= k.x + k.w; x++)
       if (this.inBounds(x, y) && this.tiles[this.idx(x, y)] <= TILE_T.BRIDGE) this.keepGoals.push(this.idx(x, y));
@@ -84,6 +91,9 @@ class Pathing {
   isGround(x, y) { return this.tileType(x, y) <= TILE_T.BRIDGE; }   // walkable terrain, ignoring buildings
   isPath(x, y) { const t = this.tileType(x, y); return t === TILE_T.DIRT || t === TILE_T.BRIDGE; }
   isBuildable(x, y) { const t = this.tileType(x, y); return t === TILE_T.GRASS || t === TILE_T.DIRT; }
+  refreshWalk(i) { this.walk[i] = this.tiles[i] <= TILE_T.BRIDGE && !this.building[i] ? 1 : 0; }   // the only writer of `walk`
+  // The only writer of `building`: keeps the `walk` mask in step. Does not recompute the flow fields.
+  setBuilding(i, b) { this.building[i] = b; this.refreshWalk(i); }
   tileCost(i) { return this.tiles[i] === TILE_T.GRASS ? CONFIG.map.grassCost : 1; }
   buildingAt(x, y) { return this.inBounds(x, y) ? this.building[this.idx(x, y)] : null; }
   forEachFootprint(tx, ty, fp, fn) {
@@ -91,18 +101,17 @@ class Pathing {
   }
   occupyBuilding(b) {
     this.forEachFootprint(b.tx, b.ty, b.fp, (x, y) => {
-      if (this.inBounds(x, y)) this.building[this.idx(x, y)] = b;
+      if (this.inBounds(x, y)) this.setBuilding(this.idx(x, y), b);
     });
     this.computeFlowField();
   }
   freeBuilding(b) {
     this.forEachFootprint(b.tx, b.ty, b.fp, (x, y) => {
-      if (this.inBounds(x, y) && this.building[this.idx(x, y)] === b) this.building[this.idx(x, y)] = null;
+      if (this.inBounds(x, y) && this.building[this.idx(x, y)] === b) this.setBuilding(this.idx(x, y), null);
     });
     this.computeFlowField();
   }
-  isWalkable(x, y) { return this.isGround(x, y) && !this.building[this.idx(x, y)]; }
-  blockedTile(x, y) { return !this.isWalkable(x, y); }
+  isWalkable(x, y) { return x >= 0 && y >= 0 && x < this.W && y < this.H && this.walk[y * this.W + x] === 1; }
 
   // Would a footprint at (tx, ty) cut any enemy spawn off from the Keep?
   wouldDisconnect(tx, ty, fp) {
@@ -130,7 +139,7 @@ class Pathing {
     const y0 = Math.floor((y - r) / T), y1 = Math.floor((y + r) / T);
     for (let ty = y0; ty <= y1; ty++) {
       for (let tx = x0; tx <= x1; tx++) {
-        if (!this.blockedTile(tx, ty)) continue;
+        if (this.isWalkable(tx, ty)) continue;
         const cx = Math.max(tx * T, Math.min(x, tx * T + T));
         const cy = Math.max(ty * T, Math.min(y, ty * T + T));
         const dx = x - cx, dy = y - cy;
@@ -186,7 +195,7 @@ class Pathing {
     for (let i = 1; i <= n; i++) {
       const t = i / n;
       const x = x0 + dx * t, y = y0 + dy * t;
-      if (rr > 0 ? this.circleBlocked(x, y, rr) : this.blockedTile(this.tileOf(x), this.tileOf(y))) return false;
+      if (rr > 0 ? this.circleBlocked(x, y, rr) : !this.isWalkable(this.tileOf(x), this.tileOf(y))) return false;
     }
     return true;
   }
@@ -217,22 +226,31 @@ class Pathing {
   }
 
   // Dijkstra from seed tiles over walkable tiles; grass costs more than dirt so units keep to the lanes.
+  // Hot (7 fields per building change): typed-array heap, the walk mask, neighbours unrolled in DIRS8 order.
   fillField(field, seeds) {
+    const W = this.W, H = this.H, walk = this.walk, cost = this.cost, D = Math.SQRT2, heap = this.heap;
+    const relax = (ni, d, c) => {
+      const nd = d + c * cost[ni];
+      if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }
+    };
+    heap.clear();
     field.fill(Infinity);
-    const heap = new MinHeap();
     for (const i of seeds) { if (this.building[i]) continue; field[i] = 0; heap.push(i, 0); }
     while (heap.size) {
       const i = heap.pop();
-      const x = i % this.W, y = (i / this.W) | 0;
       const d = field[i];
-      for (const [dx, dy, c] of DIRS8) {
-        const nx = x + dx, ny = y + dy;
-        if (!this.isWalkable(nx, ny)) continue;
-        if (dx !== 0 && dy !== 0 && !this.canStepDiag(x, y, dx, dy)) continue;   // no corner cutting
-        const ni = this.idx(nx, ny);
-        const nd = d + c * this.tileCost(ni);
-        if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }
-      }
+      if (Math.fround(heap.lastPrio) > d) continue;   // stale entry: already settled at a lower distance
+      const x = i % W, y = (i / W) | 0;
+      const e = x + 1 < W && walk[i + 1] === 1, w = x > 0 && walk[i - 1] === 1;
+      const s = y + 1 < H && walk[i + W] === 1, n = y > 0 && walk[i - W] === 1;
+      if (e) relax(i + 1, d, 1);
+      if (w) relax(i - 1, d, 1);
+      if (s) relax(i + W, d, 1);
+      if (n) relax(i - W, d, 1);
+      if (s && e && walk[i + W + 1] === 1) relax(i + W + 1, d, D);   // diagonals: no corner cutting
+      if (n && e && walk[i - W + 1] === 1) relax(i - W + 1, d, D);
+      if (s && w && walk[i + W - 1] === 1) relax(i + W - 1, d, D);
+      if (n && w && walk[i - W - 1] === 1) relax(i - W - 1, d, D);
     }
   }
 
@@ -300,7 +318,8 @@ class Pathing {
       const dx = Math.abs(x - gtx), dy = Math.abs(y - gty);
       return (dx + dy) + (Math.SQRT2 - 2) * Math.min(dx, dy);
     };
-    const heap = new MinHeap();
+    const heap = this.pathHeap;
+    heap.clear();
     g[start] = 0; heap.push(start, h(stx, sty));
     let found = false, iter = 0;
     while (heap.size && iter++ < 12000) {

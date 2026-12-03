@@ -122,7 +122,7 @@ class SimBot {
     for (const k of SKILL_KEYS) {
       if (!this.ready(k)) continue;
       const id = h.skillIds[k], rule = SimBot.SKILL_AI[id];
-      const at = rule && rule.call(this, h.skillDefs[k], near);
+      const at = rule && rule.call(this, h.skillDef(k), near);
       if (at && h.tryCast(k, at.x, at.y)) return;   // one cast per check
     }
   }
@@ -222,6 +222,13 @@ class SimBot {
   // Level-up item pick: first offered item in the hero's priority list, else the first offered.
   chooseItem(choices) {
     return this.itemBuild.find(k => choices.includes(k)) || choices[0];
+  }
+
+  // Ascension pick: balance the picked skills, spending on the lowest tier first.
+  chooseAscension(choices) {
+    let best = choices[0];
+    for (const k of choices) if ((this.hero.skillTiers[k] || 0) < (this.hero.skillTiers[best] || 0)) best = k;
+    return best;
   }
 
   // ================================================================ tower placement

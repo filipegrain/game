@@ -21,6 +21,7 @@ class ItemPicks {
   }
 
   offer() {
+    if (this.scene.ascension.choices) return;   // ascension comes first in the same pause
     const pool = this.pool(), out = [];
     while (out.length < CONFIG.itemPickCount && pool.length) {
       const w = pool.map(k => 1 + this.level(k) * CONFIG.itemPickOwnedWeight);

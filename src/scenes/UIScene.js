@@ -17,6 +17,7 @@ const STAT_FMT = {
   skillDamage: v => '+' + PCT(v) + ' skill damage',
 };
 const ITEM_GRID = 16;   // owned-item icons shown (2 rows of 8)
+const TIER_ROMAN = ['I', 'II', 'III', 'IV'];   // ascension tiers by level
 const HERO_PANEL = { x: 230, y: 640, w: 820, h: 76 };   // bottom bar
 const PANEL_BOTTOM = HERO_PANEL.y + HERO_PANEL.h;       // every bottom panel ends on this line (716)
 
@@ -42,6 +43,7 @@ class UIScene extends Phaser.Scene {
     this.createBuildPanel();
     this.createSelectionPanel();
     this.createPicks();
+    this.createAscension();
     this.createOverlays();
     this.createTooltip();
 
@@ -60,6 +62,8 @@ class UIScene extends Phaser.Scene {
     on('pauseChanged', (p) => this.pauseLayer.setVisible(p));
     on('selectionChanged', () => this.refreshSelection());
     on('itemChoices', () => this.refreshPicks());
+    on('ascensionChoices', () => this.refreshAscension());
+    on('skillAscended', () => { this.refreshAscension(); this.refreshPicks(); });
     on('inventoryChanged', () => this.refreshPicks());
     on('cursorMode', () => { });
     on('keepUpgraded', () => this.refreshBuildPanel());
@@ -203,10 +207,15 @@ class UIScene extends Phaser.Scene {
   }
 
   skillTip(k) {
-    const h = this.hero, def = h.skillDefs[k];
+    const h = this.hero, base = h.skillDefs[k], def = h.skillDef(k), tier = h.skillTiers[k] || 0;
+    const hc = CONFIG.heroCommon, max = hc.ascensionMax;
     const how = { aim: 'Press ' + k + ', then left-click to cast', instant: 'Press ' + k + ' to cast' }[def.cast];
-    const sc = CONFIG.heroCommon.skillScaling, lv = h.level - 1;
-    return def.name + '  [' + k + ']\n' + def.desc + '\n' + how +
+    const sc = hc.skillScaling, lv = h.level - 1;
+    const asc = tier
+      ? '\nAscended ' + TIER_ROMAN[tier] + ' — ' + def.tierName + '\n' + def.desc
+      : '\nAscends at levels ' + Array.from({ length: max }, (_, i) => hc.ascensionEvery * (i + 1)).join(', ') +
+        ' (' + max + ' tiers per skill)';
+    return (tier >= max ? def.tierName : base.name) + '  [' + k + ']\n' + base.desc + asc + '\n' + how +
       '\nCooldown ' + h.skillCooldown(k).toFixed(1) + 's' +
       (lv > 0 ? '\nLevel bonus: +' + Math.round(sc.damage * lv * 100) + '% power, +' + Math.round(sc.radius * lv * 100) + '% area, +' + Math.round(sc.duration * lv * 100) + '% duration' : '');
   }
@@ -498,6 +507,70 @@ class UIScene extends Phaser.Scene {
     if (pts) g.strokePoints(pts.map(p => ({ x: p.x + x, y: p.y + y })), true); else g.strokeCircle(x, y, r);
   }
 
+  // ------------------------------------------------------------------ ascension picks
+  // A full-screen step inside the same level-up pause, shown before the item pick. No close button.
+  createAscension() {
+    const X = 300, Y = 70, W = 680, H = 460;
+    this.region(X, Y, W, H, () => !!this.gs.ascension.choices);
+    const c = this.add.container(0, 0).setDepth(UI_DEPTH.window);
+    this.ascC = c;
+    const bg = this.add.graphics();
+    bg.fillStyle(0x0f131a, 0.97); bg.fillRoundedRect(X, Y, W, H, 10);
+    bg.lineStyle(2, 0xc084fc, 0.85); bg.strokeRoundedRect(X, Y, W, H, 10);
+    c.add(bg);
+    const title = this.add.text(X + 20, Y + 14, '', { fontFamily: FONT, fontSize: '22px', color: '#c084fc', fontStyle: 'bold' });
+    c.add(title);
+    this.ascTitle = title;
+    const sub = this.add.text(X + 20, Y + 44, 'Choose one picked skill to ascend — each has two tiers.', { fontFamily: FONT, fontSize: '13px', color: '#9ca3af' });
+    c.add(sub);
+    this.ascMore = this.add.text(X + W - 20, Y + 20, '', { fontFamily: FONT, fontSize: '14px', color: '#9ca3af' }).setOrigin(1, 0);
+    c.add(this.ascMore);
+    this.ascIconG = this.add.graphics();
+    this.ascCards = [];
+    for (let i = 0; i < CONFIG.heroCommon.skillPicks; i++) {
+      const cx = X + 18 + i * 215, cy = Y + 80, cw = 208, ch = 340;
+      const r = this.add.rectangle(cx, cy, cw, ch, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
+      const card = { r, cx, cy, cw, ch, key: null };
+      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.gs.ascension.pick(card.key); } });
+      r.on('pointerover', () => { if (card.key) r.setStrokeStyle(2, 0xc084fc); });
+      r.on('pointerout', () => r.setStrokeStyle(2, 0x3a4252));
+      card.keyT = this.add.text(cx + 10, cy + 9, '', { fontFamily: FONT, fontSize: '11px', color: '#ffffff', fontStyle: 'bold' });
+      card.name = this.add.text(cx + cw / 2, cy + 66, '', { fontFamily: FONT, fontSize: '17px', color: '#ffffff', fontStyle: 'bold', align: 'center', wordWrap: { width: cw - 16 } }).setOrigin(0.5, 0);
+      card.tier = this.add.text(cx + cw / 2, cy + 92, '', { fontFamily: FONT, fontSize: '12px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0.5, 0);
+      card.up = this.add.text(cx + cw / 2, cy + 112, '', { fontFamily: FONT, fontSize: '15px', color: '#c084fc', fontStyle: 'bold', align: 'center', wordWrap: { width: cw - 20 } }).setOrigin(0.5, 0);
+      card.desc = this.add.text(cx + 12, cy + 146, '', { fontFamily: FONT, fontSize: '12px', color: '#e5e7eb', lineSpacing: 4, wordWrap: { width: cw - 24 } });
+      card.now = this.add.text(cx + 12, cy + ch - 22, '', { fontFamily: FONT, fontSize: '11px', color: '#9ca3af' });
+      c.add([r, card.keyT, card.name, card.tier, card.up, card.desc, card.now]);
+      this.ascCards.push(card);
+    }
+    c.add(this.ascIconG);
+    c.setVisible(false);
+  }
+
+  refreshAscension() {
+    const asc = this.gs.ascension, choices = asc.choices;
+    this.ascC.setVisible(!!choices);
+    if (!choices) { this.hideTip(); return; }
+    this.ascTitle.setText('LEVEL ' + this.hero.level + ' — ASCEND A SKILL');
+    this.ascMore.setText(asc.pending > 1 ? (asc.pending - 1) + ' more after this' : '');
+    const g = this.ascIconG;
+    g.clear();
+    this.ascCards.forEach((card, i) => {
+      const key = choices[i];
+      card.key = key || null;
+      [card.r, card.keyT, card.name, card.tier, card.up, card.desc, card.now].forEach(o => o.setVisible(!!key));
+      if (!key) return;
+      const base = this.hero.skillDefs[key], up = asc.next(key), tier = asc.tier(key);
+      card.keyT.setText(key + '  ·  UPGRADE ' + (tier + 1) + ' OF ' + CONFIG.heroCommon.ascensionMax);
+      card.name.setText(base.name);
+      card.tier.setText('TIER ' + TIER_ROMAN[tier] + '  →  TIER ' + TIER_ROMAN[tier + 1]);
+      card.up.setText(up.name);
+      card.desc.setText(up.desc);
+      card.now.setText(tier === 0 ? 'Base skill' : 'Current: ' + base.up[tier - 1].name);
+      drawSkillIcon(g, base, card.cx + card.cw / 2, card.cy + 36, 17);
+    });
+  }
+
   // ------------------------------------------------------------------ overlays
   createOverlays() {
     this.noticeText = this.text(640, 64, '', 16, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 4, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window + 5).setAlpha(0);
@@ -658,7 +731,7 @@ class UIScene extends Phaser.Scene {
     const sg = this.skillG;
     sg.clear();
     for (const k of SKILL_KEYS) {
-      const u = this.skillUI[k], def = h.skillDefs[k];
+      const u = this.skillUI[k], def = h.skillDef(k), tier = h.skillTiers[k] || 0;
       const cd = h.cooldowns[k];
       this.skillPulse[k] = Math.max(0, this.skillPulse[k] - dt);
       this.skillDenied[k] = Math.max(0, this.skillDenied[k] - dt);
@@ -668,12 +741,18 @@ class UIScene extends Phaser.Scene {
       if (cd > 0) this.sweep(sg, x, y, S, cd / h.cdMax[k]);
       if (h.aiming === k) { sg.lineStyle(3, 0xffffff, 1); sg.strokeRoundedRect(x - 1, y - 1, S + 2, S + 2, 6); }
       const pulse = this.skillPulse[k];
-      sg.lineStyle(2, this.skillDenied[k] > 0 ? 0xef4444 : pulse > 0 ? 0xffffff : 0x5b7bb5, 1);
+      const rim = tier > 1 ? 0xc084fc : tier ? 0xffd23f : 0x5b7bb5;
+      sg.lineStyle(2, this.skillDenied[k] > 0 ? 0xef4444 : pulse > 0 ? 0xffffff : rim, 1);
       sg.strokeRoundedRect(x, y, S, S, 6);
       if (pulse > 0) { sg.lineStyle(4, 0xffffff, pulse / 0.35); sg.strokeRoundedRect(x - 4 * (1 - pulse / 0.35), y - 4 * (1 - pulse / 0.35), S + 8 * (1 - pulse / 0.35), S + 8 * (1 - pulse / 0.35), 8); }
+      for (let i = 0; i < CONFIG.heroCommon.ascensionMax; i++) {   // ascension pips
+        sg.fillStyle(i < tier ? (i === 0 ? 0xffd23f : 0xc084fc) : 0x1a2030, 1);
+        sg.fillCircle(x + S - 6, y + 6 + i * 7, 2.6);
+      }
       this.setText(u.cdT, 'cd' + k, cd > 0 ? (cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd))) : '');
       this.setText(u.autoT, 'auto' + k, h.kit.skillLabel(k));
       u.autoT.setColor('#fde68a');
+      this.setText(u.nameT, 'nm' + k, (tier >= CONFIG.heroCommon.ascensionMax ? def.tierName : def.name).split(' ')[0]);
     }
 
     // items

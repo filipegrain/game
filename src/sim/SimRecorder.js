@@ -94,7 +94,7 @@ class SimRecorder {
       towersLost: sc.towers.filter(t => !t.alive).length, buildingsLost: this.buildingsLost,
       casts: this.casts, heroDeaths: this.heroDeaths,
       goldIn: this.goldIn, goldOut: this.goldOut, purchases: this.purchases,
-      items: Object.assign({}, h.itemLevels), towers, keepTiers: this.keepTiers, waves: this.waves,
+      items: Object.assign({}, h.itemLevels), ascensions: Object.assign({}, h.skillTiers), towers, keepTiers: this.keepTiers, waves: this.waves,
       error: this.error || null,
     }));
   }

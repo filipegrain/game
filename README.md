@@ -54,6 +54,7 @@ Pick a hero in the menu, press **Enter** (or click **SKILLS**), pick 3 of the he
 - **Keep tiers (1–4):** each tier adds Keep HP, makes lane towers and creeps 15% stronger, unlocks buildings, and later gives the Keep its own attack and nearby structure repair.
 - **Heroes:** the Warrior has the most HP and regen and cleaves everything in a half circle; the Mage is the fastest and most fragile and throws exploding fireballs; the Archer shoots fast single-target arrows. Each level adds HP, HP regen, attack speed, move speed and damage, at a rate that depends on the class. No level cap, and skills grow stronger every level. There is no mana, only cooldowns.
 - **Items:** every level-up offers a choice of items. Picking one you own levels it up, and owned items show up more often. There is no slot limit. Gold (from kills and a payout every minute) only buys buildings and Keep tiers.
+- **Ascensions:** every 5th level you also take one of your three picked skills one tier up (each skill has two tiers), picked before the item.
 - **Score:** based on waves, kills, hero level and time. The best score is saved in your browser.
 
 ## Balance simulation
@@ -82,7 +83,7 @@ src/
   sim/         balance simulation: runner, bot, recorder, report
   entities/    Unit base, Hero, Enemy (also neutral camps), Ally (lane creeps), Building, Tower (lane towers), Keep, Projectile
   heroes/      HeroKit base and the Warrior, Mage and Archer skill kits
-  systems/     waves, pathing (flow fields), combat, economy, building, item picks, leveling, game feel
+  systems/     waves, pathing (flow fields), combat, economy, building, item picks, ascensions, leveling, game feel
 tools/         sketch2map.mjs (map sketch PNG → CONFIG.map grid), png.mjs
 docs/          map-sketch.png
 ```

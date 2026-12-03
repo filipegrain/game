@@ -68,6 +68,11 @@ class Projectile {
 
   updateSkillshot(dt) {
     const step = this.speed * dt;
+    if (this.homing && this.target && this.target.alive) {   // Seeking Orb: curve toward the target
+      const cur = Math.atan2(this.vy, this.vx), want = Math.atan2(this.target.y - this.y, this.target.x - this.x);
+      const a = cur + Math.max(-5 * dt, Math.min(5 * dt, Combat.angleDiff(cur, want)));
+      this.vx = Math.cos(a) * this.speed; this.vy = Math.sin(a) * this.speed;
+    }
     const sub = Math.max(1, Math.ceil(step / 10));
     for (let i = 0; i < sub && this.alive; i++) {
       this.x += this.vx * dt / sub; this.y += this.vy * dt / sub;

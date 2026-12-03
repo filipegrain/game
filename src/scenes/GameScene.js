@@ -40,6 +40,7 @@ class GameScene extends Phaser.Scene {
     this.economy = new Economy(this, CONFIG.startGold);
     this.leveling = new Leveling(this, this.hero);
     this.picks = new ItemPicks(this, this.hero);
+    this.ascension = new Ascension(this, this.hero);
     this.build = new BuildSystem(this);
     this.waves = new WaveManager(this);
 
@@ -221,7 +222,7 @@ class GameScene extends Phaser.Scene {
         this.dragPan = { x: pointer.x, y: pointer.y, sx: this.cameras.main.scrollX, sy: this.cameras.main.scrollY };
         return;
       }
-      if (this.paused || this.picks.choices) return;
+      if (this.paused || this.modalOpen()) return;
       if (pointer.rightButtonDown()) {
         if (this.hero.aiming) { this.hero.aiming = null; return; }   // cancel aim only, no move order
         if (this.build.placing) { this.build.cancel(); return; }
@@ -325,7 +326,7 @@ class GameScene extends Phaser.Scene {
     if (code === 'KeyP') { this.togglePause(); return; }
     if (code === 'KeyM') { Settings.toggle('mute'); this.events.emit('settingsChanged'); return; }
     if (code === 'Space') { this.spaceHeld = true; return; }
-    if (this.paused || this.picks.choices) return;
+    if (this.paused || this.modalOpen()) return;
 
     const skillKey = { KeyQ: 'Q', KeyW: 'W', KeyE: 'E' }[code];
     if (skillKey) {
@@ -462,6 +463,9 @@ class GameScene extends Phaser.Scene {
 
   ping(x, y, color) { this.pings.push({ x, y, color, t: 2.5 }); }
 
+  // A level-up step (an ascension, then the item pick) is open: the world is frozen until it is resolved.
+  modalOpen() { return !!(this.picks.choices || this.ascension.choices); }
+
   later(delay, fn) { this.timers.push({ t: delay, fn }); }
 
   gameOver() {
@@ -493,7 +497,7 @@ class GameScene extends Phaser.Scene {
     this.updateCamera(realDt);
     this.pings = this.pings.filter(p => (p.t -= realDt) > 0);
     if (this.ended) { this.drawOverlays(); return; }
-    if (this.paused || this.picks.choices) { this.drawOverlays(); return; }   // level-up item pick pauses too
+    if (this.paused || this.modalOpen()) { this.drawOverlays(); return; }   // level-up pick and ascension freeze too
     if (this.hitstop > 0) { this.hitstop -= realDt; this.drawOverlays(); return; }
     this.step(realDt);
     this.drawOverlays();

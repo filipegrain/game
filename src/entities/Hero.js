@@ -15,12 +15,14 @@ class Hero extends Unit {
     this.level = 1;
     this.xp = 0;
     this.skillIds = {};      // key -> skill id
-    this.skillDefs = {};     // key -> CONFIG.skills[heroKey][id]
+    this.skillDefs = {};     // key -> base def from CONFIG.skills[heroKey][id]
+    this.skillTiers = {};    // key -> ascension tier (0 base, 1, 2)
     this.cooldowns = {};
     this.cdMax = {};
     SKILL_KEYS.forEach((k, i) => {
       this.skillIds[k] = loadout[i];
       this.skillDefs[k] = CONFIG.skills[heroKey][loadout[i]];
+      this.skillTiers[k] = 0;
       this.cooldowns[k] = 0; this.cdMax[k] = 1;
     });
     this.itemLevels = {};    // key -> level (owned items)
@@ -104,7 +106,27 @@ class Hero extends Unit {
   levelCdr() { const sc = CONFIG.heroCommon.skillScaling; return Math.min(sc.cdrCap, sc.cdr * (this.level - 1)); }
   skillCooldown(key) {
     const cdr = 1 - (1 - this.levelCdr()) * (1 - this.stats.cdr);
-    return this.skillDefs[key].cd * (1 - Math.min(CONFIG.heroCommon.totalCdrCap, cdr));
+    return this.skillDef(key).cd * (1 - Math.min(CONFIG.heroCommon.totalCdrCap, cdr));
+  }
+
+  // The skill's def with its ascension tiers merged in (base -> up[0] -> up[1] -> … up to ascensionMax).
+  // Always a fresh object, so callers may tweak it without touching CONFIG. The display name stays the base
+  // name; the current upgrade name is exposed as tierName.
+  skillDef(key) {
+    const base = this.skillDefs[key], tiers = base.up || [];
+    const n = Math.min(this.skillTiers[key] || 0, CONFIG.heroCommon.ascensionMax, tiers.length);
+    const def = Object.assign({}, base);
+    for (let i = 0; i < n; i++) Object.assign(def, tiers[i]);
+    def.tier = n;
+    def.name = base.name;
+    if (n) def.tierName = tiers[n - 1].name;
+    return def;
+  }
+
+  // Cooldown over: clears it and tells the HUD the skill is ready (kills and refunds reset skills early).
+  resetCooldown(key) {
+    this.cooldowns[key] = 0;
+    this.scene.events.emit('skillReady', key);
   }
 
   // ------------------------------------------------------------ orders
@@ -157,8 +179,11 @@ class Hero extends Unit {
   // Key press: 'aim' skills wait for a left-click, 'instant' fire now. A skill still out may be recast (Arcane Orb).
   pressSkill(key, x, y) {
     if (!this.alive) return;
-    const def = this.skillDefs[key];
-    if (this.kit.recast(key)) return;
+    const def = this.skillDef(key);
+    if (this.kit.recast(key, x, y)) {
+      if (this.aiming === key) this.aiming = null;
+      return;
+    }
     if (this.aiming === key) { this.aiming = null; return; }
     if (this.cooldowns[key] > 0) { Sfx.play('error'); this.scene.events.emit('skillDenied', key); return; }
     if (def.cast === 'instant') { this.aiming = null; this.tryCast(key, x, y); return; }
@@ -175,7 +200,7 @@ class Hero extends Unit {
 
   tryCast(key, x, y, fromBuffer = false) {
     if (!this.alive) return false;
-    const def = this.skillDefs[key];
+    const def = this.skillDef(key);
     const ui = this.scene.events;
     if (this.cooldowns[key] > 0) { if (!fromBuffer) { Sfx.play('error'); ui.emit('skillDenied', key); } return false; }
     if (this.stunned || this.kit.busy) {
@@ -241,7 +266,7 @@ class Hero extends Unit {
     for (const k in this.cooldowns) {
       if (this.cooldowns[k] > 0) {
         this.cooldowns[k] -= dt;
-        if (this.cooldowns[k] <= 0) { this.cooldowns[k] = 0; this.scene.events.emit('skillReady', k); }
+        if (this.cooldowns[k] <= 0) this.resetCooldown(k);
       }
     }
     if (this.spellbladeT > 0) this.spellbladeT -= dt;
@@ -368,13 +393,15 @@ class Hero extends Unit {
     this.windupT = 0; this.windupTarget = null;
     this.atkCd = 1 / (this.def.attackRate * this.stats.attackSpeed * this.atkSpeedMul);
     const hc = CONFIG.heroCommon, d = this.def;
-    const crit = this.kit.forceCrit() || Math.random() < hc.critChance + this.stats.critChance;
+    const fan = this.kit.guaranteedCrit();   // Tumble: a forced crit, fired as a fan of arrows
+    const crit = !!fan || Math.random() < hc.critChance + this.stats.critChance;
     const empowered = this.spellbladeT > 0 && this.stats.spellblade > 0;
     if (empowered) { this.spellbladeT = 0; Feel.ring(this.x, this.y, 55, 0xc084fc, { from: 8, duration: 260, width: 3 }); }
     const dmg = this.stats.damage * (crit ? hc.critMult + this.stats.critDamage : 1) * (empowered ? 1 + this.stats.spellblade : 1);
     const struck = (e) => e.alive && (t.neutral || !e.neutral);   // splash and cleave spare camps unless the target is one
     const hit = (tgt, knock) => {
       Combat.dealDamage(tgt, dmg, { source: this, crit, isAttack: true, knock });
+      this.kit.onBasicHit(tgt);
       if (crit) Feel.burst(tgt.x, tgt.y, 0xffd23f, 6);
     };
     const shoot = (o) => this.scene.spawnProjectile(Object.assign({
@@ -404,13 +431,20 @@ class Hero extends Unit {
       });
       Sfx.play('shoot');
     } else {
-      shoot({
+      const opts = {
         color: crit ? 0xffd23f : 0xfef3c7, kind: 'arrow',
         onHit: (p, tgt) => { if (tgt) { hit(tgt); this.chainFrom(tgt, dmg); } },
-      });
+      };
+      if (fan && fan.arrows > 1) {
+        for (let i = 0; i < fan.arrows; i++) {
+          const a = this.facing + (i / (fan.arrows - 1) - 0.5) * fan.arc;
+          shoot(Object.assign({ dir: { x: Math.cos(a), y: Math.sin(a) }, maxDist: d.range * fan.rangeMul }, opts));
+        }
+      } else shoot(opts);
       Sfx.play('arrow');
     }
     this.attackCount++;
+    this.kit.onAttack(t, dmg);
     if (this.stats.frostfire > 0 && this.attackCount % CONFIG.items.frostfire.effect.every === 0) this.frostfireNova(t.x, t.y);
   }
 

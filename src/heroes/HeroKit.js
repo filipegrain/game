@@ -20,9 +20,11 @@ class HeroKit {
   get busy() { return !!this.motion || !!this.channel; }
   get moveMul() { return 1; }          // hero move speed multiplier (Whirlwind)
   get moveShoot() { return false; }    // hero may attack while walking (Rapid Fire)
-  forceCrit() { return false; }        // next basic attack is a guaranteed crit (Tumble)
+  guaranteedCrit() { return null; }    // this attack is a forced crit, fired as this arrow fan (Tumble tier III)
+  onBasicHit(e) {}                     // a basic attack landed (Rapid Fire's suppressing arrows)
+  onAttack(t, dmg) {}                  // a basic attack fired (Rapid Fire's multishot)
   onIncoming(amount) { return amount; }   // damage about to hit the hero (War Cry, Riposte); 0 = blocked
-  recast() { return false; }           // pressing a key whose skill is still out (Arcane Orb)
+  recast(key, x, y) { return false; }  // pressing a key whose skill is still out (Arcane Orb, free Blink)
   skillLabel() { return ''; }
   drawEmblem(g) {}                     // mark drawn on the hero's body
 
@@ -35,7 +37,7 @@ class HeroKit {
 
   cast(key, x, y) {
     const h = this.hero, id = h.skillIds[key];
-    const ok = this[id](this.S[id], x, y, key);
+    const ok = this[id](h.skillDef(key), x, y, key);
     if (ok !== false) { h.order = null; h.path = null; }
     return ok;
   }
@@ -52,6 +54,25 @@ class HeroKit {
 
   hit(e, amount, def, opts = {}) {
     return Combat.dealDamage(e, amount, Object.assign({ source: this.hero, skill: def.id }, opts));
+  }
+
+  // Hits that must kill outright (execute effects); the overkill number is hidden by default.
+  lethal(e, def, opts = {}) {
+    return this.hit(e, e.hp + 999999, def, Object.assign({ noNumber: true }, opts));
+  }
+
+  // Damages every enemy in a circle and applies common riders. Returns the enemies hit.
+  areaHit(x, y, r, amount, def, opts = {}) {
+    const out = Combat.enemiesInRadius(x, y, r);
+    for (const e of out) {
+      this.hit(e, amount, def, opts.hit || {});
+      if (e.alive) {
+        if (opts.stun) e.applyStun(opts.stun);
+        if (opts.slow) e.applySlow(opts.slow, opts.slowTime || 1);
+        if (opts.vuln) e.applyVuln(opts.vuln, opts.vulnTime || 1);
+      }
+    }
+    return out;
   }
 
   clampToRange(x, y, range) {
@@ -105,16 +126,20 @@ class HeroKit {
 
   addEffect(e) { this.effects.push(e); return e; }
 
-  // Circular area that ticks every `tick` s for `duration` s. onTick(zone) does the work; draw(g, zone, fade) the visuals.
-  zone(x, y, r, duration, tick, onTick, draw, depth = 6) {
-    const z = { x, y, r, left: duration, tickT: 0, g: this.scene.add.graphics().setDepth(depth) };
+  // Circular area that ticks every `tick` s for `duration` s. onTick(zone) does the work; draw(g, zone, fade) the
+  // visuals. hooks: { step(zone, dt) runs before each tick (chasing, creeping), onEnd(zone) runs once on expiry }.
+  zone(x, y, r, duration, tick, onTick, draw, depth = 6, hooks = {}) {
+    const z = { x, y, r, left: duration, tickT: 0, ended: false, g: this.scene.add.graphics().setDepth(depth) };
     z.update = (dt) => {
+      if (hooks.step) hooks.step(z, dt);
       z.left -= dt;
       z.tickT -= dt;
       if (z.tickT <= 0) { z.tickT += tick; onTick(z); }
       z.g.clear();
       draw(z.g, z, Math.max(0, Math.min(1, z.left / 0.4)));
-      return z.left > 0;
+      if (z.left > 0) return true;
+      if (!z.ended) { z.ended = true; if (hooks.onEnd) hooks.onEnd(z); }
+      return false;
     };
     return this.addEffect(z);
   }
@@ -123,17 +148,18 @@ class HeroKit {
     if (this.motion && this.motion.update(dt)) this.motion = null;
     if (this.channel && this.channel.update(dt)) this.channel = null;
     if (this.effects.length) {
-      this.effects = this.effects.filter(e => {
-        if (e.update(dt)) return true;
-        if (e.g) e.g.destroy();
-        return false;
-      });
+      const pending = this.effects;   // effects spawned while this list runs are kept for the next frame
+      this.effects = [];
+      for (const e of pending) {
+        if (e.update(dt)) this.effects.push(e);
+        else if (e.g) e.g.destroy();
+      }
     }
   }
 
   // ---------------------------------------------------------------- aim indicator (from def.aim)
   drawIndicator(g, key, mx, my) {
-    const h = this.hero, def = h.skillDefs[key], col = def.icon[1];
+    const h = this.hero, def = h.skillDef(key), col = def.icon[1];
     if (def.aim === 'dash' || def.aim === 'circle' || def.aim === 'wall' || def.aim === 'target') {
       g.lineStyle(1.5, 0xffffff, 0.3); g.strokeCircle(h.x, h.y, def.range);
     }

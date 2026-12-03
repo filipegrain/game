@@ -37,6 +37,7 @@ class Leveling {
     }
     Sfx.play('levelup');
     this.scene.events.emit('levelUp', h.level);
+    if (h.level % CONFIG.heroCommon.ascensionEvery === 0) this.scene.ascension.grant();
     this.scene.picks.grant();
   }
 }

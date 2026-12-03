@@ -64,6 +64,7 @@ const CONFIG = {
     dmgPerWave: 0.10,
     speedPerWave: 0.012,
     speedCap: 1.35,
+    bossHpMul: 0.9,            // boss max HP on top of the normal hp scaling
     bossEvery: 5,
     bossGrowEvery: 15,         // one more boss per boss wave every this many waves
     bossReplaces: 10,          // regular enemies removed from the wave per boss
@@ -86,7 +87,7 @@ const CONFIG = {
     shaman: { name: 'Shaman', shape: 'circle',   color: 0x9b4dca, radius: 12, hp: 60,   speed: 105, damage: 3,  range: 180, rate: 0.7, armor: 1, aggro: 200, gold: 4,   xp: 16, ranged: true, projSpeed: 420,
               healEvery: 2.5, healRadius: 170, healPct: 0.08, hasteMul: 1.25, hasteTime: 3 },
     boss:   { name: 'Boss',   shape: 'hexagon',  color: 0xc81e1e, radius: 30, hp: 2600, speed: 82,  damage: 55, range: 30,  rate: 0.6, armor: 8, aggro: 200, gold: 150, xp: 400,
-              structureMul: 2, slamEvery: 6.5, slamRadius: 160, slamDamage: 110, slamWindup: 1.0, slamStun: 0.8 },
+              structureMul: 2, slamEvery: 6.5, slamRadius: 160, slamDamage: 90, slamWindup: 1.0, slamStun: 0.8 },
   },
 
   // ---------------------------------------------------------------- HEROES
@@ -137,7 +138,7 @@ const CONFIG = {
   // aim: indicator while aiming: 'circle' (range + radius), 'line' (range + width), 'cone' (range + arc),
   //      'wall' (range + length), 'target' (an enemy near the cursor within range), 'dash' (range).
   // Damage = skillDamage(damage) + adMul × attack damage. radius scales with skillScaling.radius, durations with .duration.
-  // icon: [shape, colour] for the HUD and the skill card. move: a movement skill (triggers Wind Cloak).
+  // icon: [shape, colour] for the HUD and the skill card. move: a movement skill.
   // utility: deals little or no damage of its own (the sim report doesn't flag its low damage share).
   // knock values are knockback forces.
   skills: {
@@ -263,26 +264,26 @@ const CONFIG = {
 
   // ---------------------------------------------------------------- ITEMS
   // Gained on level-up: pick 1 of itemPickCount random items. Picking an owned item levels it up (stats add again).
+  // stats: per item level, summed by Hero.recalcStats and capped by itemCaps.
+  // effect: per-item behaviour settings that do not scale with item level (read by the entity that implements it).
   items: {
-    sword:   { name: 'Iron Sword',      color: 0xc0c6d0, shape: 'triangle', stats: { damage: 12 },               desc: '+12 damage' },
-    gloves:  { name: 'Swift Gloves',    color: 0xf2c14e, shape: 'circle',   stats: { attackSpeed: 0.2 },         desc: '+20% attack speed' },
-    boots:   { name: 'Leather Boots',   color: 0x9a6b3f, shape: 'square',   stats: { speed: 35 },                desc: '+35 move speed' },
-    plate:   { name: 'Plate Armor',     color: 0x7d8696, shape: 'square',   stats: { armor: 8, hp: 150 },        desc: '+8 armor, +150 HP' },
-    heart:   { name: 'Heart Crystal',   color: 0xff5a7a, shape: 'diamond',  stats: { hp: 120, hpRegen: 4 },     desc: '+120 HP, +4 HP/s' },
-    hourglass: { name: 'Hourglass',     color: 0xe8d9a0, shape: 'hexagon',  stats: { cdr: 0.15 },                desc: '-15% cooldowns' },
-    fang:    { name: 'Vampire Fang',    color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.15 },          desc: '15% lifesteal on attacks' },
-    storm:   { name: 'Storm Blade',     color: 0x7ee8ff, shape: 'diamond',  stats: { damage: 8, chain: 2 },      desc: 'Attacks chain to 2 more enemies (60%)' },
-    thorns:  { name: 'Thorn Mail',      color: 0x4f8a3a, shape: 'hexagon',  stats: { armor: 5, thorns: 0.35 },   desc: '+5 armor, reflect 35% melee damage' },
-    phoenix: { name: 'Phoenix Feather', color: 0xff7a2a, shape: 'triangle', stats: { revive: 1 },                desc: 'Revive at 50% HP instead of dying. Cooldown 180s / level' },
-    focus:   { name: 'Arcane Focus',    color: 0xc77dff, shape: 'circle',   stats: { skillDamage: 0.25 },        desc: '+25% skill damage' },
-    cloak:   { name: 'Wind Cloak',      color: 0x9be8c9, shape: 'diamond',  stats: { speed: 15, windCloak: 0.4 },desc: '+15 speed. After a movement skill: +40% speed for 2s' },
+    sword:     { name: 'Iron Sword',         color: 0xc0c6d0, shape: 'triangle', stats: { damage: 15 } },
+    gloves:    { name: 'Swift Gloves',       color: 0xf2c14e, shape: 'circle',   stats: { attackSpeed: 0.25 } },
+    stalker:   { name: 'Nightstalker Boots', color: 0x38bdf8, shape: 'square',   stats: { speed: 40, critChance: 0.12, critDamage: 0.25 } },
+    aegis:     { name: 'Aegis Core',         color: 0x93c5fd, shape: 'hexagon',  stats: { armor: 8, hp: 180, shield: 0.08 },   effect: { recharge: 12 } },
+    bloodstone:{ name: 'Bloodstone',         color: 0xef4444, shape: 'diamond',  stats: { hp: 150, hpRegen: 5, killHeal: 0.01 } },
+    hourglass: { name: 'Hourglass',          color: 0xe8d9a0, shape: 'hexagon',  stats: { cdr: 0.18 } },
+    fang:      { name: 'Vampire Fang',       color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.2 } },
+    storm:     { name: 'Storm Blade',        color: 0x7ee8ff, shape: 'diamond',  stats: { damage: 12, chain: 2 },              effect: { chainMul: 0.7 } },
+    thorns:    { name: 'Thorn Mail',         color: 0x4f8a3a, shape: 'hexagon',  stats: { armor: 8, thorns: 0.4 } },
+    spellblade:{ name: 'Spellblade',         color: 0xc084fc, shape: 'triangle', stats: { spellblade: 1 },                     effect: { window: 4 } },
+    focus:     { name: 'Arcane Focus',       color: 0xc77dff, shape: 'circle',   stats: { skillDamage: 0.3 } },
+    frostfire: { name: 'Frostfire Gauntlet', color: 0x67e8f9, shape: 'circle',   stats: { frostfire: 70 },                     effect: { every: 4, radius: 140, slow: 0.6, slowTime: 2 } },
   },
-  itemOrder: ['sword', 'gloves', 'boots', 'plate', 'heart', 'hourglass', 'fang', 'storm', 'thorns', 'phoenix', 'focus', 'cloak'],
+  itemOrder: ['sword', 'gloves', 'stalker', 'aegis', 'bloodstone', 'hourglass', 'fang', 'storm', 'thorns', 'spellblade', 'focus', 'frostfire'],
   itemPickCount: 3,
   itemPickOwnedWeight: 1,   // pick weight = 1 + item level x this (owned items show up more)
-  itemCaps: { cdr: 0.4, lifesteal: 0.5 },
-  phoenixCooldown: 180,     // s, divided by Phoenix level
-  windCloakTime: 2,         // s of Wind Cloak speed after a movement skill
+  itemCaps: { cdr: 0.4, lifesteal: 0.5, thorns: 0.8, critChance: 0.6, shield: 0.36, killHeal: 0.1, spellblade: 3 },
 
   // ---------------------------------------------------------------- FEEL
   feel: {
@@ -334,9 +335,9 @@ const CONFIG = {
 
     // Item pick priority per hero: on level-up the bot takes the first offered item in this list (else the first offered).
     itemBuilds: {
-      warrior: ['sword', 'plate', 'gloves', 'fang', 'heart', 'thorns', 'storm', 'hourglass', 'focus', 'phoenix', 'boots', 'cloak'],
-      mage: ['focus', 'gloves', 'hourglass', 'heart', 'sword', 'storm', 'fang', 'plate', 'phoenix', 'boots', 'thorns', 'cloak'],
-      archer: ['gloves', 'sword', 'storm', 'fang', 'heart', 'hourglass', 'focus', 'plate', 'phoenix', 'boots', 'thorns', 'cloak'],
+      warrior: ['sword', 'aegis', 'bloodstone', 'gloves', 'stalker', 'fang', 'thorns', 'storm', 'hourglass', 'spellblade', 'focus', 'frostfire'],
+      mage: ['focus', 'spellblade', 'gloves', 'hourglass', 'bloodstone', 'sword', 'storm', 'fang', 'aegis', 'frostfire', 'stalker', 'thorns'],
+      archer: ['gloves', 'sword', 'storm', 'frostfire', 'stalker', 'fang', 'bloodstone', 'hourglass', 'focus', 'aegis', 'spellblade', 'thorns'],
     },
 
     // Spending policies. The bot runs `opening` once, then repeats `loop`, saving up for each step.

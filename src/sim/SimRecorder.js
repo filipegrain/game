@@ -12,7 +12,6 @@ class SimRecorder {
     this.structureDamage = {};   // enemy type -> damage dealt to lane towers and buildings
     this.casts = {};         // skill id -> casts
     this.heroDeaths = [];    // [wave, time, level]
-    this.revives = 0;
     this.goldIn = { bounty: 0, tick: 0, mines: 0 };
     this.goldOut = {};       // category -> gold spent
     this.purchases = [];     // [wave, kind, key, level]
@@ -25,7 +24,6 @@ class SimRecorder {
     ev.once('shutdown', () => subs.forEach(([n, f]) => ev.off(n, f)));
     on('skillCast', (k) => { const id = scene.hero.skillIds[k]; this.casts[id] = (this.casts[id] || 0) + 1; });
     on('heroDied', () => { const h = scene.hero; this.heroDeaths.push([this.wave(), Math.round(scene.stats.time), h.level]); });
-    on('heroRevived', () => { this.revives++; });
     on('waveStart', (n) => {
       const k = scene.keep, h = scene.hero;
       if (n > 1) this.waves.push([n - 1, +(scene.stats.time - this.waveStartT).toFixed(1), Math.round(k.hp / k.maxHp * 100), h.level, scene.economy.totalEarned, this.heroDeaths.length]);
@@ -94,7 +92,7 @@ class SimRecorder {
       damage: r(this.damage), kills_by: this.kills, keepDamage: r(this.keepDamage), heroDamage: r(this.heroDamage),
       allyDamageTaken: Math.round(this.allyDamageTaken), structureDamage: r(this.structureDamage),
       towersLost: sc.towers.filter(t => !t.alive).length, buildingsLost: this.buildingsLost,
-      casts: this.casts, heroDeaths: this.heroDeaths, revives: this.revives,
+      casts: this.casts, heroDeaths: this.heroDeaths,
       goldIn: this.goldIn, goldOut: this.goldOut, purchases: this.purchases,
       items: Object.assign({}, h.itemLevels), towers, keepTiers: this.keepTiers, waves: this.waves,
       error: this.error || null,

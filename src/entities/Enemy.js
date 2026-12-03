@@ -6,7 +6,7 @@ class Enemy extends Unit {
   constructor(scene, type, x, y, mods, camp = null) {
     const d = camp ? CONFIG.neutrals[type] : CONFIG.enemies[type];
     super(scene, x, y, {
-      radius: d.radius, hp: Math.round(d.hp * mods.hp), armor: d.armor, team: 'enemy',
+      radius: d.radius, hp: Math.round(d.hp * mods.hp * (type === 'boss' ? CONFIG.waves.bossHpMul : 1)), armor: d.armor, team: 'enemy',
       color: d.color, shape: d.shape,
     });
     this.type = type;

@@ -7,9 +7,14 @@ const PCT = (v) => Math.round(v * 100) + '%';
 const STAT_FMT = {
   damage: v => '+' + +v.toFixed(2) + ' damage', hp: v => '+' + v + ' HP', armor: v => '+' + v + ' armor', speed: v => '+' + v + ' move speed',
   hpRegen: v => '+' + v + ' HP/s', attackSpeed: v => '+' + PCT(v) + ' attack speed', cdr: v => '-' + PCT(v) + ' cooldowns',
-  lifesteal: v => PCT(v) + ' lifesteal', chain: v => 'attacks chain to ' + v + ' enemies', thorns: v => 'reflect ' + PCT(v) + ' melee damage',
-  revive: v => 'revive, cooldown ' + Math.round(CONFIG.phoenixCooldown / v) + 's', skillDamage: v => '+' + PCT(v) + ' skill damage',
-  windCloak: v => '+' + PCT(v) + ' speed for ' + CONFIG.windCloakTime + 's after a movement skill',
+  lifesteal: v => PCT(v) + ' lifesteal', thorns: v => 'reflect ' + PCT(v) + ' melee damage',
+  chain: (v, it) => 'attacks chain to ' + v + ' more enemies (' + PCT(it.effect.chainMul) + ' damage)',
+  critChance: v => '+' + PCT(v) + ' crit chance', critDamage: v => '+' + PCT(v) + ' crit damage',
+  shield: (v, it) => 'shield ' + PCT(v) + ' max HP, recharges ' + it.effect.recharge + 's after it breaks',
+  killHeal: v => 'heal ' + PCT(v) + ' max HP on a kill',
+  spellblade: (v, it) => '+' + PCT(v) + ' next attack damage within ' + it.effect.window + 's of a skill',
+  frostfire: (v, it) => 'every ' + it.effect.every + 'th attack: ' + v + ' area damage, ' + PCT(1 - it.effect.slow) + ' slow for ' + it.effect.slowTime + 's',
+  skillDamage: v => '+' + PCT(v) + ' skill damage',
 };
 const ITEM_GRID = 16;   // owned-item icons shown (2 rows of 8)
 const HERO_PANEL = { x: 230, y: 640, w: 820, h: 76 };   // bottom bar
@@ -207,8 +212,11 @@ class UIScene extends Phaser.Scene {
   }
 
   statLines(key, lv) {
-    const st = CONFIG.items[key].stats;
-    return Object.keys(st).map(k => STAT_FMT[k] ? STAT_FMT[k](st[k] * lv) : '+' + st[k] * lv + ' ' + k);
+    const it = CONFIG.items[key], st = it.stats;
+    return Object.keys(st).map(k => {
+      const v = Math.min(st[k] * lv, k in CONFIG.itemCaps ? CONFIG.itemCaps[k] : Infinity);   // show what the cap actually allows
+      return STAT_FMT[k] ? STAT_FMT[k](v, it) : '+' + v + ' ' + k;
+    });
   }
 
   itemTip(key) {

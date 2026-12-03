@@ -7,6 +7,7 @@ const Combat = {
   armorMul(armor) { return 20 / (20 + Math.max(-10, armor || 0)); },
 
   // opts: { source, melee, crit, skill, knock: {x, y, force}, structureMul, noNumber, lifesteal, color, isAttack }
+  // target hooks: absorb(dmg, opts) -> damage a shield soaks before HP, onDamaged(dmg, opts), onKill(target) for a source's kill.
   dealDamage(target, amount, opts = {}) {
     if (!target || !target.alive || target.invulnerable) return 0;
     const src = opts.source;
@@ -17,16 +18,18 @@ const Combat = {
     let dmg = amount * this.armorMul(armor);
     if (target.isStructure && opts.structureMul) dmg *= opts.structureMul;
     dmg = Math.max(1, Math.round(dmg));
+    const absorbed = target.absorb ? target.absorb(dmg, opts) : 0;   // shields (Aegis Core) soak before HP
+    const hpDmg = dmg - absorbed;
     const hpBefore = target.hp;
-    target.hp -= dmg;
+    target.hp -= hpDmg;
     if (target.onDamaged) target.onDamaged(dmg, opts);
 
     // damage numbers
     if (!opts.noNumber) {
       if (target.team === 'enemy') {
         Feel.damageNumber(target.x, headY(target) - 6, dmg, { crit: opts.crit, color: opts.color, small: !opts.source || !opts.source.isHero && !opts.skill });
-      } else if (target.isHero) {
-        Feel.damageNumber(target.x, headY(target) - 6, dmg, { color: '#ff5c5c' });
+      } else if (target.isHero && hpDmg > 0) {
+        Feel.damageNumber(target.x, headY(target) - 6, hpDmg, { color: '#ff5c5c' });
       }
     }
 
@@ -34,10 +37,10 @@ const Combat = {
 
     // lifesteal: hero basic attacks
     const ls = src && src.isHero && opts.isAttack ? src.stats.lifesteal : 0;
-    if (ls > 0 && src.alive) src.heal(dmg * ls);
+    if (ls > 0 && src.alive) src.heal(hpDmg * ls);
     // thorns (hero hit by melee)
-    if (target.isHero && opts.melee && src && src.alive && target.stats.thorns > 0) {
-      this.dealDamage(src, dmg * target.stats.thorns, { source: target, noNumber: false, color: '#7cd67c', thorns: true });
+    if (target.isHero && opts.melee && hpDmg > 0 && src && src.alive && target.stats.thorns > 0) {
+      this.dealDamage(src, hpDmg * target.stats.thorns, { source: target, noNumber: false, color: '#7cd67c', thorns: true });
     }
 
     let killed = false;
@@ -46,9 +49,10 @@ const Combat = {
       target.die(src);
       killed = !target.alive;
     }
+    if (killed && src && src.onKill) src.onKill(target);
     // balance simulation: attribute damage and kills to their source
-    if (this.scene.recorder) this.scene.recorder.onDamage(target, Math.min(dmg, Math.max(0, hpBefore)), opts, killed);
-    return dmg;
+    if (this.scene.recorder) this.scene.recorder.onDamage(target, Math.min(hpDmg, Math.max(0, hpBefore)), opts, killed);
+    return hpDmg;
   },
 
   // Enemies (including neutrals unless hostileOnly) within r.

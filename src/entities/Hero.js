@@ -24,7 +24,10 @@ class Hero extends Unit {
       this.cooldowns[k] = 0; this.cdMax[k] = 1;
     });
     this.itemLevels = {};    // key -> level (owned items)
-    this.reviveCd = 0;       // Phoenix Feather cooldown
+    this.shieldHp = 0;       // Aegis Core shield
+    this.shieldCd = 0;       // s until the next shield
+    this.spellbladeT = 0;    // s left to spend the Spellblade bonus
+    this.attackCount = 0;    // basic attacks (Frostfire Gauntlet)
     this.kills = 0;          // hero kills
     this.order = null;
     this.path = null; this.pathIdx = 0;
@@ -36,7 +39,6 @@ class Hero extends Unit {
     this.buffered = null;
     this.aiming = null;      // skill key waiting for a left-click
     this.respawnT = 0;
-    this.windCloakT = 0;
     this.trailT = 0;
     this.invulnerable = false;
     this.recalcStats();
@@ -68,7 +70,8 @@ class Hero extends Unit {
       speed: d.speed * (1 + Math.min(CONFIG.heroCommon.speedGrowthCap, pl.speed * lv)),
       attackSpeed: 1 + pl.attackSpeed * lv, hpRegen: d.hpRegen + pl.hpRegen * lv,
       cdr: 0, lifesteal: 0, chain: 0, thorns: 0, skillDamage: 0,
-      windCloak: 0, revive: 0, acquireRange: d.acquireRange,
+      critChance: 0, critDamage: 0, shield: 0, killHeal: 0, spellblade: 0, frostfire: 0,
+      acquireRange: d.acquireRange,
     };
     for (const key in this.itemLevels) {
       const st = CONFIG.items[key].stats, n = this.itemLevels[key];
@@ -85,12 +88,11 @@ class Hero extends Unit {
     this.armor = s.armor;
     if (this.maxHp > oldMax) this.hp += this.maxHp - oldMax;
     this.hp = Math.min(this.hp, this.maxHp);
+    if (this.shieldHp > 0) this.shieldHp = Math.round(this.maxHp * s.shield);   // keep an active shield in step with max HP
   }
 
   get moveSpeed() {
-    let sp = this.stats.speed * this.speedMul * this.kit.moveMul;
-    if (this.windCloakT > 0) sp *= 1 + this.stats.windCloak;
-    return sp;
+    return this.stats.speed * this.speedMul * this.kit.moveMul;
   }
 
   // ------------------------------------------------------------ skill scaling by level
@@ -187,14 +189,44 @@ class Hero extends Unit {
     }
     const cd = this.skillCooldown(key);
     this.cooldowns[key] = cd; this.cdMax[key] = cd;
-    if (def.move && this.stats.windCloak > 0) this.windCloakT = CONFIG.windCloakTime;
+    if (this.stats.spellblade > 0) this.spellbladeT = CONFIG.items.spellblade.effect.window;
     ui.emit('skillCast', key);
     return true;
   }
 
+  updateShield(dt) {
+    if (this.stats.shield <= 0) { this.shieldHp = 0; return; }
+    if (this.shieldHp > 0) return;
+    this.shieldCd -= dt;
+    if (this.shieldCd > 0) return;
+    this.shieldHp = Math.round(this.maxHp * this.stats.shield);
+    this.shieldCd = CONFIG.items.aegis.effect.recharge;
+    Feel.ring(this.x, this.y, 46, 0x93c5fd, { from: 6, duration: 300, width: 3 });
+  }
+
+  // Combat.dealDamage calls this before HP is touched; returns the damage the shield soaked.
+  absorb(dmg, opts = {}) {
+    if (this.shieldHp <= 0) return 0;
+    const absorbed = Math.min(this.shieldHp, dmg);
+    this.shieldHp -= absorbed;
+    if (!opts.noNumber) Feel.damageNumber(this.x, headY(this) - 6, absorbed, { color: '#93c5fd' });
+    if (this.shieldHp <= 0) {
+      this.shieldHp = 0;
+      this.shieldCd = CONFIG.items.aegis.effect.recharge;
+      Feel.floatText(this.x, headY(this) - 26, 'SHIELD BROKEN', '#93c5fd', 12, 700);
+    }
+    return absorbed;
+  }
+
+  // Combat.dealDamage calls this when this hero's hit killed something.
+  onKill(target) {
+    if (target.isStructure || this.stats.killHeal <= 0) return;
+    this.heal(this.maxHp * this.stats.killHeal);
+    Feel.ring(this.x, this.y, 36, 0xef4444, { from: 4, duration: 260, width: 2 });
+  }
+
   // ------------------------------------------------------------ update
   update(dt) {
-    if (this.reviveCd > 0) this.reviveCd -= dt;
     if (!this.alive) {
       this.respawnT -= dt;
       this.kit.update(dt);   // lingering effects (zones, traps) keep ticking
@@ -212,7 +244,8 @@ class Hero extends Unit {
         if (this.cooldowns[k] <= 0) { this.cooldowns[k] = 0; this.scene.events.emit('skillReady', k); }
       }
     }
-    if (this.windCloakT > 0) this.windCloakT -= dt;
+    if (this.spellbladeT > 0) this.spellbladeT -= dt;
+    this.updateShield(dt);
 
     this.kit.update(dt);
     if (this.kit.busy) { this.syncGfx(); return; }
@@ -335,8 +368,10 @@ class Hero extends Unit {
     this.windupT = 0; this.windupTarget = null;
     this.atkCd = 1 / (this.def.attackRate * this.stats.attackSpeed * this.atkSpeedMul);
     const hc = CONFIG.heroCommon, d = this.def;
-    const crit = this.kit.forceCrit() || Math.random() < hc.critChance;
-    const dmg = this.stats.damage * (crit ? hc.critMult : 1);
+    const crit = this.kit.forceCrit() || Math.random() < hc.critChance + this.stats.critChance;
+    const empowered = this.spellbladeT > 0 && this.stats.spellblade > 0;
+    if (empowered) { this.spellbladeT = 0; Feel.ring(this.x, this.y, 55, 0xc084fc, { from: 8, duration: 260, width: 3 }); }
+    const dmg = this.stats.damage * (crit ? hc.critMult + this.stats.critDamage : 1) * (empowered ? 1 + this.stats.spellblade : 1);
     const struck = (e) => e.alive && (t.neutral || !e.neutral);   // splash and cleave spare camps unless the target is one
     const hit = (tgt, knock) => {
       Combat.dealDamage(tgt, dmg, { source: this, crit, isAttack: true, knock });
@@ -375,6 +410,20 @@ class Hero extends Unit {
       });
       Sfx.play('arrow');
     }
+    this.attackCount++;
+    if (this.stats.frostfire > 0 && this.attackCount % CONFIG.items.frostfire.effect.every === 0) this.frostfireNova(t.x, t.y);
+  }
+
+  frostfireNova(x, y) {
+    const it = CONFIG.items.frostfire.effect;
+    for (const e of Combat.enemiesInRadius(x, y, it.radius)) {
+      if (e.neutral && !e.provoked) continue;
+      Combat.dealDamage(e, this.stats.frostfire, { source: this, isAttack: true, color: '#67e8f9' });
+      if (e.alive) e.applySlow(it.slow, it.slowTime);
+    }
+    Feel.ring(x, y, it.radius, 0x67e8f9, { from: 8, duration: 320, width: 4, fill: true });
+    Feel.burst(x, y, 0x67e8f9, 12);
+    Sfx.play('explode');
   }
 
   chainFrom(first, dmg) {
@@ -392,7 +441,7 @@ class Hero extends Unit {
       const mx = (from.x + next.x) / 2 + (Math.random() - 0.5) * 30, my = (fy + ny) / 2 + (Math.random() - 0.5) * 30;
       g.beginPath(); g.moveTo(from.x, fy); g.lineTo(mx, my); g.lineTo(next.x, ny); g.strokePath();
       this.scene.tweens.add({ targets: g, alpha: 0, duration: 200, onComplete: () => g.destroy() });
-      Combat.dealDamage(next, dmg * 0.6, { source: this, color: '#7ee8ff' });
+      Combat.dealDamage(next, dmg * CONFIG.items.storm.effect.chainMul, { source: this, color: '#7ee8ff' });
       from = next;
     }
   }
@@ -404,16 +453,8 @@ class Hero extends Unit {
   }
 
   die() {
-    if (this.stats.revive > 0 && this.reviveCd <= 0) {
-      this.reviveCd = CONFIG.phoenixCooldown / this.stats.revive;
-      this.hp = Math.round(this.maxHp * 0.5);
-      Feel.ring(this.x, this.y, 140, 0xff7a2a, { duration: 600, width: 6, fill: true });
-      Feel.burst(this.x, this.y, 0xff7a2a, 30);
-      Feel.floatText(this.x, this.y - 30, 'REVIVED!', '#ff9a4a', 22);
-      Sfx.play('levelup');
-      this.scene.events.emit('heroRevived');
-      return;
-    }
+    this.shieldHp = 0; this.shieldCd = CONFIG.items.aegis.effect.recharge;   // the shield recharges after respawn
+    this.spellbladeT = 0; this.attackCount = 0;
     this.alive = false;
     this.kit.cancel();
     this.order = null; this.path = null; this.cancelWindup(); this.buffered = null; this.aiming = null;

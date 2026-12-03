@@ -585,7 +585,7 @@ class GameScene extends Phaser.Scene {
     if (h.alive) {
       bar(h.x, headY(h) - 12, 44, 5, h.hp / h.maxHp, 0x22c55e);
       if (h.status.armorT > 0) { g.lineStyle(3, 0xffb347, 0.7); g.strokeCircle(h.x, h.y, h.radius + 5); }
-      if (h.windCloakT > 0) { g.lineStyle(2, 0x9be8c9, 0.7); g.strokeCircle(h.x, h.y, h.radius + 8); }
+      if (h.shieldHp > 0) { g.lineStyle(2, 0x93c5fd, 0.85); g.strokeCircle(h.x, h.y, h.radius + 8); }
       if (h.stunned) { g.fillStyle(0xffd23f, 1); g.fillCircle(h.x - 6, headY(h) - 20, 3); g.fillCircle(h.x + 6, headY(h) - 20, 3); }
     }
 

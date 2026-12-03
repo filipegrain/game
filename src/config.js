@@ -6,10 +6,18 @@ const CONFIG = {
   VIEW_W: 1280,
   VIEW_H: 720,
 
-  camera: {             // free camera; hold Space to follow the hero
-    edgeSize: 14,       // px from the screen edge that triggers edge pan
-    edgeSpeed: 1100,    // px/s
+  camera: {             // free camera; Space toggles locking it onto the hero
+    edgeBand: 80,       // px inside the playfield rect where edge pan starts
+    edgeSpeed: 1100,    // px/s at the outer edge (ramps up from 0 at the inner edge)
     smoothing: 16,      // higher = snappier camera follow
+  },
+
+  // Screen layout the camera shares with the HUD (UIScene derives its bars from the same numbers).
+  ui: {
+    topBar: 24,         // top bar height: the playfield starts below it
+    panelBottom: 716,   // every bottom panel ends on this line
+    heroW: 620,         // hero panel width...
+    heroH: 56,          // ...and height (the playfield ends at its top edge)
   },
 
   // 2.5D view (rendering only): every x,y stays a ground-plane point. Things that stand on the ground draw a shadow
@@ -45,6 +53,10 @@ const CONFIG = {
   },
 
   startGold: 200,
+  economy: {
+    passive: 1,             // gold per second from t = 0 (Economy.update; pauses with the game)
+    mineTick: [1, 2, 3],    // gold per second per Gold Mine, by mine level (stacks)
+  },
 
   // ---------------------------------------------------------------- WAVES
   // Wave 1 comes after `firstDelay` s; each next wave `clearDelay` s after the last one is wiped out (all
@@ -127,7 +139,7 @@ const CONFIG = {
     skillBufferTime: 0.4,    // s a skill press is remembered while the hero is busy
     skillPicks: 3,           // skills chosen before the run, bound to SKILL_KEYS in pick order
     // Ascensions: every N levels the hero takes one picked skill one tier up; each skill has two tiers (CONFIG.skills[hero][id].up)
-    ascensionEvery: 5,
+    ascensionEvery: 3,
     ascensionMax: 2,
     // Skills scale with hero level (per level above 1)
     skillScaling: { damage: 0.08, radius: 0.015, duration: 0.025, cdr: 0.015, cdrCap: 0.3 },
@@ -280,7 +292,7 @@ const CONFIG = {
     repairRadius: 1200,  // a repairing Keep also repairs structures this close (px), same HP/s
   },
   tower: {               // allied lane tower (fixed on the map; destroyed for good)
-    hp: 1400, armor: 6, range: 260, damage: 30, rate: 1.0, projSpeed: 750,
+    hp: 1400, armor: 6, range: 390, damage: 30, rate: 1.0, projSpeed: 750,
   },
   allies: {              // lane creeps: spawned at a lane's first tower when a wave starts, push toward the enemy spawn
     perLane: 4,          // creeps per lane when the first wave starts...
@@ -305,11 +317,11 @@ const CONFIG = {
   buildings: {
     footprint: 2,   // each building occupies footprint x footprint tiles (top-left = placement tile). Buildings block movement and can be destroyed.
     arrow:  { name: 'Arrow Tower', key: '1', cost: 100, color: 0x5a6270, core: 0xffffff, tier: 1, hp: 700,
-              range: 230, damage: 18, rate: 1.6, projSpeed: 750, desc: 'Fast single-target arrows.' },
+              range: 345, damage: 18, rate: 1.6, projSpeed: 750, desc: 'Fast single-target arrows.' },
     cannon: { name: 'Cannon',      key: '2', cost: 175, color: 0x5a6270, core: 0xff9a3c, tier: 2, hp: 900,
-              range: 260, damage: 48, rate: 0.45, aoe: 70, projSpeed: 480, desc: 'Slow, heavy AoE shots.' },
+              range: 390, damage: 48, rate: 0.45, aoe: 70, projSpeed: 480, desc: 'Slow, heavy AoE shots.' },
     frost:  { name: 'Frost Tower', key: '3', cost: 150, color: 0x5a6270, core: 0x5ee0ff, tier: 3, hp: 700,
-              range: 200, damage: 9, rate: 1.0, aoe: 55, slow: 0.55, slowTime: 1.5, projSpeed: 620, desc: 'Slows enemies in a small area.' },
+              range: 300, damage: 9, rate: 1.0, aoe: 55, slow: 0.55, slowTime: 1.5, projSpeed: 620, desc: 'Slows enemies in a small area.' },
     mine:   { name: 'Gold Mine',   key: '4', cost: 150, color: 0xd8b21c, core: null,     tier: 3, hp: 400,
               income: [25, 45, 70], desc: 'Gold when each wave starts.' },
     levelMul: { damage: [1, 1.6, 2.4], range: [0, 20, 40], rate: [1, 1.1, 1.2], hp: [1, 1.5, 2.2] },
@@ -358,7 +370,8 @@ const CONFIG = {
     defaultSeeds: 8,         // runs per hero × loadout × strategy; the report shows each mean's standard error as ±
     defaultWaveCap: 30,      // a run that clears this many waves ends as "cap"
     baseSeed: 1000,          // seed index i uses baseSeed + i (same seeds for every combination)
-    stallTime: 240,          // a wave still alive after this many s ends the run as "stalled"
+    stallTime: 3600,         // s a wave may stay alive before the run ends as "stalled". Boss waves with the Keep
+                             // shield legitimately run very long (wave 15 alone can take ~500s, deeper bosses more).
 
     bot: {
       thinkEvery: 0.25,      // s between movement decisions

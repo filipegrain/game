@@ -31,7 +31,7 @@ Pick a hero in the menu, press **Enter** (or click **SKILLS**), pick 3 of the he
 | Input | Action |
 |---|---|
 | (default) | Free: push the mouse to a screen edge, middle-drag, or left-click the minimap |
-| Hold Space | Follow the hero (the Keep while the hero is dead) |
+| Space | Toggle camera lock: follow the hero (the Keep while the hero is dead) |
 | Minimap | Right-click to move the hero |
 
 **Base & economy**
@@ -39,7 +39,7 @@ Pick a hero in the menu, press **Enter** (or click **SKILLS**), pick 3 of the he
 |---|---|
 | V | Toggle the build panel |
 | 1–4 | Place Arrow Tower / Cannon / Frost Tower / Gold Mine |
-| Left-click a building | Select it (upgrade, sell) |
+| Left-click | Inspect a unit, or select a building / the Keep (upgrade, sell) |
 | U | Upgrade the Keep |
 
 **Other:** **P** or **Esc** pauses (Esc first cancels placing, aiming or menus), **M** mutes.
@@ -48,13 +48,13 @@ Pick a hero in the menu, press **Enter** (or click **SKILLS**), pick 3 of the he
 
 - **Map:** the Keep sits west of a river. Three lanes cross it on bridges and branch through a forest to three enemy spawns in the east. Rocks, trees and the river block movement. The map is drawn from `docs/map-sketch.png`; `node tools/sketch2map.mjs docs/map-sketch.png` regenerates the grid in `CONFIG.map`.
 - **Waves:** the first wave comes after 10 s; each next one 5 s after the last is wiped out. Clearing a wave pays the XP of every enemy in it, whoever killed them. Wave 1 has 15 enemies and each wave adds 5; every fifth wave brings a boss in place of 10 of them. Enemy stats scale forever.
-- **Lane towers and creeps:** each lane has 2–3 allied towers. When a wave starts, 4 creeps march from the lane's first tower (the one nearest the Keep) toward the enemy spawn, plus one more per lane every 3 waves (up to 12). Lose that tower and the lane gets no more creeps. Towers are never rebuilt.
+- **Lane towers and creeps:** each lane has 2–3 allied towers. When a wave starts, 4 creeps march from the lane's first tower (the one nearest the Keep) toward the enemy spawn, plus one more per lane every 3 waves (up to 12). Lose that tower and the lane gets no more creeps. Towers are never rebuilt. While any tower stands, the Keep is shielded and cannot be attacked; the last one to fall exposes it.
 - **Neutral camps:** monsters in the corners and the forest fight back only when the hero hits them. They give gold and XP, and a cleared camp refills when the next wave starts.
 - **Buildings** go on any grass or dirt tile (not rocks, trees, the river or bridges). They block movement, so enemies attack the ones in their way. Sappers go straight for towers and buildings. A spot that would wall off every route to the Keep is refused.
 - **Keep tiers (1–4):** each tier adds Keep HP, makes lane towers and creeps 15% stronger, unlocks buildings, and later gives the Keep its own attack and nearby structure repair.
 - **Heroes:** the Warrior has the most HP and regen and cleaves everything in a half circle; the Mage is the fastest and most fragile and throws exploding fireballs; the Archer shoots fast single-target arrows. Each level adds HP, HP regen, attack speed, move speed and damage, at a rate that depends on the class. No level cap, and skills grow stronger every level. There is no mana, only cooldowns.
-- **Items:** every level-up offers a choice of items. Picking one you own levels it up, and owned items show up more often. There is no slot limit. Gold (from kills and a payout when each wave starts) only buys buildings and Keep tiers.
-- **Ascensions:** every 5th level you also take one of your three picked skills one tier up (each skill has two tiers), picked before the item.
+- **Items:** every level-up offers a choice of items. Picking one you own levels it up, and owned items show up more often. There is no slot limit. Gold comes from a passive trickle, Gold Mines (per second and at each wave start), kills and the wave-start payout; it only buys buildings and Keep tiers.
+- **Ascensions:** every 3rd level you also take one of your three picked skills one tier up (each skill has two tiers), picked before the item.
 - **Score:** based on waves, kills, hero level and time. The best score is saved in your browser.
 
 ## Balance simulation

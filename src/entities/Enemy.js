@@ -24,6 +24,7 @@ class Enemy extends Unit {
     this.knockResist = type === 'boss' ? 6 : type === 'brute' ? 2 : 1;
     this.specialT = (d.slamEvery || d.healEvery || 0) * (0.5 + Math.random() * 0.5);
     this.slam = null;
+    this.healT = 0;          // shaman heals do not stack: one heal per enemy per healEvery
     this.isBoss = type === 'boss';
     if (this.isBoss) this.stunResist = 0.5;
     this.progT = 1.5; this.lastFd = Infinity;
@@ -62,7 +63,16 @@ class Enemy extends Unit {
       for (const b of sc.buildings) consider(b, near);
     }
     if (best) return best;
-    if (sc.keep.alive && sc.keep.edgeDist(this.x, this.y) - this.radius <= this.range + 6) return sc.keep;
+    const atKeep = sc.keep.alive && sc.keep.edgeDist(this.x, this.y) - this.radius <= this.range + 6;
+    if (atKeep) {
+      if (!sc.keep.invulnerable) return sc.keep;
+      // Shielded Keep: once we are at its gate, march on the surviving lane towers regardless of distance; if none
+      // stand, break the nearest player building. This only triggers at the Keep, so lane routing is untouched.
+      for (const t of sc.towers) consider(t, Infinity);
+      if (best) return best;
+      for (const b of sc.buildings) consider(b, Infinity);
+      if (best) return best;
+    }
     // walled in: no flow progress lately → break the nearest building
     if (this.stuck) for (const b of sc.buildings) consider(b, 160);
     return best;
@@ -83,6 +93,7 @@ class Enemy extends Unit {
     if (!this.alive) return;
     this.updateStatus(dt);
     if (!this.alive) return;
+    if (this.healT > 0) this.healT -= dt;
     this.integrateKnock(dt);
     this.atkCd -= dt;
 
@@ -203,9 +214,10 @@ class Enemy extends Unit {
         this.specialT = d.healEvery;
         let any = false;
         for (const e of Combat.enemiesInRadius(this.x, this.y, d.healRadius, true)) {
-          if (e === this) continue;
+          if (e === this || e.healT > 0) continue;   // stacked shamans heal at one shaman's rate, not N×
           any = true;
-          e.heal(e.maxHp * d.healPct);
+          e.healT = d.healEvery;
+          e.heal(this.maxHp * d.healPct);   // share of the shaman's own HP: not the target's, so bosses can't be kept immortal
           e.status.hasteMul = d.hasteMul; e.status.hasteT = d.hasteTime;
         }
         if (any) Feel.ring(this.x, this.y, d.healRadius, 0x9b4dca, { duration: 450, width: 3 });

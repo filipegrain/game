@@ -53,7 +53,7 @@ class MenuScene extends Phaser.Scene {
     L.add(this.add.text(640, 520, 'BEST SCORE  ' + best, { fontFamily: FONT, fontSize: '18px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0.5));
     this.btn(L, 540, 570, 200, 54, 'SKILLS ▸', () => this.showSkills(), 0x7a2a2a, 0xff6060, 24);
     this.btn(L, 780, 577, 170, 40, 'Map Editor', () => this.scene.start('MapEditorScene'));
-    L.add(this.add.text(640, 660, 'Right-click move · QWE skills · V build · U upgrade Keep · hold Space look around · P pause · M sound',
+    L.add(this.add.text(640, 660, 'Right-click move · QWE skills · V build · U upgrade Keep · Space locks camera · left-click inspect · P pause · M sound',
       { fontFamily: FONT, fontSize: '13px', color: '#6b7280' }).setOrigin(0.5));
     L.add(this.add.text(640, 684, 'Pick 3 of 9 skills before the run. Clear a wave for its XP; level-ups grow your stats and offer items.',
       { fontFamily: FONT, fontSize: '13px', color: '#6b7280' }).setOrigin(0.5));

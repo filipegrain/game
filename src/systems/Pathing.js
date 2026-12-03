@@ -288,7 +288,9 @@ class Pathing {
   laneNext(unit, field) {
     if (unit.viaBridge) {
       const bf = this.bridgeDist[unit.lane];
-      if (this.flowDistAt(unit.x, unit.y, bf) > 3) return this.flowNext(unit.x, unit.y, bf);
+      const bd = this.flowDistAt(unit.x, unit.y, bf);
+      if (bd > 3 && bd !== Infinity) return this.flowNext(unit.x, unit.y, bf);
+      // reached the bridge, or the lane's bridge route is cut off: head for the Keep instead of standing at spawn
       unit.viaBridge = false;
     }
     return this.flowNext(unit.x, unit.y, field);

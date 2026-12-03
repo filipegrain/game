@@ -2,7 +2,8 @@
 // Waves: wave 1 after firstDelay; a wave is cleared once every enemy of it has spawned and died, and the next one
 // starts clearDelay s later. Clearing pays the hero the XP of every enemy in the wave, whoever killed them.
 // Starting a wave also runs the upkeep: creeps spawn at each lane whose first tower stands, cleared neutral camps
-// refill and wave gold (plus Gold Mines) is paid. Endless; enemy count and stats grow per wave.
+// refill and wave gold (plus the Gold Mines' per-wave payout) is paid. Mines also tick gold every second in
+// Economy.update, so this lump stays on top of that. Endless; enemy count and stats grow per wave.
 
 class WaveManager {
   constructor(scene) {

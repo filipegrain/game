@@ -56,6 +56,9 @@ class Tower {
     return Math.hypot(px - cx, py - cy);
   }
 
+  // Cursor picking, same rule as Unit.pickDist: the drawn body from the feet up to the raised top.
+  pickDist(px, py) { return bodyPickDist(this, px, py); }
+
   onDamaged() { this.flashT = 0.08; this.redraw(true); }
 
   update(dt) {

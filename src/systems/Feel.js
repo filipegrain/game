@@ -126,6 +126,9 @@ function segDist(px, py, ax, ay, bx, by) {
   return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
 }
 
+// Cursor picking: distance from (px, py) to a unit's drawn body (feet to raised top), minus its radius.
+function bodyPickDist(o, px, py) { return segDist(px, py, o.x, o.y, o.x, bodyY(o)) - o.radius; }
+
 // Ground shadow: an ellipse w × h centred on (x, y).
 function drawShadow(g, x, y, w, h) { g.fillStyle(0x000000, CONFIG.view.shadowAlpha); g.fillEllipse(x, y, w, h); }
 

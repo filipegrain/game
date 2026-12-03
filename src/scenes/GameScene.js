@@ -25,7 +25,9 @@ class GameScene extends Phaser.Scene {
     this.projectiles = [];
     this.stats = { kills: 0, time: 0, wavesCleared: 0 };
     this.cursorMode = null;      // null | 'attack'
-    this.spaceHeld = false;      // hold Space to follow the hero (the camera is otherwise free)
+    this.camLocked = false;      // Space toggles: follow the hero every frame (otherwise the camera is free)
+    this.inspectTarget = null;   // unit shown in the selection panel (mutually exclusive with build.selected)
+    this.keepExposed = false;    // the last lane tower has fallen
     this.rightHeld = false;
     this.followT = 0;
     this.pointerInside = false;
@@ -36,6 +38,7 @@ class GameScene extends Phaser.Scene {
 
     this.keep = new Keep(this);
     CONFIG.map.towers.forEach((lane, li) => lane.forEach((def, i) => this.towers.push(new Tower(this, li, i, def))));
+    this.refreshKeepShield();   // the Keep cannot be lost while a lane tower stands
     this.hero = new Hero(this, this.heroKey, this.loadout, this.keep.front.x, this.keep.front.y);
     this.economy = new Economy(this, CONFIG.startGold);
     this.leveling = new Leveling(this, this.hero);
@@ -53,6 +56,11 @@ class GameScene extends Phaser.Scene {
     cam.setBackgroundColor('#1b2a1a');
     this.camTarget = { x: 0, y: 0 };
     this.jumpCameraTo(this.keep.x + 300, this.keep.y);
+    // Respawn snaps the view back to the hero (lock state unchanged). scene.events outlives a scene restart,
+    // so drop the listener on shutdown.
+    this.onHeroRespawn = () => this.jumpCameraTo(this.hero.x, this.hero.y);
+    this.events.on('heroRespawn', this.onHeroRespawn);
+    this.events.once('shutdown', () => this.events.off('heroRespawn', this.onHeroRespawn));
 
     if (this.simJob) {
       // the bot drives the hero; no HUD, no player input
@@ -219,6 +227,7 @@ class GameScene extends Phaser.Scene {
       if (this.ui && this.ui.isOverUI(pointer.x, pointer.y)) return;
       const wx = pointer.worldX, wy = pointer.worldY;
       if (pointer.middleButtonDown()) {
+        if (this.camLocked) this.setCamLocked(false);   // manual pan wins over the lock
         this.dragPan = { x: pointer.x, y: pointer.y, sx: this.cameras.main.scrollX, sy: this.cameras.main.scrollY };
         return;
       }
@@ -262,7 +271,6 @@ class GameScene extends Phaser.Scene {
     });
 
     kb.on('keydown', (e) => this.onKeyDown(e));
-    kb.on('keyup', (e) => this.onKeyUp(e));
   }
 
   pointerWorld() {
@@ -271,15 +279,7 @@ class GameScene extends Phaser.Scene {
     return { x: p.x + cam.scrollX, y: p.y + cam.scrollY };
   }
 
-  enemyAt(wx, wy) {
-    let best = null, bestD = Infinity;
-    for (const e of this.enemies) {
-      if (!e.alive) continue;
-      const d = e.pickDist(wx, wy);
-      if (d < 10 && d < bestD) { bestD = d; best = e; }
-    }
-    return best;
-  }
+  enemyAt(wx, wy) { return this.unitAt(wx, wy, true); }
 
   rightClickAt(wx, wy) {
     const h = this.hero;
@@ -295,7 +295,36 @@ class GameScene extends Phaser.Scene {
     Sfx.play('move');
   }
 
+  // Closest unit body under the cursor (feet to raised top). Units are not all one class (Tower is not a Unit),
+  // but each has the same pickDist rule. `enemiesOnly` is the right-click attack pick.
+  unitAt(wx, wy, enemiesOnly) {
+    const lists = enemiesOnly ? [this.enemies] : [this.enemies, this.allies, [this.hero], this.towers];
+    let best = null, bestD = Infinity;
+    for (const list of lists) for (const u of list) {
+      if (!u || !u.alive) continue;
+      const d = u.pickDist(wx, wy);
+      if (d < 10 && d < bestD) { bestD = d; best = u; }
+    }
+    return best;
+  }
+
+  // One panel, one selection: a structure (Building or the Keep) or a read-only unit, never both.
+  setBuildSelection(obj) {
+    this.build.selected = obj;
+    this.inspectTarget = null;
+    this.events.emit('selectionChanged');
+  }
+
+  inspectUnit(u) {
+    this.build.selected = null;
+    this.inspectTarget = u;
+    this.events.emit('selectionChanged');
+  }
+
+  // Left-click selection: unit → grid building → Keep → clear.
   selectAt(wx, wy) {
+    const u = this.unitAt(wx, wy);
+    if (u) { this.inspectUnit(u); Sfx.play('click'); return; }
     const p = this.pathing;
     const b = p.buildingAt(p.tileOf(wx), p.tileOf(wy));
     if (b) { this.build.select(b); Sfx.play('click'); return; }
@@ -319,14 +348,18 @@ class GameScene extends Phaser.Scene {
       if (this.hero.aiming) this.hero.aiming = null;
       else if (this.build.placing) this.build.cancel();
       else if (this.cursorMode) this.setCursorMode(null);
-      else if (this.build.selected) this.build.select(null);
+      else if (this.build.selected || this.inspectTarget) this.build.select(null);
       else this.togglePause();
       return;
     }
     if (code === 'KeyP') { this.togglePause(); return; }
     if (code === 'KeyM') { Settings.toggle('mute'); this.events.emit('settingsChanged'); return; }
-    if (code === 'Space') { this.spaceHeld = true; return; }
     if (this.paused || this.modalOpen()) return;
+
+    if (code === 'Space') {
+      if (!e.repeat) this.setCamLocked(!this.camLocked);
+      return;
+    }
 
     const skillKey = { KeyQ: 'Q', KeyW: 'W', KeyE: 'E' }[code];
     if (skillKey) {
@@ -348,11 +381,6 @@ class GameScene extends Phaser.Scene {
         break;
       }
     }
-  }
-
-  onKeyUp(e) {
-    const code = e.code;
-    if (code === 'Space') this.spaceHeld = false;
   }
 
   togglePause(force) {
@@ -392,19 +420,38 @@ class GameScene extends Phaser.Scene {
     this.cameras.main.setScroll(this.camTarget.x, this.camTarget.y);
   }
 
+  // The visible playfield: below the top bar, above the hero panel. CONFIG.ui is the one source for both.
+  playfield() {
+    const U = CONFIG.ui;
+    return { left: 0, right: CONFIG.VIEW_W, top: U.topBar, bottom: U.panelBottom - U.heroH };
+  }
+
+  // Space toggles the lock. Locking snaps onto the hero; unlocking leaves the camera where it is.
+  setCamLocked(locked) {
+    this.camLocked = locked;
+    if (locked) {
+      this.jumpToHero();
+      this.cameras.main.setScroll(this.camTarget.x, this.camTarget.y);
+    }
+    this.events.emit('notice', locked ? 'Camera locked on hero' : 'Camera free');
+  }
+
   updateCamera(dt) {
     const C = CONFIG.camera, cam = this.cameras.main;
-    if (this.spaceHeld) {
-      this.jumpToHero();
-    } else if (!this.dragPan) {
+    if (this.camLocked) {
+      this.jumpToHero();   // follow every frame (the Keep while the hero is dead)
+    } else if (!this.dragPan && !this.paused && !this.modalOpen() && !this.ended) {
       // free camera: edge pan (middle-drag and the minimap also move it)
-      const p = this.input.activePointer;
+      const p = this.input.activePointer, band = C.edgeBand, pf = this.playfield();
       let mx = 0, my = 0;
-      if (this.pointerInside && document.hasFocus()) {
-        if (p.x <= C.edgeSize) mx -= 1;
-        if (p.x >= CONFIG.VIEW_W - C.edgeSize) mx += 1;
-        if (p.y <= C.edgeSize) my -= 1;
-        if (p.y >= CONFIG.VIEW_H - C.edgeSize) my += 1;
+      if (this.pointerInside && document.hasFocus() && !this.ui.isOverUI(p.x, p.y)) {
+        // ramp 0 at the inner edge to 1 at the outer edge, then normalise the diagonal (no √2 corners)
+        if (p.x < pf.left + band) mx = -Math.min(1, (pf.left + band - p.x) / band);
+        else if (p.x > pf.right - band) mx = Math.min(1, (p.x - (pf.right - band)) / band);
+        if (p.y < pf.top + band) my = -Math.min(1, (pf.top + band - p.y) / band);
+        else if (p.y > pf.bottom - band) my = Math.min(1, (p.y - (pf.bottom - band)) / band);
+        const len = Math.hypot(mx, my);
+        if (len > 1) { mx /= len; my /= len; }
       }
       this.camTarget.x += mx * C.edgeSpeed * dt;
       this.camTarget.y += my * C.edgeSpeed * dt;
@@ -412,6 +459,20 @@ class GameScene extends Phaser.Scene {
     }
     const k = Math.min(1, dt * C.smoothing);
     cam.setScroll(cam.scrollX + (this.camTarget.x - cam.scrollX) * k, cam.scrollY + (this.camTarget.y - cam.scrollY) * k);
+  }
+
+  // The Keep is shielded while any lane tower stands. Losing the last tower exposes it once.
+  refreshKeepShield() {
+    const k = this.keep;
+    if (!k.alive) return;
+    const shielded = this.towers.some(t => t.alive);
+    k.invulnerable = shielded;
+    if (!shielded && !this.keepExposed) {
+      this.keepExposed = true;
+      this.events.emit('notice', 'THE KEEP IS EXPOSED! Every lane tower has fallen.');
+      this.ping(k.x, k.y, 0xff3030);
+      Sfx.play('boss');
+    }
   }
 
   // ---------------------------------------------------------------- spawning & bookkeeping
@@ -524,6 +585,7 @@ class GameScene extends Phaser.Scene {
   // One simulation tick.
   step(dt) {
     this.stats.time += dt;
+    this.economy.update(dt);   // passive + Gold Mine tick (frozen by pause/hitstop/modal like everything else)
 
     // timers
     if (this.timers.length) {
@@ -550,6 +612,7 @@ class GameScene extends Phaser.Scene {
     for (const a of this.allies) a.update(dt);
     for (const b of this.buildings) b.update(dt);
     for (const t of this.towers) t.update(dt);
+    this.refreshKeepShield();
     this.keep.update(dt);
     for (const p of this.projectiles) p.update(dt);
 
@@ -559,6 +622,8 @@ class GameScene extends Phaser.Scene {
     if (this.enemies.some(e => !e.alive)) this.enemies = this.enemies.filter(e => e.alive);
     if (this.allies.some(a => !a.alive)) this.allies = this.allies.filter(a => a.alive);
     if (this.projectiles.some(p => !p.alive)) this.projectiles = this.projectiles.filter(p => p.alive);
+    if (this.inspectTarget && !this.inspectTarget.alive) this.inspectTarget = null;   // GameScene owns the selection
+    if (this.build.selected && !this.build.selected.alive) this.build.selected = null;
   }
 
   drawOverlays() {
@@ -583,6 +648,11 @@ class GameScene extends Phaser.Scene {
     }
     const k = this.keep;
     bar(k.x, k.ry - k.height - 22, 140, 8, k.hp / k.maxHp, 0x4ade80);
+    if (k.alive && k.invulnerable) {   // shield dome while a lane tower still stands
+      const domeR = k.radius + 16;
+      g.fillStyle(0x60a5fa, 0.07); g.fillCircle(k.x, k.y - k.height / 2, domeR);
+      g.lineStyle(2, 0x93c5fd, 0.4); g.strokeCircle(k.x, k.y - k.height / 2, domeR);
+    }
     for (const s of this.towers) if (s.alive && vis(s.x, s.y)) bar(s.x, headY(s) - 10, 56, 5, s.hp / s.maxHp, 0x4ade80);
     for (const s of this.buildings) if (s.alive && s.hp < s.maxHp && vis(s.x, s.y)) bar(s.x, headY(s) - 6, 44, 4, s.hp / s.maxHp, 0x4ade80);
     const h = this.hero;
@@ -612,8 +682,8 @@ class GameScene extends Phaser.Scene {
       ig.lineStyle(2, 0xff4040, 0.9); ig.strokeCircle(w.x, w.y, 12);
       ig.lineBetween(w.x - 16, w.y, w.x + 16, w.y); ig.lineBetween(w.x, w.y - 16, w.x, w.y + 16);
     } else {
-      const e = this.enemyAt(w.x, w.y);
-      if (e) { ig.lineStyle(2, 0xff4040, 0.6); ig.strokeCircle(e.x, e.y, e.radius + 4); }
+      const u = this.unitAt(w.x, w.y);   // hover ring on any inspectable unit
+      if (u) { ig.lineStyle(2, u.team === 'enemy' ? 0xff4040 : 0xffd23f, 0.6); ig.strokeCircle(u.x, bodyY(u), u.radius + 4); }
     }
     this.build.drawGhost(ig, w.x, w.y);
     this.drawBuildGrid();
@@ -628,5 +698,7 @@ class GameScene extends Phaser.Scene {
         if (sel.range) { ig.lineStyle(1.5, 0xffd23f, 0.4); ig.strokeCircle(sel.x, sel.y, sel.range); }
       }
     }
+    const ins = this.inspectTarget;   // inspected unit: the same gold ring on its body
+    if (ins && ins.alive) { ig.lineStyle(2, 0xffd23f, 0.9); ig.strokeCircle(ins.x, bodyY(ins), ins.radius + 6); }
   }
 }

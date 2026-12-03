@@ -50,7 +50,7 @@ class BuildSystem {
       return;
     }
     this.placing = type;
-    this.selected = null;
+    this.scene.setBuildSelection(null);
     this.scene.hero.aiming = null;
     this.scene.events.emit('buildModeChanged');
   }
@@ -81,8 +81,7 @@ class BuildSystem {
   }
 
   select(obj) {
-    this.selected = obj;
-    this.scene.events.emit('selectionChanged');
+    this.scene.setBuildSelection(obj);
   }
 
   upgradeSelected() {

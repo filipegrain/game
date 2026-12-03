@@ -16,10 +16,17 @@ const STAT_FMT = {
   frostfire: (v, it) => 'every ' + it.effect.every + 'th attack: ' + v + ' area damage, ' + PCT(1 - it.effect.slow) + ' slow for ' + it.effect.slowTime + 's',
   skillDamage: v => '+' + PCT(v) + ' skill damage',
 };
-const ITEM_GRID = 16;   // owned-item icons shown (2 rows of 8)
+const ITEM_GRID = 16;   // owned-item icons shown in the item pick panel (2 rows of 8)
+const HERO_ITEM_SLOTS = 8;   // owned-item icons in the hero panel (one row)
 const TIER_ROMAN = ['I', 'II', 'III', 'IV'];   // ascension tiers by level
-const HERO_PANEL = { x: 230, y: 640, w: 820, h: 76 };   // bottom bar
-const PANEL_BOTTOM = HERO_PANEL.y + HERO_PANEL.h;       // every bottom panel ends on this line (716)
+const PANEL_BOTTOM = CONFIG.ui.panelBottom;    // every bottom panel ends on this line
+const HERO_PANEL = {                            // bottom bar, from CONFIG.ui (the camera shares these edges)
+  x: (CONFIG.VIEW_W - CONFIG.ui.heroW) / 2,
+  y: PANEL_BOTTOM - CONFIG.ui.heroH,
+  w: CONFIG.ui.heroW,
+  h: CONFIG.ui.heroH,
+};
+const TOP_BAR = CONFIG.ui.topBar;
 
 class UIScene extends Phaser.Scene {
   constructor() { super('UIScene'); }
@@ -52,7 +59,7 @@ class UIScene extends Phaser.Scene {
     on('waveStart', (n, plan) => this.banner('WAVE ' + n, (plan.bosses ? 'BOSS WAVE — ' : '') + plan.count + ' enemies on all lanes', plan.bosses ? '#ff5050' : '#ffffff'));
     on('waveCleared', (n, xp) => this.banner('WAVE ' + n + ' CLEARED', '+' + xp + ' XP   ·   next wave in ' + CONFIG.waves.clearDelay + 's', '#7cf29a'));
     on('levelUp', () => Feel.popScale(this.portraitLevel, 1.6, 150));
-    on('goldChanged', (amt) => { if (amt > 0) Feel.popScale(this.goldText, 1.25, 80); });
+    on('goldChanged', (amt, source) => { if (amt > 0 && source !== 'tick') Feel.popScale(this.goldText, 1.25, 80); });
     on('keepHit', () => {
       this.vignette = Math.min(0.55, this.vignette + 0.25);
       if (this.time.now - this.lastKeepPing > 2500) { this.lastKeepPing = this.time.now; this.gs.ping(this.gs.keep.x, this.gs.keep.y, 0xff3030); }
@@ -123,77 +130,74 @@ class UIScene extends Phaser.Scene {
     return g;
   }
 
-  // ------------------------------------------------------------------ top bar
+  // ------------------------------------------------------------------ top bar (24px, CONFIG.ui.topBar)
   createTopBar() {
+    const H = TOP_BAR, mid = H / 2;
     const g = this.add.graphics().setDepth(UI_DEPTH.panel);
-    g.fillStyle(0x0f131a, 0.9); g.fillRect(0, 0, 1280, 32);
-    g.lineStyle(2, 0x3a4252, 1); g.lineBetween(0, 32, 1280, 32);
-    g.fillStyle(0xffd23f, 1); g.fillCircle(22, 16, 7); g.lineStyle(2, 0xb8920a, 1); g.strokeCircle(22, 16, 7);
-    this.region(0, 0, 1280, 34);
-    this.goldText = this.text(36, 16, '0', 16, '#ffd23f', { fontStyle: 'bold' }).setOrigin(0, 0.5);
-    this.waveText = this.text(130, 16, 'Wave 0', 14, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5);
-    this.phaseText = this.text(230, 16, '', 12, '#cbd5e1').setOrigin(0, 0.5);
-    this.nextText = this.text(450, 16, '', 12, '#ff8a8a').setOrigin(0, 0.5);
-    this.text(845, 16, 'KEEP', 11, '#9ca3af', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    g.fillStyle(0x0f131a, 0.9); g.fillRect(0, 0, 1280, H);
+    g.lineStyle(2, 0x3a4252, 1); g.lineBetween(0, H, 1280, H);
+    g.fillStyle(0xffd23f, 1); g.fillCircle(16, mid, 6); g.lineStyle(2, 0xb8920a, 1); g.strokeCircle(16, mid, 6);
+    this.region(0, 0, 1280, H + 2);
+    this.goldText = this.text(28, mid, '0', 15, '#ffd23f', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    this.rateText = this.text(108, mid, '', 11, '#9be76a', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    this.waveText = this.text(180, mid, 'Wave 0', 13, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    this.nextText = this.text(252, mid, '', 11, '#ff8a8a').setOrigin(0, 0.5);
     this.keepBarG = this.add.graphics().setDepth(UI_DEPTH.content);
-    this.keepHpText = this.text(990, 16, '', 10, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
-    this.muteBtn = this.button(1132, 4, 44, 24, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 10, tip: () => 'Sound on/off (M)' });
-    this.shakeBtn = this.button(1180, 4, 50, 24, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 10, tip: () => 'Screen shake on/off' });
-    this.pauseBtn = this.button(1234, 4, 40, 24, 'II', () => this.gs.togglePause(), { size: 12, tip: () => 'Pause (P / Esc)' });
-    this.refreshToggles();
+    this.keepHpText = this.text(820, mid, '', 9, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
+    this.pauseBtn = this.button(1242, 2, 32, 20, 'II', () => this.gs.togglePause(), { size: 10, tip: () => 'Pause (P / Esc)' });
   }
 
+  // Sound and screen-shake now live in the pause overlay.
   refreshToggles() {
-    this.muteBtn.txt.setText(Settings.data.mute ? 'SND\noff' : 'SND\non').setFontSize(10);
-    this.shakeBtn.txt.setText(Settings.data.shake ? 'SHAKE\non' : 'SHAKE\noff').setFontSize(10);
+    if (!this.muteBtn) return;
+    this.muteBtn.txt.setText(Settings.data.mute ? 'SOUND: OFF' : 'SOUND: ON');
+    this.shakeBtn.txt.setText(Settings.data.shake ? 'SHAKE: ON' : 'SHAKE: OFF');
   }
 
-  // ------------------------------------------------------------------ bottom panel
+  // ------------------------------------------------------------------ bottom panel (620×56)
   createBottomPanel() {
     const { x: X, y: Y, w: W, h: H } = HERO_PANEL;
     this.panelBg(X, Y, W, H);
     this.region(X, Y, W, H);
-    // portrait
+    // portrait 40×40 with the level on it
     const pg = this.add.graphics().setDepth(UI_DEPTH.content);
-    pg.fillStyle(0x1a2030, 1); pg.fillRoundedRect(X + 8, Y + 8, 60, 60, 6);
-    pg.lineStyle(2, 0x4b5563, 1); pg.strokeRoundedRect(X + 8, Y + 8, 60, 60, 6);
+    pg.fillStyle(0x1a2030, 1); pg.fillRoundedRect(X + 8, Y + 8, 40, 40, 5);
+    pg.lineStyle(2, 0x4b5563, 1); pg.strokeRoundedRect(X + 8, Y + 8, 40, 40, 5);
     const hd = CONFIG.heroes[this.hero.heroKey];
-    pg.fillStyle(hd.color, 1); pg.fillCircle(X + 38, Y + 36, 17);
-    pg.lineStyle(2.5, 0xffffff, 1); pg.strokeCircle(X + 38, Y + 36, 17);
-    pg.fillStyle(0xffffff, 1); pg.fillTriangle(X + 58, Y + 36, X + 50, Y + 30, X + 50, Y + 42);
-    this.portraitLevel = this.text(X + 38, Y + 62, 'Lv 1', 11, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
-    // bars
+    pg.fillStyle(hd.color, 1); pg.fillCircle(X + 28, Y + 27, 11);
+    pg.lineStyle(2, 0xffffff, 1); pg.strokeCircle(X + 28, Y + 27, 11);
+    pg.fillStyle(0xffffff, 1); pg.fillTriangle(X + 42, Y + 27, X + 37, Y + 23, X + 37, Y + 31);
+    this.portraitLevel = this.text(X + 28, Y + 41, 'Lv 1', 9, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+    // HP and XP bars (~208px)
     this.barsG = this.add.graphics().setDepth(UI_DEPTH.content);
-    this.hpText = this.text(X + 235, Y + 16, '', 11, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5).setDepth(UI_DEPTH.content + 2);
-    this.xpText = this.text(X + 235, Y + 31, '', 8, '#d8b4fe').setOrigin(0.5);
-    this.statText = this.text(X + 78, Y + 43, '', 9, '#9ca3af');
-    // skills
+    this.hpText = this.text(X + 160, Y + 15, '', 10, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5).setDepth(UI_DEPTH.content + 2);
+    this.xpText = this.text(X + 160, Y + 30, '', 8, '#d8b4fe').setOrigin(0.5);
+    // three 36px skill tiles
     this.skillG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.skillPulse = { Q: 0, W: 0, E: 0 };
     this.skillDenied = { Q: 0, W: 0, E: 0 };
     this.skillUI = {};
     SKILL_KEYS.forEach((k, i) => {
-      const sx = X + 410 + i * 80, sy = Y + 6;
+      const sx = X + 272 + i * 40, sy = Y + 9, S = 36;
       const def = this.hero.skillDefs[k];
-      const zone = this.add.zone(sx, sy, 44, 44).setOrigin(0).setInteractive().setDepth(UI_DEPTH.content);
+      const zone = this.add.zone(sx, sy, S, S).setOrigin(0).setInteractive().setDepth(UI_DEPTH.content);
       zone.on('pointerover', () => this.showTip(this.skillTip(k)));
       zone.on('pointerout', () => this.hideTip());
-      const keyT = this.text(sx + 3, sy + 1, k, 11, '#ffffff', { fontStyle: 'bold' }).setDepth(UI_DEPTH.content + 3);
-      const nameT = this.text(sx + 22, sy + 30, def.name.split(' ')[0], 8, '#e5e7eb').setOrigin(0.5).setDepth(UI_DEPTH.content + 3);
-      const cdT = this.text(sx + 22, sy + 21, '', 16, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.content + 4);
-      const autoT = this.text(sx + 22, sy + 44, '', 8, '#7cf29a', { fontStyle: 'bold' }).setOrigin(0.5, 0).setDepth(UI_DEPTH.content + 3);
-      this.skillUI[k] = { sx, sy, keyT, nameT, cdT, autoT };
+      const keyT = this.text(sx + 2, sy + 1, k, 9, '#ffffff', { fontStyle: 'bold' }).setDepth(UI_DEPTH.content + 3);
+      const nameT = this.text(sx + S / 2, sy + 28, def.name.split(' ')[0], 7, '#e5e7eb').setOrigin(0.5).setDepth(UI_DEPTH.content + 3);
+      const cdT = this.text(sx + S / 2, sy + 17, '', 14, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.content + 4);
+      const autoT = this.text(sx + S / 2, sy + 36, '', 7, '#7cf29a', { fontStyle: 'bold' }).setOrigin(0.5, 0).setDepth(UI_DEPTH.content + 3);
+      this.skillUI[k] = { sx, sy, S, keyT, nameT, cdT, autoT };
     });
-    // owned items: 2 rows of 8
+    // owned items: 8 slots in one row
     this.itemG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.itemSlots = [];
-    for (let i = 0; i < ITEM_GRID; i++) {
-      const ix = X + 664 + (i % 8) * 19, iy = Y + 6 + Math.floor(i / 8) * 30;
-      this.ownedItemZone(ix, iy, 18, 26, i).setDepth(UI_DEPTH.content);
-      const lvT = this.text(ix + 9, iy + 16, '', 9, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5, 0).setDepth(UI_DEPTH.content + 3);
+    for (let i = 0; i < HERO_ITEM_SLOTS; i++) {
+      const ix = X + 396 + i * 22, iy = Y + 18;
+      this.ownedItemZone(ix, iy, 20, 20, i).setDepth(UI_DEPTH.content);
+      const lvT = this.text(ix + 10, iy + 10, '', 8, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5);
       this.itemSlots.push({ x: ix, y: iy, lvT });
     }
-    this.text(X + 664, Y + 74, 'ITEMS', 8, '#6b7280').setOrigin(0, 1);
   }
 
   ownedItems() { return CONFIG.itemOrder.filter(k => this.hero.itemLevels[k]); }
@@ -235,7 +239,7 @@ class UIScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ minimap
   createMinimap() {
-    const X = 8, W = 176, H = Math.round(W * CONFIG.MAP_H / CONFIG.MAP_W), Y = PANEL_BOTTOM - H - 4;
+    const X = 8, W = 136, H = Math.round(W * CONFIG.MAP_H / CONFIG.MAP_W), Y = PANEL_BOTTOM - H - 4;
     this.mm = { X, Y, W, H, s: W / CONFIG.WORLD_W };
     this.region(X - 4, Y - 4, W + 8, H + 8);
     const bg = this.add.graphics().setDepth(UI_DEPTH.panel);
@@ -262,7 +266,10 @@ class UIScene extends Phaser.Scene {
           if (dest) Feel.clickRing(dest.x, dest.y, 0x44ff66);
           this.gs.ping(dest.x, dest.y, 0x44ff66);
         }
-      } else if (ptr.leftButtonDown()) { this.mmDrag = true; this.gs.jumpCameraTo(w.x, w.y); }
+      } else if (ptr.leftButtonDown()) {
+        if (this.gs.camLocked) this.gs.setCamLocked(false);   // manual pan wins over the lock
+        this.mmDrag = true; this.gs.jumpCameraTo(w.x, w.y);
+      }
     });
     zone.on('pointermove', (ptr) => { if (this.mmDrag && ptr.leftButtonDown()) { const w = toWorld(ptr); this.gs.jumpCameraTo(w.x, w.y); } });
     this.input.on('pointerup', () => { this.mmDrag = false; });
@@ -302,13 +309,16 @@ class UIScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ right column + build panel
+  // Two 48×48 icon buttons top-right; the build popover is a 2×2 grid of 44px cards to their left, same corner.
   createRightColumn() {
-    const X = 1206, W = 68;
-    this.region(X - 2, 48, W + 4, 132);
+    const X = 1224, W = 48, Y = TOP_BAR + 8;
+    this.region(X - 2, TOP_BAR + 4, W + 4, 112);
     this.colBtns = {
-      build: this.button(X, 50, W, 56, 'BUILD\n(V)', () => this.toggleBuildPanel(), { size: 12, tip: () => 'Build panel (V)\nHotkeys 1-4 place buildings' }),
-      keep: this.button(X, 110, W, 66, 'KEEP\n(U)', () => this.gs.upgradeKeep(), { size: 12, color: 0x4a3a10, hover: 0x6a5418, stroke: 0xffd23f, tip: () => this.keepTip() }),
+      build: this.button(X, Y, W, W, 'BUILD\nV', () => this.toggleBuildPanel(), { size: 9, tip: () => 'Build panel (V)\nHotkeys 1-4 place buildings' }),
+      keep: this.button(X, Y + 56, W, W, 'KEEP', () => this.gs.upgradeKeep(), { size: 9, color: 0x4a3a10, hover: 0x6a5418, stroke: 0xffd23f, tip: () => this.keepTip() }),
     };
+    this.colBtns.keep.txt.setPosition(X + W / 2, Y + 76);
+    this.keepCostT = this.text(X + W / 2, Y + 94, '', 8, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5);
   }
 
   keepTip() {
@@ -323,20 +333,19 @@ class UIScene extends Phaser.Scene {
   }
 
   createBuildPanel() {
-    const X = 1126, W = 76;
-    this.buildRegion = this.region(X - 2, 48, W + 4, BUILD_TYPES.length * 62 + 4, () => this.buildOpen);
+    const X = 1124, Y = TOP_BAR + 8, S = 44, GAP = 4;
+    this.buildRegion = this.region(X - 4, Y - 4, S * 2 + GAP + 8, S * 2 + GAP + 8, () => this.buildOpen);
     this.buildBtns = {};
     this.buildIconG = this.add.graphics().setDepth(UI_DEPTH.content + 2);
     BUILD_TYPES.forEach((type, i) => {
       const def = CONFIG.buildings[type];
-      const y = 50 + i * 62;
-      const b = this.button(X, y, W, 58, '', () => {
+      const x = X + (i % 2) * (S + GAP), y = Y + Math.floor(i / 2) * (S + GAP);
+      const b = this.button(x, y, S, S, '', () => {
         if (this.gs.build.placing === type) this.gs.build.cancel(); else this.gs.build.startPlacing(type);
       }, { clickDisabled: true, tip: () => def.name + ' — ' + def.cost + 'g  [' + def.key + ']\n' + def.desc + (this.gs.build.isUnlocked(type) ? '' : '\nRequires Keep tier ' + def.tier) });
-      b.txt.setPosition(X + W / 2, y + 44).setFontSize(10);
-      b.costT = this.text(X + W - 4, y + 3, def.cost + 'g', 10, '#ffd23f').setOrigin(1, 0).setDepth(UI_DEPTH.content + 3);
-      b.keyT = this.text(X + 4, y + 3, def.key, 10, '#9ca3af').setDepth(UI_DEPTH.content + 3);
-      b.y = y;
+      b.costT = this.text(x + S / 2, y + S - 3, def.cost + 'g', 8, '#ffd23f', { fontStyle: 'bold' }).setOrigin(0.5, 1).setDepth(UI_DEPTH.content + 3);
+      b.keyT = this.text(x + 3, y + 2, def.key, 8, '#9ca3af', { fontStyle: 'bold' }).setDepth(UI_DEPTH.content + 3);
+      b.x = x; b.y = y; b.S = S;
       this.buildBtns[type] = b;
     });
     this.refreshBuildPanel();
@@ -345,21 +354,20 @@ class UIScene extends Phaser.Scene {
   refreshBuildPanel() {
     const g = this.buildIconG;
     g.clear();
-    const X = 1126, W = 76;
     BUILD_TYPES.forEach((type) => {
       const b = this.buildBtns[type], def = CONFIG.buildings[type];
       const vis = this.buildOpen;
       b.setVisible(vis); b.costT.setVisible(vis); b.keyT.setVisible(vis);
       const unlocked = this.gs.build.isUnlocked(type);
-      b.txt.setText(unlocked ? def.name : 'Tier ' + def.tier);
-      b.txt.setColor(unlocked ? '#ffffff' : '#6b7280');
+      b.costT.setText(unlocked ? def.cost + 'g' : 'T' + def.tier);
+      b.costT.setColor(unlocked ? '#ffd23f' : '#6b7280');
       const selected = this.gs.build.placing === type;
       b.bg.setStrokeStyle(2, selected ? 0x44ff66 : 0x4b5563);
       if (!vis) return;
-      const cx = X + W / 2, cy = b.y + 22;
+      const cx = b.x + b.S / 2, cy = b.y + 18;
       const a = unlocked ? 1 : 0.35;
-      if (type === 'mine') { g.fillStyle(def.color, a); g.fillRect(cx - 11, cy - 11, 22, 22); }
-      else { g.fillStyle(def.color, a); g.fillRect(cx - 12, cy - 12, 24, 24); g.fillStyle(def.core, a); g.fillCircle(cx, cy, 6); }
+      if (type === 'mine') { g.fillStyle(def.color, a); g.fillRect(cx - 9, cy - 9, 18, 18); }
+      else { g.fillStyle(def.color, a); g.fillRect(cx - 10, cy - 10, 20, 20); g.fillStyle(def.core, a); g.fillCircle(cx, cy, 5); }
     });
   }
 
@@ -391,19 +399,25 @@ class UIScene extends Phaser.Scene {
     return 'Upgrade to level ' + (s.level + 1) + ' — ' + s.upgradeCost() + 'g\n+damage, +range, +fire rate';
   }
 
+  // The panel shows one thing: a selected building/Keep (with buttons) or an inspected unit (read-only).
   refreshSelection() {
-    const s = this.gs.build.selected;
-    this.selVisible = !!(s && s.alive);
+    const s = this.gs.build.selected, u = this.gs.inspectTarget;
+    const unit = !!(u && u.alive), struct = !!(s && s.alive);
+    this.selVisible = unit || struct;
     [this.selBg, this.selTitle, this.selInfo].forEach(o => o.setVisible(this.selVisible));
-    this.selUp.setVisible(this.selVisible);
+    this.selUp.setVisible(struct);
     const isKeep = s === this.gs.keep;
-    this.selSell.setVisible(this.selVisible && !isKeep);
+    this.selSell.setVisible(struct && !isKeep);
   }
 
   updateSelection() {
-    if (!this.selVisible) return;
-    const s = this.gs.build.selected;
-    if (!s || !s.alive) { this.refreshSelection(); return; }
+    const s = this.gs.build.selected, u = this.gs.inspectTarget;
+    if (s && s.alive) { this.updateStructure(s); return; }
+    if (u && u.alive) { this.updateUnit(u); return; }
+    if (this.selVisible) this.refreshSelection();
+  }
+
+  updateStructure(s) {
     if (s === this.gs.keep) {
       const n = s.nextTierDef;
       this.setText(this.selTitle, 'selT', 'Keep — Tier ' + s.tier);
@@ -417,12 +431,64 @@ class UIScene extends Phaser.Scene {
     this.setText(this.selTitle, 'selT', d.name + '  Lv ' + s.level);
     let info = '';
     if (d.range) info += 'DMG ' + Math.round(s.damage) + '  Range ' + s.range + '  Rate ' + s.rate.toFixed(1) + '/s';
-    if (s.type === 'mine') info += '+' + d.income[s.level - 1] + ' gold per wave';
-    info += '\nHP ' + Math.ceil(s.hp) + ' / ' + s.maxHp;
+    if (s.type === 'mine') info += '+' + d.income[s.level - 1] + ' gold per wave\nTick +' + CONFIG.economy.mineTick[s.level - 1] + ' gold/s';
+    else info += '\nHP ' + Math.ceil(s.hp) + ' / ' + s.maxHp;
     this.setText(this.selInfo, 'selI', info);
     const uc = s.upgradeCost();
     this.setText(this.selUp.txt, 'selU', uc == null ? 'Max' : (!s.canUpgradeTier() ? 'Need T4' : 'Up ' + uc + 'g'));
     this.setText(this.selSell.txt, 'selS', 'Sell +' + s.sellValue());
+  }
+
+  // Read-only inspect of a unit (hero, enemy, neutral, ally, lane tower): live HP, stats, bounty, status tags.
+  updateUnit(u) {
+    const lane = u.lane != null && CONFIG.map.spawns[u.lane] ? ' — ' + CONFIG.map.spawns[u.lane].name : '';
+    let title, lines;
+    if (u.isHero) {
+      title = CONFIG.heroes[u.heroKey].name + '  Lv ' + u.level;
+      lines = [
+        'HP ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '   Armor ' + Math.round(u.getArmor()),
+        'DMG ' + Math.round(u.stats.damage) + '   Range ' + u.def.range + '   Rate ' + (u.def.attackRate * u.stats.attackSpeed).toFixed(2) + '/s',
+        'Speed ' + Math.round(u.moveSpeed) + (u.stats.cdr ? '   CDR ' + Math.round(u.stats.cdr * 100) + '%' : ''),
+      ];
+    } else if (u.isTower) {
+      title = 'Lane Tower' + lane;
+      lines = [
+        'HP ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '   Armor ' + u.armor,
+        'DMG ' + Math.round(u.damage) + '   Range ' + u.range + '   Rate ' + CONFIG.tower.rate.toFixed(2) + '/s',
+        'Its fall exposes the Keep',
+      ];
+    } else if (u.team === 'enemy') {
+      title = u.def.name + (u.neutral ? '  (neutral)' : lane);
+      lines = [
+        'HP ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '   Armor ' + u.armor,
+        'DMG ' + Math.round(u.damage) + '   Range ' + u.range + '   Rate ' + u.rate.toFixed(2) + '/s',
+        'Gold ' + u.gold + '   XP ' + u.xp + '   Speed ' + Math.round(u.speed),
+      ];
+    } else {   // allied creep
+      title = u.def.name + lane;
+      lines = [
+        'HP ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '   Armor ' + u.armor,
+        'DMG ' + Math.round(u.damage) + '   Range ' + u.range + '   Rate ' + u.rate.toFixed(2) + '/s',
+        'Speed ' + Math.round(u.speed),
+      ];
+    }
+    const tags = this.statusTags(u);
+    if (tags) lines[lines.length - 1] += '   ' + tags;
+    this.setText(this.selTitle, 'selT', title);
+    this.setText(this.selInfo, 'selI', lines.join('\n'));
+  }
+
+  statusTags(u) {
+    const s = u.status;
+    if (!s) return '';
+    const t = [];
+    if (s.slowT > 0) t.push('Slowed');
+    if (s.stunT > 0) t.push(s.frozen ? 'Frozen' : 'Stunned');
+    if (s.tauntT > 0) t.push('Taunted');
+    if (s.polyT > 0) t.push('Polymorphed');
+    if (s.vulnT > 0 || s.markT > 0) t.push('Vulnerable');
+    if (s.hasteT > 0) t.push('Hasted');
+    return t.join(' ');
   }
 
   // ------------------------------------------------------------------ level-up item picks
@@ -584,27 +650,30 @@ class UIScene extends Phaser.Scene {
 
     this.pauseLayer = this.add.container(0, 0).setDepth(UI_DEPTH.window + 20).setVisible(false);
     const dim = this.add.rectangle(0, 0, 1280, 720, 0x000000, 0.6).setOrigin(0);
-    const pt = this.add.text(640, 120, 'PAUSED', { fontFamily: FONT, fontSize: '48px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
-    const help = this.add.text(640, 360, [
+    const pt = this.add.text(640, 110, 'PAUSED', { fontFamily: FONT, fontSize: '48px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
+    const help = this.add.text(640, 340, [
       'Right-click: move / attack (hold to follow cursor)      A + left-click: attack-move      S: stop',
       'Q W E: aim a skill, then left-click to cast (right-click / Esc cancels). Instant skills fire on key press.',
       'Clear a whole wave for its XP; the next wave comes ' + CONFIG.waves.clearDelay + 's later.',
-      'V: build panel   1-4: place building on grass or dirt (enemies attack what blocks them)   Right-click / Esc: cancel',
-      'Left-click building or Keep: select (upgrade / sell)   U: upgrade Keep (powers up lane towers and creeps)',
-      "Each wave, creeps march from each lane's first tower (while it stands), camps refill and gold is paid.",
-      'Level up: pick 1 of 3 items (game pauses)   Neutral camps: attack them for gold and XP',
-      'Camera: screen edges, middle-drag or minimap. Hold Space to follow the hero',
+      'V: build panel   1-4: place building on grass or dirt    Right-click / Esc: cancel',
+      'Left-click: inspect a unit, or select a building / the Keep (upgrade / sell)    U: upgrade Keep',
+      'Gold: +' + CONFIG.economy.passive + '/s always, plus each Gold Mine every second and at every wave start.',
+      'Level up: pick 1 of 3 items; every ' + CONFIG.heroCommon.ascensionEvery + ' levels ascend one picked skill',
+      'Camera: Space locks onto the hero (Space again frees it); middle-drag, minimap or screen edges pan',
       'P / Esc: pause   M: mute',
-    ].join('\n'), { fontFamily: FONT, fontSize: '15px', color: '#e5e7eb', align: 'center', lineSpacing: 10 }).setOrigin(0.5);
-    const resume = this.button(560, 540, 160, 40, 'Resume', () => this.gs.togglePause(false), { size: 16, depth: UI_DEPTH.window + 21 });
-    const quit = this.button(560, 590, 160, 36, 'Quit to Menu', () => {
+    ].join('\n'), { fontFamily: FONT, fontSize: '15px', color: '#e5e7eb', align: 'center', lineSpacing: 8 }).setOrigin(0.5);
+    this.muteBtn = this.button(500, 480, 130, 32, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 12, depth: UI_DEPTH.window + 21, tip: () => 'Sound on/off (M)' });
+    this.shakeBtn = this.button(650, 480, 130, 32, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 12, depth: UI_DEPTH.window + 21, tip: () => 'Screen shake on/off' });
+    const resume = this.button(560, 530, 160, 40, 'Resume', () => this.gs.togglePause(false), { size: 16, depth: UI_DEPTH.window + 21 });
+    const quit = this.button(560, 585, 160, 36, 'Quit to Menu', () => {
       this.gs.ended = true;
       this.gs.togglePause(false);
       this.scene.stop('GameScene');
       this.scene.start('MenuScene');
     }, { size: 14, color: 0x5a2a2a, depth: UI_DEPTH.window + 21 });
-    this.pauseLayer.add([dim, pt, help, resume.bg, resume.txt, quit.bg, quit.txt]);
+    this.pauseLayer.add([dim, pt, help, this.muteBtn.bg, this.muteBtn.txt, this.shakeBtn.bg, this.shakeBtn.txt, resume.bg, resume.txt, quit.bg, quit.txt]);
     this.region(0, 0, 1280, 720, () => this.gs.paused);
+    this.refreshToggles();
   }
 
   notice(msg, dur = 2200) {
@@ -641,8 +710,8 @@ class UIScene extends Phaser.Scene {
     const w = this.tipText.width + 16, h = this.tipText.height + 12;
     let x = p.x + 16, y = p.y - h - 10;
     if (x + w > 1276) x = p.x - w - 10;
-    if (y < 44) y = p.y + 20;
-    if (y + h > 716) y = 716 - h;
+    if (y < TOP_BAR + 4) y = p.y + 20;
+    if (y + h > PANEL_BOTTOM) y = PANEL_BOTTOM - h;
     this.tipBg.clear();
     this.tipBg.fillStyle(0x0b0e14, 0.95); this.tipBg.fillRoundedRect(x, y, w, h, 6);
     this.tipBg.lineStyle(1.5, 0x6b7280, 1); this.tipBg.strokeRoundedRect(x, y, w, h, 6);
@@ -657,20 +726,29 @@ class UIScene extends Phaser.Scene {
 
     // top bar
     this.setText(this.goldText, 'gold', String(gs.economy.gold));
+    this.setText(this.rateText, 'rate', '+' + gs.economy.rate + '/s');
     this.setText(this.waveText, 'wave', 'Wave ' + wv.wave);
-    this.setText(this.phaseText, 'phase', 'Enemies: ' + wv.hostileCount + '   Time ' + this.clock(gs.stats.time));
-    this.setText(this.nextText, 'next', (wv.nextIn != null ? 'Wave ' + wv.next.n + ' in ' + Math.max(0, Math.ceil(wv.nextIn)) + 's' : 'Clear the wave!') +
-      ' (' + wv.next.count + (wv.next.bosses ? ', BOSS' : '') + ')');
-    const k = gs.keep;
+    this.setText(this.nextText, 'next', wv.nextIn != null
+      ? 'Wave ' + wv.next.n + ' in ' + Math.max(0, Math.ceil(wv.nextIn)) + 's' + (wv.next.bosses ? '  BOSS' : '')
+      : 'Clear!');
+    const k = gs.keep, towersAlive = gs.towers.filter(t => t.alive).length;
     const kb = this.keepBarG;
     kb.clear();
-    kb.fillStyle(0x000000, 0.6); kb.fillRect(890, 8, 200, 15);
-    const kf = Math.max(0, k.hp / k.maxHp);
-    kb.fillStyle(kf > 0.5 ? 0x22c55e : kf > 0.25 ? 0xeab308 : 0xef4444, 1); kb.fillRect(890, 8, 200 * kf, 15);
-    kb.lineStyle(1, 0x6b7280, 1); kb.strokeRect(890, 8, 200, 15);
-    this.setText(this.keepHpText, 'khp', Math.ceil(k.hp) + ' / ' + k.maxHp + '  T' + k.tier);
+    kb.fillStyle(0x000000, 0.6); kb.fillRect(720, 6, 200, 12);
+    if (k.invulnerable) {
+      kb.fillStyle(0x3b82f6, 0.7); kb.fillRect(720, 6, 200, 12);
+    } else {
+      const kf = Math.max(0, k.hp / k.maxHp);
+      kb.fillStyle(kf > 0.5 ? 0x22c55e : kf > 0.25 ? 0xeab308 : 0xef4444, 1); kb.fillRect(720, 6, 200 * kf, 12);
+    }
+    kb.lineStyle(1, 0x6b7280, 1); kb.strokeRect(720, 6, 200, 12);
+    this.setText(this.keepHpText, 'khp', k.invulnerable
+      ? 'SHIELDED · ' + towersAlive + '/' + gs.towers.length + ' towers'
+      : Math.ceil(k.hp) + ' / ' + k.maxHp + ' · T' + k.tier);
     const n = k.nextTierDef;
-    this.setText(this.colBtns.keep.txt, 'keepbtn', n ? 'KEEP T' + k.tier + '\n(U) ' + n.cost + 'g' : 'KEEP T' + k.tier + '\nMAX');
+    this.setText(this.colBtns.keep.txt, 'keepbtn', 'KEEP\nT' + k.tier);
+    this.setText(this.keepCostT, 'keepcost', n ? n.cost + 'g' : 'MAX');
+    this.keepCostT.setColor(n ? (gs.economy.canAfford(n.cost) ? '#ffd23f' : '#ef4444') : '#9ca3af');
     this.colBtns.build.bg.setStrokeStyle(2, this.buildOpen ? 0x44ff66 : 0x4b5563);
 
     this.drawHeroPanel(dt);
@@ -678,7 +756,10 @@ class UIScene extends Phaser.Scene {
     this.updateSelection();
     if (this.buildOpen && this.cache.buildGoldVal !== gs.economy.gold) {
       this.cache.buildGoldVal = gs.economy.gold;
-      BUILD_TYPES.forEach(t => this.buildBtns[t].costT.setColor(gs.economy.canAfford(CONFIG.buildings[t].cost) ? '#ffd23f' : '#ef4444'));
+      BUILD_TYPES.forEach(t => {
+        const unlocked = gs.build.isUnlocked(t);
+        this.buildBtns[t].costT.setColor(!unlocked ? '#6b7280' : gs.economy.canAfford(CONFIG.buildings[t].cost) ? '#ffd23f' : '#ef4444');
+      });
     }
     if (this.cache.placing !== gs.build.placing) { this.cache.placing = gs.build.placing; this.refreshBuildPanel(); }
 
@@ -716,15 +797,14 @@ class UIScene extends Phaser.Scene {
     const h = this.hero, X = HERO_PANEL.x, Y = HERO_PANEL.y;
     const g = this.barsG;
     g.clear();
-    const bx = X + 100, bw = 270;
-    g.fillStyle(0x000000, 0.6); g.fillRect(bx, Y + 8, bw, 15);
-    g.fillStyle(0x22c55e, 1); g.fillRect(bx, Y + 8, bw * Math.max(0, h.hp / h.maxHp), 15);
+    const bx = X + 56, bw = 208;
+    g.fillStyle(0x000000, 0.6); g.fillRect(bx, Y + 8, bw, 13);
+    g.fillStyle(0x22c55e, 1); g.fillRect(bx, Y + 8, bw * Math.max(0, h.hp / h.maxHp), 13);
     const xpNeed = this.gs.leveling.xpToNext();
-    g.fillStyle(0x000000, 0.6); g.fillRect(bx, Y + 26, bw, 9);
-    g.fillStyle(0xa855f7, 1); g.fillRect(bx, Y + 26, bw * Math.min(1, h.xp / xpNeed), 9);
+    g.fillStyle(0x000000, 0.6); g.fillRect(bx, Y + 25, bw, 8);
+    g.fillStyle(0xa855f7, 1); g.fillRect(bx, Y + 25, bw * Math.min(1, h.xp / xpNeed), 8);
     this.setText(this.hpText, 'hp', Math.ceil(h.hp) + ' / ' + h.maxHp);
     this.setText(this.xpText, 'xp', 'XP ' + h.xp + ' / ' + xpNeed);
-    this.setText(this.statText, 'stats', 'DMG ' + Math.round(h.stats.damage) + '   ARM ' + Math.round(h.getArmor()) + '   SPD ' + Math.round(h.moveSpeed) + '   AS ' + (h.def.attackRate * h.stats.attackSpeed).toFixed(2) + (h.stats.cdr ? '   CDR ' + Math.round(h.stats.cdr * 100) + '%' : ''));
     this.setText(this.portraitLevel, 'lvl', 'Lv ' + h.level);
 
     // skills
@@ -735,19 +815,19 @@ class UIScene extends Phaser.Scene {
       const cd = h.cooldowns[k];
       this.skillPulse[k] = Math.max(0, this.skillPulse[k] - dt);
       this.skillDenied[k] = Math.max(0, this.skillDenied[k] - dt);
-      const x = u.sx, y = u.sy, S = 44;
-      sg.fillStyle(0x2a3a5c, 1); sg.fillRoundedRect(x, y, S, S, 6);
-      drawSkillIcon(sg, def, x + S / 2, y + S / 2 - 6, 11);
+      const x = u.sx, y = u.sy, S = u.S;
+      sg.fillStyle(0x2a3a5c, 1); sg.fillRoundedRect(x, y, S, S, 5);
+      drawSkillIcon(sg, def, x + S / 2, y + S / 2 - 5, 9);
       if (cd > 0) this.sweep(sg, x, y, S, cd / h.cdMax[k]);
-      if (h.aiming === k) { sg.lineStyle(3, 0xffffff, 1); sg.strokeRoundedRect(x - 1, y - 1, S + 2, S + 2, 6); }
+      if (h.aiming === k) { sg.lineStyle(3, 0xffffff, 1); sg.strokeRoundedRect(x - 1, y - 1, S + 2, S + 2, 5); }
       const pulse = this.skillPulse[k];
       const rim = tier > 1 ? 0xc084fc : tier ? 0xffd23f : 0x5b7bb5;
       sg.lineStyle(2, this.skillDenied[k] > 0 ? 0xef4444 : pulse > 0 ? 0xffffff : rim, 1);
-      sg.strokeRoundedRect(x, y, S, S, 6);
-      if (pulse > 0) { sg.lineStyle(4, 0xffffff, pulse / 0.35); sg.strokeRoundedRect(x - 4 * (1 - pulse / 0.35), y - 4 * (1 - pulse / 0.35), S + 8 * (1 - pulse / 0.35), S + 8 * (1 - pulse / 0.35), 8); }
+      sg.strokeRoundedRect(x, y, S, S, 5);
+      if (pulse > 0) { sg.lineStyle(4, 0xffffff, pulse / 0.35); sg.strokeRoundedRect(x - 4 * (1 - pulse / 0.35), y - 4 * (1 - pulse / 0.35), S + 8 * (1 - pulse / 0.35), S + 8 * (1 - pulse / 0.35), 7); }
       for (let i = 0; i < CONFIG.heroCommon.ascensionMax; i++) {   // ascension pips
         sg.fillStyle(i < tier ? (i === 0 ? 0xffd23f : 0xc084fc) : 0x1a2030, 1);
-        sg.fillCircle(x + S - 6, y + 6 + i * 7, 2.6);
+        sg.fillCircle(x + S - 5, y + 5 + i * 6, 2.2);
       }
       this.setText(u.cdT, 'cd' + k, cd > 0 ? (cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd))) : '');
       this.setText(u.autoT, 'auto' + k, h.kit.skillLabel(k));
@@ -755,13 +835,13 @@ class UIScene extends Phaser.Scene {
       this.setText(u.nameT, 'nm' + k, (tier >= CONFIG.heroCommon.ascensionMax ? def.tierName : def.name).split(' ')[0]);
     }
 
-    // items
+    // items (one row of 8)
     const ig = this.itemG, owned = this.ownedItems();
     ig.clear();
     this.itemSlots.forEach((sl, i) => {
       const key = owned[i];
-      if (key) this.drawItemIcon(ig, sl.x + 9, sl.y + 8, CONFIG.items[key], 7);
-      else { ig.fillStyle(0x161a22, 1); ig.fillRect(sl.x + 1, sl.y + 1, 16, 16); }
+      if (key) this.drawItemIcon(ig, sl.x + 10, sl.y + 10, CONFIG.items[key], 8);
+      else { ig.fillStyle(0x161a22, 1); ig.fillRect(sl.x + 1, sl.y + 1, 18, 18); }
       this.setText(sl.lvT, 'ilv' + i, key ? String(this.gs.picks.level(key)) : '');
     });
   }
@@ -785,8 +865,6 @@ class UIScene extends Phaser.Scene {
 
 
 
-  clock(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
-
   // Spawns to flag: all of them just before a wave, then each while it is still spawning.
   activeSpawns() {
     const wv = this.gs.waves;
@@ -804,13 +882,13 @@ class UIScene extends Phaser.Scene {
       const sx = sp.x - cam.scrollX, sy = sp.y - cam.scrollY;
       const label = this.edgeLabels[i];
       const name = CONFIG.map.spawns[l].name;
-      const minX = 30, maxX = 1250, minY = 70, maxY = 624;
+      const minX = 30, maxX = 1250, minY = TOP_BAR + 22, maxY = HERO_PANEL.y - 24;
       if (sx >= minX && sx <= maxX && sy >= minY && sy <= maxY) {
         g.lineStyle(3, 0xff3030, blink); g.strokeCircle(sx, sy, 48);
         label.setPosition(sx, sy - 60).setText((gs.waves.nextIn != null ? 'NEXT: ' : '') + name).setVisible(true);
         return;
       }
-      const cx = 640, cy = 325;
+      const cx = 640, cy = (TOP_BAR + HERO_PANEL.y) / 2;
       const dx = sx - cx, dy = sy - cy;
       const t = Math.min((dx > 0 ? (maxX - cx) / dx : dx < 0 ? (minX - cx) / dx : Infinity), (dy > 0 ? (maxY - cy) / dy : dy < 0 ? (minY - cy) / dy : Infinity));
       const ex = cx + dx * t, ey = cy + dy * t;

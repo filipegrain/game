@@ -81,10 +81,11 @@ const Combat = {
     return out;
   },
 
-  // Player structures (Keep, lane towers, buildings) whose edge is within r.
+  // Player structures (Keep, lane towers, buildings) whose edge is within r. A shielded Keep is skipped so a
+  // boss slam does not count it as a nearby structure (its damage would be 0 anyway).
   structuresInRadius(x, y, r) {
     const sc = this.scene, out = [];
-    if (sc.keep.alive && sc.keep.edgeDist(x, y) <= r) out.push(sc.keep);
+    if (sc.keep.alive && !sc.keep.invulnerable && sc.keep.edgeDist(x, y) <= r) out.push(sc.keep);
     for (const s of sc.towers) if (s.alive && s.edgeDist(x, y) <= r) out.push(s);
     for (const s of sc.buildings) if (s.alive && s.edgeDist(x, y) <= r) out.push(s);
     return out;

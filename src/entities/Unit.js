@@ -42,7 +42,7 @@ class Unit {
   }
 
   // Cursor picking: distance from (x, y) to the drawn body (anywhere from the feet up to the raised top), minus the radius.
-  pickDist(x, y) { return segDist(x, y, this.x, this.y, this.x, bodyY(this)) - this.radius; }
+  pickDist(x, y) { return bodyPickDist(this, x, y); }
 
   redraw(color) {
     const g = this.gfx;

@@ -13,6 +13,7 @@ class Keep {
     this.alive = true;
     this.isStructure = true;
     this.team = 'player';
+    this.invulnerable = false;   // true while any lane tower stands (GameScene.refreshKeepShield)
     this.armor = 5;
     this.atkCd = 0;
     this.flashT = 0;

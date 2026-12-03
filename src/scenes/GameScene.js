@@ -25,7 +25,7 @@ class GameScene extends Phaser.Scene {
     this.projectiles = [];
     this.stats = { kills: 0, time: 0, wavesCleared: 0 };
     this.cursorMode = null;      // null | 'attack'
-    this.camLocked = false;      // Space toggles: follow the hero every frame (otherwise the camera is free)
+    this.camLocked = false;      // camera-lock key: follow the hero every frame (otherwise the camera is free)
     this.inspectTarget = null;   // unit shown in the selection panel (mutually exclusive with build.selected)
     this.keepExposed = false;    // the last lane tower has fallen
     this.rightHeld = false;
@@ -352,28 +352,32 @@ class GameScene extends Phaser.Scene {
       else this.togglePause();
       return;
     }
-    if (code === 'KeyP') { this.togglePause(); return; }
-    if (code === 'KeyM') { Settings.toggle('mute'); this.events.emit('settingsChanged'); return; }
+    if (mod) return;   // ignore Ctrl/Shift chords so browser shortcuts (Ctrl+P) stay out of the game
+    const action = Keybinds.actionFor(code);
+    if (action === 'pause') { this.togglePause(); return; }
+    if (action === 'mute') { Settings.toggle('mute'); this.events.emit('settingsChanged'); return; }
     if (this.paused || this.modalOpen()) return;
 
-    if (code === 'Space') {
+    if (action === 'camLock') {
       if (!e.repeat) this.setCamLocked(!this.camLocked);
       return;
     }
 
-    const skillKey = { KeyQ: 'Q', KeyW: 'W', KeyE: 'E' }[code];
-    if (skillKey) {
-      if (e.repeat || mod) return;
+    const skillKey = code.startsWith('Key') ? code.slice(3) : '';
+    if (SKILL_KEYS.includes(skillKey)) {
+      if (e.repeat) return;
       const w = this.pointerWorld();
       this.hero.pressSkill(skillKey, w.x, w.y);
       if (this.hero.aiming) { this.build.cancel(); if (this.cursorMode) this.setCursorMode(null); }
       return;
     }
+    switch (action) {
+      case 'attackMove': if (this.hero.alive) this.setCursorMode('attack'); break;
+      case 'stop': this.hero.commandStop(); this.setCursorMode(null); break;
+      case 'build': if (!e.repeat) this.ui.toggleBuildPanel(); break;
+      case 'upgradeKeep': if (!e.repeat) this.upgradeKeep(); break;
+    }
     switch (code) {
-      case 'KeyA': if (this.hero.alive) this.setCursorMode('attack'); break;
-      case 'KeyS': this.hero.commandStop(); this.setCursorMode(null); break;
-      case 'KeyV': this.ui.toggleBuildPanel(); break;
-      case 'KeyU': this.upgradeKeep(); break;
       case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': {
         const n = code.slice(-1);
         const type = Object.keys(CONFIG.buildings).find(k => CONFIG.buildings[k].key === n);
@@ -426,7 +430,7 @@ class GameScene extends Phaser.Scene {
     return { left: 0, right: CONFIG.VIEW_W, top: U.topBar, bottom: U.panelBottom - U.heroH };
   }
 
-  // Space toggles the lock. Locking snaps onto the hero; unlocking leaves the camera where it is.
+  // Camera-lock key toggles the lock. Locking snaps onto the hero; unlocking leaves the camera where it is.
   setCamLocked(locked) {
     this.camLocked = locked;
     if (locked) {

@@ -298,19 +298,19 @@ async function main() {
         const heroes = ['warrior', 'mage', 'archer'];
         if (!heroes.includes(hero)) die('usage: start <warrior|mage|archer> [skillId,skillId,skillId]');
         if (!(await evaluate(c, `game.scene.isActive('MenuScene')`))) die('MenuScene is not active');
-        // hero cards 300x300 at x = 170 + 320·i, y = 180. SKILLS ▸ / START at (540,570) 200x54.
-        await click(c, 320 + heroes.indexOf(hero) * 320, 330);
-        await click(c, 640, 597);
-        // skill card: 3×3 grid of 395×126 cards at x = 40 + 405·col, y = 140 + 136·row, in CONFIG.skills order.
+        // Hero rows 304×112 at (36, 120 + 126·i); clicking one rebuilds the skill grid.
+        await click(c, 36 + 152, 120 + 56 + heroes.indexOf(hero) * 126);
+        // Skill cards: 3×3 grid of 272×118 cards at x = 380 + 284·col, y = 120 + 126·row, in CONFIG.skills order.
         // Clear the remembered picks, then click the requested ones (default: the first three) in order.
         const ids = await evaluate(c, `Object.keys(CONFIG.skills.${hero})`);
         const want = list ? list.split(',') : ids.slice(0, 3);
         for (const id of want) if (!ids.includes(id)) die('unknown skill ' + id + ' (have: ' + ids.join(', ') + ')');
         const picked = await evaluate(c, `game.scene.getScene('MenuScene').choice.skills.${hero}.slice()`);
-        const cardAt = (id) => { const i = ids.indexOf(id); return [40 + (i % 3) * 405 + 197, 140 + Math.floor(i / 3) * 136 + 63]; };
+        const cardAt = (id) => { const i = ids.indexOf(id); return [380 + 136 + (i % 3) * 284, 120 + 59 + Math.floor(i / 3) * 126]; };
         for (const id of picked) await click(c, ...cardAt(id));
         for (const id of want) await click(c, ...cardAt(id));
-        await click(c, 640, 597);
+        // START is the sixth of six 150×36 buttons at y = 652 (x0 = 165, step 160).
+        await click(c, 165 + 5 * 160 + 75, 652 + 18);
         const t0 = Date.now();
         while (!(await evaluate(c, `game.scene.isActive('GameScene') && game.scene.isActive('UIScene')`))) {
           if (Date.now() - t0 > 5000) die('GameScene did not start');

@@ -15,9 +15,11 @@ python -m http.server
 # then open http://localhost:8000
 ```
 
-Pick a hero in the menu, press **Enter** (or click **SKILLS**), pick 3 of the hero's 9 skills, then press **Enter** or click **START**.
+Pick a hero on the left, pick 3 of the 9 skills on the right (or click **RANDOM SKILLS**), then press **Enter** or click **START**.
 
 ## Controls
+
+Keys below are defaults; **CONTROLS** in the menu rebinds Attack-move, Stop, Build, Upgrade Keep, camera lock, Pause and Mute (skills stay on Q/W/E).
 
 **Hero**
 | Input | Action |
@@ -42,7 +44,7 @@ Pick a hero in the menu, press **Enter** (or click **SKILLS**), pick 3 of the he
 | Left-click | Inspect a unit, or select a building / the Keep (upgrade, sell) |
 | U | Upgrade the Keep |
 
-**Other:** **P** or **Esc** pauses (Esc first cancels placing, aiming or menus), **M** mutes.
+**Other:** **P** or **Esc** pauses (Esc first cancels placing or aiming), **M** mutes.
 
 ## How it plays
 
@@ -61,7 +63,7 @@ Pick a hero in the menu, press **Enter** (or click **SKILLS**), pick 3 of the he
 
 The simulation runs headless. A bot plays each hero, skill loadout (`CONFIG.sim.loadouts`), strategy and seed in the real game at high speed.
 
-**From the menu:** click **Run Sim** on the hero screen and pick a preset — Quick (2 seeds, wave 12 cap), Standard (3 seeds, wave 20) or Full (8 seeds, wave 30). The preset is remembered. While it runs, keep the window visible: browsers pause hidden tabs, and the sim pauses with them. Cancel discards the run. When it finishes, the tab opens `sim-report.html`, a standalone report with charts, flags, every table and the raw runs. **View Last Sim** reopens the last completed sweep.
+**From the menu:** click **RUN SIM** and pick a preset — Quick (2 seeds, wave 12 cap), Standard (3 seeds, wave 20) or Full (8 seeds, wave 30). The preset is remembered. While it runs, keep the window visible: browsers pause hidden tabs, and the sim pauses with them. Cancel discards the run. When it finishes, the tab opens `sim-report.html`, a standalone report with charts, flags, every table and the raw runs. **LAST SIM** reopens the last completed sweep.
 
 The last report is always saved in the browser (IndexedDB, `cd_sim`). On Chrome/Edge the first run asks where to save `last-sim.json` — put it in `.verify/`. Later runs reuse that file, and Chrome may ask once more for write permission. If that file is unavailable, the report page says “browser storage only” and offers JSON/Markdown downloads.
 
@@ -89,7 +91,7 @@ src/
   sim/         balance simulation: runner, bot, recorder, report, storage, in-menu session
   entities/    Unit base, Hero, Enemy (also neutral camps), Ally (lane creeps), Building, Tower (lane towers), Keep, Projectile
   heroes/      HeroKit base and the Warrior, Mage and Archer skill kits
-  systems/     waves, pathing (flow fields), combat, economy, building, item picks, ascensions, leveling, game feel
+  systems/     waves, pathing (flow fields), combat, economy, building, item picks, ascensions, leveling, game feel, keybinds
 tools/         sketch2map.mjs (map sketch PNG → CONFIG.map grid), png.mjs
 docs/          map-sketch.png
 ```

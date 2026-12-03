@@ -1,4 +1,5 @@
-// Hero select, then the skill card: pick CONFIG.heroCommon.skillPicks of the hero's nine skills (Q/W/E in pick order).
+// Hero select + skill picks in one screen: heroes on the left, the selected hero's nine skills on
+// the right. Pick CONFIG.heroCommon.skillPicks skills (bound to SKILL_KEYS in order) and start.
 
 const LOADOUT_KEY = 'cd_loadouts';   // localStorage: last picks per hero
 
@@ -21,19 +22,24 @@ class MenuScene extends Phaser.Scene {
     this.simHandled = false;
     this.simStarting = false;
     this.lastMeta = null;
+    this.skillGrid = null;
+    this.controlsModal = null;
+    this.bindingAction = null;
+    this.controlsRows = null;
+    this.controlsError = '';
+    this.controlsMsg = null;
     const bg = this.add.graphics();
-    bg.fillStyle(0x86754f, 0.25);
-    bg.fillRect(0, 150, 1280, 40); bg.fillRect(0, 360, 1280, 50); bg.fillRect(0, 560, 1280, 40);
-    bg.fillRect(560, 150, 30, 450);
-    this.add.text(640, 48, 'CASTLE DEFENSE', { fontFamily: FONT, fontSize: '48px', color: '#ffd23f', fontStyle: 'bold', stroke: '#000', strokeThickness: 8 }).setOrigin(0.5);
+    bg.fillStyle(0x86754f, 0.18);
+    bg.fillRect(358, 96, 2, 480);      // divider between the hero column and the skill grid
+    bg.fillRect(0, 636, 1280, 84);     // bottom button bar
 
-    this.input.keyboard.on('keydown-ENTER', () => { if (this.simModal) return; this.skillLayer ? this.startGame() : this.showSkills(); });
-    this.input.keyboard.on('keydown-ESC', () => { if (this.simModal) return; if (this.skillLayer) this.showHeroes(); });
+    this.input.keyboard.on('keydown-ENTER', () => { if (this.simModal || this.controlsModal) return; this.startGame(); });
+    this.input.keyboard.on('keydown', (e) => this.onControlsKey(e));
 
     // Last saved sweep (IndexedDB) + the remembered file handle: both async, the button starts disabled.
     SimStore.loadLastMeta().then((m) => { this.lastMeta = m || null; this.refreshLastSim(); }).catch(() => { });
     SimStore.initHandle();
-    this.showHeroes();
+    this.buildMenu();
   }
 
   update() {
@@ -58,42 +64,60 @@ class MenuScene extends Phaser.Scene {
     return { r, t };
   }
 
-  // ---------------------------------------------------------------- hero select
-  showHeroes() {
-    if (this.skillLayer) { this.skillLayer.destroy(); this.skillLayer = null; }
-    const L = this.heroLayer = this.layer();
-    L.add(this.add.text(640, 92, 'Hold the Keep. Three lanes. Endless waves.', { fontFamily: FONT, fontSize: '17px', color: '#cbd5e1' }).setOrigin(0.5));
-    L.add(this.add.text(640, 150, 'CHOOSE YOUR HERO', { fontFamily: FONT, fontSize: '16px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(0.5));
+  // ---------------------------------------------------------------- hero + skill select
+  buildMenu() {
+    const L = this.layer();
     this.heroCards = {};
-    Object.keys(CONFIG.heroes).forEach((key, i) => this.makeHeroCard(L, key, 170 + i * 320, 180));
+    this.heroPicksText = {};
+    Object.keys(CONFIG.heroes).forEach((key, i) => this.makeHeroRow(L, key, 36, 120 + i * 126));
 
     let best = 0;
     try { best = parseInt(localStorage.getItem(CONFIG.score.bestKey) || '0', 10) || 0; } catch (e) { /* ignore */ }
-    L.add(this.add.text(640, 520, 'BEST SCORE  ' + best, { fontFamily: FONT, fontSize: '18px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0.5));
-    this.btn(L, 330, 577, 170, 40, 'Map Editor', () => this.scene.start('MapEditorScene'));
-    this.btn(L, 540, 570, 200, 54, 'SKILLS ▸', () => this.showSkills(), 0x7a2a2a, 0xff6060, 24);
-    this.btn(L, 780, 570, 170, 54, 'RUN SIM', () => this.openSim(), 0x3a2f0a, 0xffd23f, 17);
-    this.lastBtn = this.btn(L, 360, 617, 560, 30, 'NO SAVED SIM YET', () => this.openLastSim(), 0x141a22, 0x374151, 13);
+    L.add(this.add.text(1220, 42, 'BEST SCORE  ' + best, { fontFamily: FONT, fontSize: '15px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(1, 0.5));
+
+    // Six equal buttons along the bottom.
+    const bw = 150, bh = 36, gap = 10, y = 652;
+    const x0 = (CONFIG.VIEW_W - (bw * 6 + gap * 5)) / 2;
+    const bx = (i) => x0 + i * (bw + gap);
+    this.btn(L, bx(0), y, bw, bh, 'MAP EDITOR', () => this.scene.start('MapEditorScene'), 0x1f2937, 0x4b5563, 13);
+    this.btn(L, bx(1), y, bw, bh, 'CONTROLS', () => this.openControls(), 0x1f2937, 0x4b5563, 13);
+    this.lastBtn = this.btn(L, bx(2), y, bw, bh, 'LAST SIM', () => this.openLastSim(), 0x141a22, 0x374151, 13);
+    this.btn(L, bx(3), y, bw, bh, 'RUN SIM', () => this.openSim(), 0x3a2f0a, 0xffd23f, 13);
+    this.btn(L, bx(4), y, bw, bh, 'RANDOM SKILLS', () => this.randomizeSkills(), 0x3a2f0a, 0xffd23f, 13);
+    this.startBtn = this.btn(L, bx(5), y, bw, bh, 'START', () => this.startGame(), 0x7a2a2a, 0xff6060, 13);
+
+    this.skillGrid = this.add.container(0, 0);
+    L.add(this.skillGrid);
+    this.buildSkills();
     this.refreshLastSim();
-    L.add(this.add.text(640, 668, 'Right-click move · QWE skills · V build · U upgrade Keep · Space locks camera · left-click inspect · P pause · M sound',
-      { fontFamily: FONT, fontSize: '13px', color: '#6b7280' }).setOrigin(0.5));
-    L.add(this.add.text(640, 692, 'Pick 3 of 9 skills before the run. Clear a wave for its XP; level-ups grow your stats and offer items.',
-      { fontFamily: FONT, fontSize: '13px', color: '#6b7280' }).setOrigin(0.5));
     this.refreshHeroes();
+  }
+
+  buildSkills() {
+    if (!this.skillGrid) return;
+    this.skillGrid.removeAll(true);
+    this.skillCards = {};
+    const hero = this.choice.hero;
+    Object.keys(CONFIG.skills[hero]).forEach((id, i) => this.makeSkillCard(this.skillGrid, hero, id, 380 + (i % 3) * 284, 120 + Math.floor(i / 3) * 126));
+    this.refreshSkills();
+  }
+
+  randomizeSkills() {
+    const hero = this.choice.hero, n = CONFIG.heroCommon.skillPicks;
+    this.choice.skills[hero] = Phaser.Utils.Array.Shuffle(Object.keys(CONFIG.skills[hero])).slice(0, n);
+    Sfx.play('click');
+    this.refreshSkills();
   }
 
   // ---------------------------------------------------------------- last sim
   refreshLastSim() {
     if (!this.lastBtn || !this.lastBtn.t.active) return;
-    const t = this.lastBtn.t, r = this.lastBtn.r;
-    if (this.lastMeta) {
-      const p = CONFIG.sim.presets[this.lastMeta.preset];
-      t.setText('VIEW LAST SIM · ' + (p ? p.label : 'Sim') + ' · ' + this.simWhen(this.lastMeta)).setColor('#cbd5e1');
-      r.setAlpha(1); t.setAlpha(1); r.setInteractive({ useHandCursor: true });
-    } else {
-      t.setText('NO SAVED SIM YET').setColor('#6b7280');
-      r.setAlpha(0.55); t.setAlpha(0.55); r.disableInteractive();
-    }
+    const on = !!this.lastMeta;
+    this.lastBtn.r.setAlpha(on ? 1 : 0.55);
+    this.lastBtn.t.setAlpha(on ? 1 : 0.55);
+    this.lastBtn.t.setColor(on ? '#ffffff' : '#6b7280');
+    if (on) this.lastBtn.r.setInteractive({ useHandCursor: true });
+    else this.lastBtn.r.disableInteractive();
   }
 
   openLastSim() {
@@ -145,7 +169,7 @@ class MenuScene extends Phaser.Scene {
     L.add(this.simDetail);
     const savedText = this.lastMeta
       ? `This replaces the saved ${this.lastSimName()} report. Cancel keeps it.`
-      : 'No saved report yet — this run becomes View Last Sim.';
+      : 'No saved report yet — this run becomes LAST SIM.';
     L.add(this.add.text(640, 455, savedText, { fontFamily: FONT, fontSize: '12px', color: this.lastMeta ? '#fbbf24' : '#9ca3af', wordWrap: { width: 520 }, align: 'center' }).setOrigin(0.5));
 
     this.btn(L, 400, 500, 220, 50, 'START', () => this.simStart(), 0x7a2a2a, 0xff6060, 20);
@@ -286,71 +310,156 @@ class MenuScene extends Phaser.Scene {
     this.simHandled = false; this.simStarting = false;
   }
 
-  makeHeroCard(L, key, x, y) {
-    const d = CONFIG.heroes[key], W = 300, H = 300;
-    const r = this.add.rectangle(x, y, W, H, 0x111827).setOrigin(0).setStrokeStyle(3, 0x4b5563).setInteractive({ useHandCursor: true });
-    r.on('pointerdown', () => { Sfx.resume(); Sfx.play('click'); this.choice.hero = key; this.refreshHeroes(); });
-    const g = this.add.graphics();
-    g.fillStyle(d.color, 1); g.fillCircle(x + 50, y + 50, 26);
-    g.lineStyle(3, 0xffffff, 1); g.strokeCircle(x + 50, y + 50, 26);
-    g.fillStyle(0xffffff, 1); g.fillTriangle(x + 84, y + 50, x + 72, y + 42, x + 72, y + 58);
-    L.add([r, g]);
-    L.add(this.add.text(x + 96, y + 26, d.name, { fontFamily: FONT, fontSize: '26px', color: '#ffffff', fontStyle: 'bold' }));
-    L.add(this.add.text(x + 96, y + 58, d.tagline, { fontFamily: FONT, fontSize: '12px', color: '#9ca3af', wordWrap: { width: W - 106 } }));
-    // stat bars, relative to the best hero in each column (level 1 value + growth)
-    const rows = [
-      ['Health', h => h.hp + h.perLevel.hp * 10],
-      ['Regen', h => h.hpRegen + h.perLevel.hpRegen * 10],
-      ['Attack speed', h => h.attackRate * (1 + h.perLevel.attackSpeed * 10)],
-      ['Move speed', h => h.speed * (1 + Math.min(CONFIG.heroCommon.speedGrowthCap, h.perLevel.speed * 10))],
-      ['Damage', h => h.damage + h.perLevel.damage * 10],
-    ];
-    const all = Object.values(CONFIG.heroes);
-    rows.forEach(([label, f], i) => {
-      const yy = y + 104 + i * 26, frac = f(d) / Math.max(...all.map(f));
-      L.add(this.add.text(x + 16, yy, label, { fontFamily: FONT, fontSize: '12px', color: '#cbd5e1' }));
-      g.fillStyle(0x1f2937, 1); g.fillRect(x + 120, yy + 3, 160, 10);
-      g.fillStyle(d.color, 1); g.fillRect(x + 120, yy + 3, 160 * frac, 10);
+  // ---------------------------------------------------------------- controls
+  openControls() {
+    if (this.controlsModal) return;
+    this.bindingAction = null;
+    this.controlsError = '';
+    const L = this.controlsModal = this.layer().setDepth(1000);
+    L.add(this.add.rectangle(0, 0, 1280, 720, 0x000000, 0.72).setOrigin(0).setInteractive());
+    L.add(this.add.rectangle(640, 360, 760, 560, 0x0f141c, 0.98).setStrokeStyle(2, 0xffd23f));
+    L.add(this.add.text(640, 112, 'CONTROLS', { fontFamily: FONT, fontSize: '26px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0.5));
+    L.add(this.add.text(640, 146, 'Click a key to rebind it. Skill keys stay on Q / W / E.', { fontFamily: FONT, fontSize: '13px', color: '#9ca3af' }).setOrigin(0.5));
+    L.add(this.add.text(300, 184, 'EDITABLE', { fontFamily: FONT, fontSize: '14px', color: '#9ca3af', fontStyle: 'bold' }));
+    L.add(this.add.text(660, 184, 'FIXED', { fontFamily: FONT, fontSize: '14px', color: '#9ca3af', fontStyle: 'bold' }));
+
+    this.controlsRows = {};
+    Keybinds.actions.forEach(({ id: action, name }, i) => {
+      const y = 216 + i * 40;
+      L.add(this.add.text(300, y, name, { fontFamily: FONT, fontSize: '14px', color: '#e5e7eb' }).setOrigin(0, 0.5));
+      const r = this.add.rectangle(480, y, 150, 30, 0x1f2937).setOrigin(0, 0.5).setStrokeStyle(2, 0x4b5563).setInteractive({ useHandCursor: true });
+      const t = this.add.text(555, y, '', { fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
+      r.on('pointerover', () => { if (this.bindingAction !== action) r.setFillStyle(0x2b3546); });
+      r.on('pointerout', () => r.setFillStyle(0x1f2937));
+      r.on('pointerdown', () => {
+        Sfx.resume(); Sfx.play('click');
+        this.bindingAction = action; this.controlsError = '';
+        this.refreshControls();
+      });
+      L.add([r, t]);
+      this.controlsRows[action] = { r, t };
     });
-    L.add(this.add.text(x + 16, y + 240, d.attackDesc + '\nRange ' + d.range + '   Armor ' + d.armor, { fontFamily: FONT, fontSize: '12px', color: '#9ca3af', lineSpacing: 4, wordWrap: { width: W - 30 } }));
+
+    const fixed = [
+      ['Skills', SKILL_KEYS.join(' / ')],
+      ['Place building', '1 / 2 / 3 / 4'],
+      ['Cancel / pause', 'Esc'],
+      ['Move / attack', 'Right-click'],
+      ['Inspect / select', 'Left-click'],
+      ['Pan camera', 'Middle-drag / edges'],
+    ];
+    fixed.forEach(([label, val], i) => {
+      const y = 216 + i * 40;
+      L.add(this.add.text(660, y, label, { fontFamily: FONT, fontSize: '14px', color: '#e5e7eb' }).setOrigin(0, 0.5));
+      L.add(this.add.text(980, y, val, { fontFamily: FONT, fontSize: '13px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(1, 0.5));
+    });
+
+    this.controlsMsg = this.add.text(640, 492, '', { fontFamily: FONT, fontSize: '13px', color: '#fca5a5' }).setOrigin(0.5);
+    L.add(this.controlsMsg);
+    this.btn(L, 330, 522, 190, 42, 'RESET DEFAULTS', () => this.resetControls(), 0x1f2937, 0x4b5563, 14);
+    this.btn(L, 760, 522, 190, 42, 'BACK', () => this.closeControls(), 0x7a2a2a, 0xff6060, 18);
+    L.add(this.add.text(640, 596, 'Esc closes this screen. Bindings are saved for this browser.',
+      { fontFamily: FONT, fontSize: '12px', color: '#6b7280' }).setOrigin(0.5));
+    this.refreshControls();
+  }
+
+  refreshControls() {
+    if (!this.controlsRows) return;
+    for (const action in this.controlsRows) {
+      const row = this.controlsRows[action], active = this.bindingAction === action;
+      row.t.setText(active ? 'PRESS A KEY…' : Keybinds.label(action));
+      row.t.setColor(active ? '#ffd23f' : '#ffffff');
+      row.r.setStrokeStyle(2, active ? 0xffd23f : 0x4b5563);
+    }
+    if (this.controlsMsg) this.controlsMsg.setText(this.controlsError || '');
+  }
+
+  // Keydown while the Controls screen is open: capture a rebind, or close on Esc.
+  onControlsKey(e) {
+    if (!this.controlsModal) return;
+    if (this.bindingAction) {
+      if (e.preventDefault) e.preventDefault();
+      if (e.code === 'Escape') {
+        this.bindingAction = null; this.controlsError = '';
+        this.refreshControls();
+        return;
+      }
+      const res = Keybinds.set(this.bindingAction, e.code);
+      if (res.ok) {
+        Sfx.play('click');
+        this.bindingAction = null; this.controlsError = '';
+      } else {
+        Sfx.play('error');
+        this.controlsError = res.msg;
+      }
+      this.refreshControls();
+      return;
+    }
+    if (e.code === 'Escape') this.closeControls();
+  }
+
+  resetControls() {
+    Keybinds.reset();
+    this.bindingAction = null;
+    this.controlsError = '';
+    this.refreshControls();
+  }
+
+  closeControls() {
+    if (this.controlsModal) { this.controlsModal.destroy(); this.controlsModal = null; }
+    this.bindingAction = null;
+    this.controlsRows = null;
+    this.controlsMsg = null;
+    this.controlsError = '';
+  }
+
+  makeHeroRow(L, key, x, y) {
+    const d = CONFIG.heroes[key], W = 304, H = 112;
+    const r = this.add.rectangle(x, y, W, H, 0x111827).setOrigin(0).setStrokeStyle(3, 0x4b5563).setInteractive({ useHandCursor: true });
+    r.on('pointerdown', () => {
+      if (this.choice.hero === key) return;
+      Sfx.resume(); Sfx.play('click');
+      this.choice.hero = key;
+      this.refreshHeroes();
+      this.buildSkills();
+    });
+    const g = this.add.graphics();
+    g.fillStyle(d.color, 1); g.fillCircle(x + 40, y + 40, 22);
+    g.lineStyle(3, 0xffffff, 1); g.strokeCircle(x + 40, y + 40, 22);
+    g.fillStyle(0xffffff, 1); g.fillTriangle(x + 67, y + 40, x + 58, y + 35, x + 58, y + 45);
+    L.add([r, g]);
+    L.add(this.add.text(x + 78, y + 12, d.name, { fontFamily: FONT, fontSize: '20px', color: '#ffffff', fontStyle: 'bold' }));
+    L.add(this.add.text(x + 78, y + 38, d.tagline, { fontFamily: FONT, fontSize: '11px', color: '#9ca3af', wordWrap: { width: W - 90 } }));
+    L.add(this.add.text(x + 14, y + 74, d.attackDesc + '\nRange ' + d.range + '   Armor ' + d.armor, { fontFamily: FONT, fontSize: '11px', color: '#9ca3af', lineSpacing: 3, wordWrap: { width: W - 28 } }));
+    const count = this.add.text(x + W - 12, y + 12, '', { fontFamily: FONT, fontSize: '12px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(1, 0);
+    L.add(count);
     this.heroCards[key] = r;
+    this.heroPicksText[key] = count;
   }
 
   refreshHeroes() {
-    for (const k in this.heroCards) this.heroCards[k].setStrokeStyle(3, this.choice.hero === k ? 0xffd23f : 0x4b5563);
-  }
-
-  // ---------------------------------------------------------------- skill card
-  showSkills() {
-    if (this.heroLayer) { this.heroLayer.destroy(); this.heroLayer = null; }
-    if (this.skillLayer) this.skillLayer.destroy();
-    const L = this.skillLayer = this.layer(), hero = this.choice.hero, d = CONFIG.heroes[hero];
     const n = CONFIG.heroCommon.skillPicks;
-    L.add(this.add.text(640, 92, d.name.toUpperCase() + ' — PICK ' + n + ' SKILLS', { fontFamily: FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5));
-    L.add(this.add.text(640, 118, 'Your picks go to ' + SKILL_KEYS.slice(0, n).join(' / ') + ' in the order you choose them. Click a picked skill to drop it.',
-      { fontFamily: FONT, fontSize: '13px', color: '#9ca3af' }).setOrigin(0.5));
-    this.skillCards = {};
-    Object.keys(CONFIG.skills[hero]).forEach((id, i) => this.makeSkillCard(L, hero, id, 40 + (i % 3) * 405, 140 + Math.floor(i / 3) * 136));
-    this.btn(L, 330, 577, 170, 40, '◂ Heroes', () => this.showHeroes());
-    this.startBtn = this.btn(L, 540, 570, 200, 54, 'START', () => this.startGame(), 0x7a2a2a, 0xff6060, 26);
-    this.pickText = this.add.text(640, 646, '', { fontFamily: FONT, fontSize: '14px', color: '#fde68a', fontStyle: 'bold' }).setOrigin(0.5);
-    L.add(this.pickText);
-    this.refreshSkills();
+    for (const k in this.heroCards) {
+      const picked = (this.choice.skills[k] || []).length;
+      this.heroCards[k].setStrokeStyle(3, this.choice.hero === k ? 0xffd23f : 0x4b5563);
+      this.heroPicksText[k].setText(picked + '/' + n).setColor(picked === n ? '#fde68a' : '#9ca3af');
+    }
   }
 
+  // ---------------------------------------------------------------- skill cards
   makeSkillCard(L, hero, id, x, y) {
-    const def = CONFIG.skills[hero][id], W = 395, H = 126;
+    const def = CONFIG.skills[hero][id], W = 272, H = 118;
     const r = this.add.rectangle(x, y, W, H, 0x111827).setOrigin(0).setStrokeStyle(3, 0x374151).setInteractive({ useHandCursor: true });
     r.on('pointerdown', () => { Sfx.resume(); this.toggleSkill(id); });
     const g = this.add.graphics();
-    g.fillStyle(0x1a2030, 1); g.fillRoundedRect(x + 12, y + 12, 48, 48, 6);
-    drawSkillIcon(g, def, x + 36, y + 36, 14);
+    g.fillStyle(0x1a2030, 1); g.fillRoundedRect(x + 10, y + 10, 36, 36, 5);
+    drawSkillIcon(g, def, x + 28, y + 28, 11);
     const how = def.cast === 'aim' ? 'Aimed' : 'Instant';
-    const badge = this.add.text(x + 36, y + 84, '', { fontFamily: FONT, fontSize: '22px', color: '#0f131a', fontStyle: 'bold', backgroundColor: '#ffd23f', padding: { x: 7, y: 1 } }).setOrigin(0.5);
+    const badge = this.add.text(x + 28, y + 64, '', { fontFamily: FONT, fontSize: '18px', color: '#0f131a', fontStyle: 'bold', backgroundColor: '#ffd23f', padding: { x: 6, y: 0 } }).setOrigin(0.5);
     L.add([r, g, badge]);
-    L.add(this.add.text(x + 74, y + 12, def.name, { fontFamily: FONT, fontSize: '17px', color: '#ffffff', fontStyle: 'bold' }));
-    L.add(this.add.text(x + W - 12, y + 15, how + ' · ' + def.cd + 's', { fontFamily: FONT, fontSize: '12px', color: '#9ca3af' }).setOrigin(1, 0));
-    L.add(this.add.text(x + 74, y + 38, def.desc, { fontFamily: FONT, fontSize: '13px', color: '#d1d5db', lineSpacing: 3, wordWrap: { width: W - 88 } }));
+    L.add(this.add.text(x + 56, y + 8, def.name, { fontFamily: FONT, fontSize: '14px', color: '#ffffff', fontStyle: 'bold' }));
+    L.add(this.add.text(x + W - 10, y + 11, how + ' · ' + def.cd + 's', { fontFamily: FONT, fontSize: '10px', color: '#9ca3af' }).setOrigin(1, 0));
+    L.add(this.add.text(x + 56, y + 30, def.desc, { fontFamily: FONT, fontSize: '11px', color: '#d1d5db', lineSpacing: 2, wordWrap: { width: W - 66 } }));
     this.skillCards[id] = { r, badge };
   }
 
@@ -372,8 +481,8 @@ class MenuScene extends Phaser.Scene {
       c.badge.setText(i >= 0 ? SKILL_KEYS[i] : '').setVisible(i >= 0);
     }
     const ready = picks.length === n;
-    this.startBtn.r.setAlpha(ready ? 1 : 0.4); this.startBtn.t.setAlpha(ready ? 1 : 0.4);
-    this.pickText.setText(ready ? picks.map((id, i) => SKILL_KEYS[i] + ' ' + CONFIG.skills[hero][id].name).join('   ·   ') : 'Pick ' + (n - picks.length) + ' more');
+    if (this.startBtn) { this.startBtn.r.setAlpha(ready ? 1 : 0.4); this.startBtn.t.setAlpha(ready ? 1 : 0.4); }
+    this.refreshHeroes();
   }
 
   startGame() {

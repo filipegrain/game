@@ -6,7 +6,7 @@ const CONFIG = {
   VIEW_W: 1280,
   VIEW_H: 720,
 
-  camera: {             // free camera; Space toggles locking it onto the hero
+  camera: {             // free camera; the lock-camera key toggles locking it onto the hero
     edgeBand: 80,       // px inside the playfield rect where edge pan starts
     edgeSpeed: 1100,    // px/s at the outer edge (ramps up from 0 at the inner edge)
     smoothing: 16,      // higher = snappier camera follow

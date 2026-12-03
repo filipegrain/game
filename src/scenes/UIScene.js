@@ -144,7 +144,7 @@ class UIScene extends Phaser.Scene {
     this.nextText = this.text(252, mid, '', 11, '#ff8a8a').setOrigin(0, 0.5);
     this.keepBarG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.keepHpText = this.text(820, mid, '', 9, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
-    this.pauseBtn = this.button(1242, 2, 32, 20, 'II', () => this.gs.togglePause(), { size: 10, tip: () => 'Pause (P / Esc)' });
+    this.pauseBtn = this.button(1242, 2, 32, 20, 'II', () => this.gs.togglePause(), { size: 10, tip: () => 'Pause (' + Keybinds.label('pause') + ' / Esc)' });
   }
 
   // Sound and screen-shake now live in the pause overlay.
@@ -313,8 +313,9 @@ class UIScene extends Phaser.Scene {
   createRightColumn() {
     const X = 1224, W = 48, Y = TOP_BAR + 8;
     this.region(X - 2, TOP_BAR + 4, W + 4, 112);
+    const buildKey = Keybinds.label('build');
     this.colBtns = {
-      build: this.button(X, Y, W, W, 'BUILD\nV', () => this.toggleBuildPanel(), { size: 9, tip: () => 'Build panel (V)\nHotkeys 1-4 place buildings' }),
+      build: this.button(X, Y, W, W, buildKey.length <= 5 ? 'BUILD\n' + buildKey : 'BUILD', () => this.toggleBuildPanel(), { size: 9, tip: () => 'Build panel (' + buildKey + ')\nHotkeys 1-4 place buildings' }),
       keep: this.button(X, Y + 56, W, W, 'KEEP', () => this.gs.upgradeKeep(), { size: 9, color: 0x4a3a10, hover: 0x6a5418, stroke: 0xffd23f, tip: () => this.keepTip() }),
     };
     this.colBtns.keep.txt.setPosition(X + W / 2, Y + 76);
@@ -329,7 +330,7 @@ class UIScene extends Phaser.Scene {
       3: '+HP, 2 archers per creep wave,\nunlocks Frost Tower + Gold Mine',
       4: '+HP, stronger Keep attack, building level 3,\nrepairs nearby structures',
     }[k.tier + 1];
-    return 'Upgrade Keep to tier ' + (k.tier + 1) + ' (U) — ' + n.cost + 'g\n' + perks + '\nLane towers and creeps +' + Math.round(CONFIG.keep.tierScaling * 100) + '% HP and damage.';
+    return 'Upgrade Keep to tier ' + (k.tier + 1) + ' (' + Keybinds.label('upgradeKeep') + ') — ' + n.cost + 'g\n' + perks + '\nLane towers and creeps +' + Math.round(CONFIG.keep.tierScaling * 100) + '% HP and damage.';
   }
 
   createBuildPanel() {
@@ -652,17 +653,17 @@ class UIScene extends Phaser.Scene {
     const dim = this.add.rectangle(0, 0, 1280, 720, 0x000000, 0.6).setOrigin(0);
     const pt = this.add.text(640, 110, 'PAUSED', { fontFamily: FONT, fontSize: '48px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
     const help = this.add.text(640, 340, [
-      'Right-click: move / attack (hold to follow cursor)      A + left-click: attack-move      S: stop',
+      'Right-click: move / attack (hold to follow cursor)      ' + Keybinds.label('attackMove') + ' + left-click: attack-move      ' + Keybinds.label('stop') + ': stop',
       'Q W E: aim a skill, then left-click to cast (right-click / Esc cancels). Instant skills fire on key press.',
       'Clear a whole wave for its XP; the next wave comes ' + CONFIG.waves.clearDelay + 's later.',
-      'V: build panel   1-4: place building on grass or dirt    Right-click / Esc: cancel',
-      'Left-click: inspect a unit, or select a building / the Keep (upgrade / sell)    U: upgrade Keep',
+      Keybinds.label('build') + ': build panel   1-4: place building on grass or dirt    Right-click / Esc: cancel',
+      'Left-click: inspect a unit, or select a building / the Keep (upgrade / sell)    ' + Keybinds.label('upgradeKeep') + ': upgrade Keep',
       'Gold: +' + CONFIG.economy.passive + '/s always, plus each Gold Mine every second and at every wave start.',
       'Level up: pick 1 of 3 items; every ' + CONFIG.heroCommon.ascensionEvery + ' levels ascend one picked skill',
-      'Camera: Space locks onto the hero (Space again frees it); middle-drag, minimap or screen edges pan',
-      'P / Esc: pause   M: mute',
+      'Camera: ' + Keybinds.label('camLock') + ' locks onto the hero (' + Keybinds.label('camLock') + ' again frees it); middle-drag, minimap or screen edges pan',
+      Keybinds.label('pause') + ' / Esc: pause   ' + Keybinds.label('mute') + ': mute',
     ].join('\n'), { fontFamily: FONT, fontSize: '15px', color: '#e5e7eb', align: 'center', lineSpacing: 8 }).setOrigin(0.5);
-    this.muteBtn = this.button(500, 480, 130, 32, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 12, depth: UI_DEPTH.window + 21, tip: () => 'Sound on/off (M)' });
+    this.muteBtn = this.button(500, 480, 130, 32, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 12, depth: UI_DEPTH.window + 21, tip: () => 'Sound on/off (' + Keybinds.label('mute') + ')' });
     this.shakeBtn = this.button(650, 480, 130, 32, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 12, depth: UI_DEPTH.window + 21, tip: () => 'Screen shake on/off' });
     const resume = this.button(560, 530, 160, 40, 'Resume', () => this.gs.togglePause(false), { size: 16, depth: UI_DEPTH.window + 21 });
     const quit = this.button(560, 585, 160, 36, 'Quit to Menu', () => {

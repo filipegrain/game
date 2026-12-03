@@ -59,7 +59,13 @@ Pick a hero in the menu, press **Enter** (or click **SKILLS**), pick 3 of the he
 
 ## Balance simulation
 
-The simulation runs headless, in several Chrome windows at once. A bot plays each hero, skill loadout (`CONFIG.sim.loadouts`), strategy and seed in the real game at high speed:
+The simulation runs headless. A bot plays each hero, skill loadout (`CONFIG.sim.loadouts`), strategy and seed in the real game at high speed.
+
+**From the menu:** click **Run Sim** on the hero screen and pick a preset — Quick (2 seeds, wave 12 cap), Standard (3 seeds, wave 20) or Full (8 seeds, wave 30). The preset is remembered. While it runs, keep the window visible: browsers pause hidden tabs, and the sim pauses with them. Cancel discards the run. When it finishes, the tab opens `sim-report.html`, a standalone report with charts, flags, every table and the raw runs. **View Last Sim** reopens the last completed sweep.
+
+The last report is always saved in the browser (IndexedDB, `cd_sim`). On Chrome/Edge the first run asks where to save `last-sim.json` — put it in `.verify/`. Later runs reuse that file, and Chrome may ask once more for write permission. If that file is unavailable, the report page says “browser storage only” and offers JSON/Markdown downloads.
+
+**From the command line**, in several Chrome windows at once:
 
 ```
 node .claude/skills/verify-castle-defense/scripts/cdg.mjs launch
@@ -80,7 +86,7 @@ src/
   config.js    tunable numbers
   main.js      Phaser boot
   scenes/      Menu, Game (simulation), UI (HUD), GameOver, MapEditor
-  sim/         balance simulation: runner, bot, recorder, report
+  sim/         balance simulation: runner, bot, recorder, report, storage, in-menu session
   entities/    Unit base, Hero, Enemy (also neutral camps), Ally (lane creeps), Building, Tower (lane towers), Keep, Projectile
   heroes/      HeroKit base and the Warrior, Mage and Archer skill kits
   systems/     waves, pathing (flow fields), combat, economy, building, item picks, ascensions, leveling, game feel

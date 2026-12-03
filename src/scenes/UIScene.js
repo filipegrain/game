@@ -591,7 +591,7 @@ class UIScene extends Phaser.Scene {
       'Clear a whole wave for its XP; the next wave comes ' + CONFIG.waves.clearDelay + 's later.',
       'V: build panel   1-4: place building on grass or dirt (enemies attack what blocks them)   Right-click / Esc: cancel',
       'Left-click building or Keep: select (upgrade / sell)   U: upgrade Keep (powers up lane towers and creeps)',
-      "Every minute creeps march from each lane's first tower (while it stands), camps refill and gold is paid.",
+      "Each wave, creeps march from each lane's first tower (while it stands), camps refill and gold is paid.",
       'Level up: pick 1 of 3 items (game pauses)   Neutral camps: attack them for gold and XP',
       'Camera: screen edges, middle-drag or minimap. Hold Space to follow the hero',
       'P / Esc: pause   M: mute',
@@ -660,7 +660,7 @@ class UIScene extends Phaser.Scene {
     this.setText(this.waveText, 'wave', 'Wave ' + wv.wave);
     this.setText(this.phaseText, 'phase', 'Enemies: ' + wv.hostileCount + '   Time ' + this.clock(gs.stats.time));
     this.setText(this.nextText, 'next', (wv.nextIn != null ? 'Wave ' + wv.next.n + ' in ' + Math.max(0, Math.ceil(wv.nextIn)) + 's' : 'Clear the wave!') +
-      ' (' + wv.next.count + (wv.next.bosses ? ', BOSS' : '') + ')   Creeps in ' + Math.max(0, Math.ceil(wv.tickIn)) + 's');
+      ' (' + wv.next.count + (wv.next.bosses ? ', BOSS' : '') + ')');
     const k = gs.keep;
     const kb = this.keepBarG;
     kb.clear();
@@ -787,7 +787,7 @@ class UIScene extends Phaser.Scene {
 
   clock(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
-  // Spawns to flag: all of them just before a wave tick, then each while it is still spawning.
+  // Spawns to flag: all of them just before a wave, then each while it is still spawning.
   activeSpawns() {
     const wv = this.gs.waves;
     return CONFIG.map.spawns.map((s, i) => i).filter(i => (wv.nextIn != null && wv.nextIn < 8) || wv.queues[i].items.length > 0);

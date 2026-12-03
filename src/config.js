@@ -48,13 +48,11 @@ const CONFIG = {
 
   // ---------------------------------------------------------------- WAVES
   // Wave 1 comes after `firstDelay` s; each next wave `clearDelay` s after the last one is wiped out (all
-  // spawned, none alive). Clearing a wave pays its enemies' XP. Separately, a tick every `tickInterval` s
-  // (the first also at `firstDelay`) spawns creeps at every lane whose first tower stands, refills cleared
-  // neutral camps and pays tick gold plus Gold Mine income.
+  // spawned, none alive). Clearing a wave pays its enemies' XP. Starting a wave also spawns creeps at every lane
+  // whose first tower stands, refills cleared neutral camps and pays wave gold plus Gold Mine income.
   waves: {
     firstDelay: 10,
     clearDelay: 5,
-    tickInterval: 60,
     baseCount: 15,             // enemies in wave 1 (all spawns together)
     countPerWave: 5,           // + this many per wave after
     enemyMul: 1.3,             // flat multiplier on enemy hp and damage
@@ -71,8 +69,8 @@ const CONFIG = {
     unlocks: { grunt: 1, runner: 2, brute: 3, archer: 4, sapper: 6, shaman: 8 },
     weights: { grunt: 10, runner: 5, brute: 3, archer: 4, sapper: 2, shaman: 1.5 },
     spawnInterval: 0.35,       // seconds between spawns at one spawn point
-    tickGoldBase: 60,          // gold paid every wave tick...
-    tickGoldPerWave: 8,        // ...growing per wave
+    waveGoldBase: 60,          // gold paid when a wave starts...
+    waveGoldPerWave: 8,        // ...growing per wave
     goldPerWaveScaling: 0.05,  // enemy gold bounty grows by this per wave
     xpPerWaveScaling: 0.06,    // enemy xp grows by this per wave
   },
@@ -284,8 +282,10 @@ const CONFIG = {
   tower: {               // allied lane tower (fixed on the map; destroyed for good)
     hp: 1400, armor: 6, range: 260, damage: 30, rate: 1.0, projSpeed: 750,
   },
-  allies: {              // lane creeps: spawned at a lane's first tower every wave tick, push toward the enemy spawn
-    perLane: 5,
+  allies: {              // lane creeps: spawned at a lane's first tower when a wave starts, push toward the enemy spawn
+    perLane: 4,          // creeps per lane when the first wave starts...
+    perLaneEvery: 3,     // +1 per lane every this many waves...
+    perLaneMax: 12,      // ...up to this many
     archersPerLane: [1, 1, 2, 2],   // archers among them, by Keep tier
     soldier: { name: 'Soldier', shape: 'circle',  color: 0x4a8fe0, radius: 10, hp: 160, damage: 11, range: 22,  rate: 1.0, armor: 3, speed: 110, aggro: 230 },
     archer:  { name: 'Archer',  shape: 'diamond', color: 0x6fb6ff, radius: 9,  hp: 90,  damage: 10, range: 210, rate: 0.9, armor: 1, speed: 110, aggro: 260, ranged: true, projSpeed: 600 },
@@ -293,7 +293,7 @@ const CONFIG = {
 
   // ---------------------------------------------------------------- NEUTRALS
   // Camps of neutral monsters. They fight back only when the hero hits them; only the hero can damage them.
-  // A cleared camp refills on the next wave tick. Stats scale with the current wave like enemies.
+  // A cleared camp refills when the next wave starts. Stats scale with the current wave like enemies.
   neutrals: {
     perCamp: 3,
     leash: 320,          // px from the camp before they give up and walk home (healing)
@@ -311,7 +311,7 @@ const CONFIG = {
     frost:  { name: 'Frost Tower', key: '3', cost: 150, color: 0x5a6270, core: 0x5ee0ff, tier: 3, hp: 700,
               range: 200, damage: 9, rate: 1.0, aoe: 55, slow: 0.55, slowTime: 1.5, projSpeed: 620, desc: 'Slows enemies in a small area.' },
     mine:   { name: 'Gold Mine',   key: '4', cost: 150, color: 0xd8b21c, core: null,     tier: 3, hp: 400,
-              income: [25, 45, 70], desc: 'Gold every wave tick.' },
+              income: [25, 45, 70], desc: 'Gold when each wave starts.' },
     levelMul: { damage: [1, 1.6, 2.4], range: [0, 20, 40], rate: [1, 1.1, 1.2], hp: [1, 1.5, 2.2] },
     armor: 4,
     upgradeCostMul: [0.8, 1.2],   // cost of level 2, level 3 (× base cost)

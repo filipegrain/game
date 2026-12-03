@@ -260,9 +260,9 @@ const SimReport = {
 
     L.push('## Economy (mean per run)', '');
     const outCats = ['keep', 'arrow', 'cannon', 'frost', 'mine'];
-    table(['Hero', 'Strategy', 'Earned', 'Bounty', 'Wave tick', 'Mines', 'Unspent'].concat(outCats.map(k => 'Spent ' + k)), C.map(c => {
+    table(['Hero', 'Strategy', 'Earned', 'Bounty', 'Wave start', 'Mines', 'Unspent'].concat(outCats.map(k => 'Spent ' + k)), C.map(c => {
       const per = (v) => Math.round((v || 0) / c.n);
-      return [this.heroName(c.build), this.stratName(c.strategy), c.goldEarned, per(c.goldIn.bounty), per(c.goldIn.tick), per(c.goldIn.mines), c.goldUnspent].concat(outCats.map(k => per(c.goldOut[k])));
+      return [this.heroName(c.build), this.stratName(c.strategy), c.goldEarned, per(c.goldIn.bounty), per(c.goldIn.wave), per(c.goldIn.mines), c.goldUnspent].concat(outCats.map(k => per(c.goldOut[k])));
     }));
 
     L.push('## Items: mean wave of first purchase', '');

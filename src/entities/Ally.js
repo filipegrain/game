@@ -1,4 +1,4 @@
-// Allied lane creep: spawned at its lane's first tower each wave tick, pushes toward that lane's enemy spawn
+// Allied lane creep: spawned at its lane's first tower when a wave starts, pushes toward that lane's enemy spawn
 // along the spawn's flow field and fights the enemies it meets.
 
 class Ally extends Unit {

@@ -12,7 +12,7 @@ class SimRecorder {
     this.structureDamage = {};   // enemy type -> damage dealt to lane towers and buildings
     this.casts = {};         // skill id -> casts
     this.heroDeaths = [];    // [wave, time, level]
-    this.goldIn = { bounty: 0, tick: 0, mines: 0 };
+    this.goldIn = { bounty: 0, wave: 0, mines: 0 };
     this.goldOut = {};       // category -> gold spent
     this.purchases = [];     // [wave, kind, key, level]
     this.waves = [];         // per survived wave: [wave, duration, keepHp%, heroLevel, goldEarned, heroDeaths]

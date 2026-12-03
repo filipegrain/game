@@ -152,7 +152,7 @@ const STATE_JS = `(() => {
             cooldowns: Object.fromEntries(Object.entries(h.cooldowns).map(([a, b]) => [a, r(b)])), aiming: h.aiming,
             order: h.order ? h.order.type || true : null, items: h.itemLevels },
     keep: { hp: r(k.hp), maxHp: k.maxHp, tier: k.tier },
-    gold: gs.economy.gold, wave: w.wave, nextWaveIn: w.nextIn == null ? null : r(w.nextIn), tickIn: r(w.tickIn),
+    gold: gs.economy.gold, wave: w.wave, nextWaveIn: w.nextIn == null ? null : r(w.nextIn),
     enemies: gs.enemies.filter(e => e.alive && !e.neutral).length, neutrals: gs.enemies.filter(e => e.alive && e.neutral).length,
     towers: gs.towers.filter(t => t.alive).map(t => ({ lane: t.lane, order: t.order, hp: r(t.hp) })), allies: gs.allies.filter(a => a.alive).length,
     buildings: gs.buildings.map(b => ({ type: b.type, level: b.level, tx: b.tx, ty: b.ty })),

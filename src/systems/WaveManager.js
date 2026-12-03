@@ -1,15 +1,14 @@
-// Waves and the minute tick (see CONFIG.waves).
+// Waves and their upkeep (see CONFIG.waves).
 // Waves: wave 1 after firstDelay; a wave is cleared once every enemy of it has spawned and died, and the next one
 // starts clearDelay s later. Clearing pays the hero the XP of every enemy in the wave, whoever killed them.
-// Minute tick: every tickInterval s (the first at firstDelay) creeps spawn at each lane whose first tower stands,
-// cleared neutral camps refill and tick gold (plus Gold Mines) is paid. Endless; enemy count and stats grow per wave.
+// Starting a wave also runs the upkeep: creeps spawn at each lane whose first tower stands, cleared neutral camps
+// refill and wave gold (plus Gold Mines) is paid. Endless; enemy count and stats grow per wave.
 
 class WaveManager {
   constructor(scene) {
     this.scene = scene;
     this.wave = 0;                               // last wave started
     this.nextIn = CONFIG.waves.firstDelay;       // s until the next wave, or null while a wave is on
-    this.tickIn = CONFIG.waves.firstDelay;       // s until the next minute tick
     this.waveXp = 0;                             // XP of the current wave's spawned enemies, paid on clear
     this.queues = CONFIG.map.spawns.map(() => ({ items: [], t: 0 }));   // per spawn: pending { type, at }
     this.camps = CONFIG.map.camps.map(def => ({ def, units: [] }));
@@ -45,9 +44,6 @@ class WaveManager {
   }
 
   update(dt) {
-    this.tickIn -= dt;
-    if (this.tickIn <= 0) { this.tickIn += CONFIG.waves.tickInterval; this.tick(); }
-
     if (this.nextIn != null) {
       this.nextIn -= dt;
       if (this.nextIn <= 0) { this.nextIn = null; this.startWave(); }
@@ -84,6 +80,9 @@ class WaveManager {
       q.items = lists[lane].map((type, i) => ({ type, at: i * W.spawnInterval }));
     });
 
+    // creeps, camp refills and income land together with the wave's first enemies
+    this.upkeep(plan.n);
+
     Sfx.play('wave');
     if (plan.bosses) Sfx.play('boss');
     sc.events.emit('waveStart', this.wave, plan);
@@ -100,10 +99,10 @@ class WaveManager {
     sc.leveling.addXp(xp);
   }
 
-  // Minute tick: creeps, camp refills, income.
-  tick() {
-    const W = CONFIG.waves, sc = this.scene, n = Math.max(1, this.wave);
-    this.spawnCreeps();
+  // Wave upkeep: creeps, camp refills, income. Only ever runs from startWave, never on a timer.
+  upkeep(wave) {
+    const W = CONFIG.waves, sc = this.scene;
+    this.spawnCreeps(wave);
     this.refillCamps(this.curMods);
     let mineGold = 0;
     for (const b of sc.buildings) if (b.alive && b.type === 'mine') {
@@ -111,20 +110,22 @@ class WaveManager {
       mineGold += g;
       Feel.floatText(b.x, b.y - 16, '+' + g + 'g', '#ffd23f', 14, 1000);
     }
-    const gold = W.tickGoldBase + W.tickGoldPerWave * (n - 1);
+    const gold = W.waveGoldBase + W.waveGoldPerWave * (wave - 1);
     sc.economy.add(gold + mineGold);
-    if (sc.recorder) { sc.recorder.goldEarned('tick', gold); sc.recorder.goldEarned('mines', mineGold); }
+    if (sc.recorder) { sc.recorder.goldEarned('wave', gold); sc.recorder.goldEarned('mines', mineGold); }
   }
 
-  // perLane creeps at each lane's first tower, if it still stands.
-  spawnCreeps() {
+  // `count` creeps at each lane's first tower, if it still stands. The count grows every `perLaneEvery` waves, up to
+  // `perLaneMax`.
+  spawnCreeps(wave) {
     const sc = this.scene, A = CONFIG.allies, tier = sc.keep.tier;
     const archers = A.archersPerLane[tier - 1];
+    const count = Math.min(A.perLaneMax, A.perLane + Math.floor((wave - 1) / A.perLaneEvery));
     for (const t of sc.towers) {
       if (!t.alive || t.order !== 0) continue;
-      for (let i = 0; i < A.perLane; i++) {
-        const a = (i / A.perLane) * Math.PI * 2;
-        sc.spawnAlly(i < A.perLane - archers ? 'soldier' : 'archer', t.x + Math.cos(a) * 44, t.y + Math.sin(a) * 44, tier, t.lane);
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2;
+        sc.spawnAlly(i < count - archers ? 'soldier' : 'archer', t.x + Math.cos(a) * 44, t.y + Math.sin(a) * 44, tier, t.lane);
       }
     }
   }

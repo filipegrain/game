@@ -15,7 +15,7 @@ python -m http.server
 # then open http://localhost:8000
 ```
 
-Pick a hero on the left, pick 3 of the 9 skills on the right (or click **RANDOM SKILLS**), then press **Enter** or click **START**.
+Pick a hero card in the top strip, pick 3 of the 9 skills below (or click **RANDOM SKILLS**), then press **Enter** or click **START**.
 
 ## Controls
 

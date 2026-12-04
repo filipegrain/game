@@ -295,25 +295,27 @@ async function main() {
       }
       case 'start': {
         const [hero, list] = a;
-        const heroes = ['warrior', 'mage', 'archer'];
-        if (!heroes.includes(hero)) die('usage: start <warrior|mage|archer> [skillId,skillId,skillId]');
         if (!(await evaluate(c, `game.scene.isActive('MenuScene')`))) die('MenuScene is not active');
-        // Menu grid, mirroring MENU in src/scenes/MenuScene.js: cards 304×148 / 272×148, pitch 162.
-        const M = { top: 128, pitch: 162, cardH: 148, heroX: 36, heroW: 304, skillX: 380, skillW: 272, skillGap: 284 };
-        const rowMid = (i) => M.top + M.cardH / 2 + i * M.pitch;
-        // Clicking a hero row rebuilds the skill grid.
-        await click(c, M.heroX + M.heroW / 2, rowMid(heroes.indexOf(hero)));
-        // Skill cards: 3×3 grid at x = 380 + 284·col, y = 128 + 162·row, in CONFIG.skills order.
+        // Menu layout comes from MENU in src/scenes/MenuScene.js, so the coordinates never drift.
+        const M = await evaluate(c, `(() => { const m = MENU; return { side: m.side, gap: m.gap, colW: m.colW, heroY: m.heroY, heroH: m.heroH, gridTop: m.gridTop, cardH: m.cardH, rowGap: m.rowGap }; })()`);
+        const heroes = await evaluate(c, `Object.keys(CONFIG.heroes)`);
+        if (!heroes.includes(hero)) die('usage: start <' + heroes.join('|') + '> [skillId,skillId,skillId]');
+        const colX = (i) => M.side + i * (M.colW + M.gap);
+        const rowMid = (i) => M.gridTop + M.cardH / 2 + i * (M.cardH + M.rowGap);
+        // Clicking a hero strip card rebuilds the skill grid.
+        await click(c, colX(heroes.indexOf(hero)) + M.colW / 2, M.heroY + M.heroH / 2);
+        // Skill cards: 3×3 grid in CONFIG.skills order.
         // Clear the remembered picks, then click the requested ones (default: the first three) in order.
         const ids = await evaluate(c, `Object.keys(CONFIG.skills.${hero})`);
         const want = list ? list.split(',') : ids.slice(0, 3);
         for (const id of want) if (!ids.includes(id)) die('unknown skill ' + id + ' (have: ' + ids.join(', ') + ')');
         const picked = await evaluate(c, `game.scene.getScene('MenuScene').choice.skills.${hero}.slice()`);
-        const cardAt = (id) => { const i = ids.indexOf(id); return [M.skillX + M.skillW / 2 + (i % 3) * M.skillGap, rowMid(Math.floor(i / 3))]; };
+        const cardAt = (id) => { const i = ids.indexOf(id); return [colX(i % 3) + M.colW / 2, rowMid(Math.floor(i / 3))]; };
         for (const id of picked) await click(c, ...cardAt(id));
         for (const id of want) await click(c, ...cardAt(id));
-        // START is the sixth of six 150×36 buttons at y = 652 (x0 = 165, step 160).
-        await click(c, 165 + 5 * 160 + 75, 652 + 18);
+        // START: click the real button rectangle, so the button bar's layout is never mirrored here.
+        const startAt = await evaluate(c, `(() => { const r = game.scene.getScene('MenuScene').startBtn.r; return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+        await click(c, startAt.x, startAt.y);
         const t0 = Date.now();
         while (!(await evaluate(c, `game.scene.isActive('GameScene') && game.scene.isActive('UIScene')`))) {
           if (Date.now() - t0 > 5000) die('GameScene did not start');

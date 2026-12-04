@@ -76,9 +76,9 @@ const CONFIG = {
     dmgPerWave: 0.10,
     speedPerWave: 0.012,
     speedCap: 1.35,
-    bossEvery: 3,              // every Nth wave is a boss wave
+    bossEvery: 5,              // every Nth wave is a boss wave
     bossReplaces: 10,          // regular enemies removed from the wave per boss
-    bossTiers: [{ from: 3, count: 1 }, { from: 21, count: 2 }, { from: 45, count: 3 }],   // bosses per boss wave
+    bossTiers: [{ from: 5, count: 1 }, { from: 25, count: 2 }, { from: 45, count: 3 }],   // bosses per boss wave
     bossHpExp: 0.65,           // boss HP uses mods.hp^this instead of mods.hp: flatter than regular enemies
     unlocks: { grunt: 1, runner: 2, brute: 3, archer: 4, sapper: 6, shaman: 8 },
     weights: { grunt: 10, runner: 5, brute: 3, archer: 4, sapper: 2, shaman: 1.5 },
@@ -110,7 +110,7 @@ const CONFIG = {
       name: 'Warlord', shape: 'hexagon', color: 0xc81e1e, radius: 32, hp: 1640, speed: 78, damage: 80, range: 34, rate: 0.7,
       armor: 5, aggro: 240, gold: 240, xp: 630, boss: true, structureMul: 2,
       hint: 'sidestep the slam — it enrages below 50% HP',
-      slamEvery: 7, slamRadius: 150, slamDamage: 120, slamWindup: 1.1, slamStun: 0.6, slamKnock: 380,
+      slamEvery: 7, slamRadius: 150, slamDamage: 180, slamWindup: 1.1, slamStun: 0.6, slamKnock: 380,
       enrageAt: 0.5, enrageSpeed: 1.25, enrageDamage: 1.2, enrageSlamEvery: 5,
     },
     necromancer: {
@@ -126,14 +126,14 @@ const CONFIG = {
       hint: 'keep moving — the lightning circles telegraph for 1.1s',
       ranged: true, projSpeed: 520, projColor: 0x7ee8ff, projKind: 'bolt', keepRange: 240, kiteMul: 0.85,
       chainCount: 2, chainMul: 0.6, chainRange: 240,
-      stormEvery: 9, stormRange: 1200, stormCount: 3, stormRadius: 120, stormDamage: 110, stormWindup: 1.1, stormSlow: 0.55, stormSlowTime: 2,
+      stormEvery: 9, stormRange: 1200, stormCount: 3, stormRadius: 120, stormDamage: 165, stormWindup: 1.1, stormSlow: 0.55, stormSlowTime: 2,
       stormFallbackR: 90, stormFallbackVar: 80,
     },
     ravager: {
       name: 'Ravager', shape: 'triangle', color: 0xe0552b, radius: 28, hp: 1520, speed: 112, damage: 90, range: 32, rate: 0.8,
       armor: 4, aggro: 260, gold: 225, xp: 600, boss: true, structureMul: 2,
       hint: 'step off the charge line — punish the miss',
-      chargeEvery: 8, chargeRange: 500, chargeSpeed: 1000, chargeWindup: 0.7, chargeDamage: 110, chargeKnock: 400, chargeExposed: 1,
+      chargeEvery: 8, chargeRange: 500, chargeSpeed: 1000, chargeWindup: 0.7, chargeDamage: 165, chargeKnock: 400, chargeExposed: 1,
       chargeHeroRange: 350, chargeWidth: 46, chargeSubstep: 16, chargeHitPad: 16,
     },
     siegebreaker: {
@@ -141,7 +141,7 @@ const CONFIG = {
       armor: 7, aggro: 300, gold: 270, xp: 675, boss: true, structureMul: 3,
       hint: 'intercept it or taunt it off your towers',
       structureBreaker: 520,
-      mortarEvery: 6, mortarRange: 450, mortarRadius: 140, mortarWindup: 1.2, mortarStructureDamage: 200, mortarUnitDamage: 40,
+      mortarEvery: 6, mortarRange: 450, mortarRadius: 140, mortarWindup: 1.2, mortarStructureDamage: 300, mortarUnitDamage: 60,
     },
   },
 
@@ -180,11 +180,12 @@ const CONFIG = {
     critChance: 0.12,
     critMult: 1.8,
     speedGrowthCap: 0.3,     // move speed gained from levels stops at +30%
-    respawnBase: 5,          // respawn = base + level seconds
+    respawnBase: 5,          // respawn = base + level seconds, capped at respawnMax
+    respawnMax: 20,
     skillBufferTime: 0.4,    // s a skill press is remembered while the hero is busy
     skillPicks: 3,           // skills chosen before the run, bound to SKILL_KEYS in pick order
     // Ascensions: every N levels the hero takes one picked skill one tier up; each skill has two tiers (CONFIG.skills[hero][id].up)
-    ascensionEvery: 3,
+    ascensionEvery: 4,
     ascensionMax: 2,
     // Skills scale with hero level (per level above 1)
     skillScaling: { damage: 0.08, radius: 0.015, duration: 0.025, cdr: 0.015, cdrCap: 0.3 },
@@ -477,9 +478,10 @@ const CONFIG = {
     // Spending policies. The bot runs `opening` once, then repeats `loop`, saving up for each step.
     // Steps: 'keep' | 'arrow' | 'cannon' | 'frost' (upgrade an existing one of that type if possible, else build)
     //        | 'mine' (build, else upgrade). Locked / impossible steps are skipped.
+    // `maxBuild: true` spends like the HUD's MAX toggle: a new building is placed at the highest level the gold covers.
     strategies: {
       carry:    { label: 'Hero only',  hero: 'active', opening: [], loop: [] },
-      turtle:   { label: 'Turtle',     hero: 'active', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'] },
+      turtle:   { label: 'Turtle',     hero: 'active', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'], maxBuild: true },
       economy:  { label: 'Economy',    hero: 'active', opening: ['arrow', 'keep', 'keep', 'mine', 'mine', 'mine'], loop: ['arrow', 'mine', 'cannon', 'keep', 'frost'] },
       keepRush: { label: 'Keep rush',  hero: 'active', opening: ['keep', 'keep', 'keep'], loop: ['arrow', 'cannon', 'arrow', 'frost'] },
       balanced: { label: 'Balanced',   hero: 'active', opening: ['arrow', 'keep', 'arrow'], loop: ['cannon', 'keep', 'arrow', 'frost'] },

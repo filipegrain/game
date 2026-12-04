@@ -492,7 +492,7 @@ class Hero extends Unit {
     this.alive = false;
     this.kit.cancel();
     this.order = null; this.path = null; this.cancelWindup(); this.buffered = null; this.aiming = null;
-    this.respawnT = CONFIG.heroCommon.respawnBase + this.level;
+    this.respawnT = Math.min(CONFIG.heroCommon.respawnBase + this.level, CONFIG.heroCommon.respawnMax);
     this.gfx.setVisible(false);
     Feel.burst(this.x, this.y, this.color, 30);
     Feel.shake(0.008, 250);

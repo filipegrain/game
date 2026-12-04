@@ -235,12 +235,17 @@ class SimBot {
     // towers: upgrade before building new; mines: build new before upgrading.
     // The spot is picked only when buying (the scan is expensive); no spot left → upgrade instead, or skip.
     if (isTower && up) return { cost: up.upgradeCost(), run: doUpgrade };
-    const cost = CONFIG.buildings[step].cost;
+    const plan = sc.build.plan(step);   // a MAX strategy pays for the highest level the gold covers
     return {
-      cost,
+      cost: plan.cost,
       run: () => {
         const spot = this.pickSpot(step);
-        if (spot) { this.pay(step, cost, 'build', step, 1); sc.addBuilding(new Building(sc, step, spot.tx, spot.ty)); }
+        if (spot) {
+          this.pay(step, plan.cost, 'build', step, plan.level);
+          const b = new Building(sc, step, spot.tx, spot.ty);
+          for (let lv = 1; lv < plan.level; lv++) b.upgrade();
+          sc.addBuilding(b);
+        }
         else if (up && sc.economy.gold >= up.upgradeCost()) doUpgrade();
       },
     };

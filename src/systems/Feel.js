@@ -1,7 +1,7 @@
 // Game feel: settings, sound, shapes, particles, damage numbers, shake, hitstop, rings, trails.
 
 const Settings = {
-  data: { shake: true, mute: false, autoSkip: false },
+  data: { shake: true, mute: false, autoSkip: false, maxBuild: false },
   load() {
     try { Object.assign(this.data, JSON.parse(localStorage.getItem('cd_settings') || '{}')); } catch (e) { /* ignore */ }
   },

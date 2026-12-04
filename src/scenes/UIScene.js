@@ -372,7 +372,7 @@ class UIScene extends Phaser.Scene {
 
   createBuildPanel() {
     const X = 1124, Y = TOP_BAR + 8, S = 44, GAP = 4;
-    this.buildRegion = this.region(X - 4, Y - 4, S * 2 + GAP + 8, S * 2 + GAP + 8, () => this.buildOpen);
+    this.buildRegion = this.region(X - 4, Y - 4, S * 2 + GAP + 8, S * 2 + GAP + 32, () => this.buildOpen);
     this.buildBtns = {};
     this.buildIconG = this.add.graphics().setDepth(UI_DEPTH.content + 2);
     BUILD_TYPES.forEach((type, i) => {
@@ -380,25 +380,49 @@ class UIScene extends Phaser.Scene {
       const x = X + (i % 2) * (S + GAP), y = Y + Math.floor(i / 2) * (S + GAP);
       const b = this.button(x, y, S, S, '', () => {
         if (this.gs.build.placing === type) this.gs.build.cancel(); else this.gs.build.startPlacing(type);
-      }, { clickDisabled: true, tip: () => def.name + ' — ' + def.cost + 'g  [' + def.key + ']\n' + def.desc + (this.gs.build.isUnlocked(type) ? '' : '\nRequires Keep tier ' + def.tier) });
+      }, { clickDisabled: true, tip: () => {
+        return def.name + ' — ' + this.buildCostLabel(type) + '  [' + def.key + ']\n' +
+          def.desc + (this.gs.build.isUnlocked(type) ? '' : '\nRequires Keep tier ' + def.tier);
+      } });
       b.costT = this.text(x + S / 2, y + S - 3, def.cost + 'g', 8, '#ffd23f', { fontStyle: 'bold' }).setOrigin(0.5, 1).setDepth(UI_DEPTH.content + 3);
       b.keyT = this.text(x + 3, y + 2, def.key, 8, '#9ca3af', { fontStyle: 'bold' }).setDepth(UI_DEPTH.content + 3);
       b.x = x; b.y = y; b.S = S;
       this.buildBtns[type] = b;
     });
+    this.maxBtn = this.button(X, Y + S * 2 + GAP + 4, S * 2 + GAP, 20, 'MAX: OFF', () => {
+      Settings.toggle('maxBuild');   // persists like AUTO; BuildSystem reads it
+      this.refreshBuildPanel();
+    }, { size: 9, color: AUTO_OFF, tip: () => 'MAX build: pay for the highest level your gold covers\nLevel 3 needs Keep tier ' + CONFIG.buildings.level3KeepTier });
     this.refreshBuildPanel();
+  }
+
+  // A card's price line: base cost, or the MAX plan's level and total.
+  buildCostLabel(type) {
+    const p = this.gs.build.plan(type);
+    return (this.gs.build.maxBuild ? 'L' + p.level + ' ' : '') + p.cost + 'g';
+  }
+
+  // One build card's price and tint: the panel refresh and the per-frame gold / MAX poll both use this.
+  refreshBuildCard(type) {
+    const t = this.buildBtns[type], unlocked = this.gs.build.isUnlocked(type), plan = this.gs.build.plan(type);
+    t.costT.setText(unlocked ? this.buildCostLabel(type) : 'T' + CONFIG.buildings[type].tier);
+    t.costT.setColor(!unlocked ? '#6b7280' : this.gs.economy.canAfford(plan.cost) ? '#ffd23f' : '#ef4444');
   }
 
   refreshBuildPanel() {
     const g = this.buildIconG;
     g.clear();
+    const on = !!this.gs.build.maxBuild;
+    this.maxBtn.setVisible(this.buildOpen);
+    this.maxBtn.txt.setText(on ? 'MAX: ON' : 'MAX: OFF');
+    this.maxBtn.setColor(on ? AUTO_ON : AUTO_OFF);
+    this.maxBtn.bg.setStrokeStyle(2, on ? 0x7cf29a : 0x4b5563);
     BUILD_TYPES.forEach((type) => {
       const b = this.buildBtns[type], def = CONFIG.buildings[type];
       const vis = this.buildOpen;
       b.setVisible(vis); b.costT.setVisible(vis); b.keyT.setVisible(vis);
+      this.refreshBuildCard(type);
       const unlocked = this.gs.build.isUnlocked(type);
-      b.costT.setText(unlocked ? def.cost + 'g' : 'T' + def.tier);
-      b.costT.setColor(unlocked ? '#ffd23f' : '#6b7280');
       const selected = this.gs.build.placing === type;
       b.bg.setStrokeStyle(2, selected ? 0x44ff66 : 0x4b5563);
       if (!vis) return;
@@ -816,12 +840,10 @@ class UIScene extends Phaser.Scene {
     this.drawMinimap(dt);
     this.updateSelection();
     this.syncUpgradeChips();
-    if (this.buildOpen && this.cache.buildGoldVal !== gs.economy.gold) {
+    if (this.buildOpen && (this.cache.buildGoldVal !== gs.economy.gold || this.cache.buildMax !== gs.build.maxBuild)) {
       this.cache.buildGoldVal = gs.economy.gold;
-      BUILD_TYPES.forEach(t => {
-        const unlocked = gs.build.isUnlocked(t);
-        this.buildBtns[t].costT.setColor(!unlocked ? '#6b7280' : gs.economy.canAfford(CONFIG.buildings[t].cost) ? '#ffd23f' : '#ef4444');
-      });
+      this.cache.buildMax = gs.build.maxBuild;
+      BUILD_TYPES.forEach(t => this.refreshBuildCard(t));
     }
     if (this.cache.placing !== gs.build.placing) { this.cache.placing = gs.build.placing; this.refreshBuildPanel(); }
 
@@ -829,7 +851,7 @@ class UIScene extends Phaser.Scene {
     let hint = '';
     if (gs.build.placing) {
       const d = CONFIG.buildings[gs.build.placing];
-      hint = 'Placing ' + d.name + ' (' + d.cost + 'g) — left-click to place. Right-click / Esc to cancel.';
+      hint = 'Placing ' + d.name + ' (' + this.buildCostLabel(gs.build.placing) + ') — left-click to place. Right-click / Esc to cancel.';
       if (gs.build.ghostReason) hint += '\n' + gs.build.ghostReason;
     } else if (gs.cursorMode === 'attack') hint = 'ATTACK-MOVE: left-click a destination (right-click / Esc cancels)';
     else if (h.aiming) hint = h.skillDefs[h.aiming].name.toUpperCase() + ': left-click to cast (right-click / Esc cancels)';

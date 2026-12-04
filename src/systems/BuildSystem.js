@@ -9,7 +9,27 @@ class BuildSystem {
 
   get keep() { return this.scene.keep; }
 
+  // MAX build: pay for the highest level the current gold covers. The player's setting, or the sim strategy's flag
+  // (sims never read the saved toggle, same as AUTO).
+  get maxBuild() {
+    const job = this.scene.simJob;
+    return job ? !!CONFIG.sim.strategies[job.strategy].maxBuild : !!Settings.data.maxBuild;
+  }
+
   isUnlocked(type) { return this.keep.tier >= CONFIG.buildings[type].tier; }
+
+  // What placing this type would cost right now: the level the MAX toggle buys (level 1 when it is off).
+  plan(type) {
+    const base = Building.costFor(type, 1), gold = this.scene.economy.gold;
+    if (!this.maxBuild) return { level: 1, cost: base };
+    let best = { level: 1, cost: base };
+    for (let lv = 2; lv <= Building.levelCap(this.keep.tier); lv++) {
+      const cost = Building.costFor(type, lv);
+      if (cost > gold) break;
+      best = { level: lv, cost };
+    }
+    return best;
+  }
 
   // Placement rules that don't depend on the route (cheap: the ghost and build grid call this every frame).
   check(type, tx, ty) {
@@ -31,7 +51,7 @@ class BuildSystem {
     if (this.scene.towers.some(t => t.alive && Math.abs(t.x / T - cx) < fp && Math.abs(t.y / T - cy) < fp)) return { ok: false, reason: 'Occupied' };
     if (m.spawns.some(s => Math.hypot(s.x - cx, s.y - cy) < m.spawnClear)) return { ok: false, reason: 'Too close to an enemy spawn' };
     if (m.camps.some(s => Math.hypot(s.x - cx, s.y - cy) < m.campClear)) return { ok: false, reason: 'Too close to a camp' };
-    if (!this.scene.economy.canAfford(def.cost)) return { ok: false, reason: 'Not enough gold', gold: true };
+    if (!this.scene.economy.canAfford(this.plan(type).cost)) return { ok: false, reason: 'Not enough gold', gold: true };
     return { ok: true };
   }
 
@@ -71,9 +91,10 @@ class BuildSystem {
       Sfx.play('error'); this.scene.events.emit('notice', c.reason);
       return false;
     }
-    const def = CONFIG.buildings[this.placing];
-    if (!this.scene.economy.spend(def.cost)) return false;
+    const plan = this.plan(this.placing);
+    if (!this.scene.economy.spend(plan.cost)) return false;
     const b = new Building(this.scene, this.placing, tx, ty);
+    for (let lv = 1; lv < plan.level; lv++) b.upgrade();   // level the purchase before it joins the grid
     this.scene.addBuilding(b);
     Sfx.play('build');
     Feel.burst(b.x, b.y, 0xbbbbbb, 8);

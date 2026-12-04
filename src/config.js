@@ -401,19 +401,9 @@ const CONFIG = {
   score: { perWave: 150, perKill: 3, perLevel: 75, perSecond: 0.75, bestKey: 'cd_best_hard' },   // key name kept so best scores from the old Hard mode carry over
 
   // ---------------------------------------------------------------- BALANCE SIMULATION
-  // Bot sweeps: tools/simpar.mjs (headless windows) and Menu → Run Sim (one visible tab, presets below).
+  // Bot sweeps: tools/simpar.mjs (headless windows).
   // A bot plays every selected hero × loadout × strategy × seed in the real GameScene.
   sim: {
-    // In-menu presets (Menu → Run Sim). Every preset runs the full 54 hero × loadout × strategy combos:
-    // runs = 54 × seeds. `estimate` is measured for one visible tab; a hidden tab pauses the sim.
-    presets: {
-      quick:    { label: 'Quick',    seeds: 2, waveCap: 12, estimate: '≈3–6 min' },
-      standard: { label: 'Standard', seeds: 3, waveCap: 20, estimate: '≈7–15 min' },
-      full:     { label: 'Full',     seeds: 8, waveCap: 30, estimate: '≈30–60 min' },
-    },
-    defaultPreset: 'standard',
-    presetKey: 'cd_sim_preset',   // localStorage: last preset chosen in the menu
-
     step: 1 / 30,            // fixed sim tick (s). Kept below the game's 0.05 clamp so Charge/skillshots don't tunnel.
     frameBudgetMs: 40,       // real ms of sim steps per frame; longer frames spread Phaser's per-frame overhead over more steps
     defaultSeeds: 8,         // runs per hero × loadout × strategy; the report shows each mean's standard error as ±

@@ -1,5 +1,5 @@
 // Balance simulation orchestrator: runs hero × loadout × strategy × seed jobs through the real GameScene
-// (driven by SimBot) and returns SimRecorder results. Driven by tools/simpar.mjs and by SimSession (Menu → Run Sim).
+// (driven by SimBot) and returns SimRecorder results. Driven by tools/simpar.mjs.
 // While it runs: Math.random is seeded per run, Feel effects and sound are off, best scores are not written.
 
 function mulberry32(seed) {
@@ -21,11 +21,6 @@ const SimRunner = {
   pending: null,      // resolves runJob's promise
   origRandom: null,
   cancelled: false,
-
-  // In-menu runs (Menu → Run Sim) keep MenuScene alive under an invisible sim GameScene: the first job launches
-  // GameScene, later jobs restart it. The CLI leaves keepScene false and gets the original start/close behavior.
-  keepScene: false,
-  simScene: null,     // the sim GameScene, stopped by close() in keepScene mode
 
   // settings: { heroes: [], loadouts?: { hero: [names] }, strategies: [], seeds, waveCap }
   // Loadouts default to every one in CONFIG.sim.loadouts[hero].
@@ -68,10 +63,9 @@ const SimRunner = {
     return true;
   },
 
-  open(fromScene, opts = {}) {
+  open(fromScene) {
     Object.assign(this, {
       active: true, launchScene: fromScene, current: null, pending: null, cancelled: false,
-      keepScene: !!opts.keepScene, simScene: null,
     });
     Feel.enabled = false;
     Sfx.suppressed = true;
@@ -83,8 +77,7 @@ const SimRunner = {
     return new Promise((resolve) => {
       this.pending = resolve;
       const data = { hero: job.hero, skills: CONFIG.sim.loadouts[job.hero][job.loadout], sim: job };
-      if (this.keepScene && !this.simScene) this.launchScene.scene.launch('GameScene', data);
-      else this.launchScene.scene.start('GameScene', data);
+      this.launchScene.scene.start('GameScene', data);
     });
   },
 
@@ -93,7 +86,6 @@ const SimRunner = {
     if (!this.origRandom) this.origRandom = Math.random;
     Math.random = mulberry32(scene.simJob.seed);
     this.current = scene;
-    this.simScene = scene;
   },
 
   checkRunEnd(scene) {
@@ -119,12 +111,6 @@ const SimRunner = {
     Feel.enabled = true;
     Sfx.suppressed = false;
     this.active = false;
-    if (this.keepScene) {
-      if (this.simScene && this.simScene.scene.isActive('GameScene')) this.simScene.scene.stop('GameScene');
-    } else {
-      this.launchScene.scene.start('MenuScene');
-    }
-    this.keepScene = false;
-    this.simScene = null;
+    this.launchScene.scene.start('MenuScene');
   },
 };

@@ -62,11 +62,7 @@ Keys below are defaults; **CONTROLS** in the menu rebinds Attack-move, Stop, Bui
 
 The simulation runs headless. A bot plays each hero, skill loadout (`CONFIG.sim.loadouts`), strategy and seed in the real game at high speed.
 
-**From the menu:** click **RUN SIM** and pick a preset — Quick (2 seeds, wave 12 cap), Standard (3 seeds, wave 20) or Full (8 seeds, wave 30). The preset is remembered. While it runs, keep the window visible: browsers pause hidden tabs, and the sim pauses with them. Cancel discards the run. When it finishes, the tab opens `sim-report.html`, a standalone report with charts, flags, every table and the raw runs. **LAST SIM** reopens the last completed sweep.
-
-The last report is always saved in the browser (IndexedDB, `cd_sim`). On Chrome/Edge the first run asks where to save `last-sim.json` — put it in `.verify/`. Later runs reuse that file, and Chrome may ask once more for write permission. If that file is unavailable, the report page says “browser storage only” and offers JSON/Markdown downloads.
-
-**From the command line**, in several Chrome windows at once:
+Run it from the command line in several Chrome windows at once:
 
 ```
 node .claude/skills/verify-castle-defense/scripts/cdg.mjs launch

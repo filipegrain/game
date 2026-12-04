@@ -38,7 +38,7 @@ const SimReport = {
       version: 1,
       generated: new Date().toISOString(),
       settings, meta: Object.assign({ completed: runs.length }, meta),
-      config: { startGold: CONFIG.startGold, waves: CONFIG.waves, heroes: CONFIG.heroes, skills: CONFIG.skills, buildings: CONFIG.buildings, items: CONFIG.items, itemOrder: CONFIG.itemOrder, enemies: CONFIG.enemies, bosses: CONFIG.bosses, keep: CONFIG.keep, sim: CONFIG.sim },
+      config: { startGold: CONFIG.startGold, waves: CONFIG.waves, heroes: CONFIG.heroes, skills: CONFIG.skills, buildings: CONFIG.buildings, items: CONFIG.items, keep: CONFIG.keep, sim: CONFIG.sim },
       combos: list,
       towerValue: this.towerValue(runs),
       skills: this.skillTable(runs),
@@ -46,70 +46,11 @@ const SimReport = {
       runs,
     };
     report.flags = this.flags(report);
-    report.verdict = this.verdict(report);
-    report.keyPoints = this.keyPoints(report);
     return report;
   },
 
   // ------------------------------------------------------------------ summary
-  // Headline verdict: the first area with a flag, in what-matters-most order.
-  verdict(rep) {
-    const areas = ['Heroes', 'Strategies', 'Buildings', 'Enemies', 'Skills', 'Runs'];
-    const rank = { high: 3, medium: 2, low: 1 };
-    const counts = { high: 0, medium: 0, low: 0 };
-    for (const f of rep.flags) counts[f.severity]++;
-    const countsText = `${counts.high} high · ${counts.medium} medium · ${counts.low} low`;
-    for (const area of areas) {
-      const fs = rep.flags.filter(f => f.area === area);
-      if (!fs.length) continue;
-      const top = fs.reduce((a, b) => rank[b.severity] > rank[a.severity] ? b : a);
-      const title = top.severity === 'high' ? `${area} need attention` : top.severity === 'medium' ? `${area}: watch these` : `${area}: minor notes only`;
-      return { tone: top.severity === 'high' ? 'bad' : top.severity === 'medium' ? 'warn' : 'good', area, title, text: top.text, counts, countsText };
-    }
-    return { tone: 'good', area: null, title: 'No imbalance beyond noise', text: 'Every pair of classes, strategies, buildings, enemies and skills is within the noise margin of the sweep.', counts, countsText };
-  },
-
-  // Cards under the verdict: the biggest measurable facts in the report.
-  keyPoints(rep) {
-    const C = rep.combos, pts = [];
-    if (C.length) {
-      const best = C.reduce((a, b) => b.waves.mean > a.waves.mean ? b : a);
-      const worst = C.reduce((a, b) => b.waves.mean < a.waves.mean ? b : a);
-      pts.push({ label: 'Best combo', value: `${this.heroName(best.build)} · ${this.stratName(best.strategy)}`, detail: `${best.waves.mean} waves ±${best.waves.se.toFixed(1)} over ${best.n} runs` });
-      pts.push({ label: 'Worst combo', value: `${this.heroName(worst.build)} · ${this.stratName(worst.strategy)}`, detail: `${worst.waves.mean} waves ±${worst.waves.se.toFixed(1)} over ${worst.n} runs` });
-    }
-    if (rep.classStat) {
-      const entries = Object.entries(rep.classStat).sort((a, b) => b[1].mean - a[1].mean);
-      pts.push({ label: 'Class medians', value: entries.map(([h, v]) => `${this.heroName(h)} ${(Math.round(v.mean * 10) / 10)}`).join(' · '), detail: 'median build, mean waves over active strategies' });
-    }
-    // idle hero vs the best active strategy, per hero
-    const idleWorst = this.idleRatios(C).reduce((a, r) => !a || r.frac > a.frac ? r : a, null);
-    if (idleWorst) pts.push({ label: 'Idle hero', value: `${Math.round(idleWorst.frac * 100)}% of the best active strategy`, detail: `${this.heroName(idleWorst.build)}: idle ${idleWorst.idle.waves.mean} vs ${idleWorst.best.waves.mean} waves (${this.stratName(idleWorst.best.strategy)})` });
-    // weakest tower by damage per gold
-    const towers = ['arrow', 'cannon', 'frost'].filter(t => rep.towerValue[t] && rep.towerValue[t].gold > 0);
-    if (towers.length) {
-      const weak = towers.reduce((a, b) => rep.towerValue[b].perGold < rep.towerValue[a].perGold ? b : a);
-      const v = rep.towerValue[weak];
-      pts.push({ label: 'Weakest tower', value: `${CONFIG.buildings[weak].name} · ${v.perGold} dmg/gold`, detail: `${Math.round(v.damage)} damage for ${v.gold} gold` });
-    }
-    // top Keep damage source across every run
-    const kd = {};
-    for (const c of C) this.sumInto(kd, c.keepDamage);
-    const kdTot = Object.values(kd).reduce((a, b) => a + b, 0);
-    const topKd = Object.entries(kd).sort((a, b) => b[1] - a[1])[0];
-    if (topKd && kdTot > 0) pts.push({ label: 'Top Keep damage', value: `${this.enemyName(topKd[0])} · ${this.pct(topKd[1], kdTot)}%`, detail: 'share of all damage dealt to the Keep' });
-    // lowest-impact skill the bot actually took
-    let low = null;
-    for (const h in rep.skills) for (const id in rep.skills[h].keys) {
-      const s = rep.skills[h].keys[id];
-      if (id === 'attack' || (CONFIG.skills[h][id] && CONFIG.skills[h][id].utility)) continue;
-      if (!low || s.share < low.s.share) low = { h, id, s };
-    }
-    if (low) pts.push({ label: 'Lowest-impact skill', value: `${this.skillName(low.h, low.id)} · ${low.s.share}% of hero damage`, detail: `${low.s.casts} casts, ${low.s.perCast} dmg per cast` });
-    return pts;
-  },
-
-  // Idle-hero share of each build's best active strategy, shared by the idle flag and the key points.
+  // Idle-hero share of each build's best active strategy, used by the idle flag.
   idleRatios(C) {
     const out = [];
     for (const b of [...new Set(C.map(c => c.build))]) {
@@ -277,10 +218,6 @@ const SimReport = {
 
     L.push('# Balance simulation report', '');
     L.push(`Generated ${rep.generated}. ${m.completed}/${m.planned} runs${m.cancelled ? ' (cancelled early)' : ''} in ${fmtT(m.realTime)} real time.`);
-    if (m.preset && CONFIG.sim.presets[m.preset]) {
-      const p = CONFIG.sim.presets[m.preset];
-      L.push(`Preset: ${p.label} · ${p.seeds} seeds · wave ${p.waveCap} cap · ${m.planned} runs.`);
-    }
     L.push(`Heroes: ${s.heroes.map(h => this.heroName(h)).join(', ')} · Loadouts: ${s.heroes.map(h => h + ' ' + SimRunner.loadoutsOf(s, h).join('/')).join(', ')} · Strategies: ${s.strategies.map(x => this.stratName(x)).join(', ')} · Seeds: ${s.seeds} · Wave cap: ${s.waveCap}`, '');
     L.push('Waves are waves cleared; ± is the standard error over seeds (gaps under about ' + rep.noiseSe + '× that are seed luck). "+" marks a run that hit the wave cap. A bot plays the hero (see `CONFIG.sim.bot`), so absolute numbers reflect the bot, not a skilled player. Compare rows and columns rather than reading single values.', '');
 

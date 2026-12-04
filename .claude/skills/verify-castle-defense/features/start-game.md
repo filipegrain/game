@@ -20,7 +20,7 @@ Preconditions:
 - A fresh `launch`, with `doctor` reporting `scenes: ["MenuScene"]`.
 
 - **Menu proof.** Run `node $CDG shot start-game/menu.png`. The screenshot shows CASTLE DEFENSE, the three hero rows on the left, the skill grid on the right and the best score line.
-- **Click flow.** Run `node $CDG start mage freeze,gravity,orb`. This clicks the Mage row (188,302), clears any remembered picks, clicks the three skill cards (3×3 grid, see `cdg.mjs`) and START (1040,670). Without a list it picks the first three skills. It prints `{"hero":"mage","gold":200}`; `hero.skillIds` is `{Q:'freeze',W:'gravity',E:'orb'}`.
+- **Click flow.** Run `node $CDG start mage freeze,gravity,orb`. This clicks the Mage row (188,364), clears any remembered picks, clicks the three skill cards (3×3 grid, see `cdg.mjs`) and START (1040,670). Without a list it picks the first three skills. It prints `{"hero":"mage","gold":200}`; `hero.skillIds` is `{Q:'freeze',W:'gravity',E:'orb'}`.
 - **State.** Run `node $CDG state`. `active` is `["GameScene","UIScene"]`, `wave` is 0, `nextWaveIn` is just under `CONFIG.waves.firstDelay`, 8 lane towers stand, `gold` matches `CONFIG.startGold`, and the hero is at level 1 with full hp.
 - **Enter flow.** Relaunch, click three skill cards, then `node $CDG key Enter` and `node $CDG wait "game.scene.isActive('GameScene')"`. `state` shows warrior with 200 gold.
 - **Proof.** Run `node $CDG shot start-game/in-game.png`. The HUD shows the gold, `Wave 0`, the `Wave 1 in Ns` countdown and the hero panel with the three picked skills.

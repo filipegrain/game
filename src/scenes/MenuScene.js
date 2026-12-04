@@ -3,6 +3,13 @@
 
 const LOADOUT_KEY = 'cd_loadouts';   // localStorage: last picks per hero
 
+// Menu grid: the hero rows on the left and the 3×3 skill cards share the card height and row pitch.
+const MENU = {
+  top: 128, pitch: 162, cardH: 148, rows: 3,
+  heroX: 36, heroW: 304, skillX: 380, skillW: 272, skillGap: 284,
+  dividerX: 358, pad: 32,
+};
+
 class MenuScene extends Phaser.Scene {
   constructor() { super('MenuScene'); }
 
@@ -30,7 +37,9 @@ class MenuScene extends Phaser.Scene {
     this.controlsMsg = null;
     const bg = this.add.graphics();
     bg.fillStyle(0x86754f, 0.18);
-    bg.fillRect(358, 96, 2, 480);      // divider between the hero column and the skill grid
+    // Divider between the hero column and the skill grid, spanning the card band plus its padding.
+    const gridBottom = MENU.top + (MENU.rows - 1) * MENU.pitch + MENU.cardH;
+    bg.fillRect(MENU.dividerX, MENU.top - MENU.pad, 2, gridBottom - MENU.top + MENU.pad * 2);
     bg.fillRect(0, 636, 1280, 84);     // bottom button bar
 
     this.input.keyboard.on('keydown-ENTER', () => { if (this.simModal || this.controlsModal) return; this.startGame(); });
@@ -69,7 +78,7 @@ class MenuScene extends Phaser.Scene {
     const L = this.layer();
     this.heroCards = {};
     this.heroPicksText = {};
-    Object.keys(CONFIG.heroes).forEach((key, i) => this.makeHeroRow(L, key, 36, 120 + i * 126));
+    Object.keys(CONFIG.heroes).forEach((key, i) => this.makeHeroRow(L, key, MENU.heroX, MENU.top + i * MENU.pitch));
 
     let best = 0;
     try { best = parseInt(localStorage.getItem(CONFIG.score.bestKey) || '0', 10) || 0; } catch (e) { /* ignore */ }
@@ -98,7 +107,7 @@ class MenuScene extends Phaser.Scene {
     this.skillGrid.removeAll(true);
     this.skillCards = {};
     const hero = this.choice.hero;
-    Object.keys(CONFIG.skills[hero]).forEach((id, i) => this.makeSkillCard(this.skillGrid, hero, id, 380 + (i % 3) * 284, 120 + Math.floor(i / 3) * 126));
+    Object.keys(CONFIG.skills[hero]).forEach((id, i) => this.makeSkillCard(this.skillGrid, hero, id, MENU.skillX + (i % 3) * MENU.skillGap, MENU.top + Math.floor(i / 3) * MENU.pitch));
     this.refreshSkills();
   }
 
@@ -414,7 +423,7 @@ class MenuScene extends Phaser.Scene {
   }
 
   makeHeroRow(L, key, x, y) {
-    const d = CONFIG.heroes[key], W = 304, H = 112;
+    const d = CONFIG.heroes[key], W = MENU.heroW, H = MENU.cardH;
     const r = this.add.rectangle(x, y, W, H, 0x111827).setOrigin(0).setStrokeStyle(3, 0x4b5563).setInteractive({ useHandCursor: true });
     r.on('pointerdown', () => {
       if (this.choice.hero === key) return;
@@ -424,14 +433,14 @@ class MenuScene extends Phaser.Scene {
       this.buildSkills();
     });
     const g = this.add.graphics();
-    g.fillStyle(d.color, 1); g.fillCircle(x + 40, y + 40, 22);
-    g.lineStyle(3, 0xffffff, 1); g.strokeCircle(x + 40, y + 40, 22);
-    g.fillStyle(0xffffff, 1); g.fillTriangle(x + 67, y + 40, x + 58, y + 35, x + 58, y + 45);
+    g.fillStyle(d.color, 1); g.fillCircle(x + 48, y + 58, 30);
+    g.lineStyle(3, 0xffffff, 1); g.strokeCircle(x + 48, y + 58, 30);
+    g.fillStyle(0xffffff, 1); g.fillTriangle(x + 85, y + 58, x + 72, y + 51, x + 72, y + 65);
     L.add([r, g]);
-    L.add(this.add.text(x + 78, y + 12, d.name, { fontFamily: FONT, fontSize: '20px', color: '#ffffff', fontStyle: 'bold' }));
-    L.add(this.add.text(x + 78, y + 38, d.tagline, { fontFamily: FONT, fontSize: '11px', color: '#9ca3af', wordWrap: { width: W - 90 } }));
-    L.add(this.add.text(x + 14, y + 74, d.attackDesc + '\nRange ' + d.range + '   Armor ' + d.armor, { fontFamily: FONT, fontSize: '11px', color: '#9ca3af', lineSpacing: 3, wordWrap: { width: W - 28 } }));
-    const count = this.add.text(x + W - 12, y + 12, '', { fontFamily: FONT, fontSize: '12px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(1, 0);
+    L.add(this.add.text(x + 92, y + 16, d.name, { fontFamily: FONT, fontSize: '23px', color: '#ffffff', fontStyle: 'bold' }));
+    L.add(this.add.text(x + 92, y + 50, d.tagline, { fontFamily: FONT, fontSize: '12px', color: '#9ca3af', wordWrap: { width: W - 104 } }));
+    L.add(this.add.text(x + 16, y + 92, d.attackDesc + '\nRange ' + d.range + '   Armor ' + d.armor, { fontFamily: FONT, fontSize: '12px', color: '#9ca3af', lineSpacing: 4, wordWrap: { width: W - 32 } }));
+    const count = this.add.text(x + W - 14, y + 16, '', { fontFamily: FONT, fontSize: '13px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(1, 0);
     L.add(count);
     this.heroCards[key] = r;
     this.heroPicksText[key] = count;
@@ -448,18 +457,18 @@ class MenuScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- skill cards
   makeSkillCard(L, hero, id, x, y) {
-    const def = CONFIG.skills[hero][id], W = 272, H = 118;
+    const def = CONFIG.skills[hero][id], W = MENU.skillW, H = MENU.cardH;
     const r = this.add.rectangle(x, y, W, H, 0x111827).setOrigin(0).setStrokeStyle(3, 0x374151).setInteractive({ useHandCursor: true });
     r.on('pointerdown', () => { Sfx.resume(); this.toggleSkill(id); });
     const g = this.add.graphics();
-    g.fillStyle(0x1a2030, 1); g.fillRoundedRect(x + 10, y + 10, 36, 36, 5);
-    drawSkillIcon(g, def, x + 28, y + 28, 11);
+    g.fillStyle(0x1a2030, 1); g.fillRoundedRect(x + 14, y + 14, 46, 46, 6);
+    drawSkillIcon(g, def, x + 37, y + 37, 14);
     const how = def.cast === 'aim' ? 'Aimed' : 'Instant';
-    const badge = this.add.text(x + 28, y + 64, '', { fontFamily: FONT, fontSize: '18px', color: '#0f131a', fontStyle: 'bold', backgroundColor: '#ffd23f', padding: { x: 6, y: 0 } }).setOrigin(0.5);
+    const badge = this.add.text(x + 37, y + 84, '', { fontFamily: FONT, fontSize: '19px', color: '#0f131a', fontStyle: 'bold', backgroundColor: '#ffd23f', padding: { x: 7, y: 1 } }).setOrigin(0.5);
     L.add([r, g, badge]);
-    L.add(this.add.text(x + 56, y + 8, def.name, { fontFamily: FONT, fontSize: '14px', color: '#ffffff', fontStyle: 'bold' }));
-    L.add(this.add.text(x + W - 10, y + 11, how + ' · ' + def.cd + 's', { fontFamily: FONT, fontSize: '10px', color: '#9ca3af' }).setOrigin(1, 0));
-    L.add(this.add.text(x + 56, y + 30, def.desc, { fontFamily: FONT, fontSize: '11px', color: '#d1d5db', lineSpacing: 2, wordWrap: { width: W - 66 } }));
+    L.add(this.add.text(x + 72, y + 12, def.name, { fontFamily: FONT, fontSize: '14px', color: '#ffffff', fontStyle: 'bold' }));
+    L.add(this.add.text(x + 72, y + 31, how + ' · ' + def.cd + 's', { fontFamily: FONT, fontSize: '10px', color: '#9ca3af' }));
+    L.add(this.add.text(x + 72, y + 52, def.desc, { fontFamily: FONT, fontSize: '12px', color: '#d1d5db', lineSpacing: 3, wordWrap: { width: W - 86 } }));
     this.skillCards[id] = { r, badge };
   }
 

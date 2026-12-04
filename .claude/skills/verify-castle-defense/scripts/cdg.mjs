@@ -298,15 +298,18 @@ async function main() {
         const heroes = ['warrior', 'mage', 'archer'];
         if (!heroes.includes(hero)) die('usage: start <warrior|mage|archer> [skillId,skillId,skillId]');
         if (!(await evaluate(c, `game.scene.isActive('MenuScene')`))) die('MenuScene is not active');
-        // Hero rows 304×112 at (36, 120 + 126·i); clicking one rebuilds the skill grid.
-        await click(c, 36 + 152, 120 + 56 + heroes.indexOf(hero) * 126);
-        // Skill cards: 3×3 grid of 272×118 cards at x = 380 + 284·col, y = 120 + 126·row, in CONFIG.skills order.
+        // Menu grid, mirroring MENU in src/scenes/MenuScene.js: cards 304×148 / 272×148, pitch 162.
+        const M = { top: 128, pitch: 162, cardH: 148, heroX: 36, heroW: 304, skillX: 380, skillW: 272, skillGap: 284 };
+        const rowMid = (i) => M.top + M.cardH / 2 + i * M.pitch;
+        // Clicking a hero row rebuilds the skill grid.
+        await click(c, M.heroX + M.heroW / 2, rowMid(heroes.indexOf(hero)));
+        // Skill cards: 3×3 grid at x = 380 + 284·col, y = 128 + 162·row, in CONFIG.skills order.
         // Clear the remembered picks, then click the requested ones (default: the first three) in order.
         const ids = await evaluate(c, `Object.keys(CONFIG.skills.${hero})`);
         const want = list ? list.split(',') : ids.slice(0, 3);
         for (const id of want) if (!ids.includes(id)) die('unknown skill ' + id + ' (have: ' + ids.join(', ') + ')');
         const picked = await evaluate(c, `game.scene.getScene('MenuScene').choice.skills.${hero}.slice()`);
-        const cardAt = (id) => { const i = ids.indexOf(id); return [380 + 136 + (i % 3) * 284, 120 + 59 + Math.floor(i / 3) * 126]; };
+        const cardAt = (id) => { const i = ids.indexOf(id); return [M.skillX + M.skillW / 2 + (i % 3) * M.skillGap, rowMid(Math.floor(i / 3))]; };
         for (const id of picked) await click(c, ...cardAt(id));
         for (const id of want) await click(c, ...cardAt(id));
         // START is the sixth of six 150×36 buttons at y = 652 (x0 = 165, step 160).

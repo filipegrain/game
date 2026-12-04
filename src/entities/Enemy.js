@@ -1,16 +1,17 @@
 // Enemy unit: flow-field toward the Keep, aggro on the hero, creeps and lane towers; attacks buildings that are
 // in the way. With `camp` set it is a neutral camp monster instead: idle until the hero hits it, then fights the
-// hero until leashed back to the camp.
+// hero until leashed back to the camp. Bosses are the `Boss` subclass (Boss.js) and pass their def explicitly.
 
 class Enemy extends Unit {
-  constructor(scene, type, x, y, mods, camp = null) {
-    const d = camp ? CONFIG.neutrals[type] : CONFIG.enemies[type];
+  constructor(scene, type, x, y, mods, camp = null, def = null) {
+    const d = def || (camp ? CONFIG.neutrals[type] : CONFIG.enemies[type]);
     super(scene, x, y, {
-      radius: d.radius, hp: Math.round(d.hp * mods.hp * (type === 'boss' ? CONFIG.waves.bossHpMul : 1)), armor: d.armor, team: 'enemy',
+      radius: d.radius, hp: Math.round(d.hp * mods.hp), armor: d.armor, team: 'enemy',
       color: d.color, shape: d.shape,
     });
     this.type = type;
     this.def = d;
+    this.dmgMul = mods.dmg;
     this.damage = d.damage * mods.dmg;
     this.speed = d.speed * mods.speed;
     this.range = d.range;
@@ -21,11 +22,10 @@ class Enemy extends Unit {
     this.retargetT = 0;
     this.target = null;
     this.rotates = d.shape === 'triangle' || d.shape === 'diamond';
-    this.knockResist = type === 'boss' ? 6 : type === 'brute' ? 2 : 1;
-    this.specialT = (d.slamEvery || d.healEvery || 0) * (0.5 + Math.random() * 0.5);
-    this.slam = null;
+    this.isBoss = !!d.boss;
+    this.knockResist = this.isBoss ? 6 : type === 'brute' ? 2 : 1;
+    this.specialT = (d.healEvery || 0) * (0.5 + Math.random() * 0.5);
     this.healT = 0;          // shaman heals do not stack: one heal per enemy per healEvery
-    this.isBoss = type === 'boss';
     if (this.isBoss) this.stunResist = 0.5;
     this.progT = 1.5; this.lastFd = Infinity;
     this.neutral = !!camp;
@@ -41,7 +41,7 @@ class Enemy extends Unit {
   }
 
   // Nearest of: hero, creeps and lane towers within aggro; buildings next to us; the Keep in range.
-  // Structure breakers (Sapper) skip units and go for any tower or building within their breaker range.
+  // Structure breakers (Sapper, Siegebreaker) skip units and go for any tower or building within their breaker range.
   pickTarget() {
     const s = this.status, sc = this.scene;
     if (s.tauntT > 0 && s.tauntBy && s.tauntBy.alive) return s.tauntBy;
@@ -99,46 +99,50 @@ class Enemy extends Unit {
 
     if (this.stunned) { this.vx = 0; this.vy = 0; this.syncGfx(); return; }
     if (this.status.polyT > 0) { this.wander(dt); this.syncGfx(); return; }
-
-    if (this.slam) { this.updateSlam(dt); this.syncGfx(); return; }
     if (this.neutral) { this.updateNeutral(dt); this.syncGfx(); return; }
     this.updateSpecial(dt);
-    if (this.slam) { this.syncGfx(); return; }
     this.trackProgress(dt);
+    this.moveAndAttack(dt);
+    this.syncGfx();
+  }
 
+  // Retarget, then chase / navigate / flow toward it and attack in range. Ranged bosses with `keepRange` back away
+  // from units that get too close while still shooting.
+  moveAndAttack(dt) {
+    const sp = this.speed * this.speedMul, d = this.def;
     this.retargetT -= dt;
     if (this.retargetT <= 0 || !this.validTarget(this.target)) {
       this.retargetT = 0.25 + Math.random() * 0.1;
       this.target = this.pickTarget();
     }
 
-    const sp = this.speed * this.speedMul;
     const t = this.target;
-    if (t) {
-      const dist = t.edgeDist(this.x, this.y) - this.radius;
-      if (dist <= this.range) {
-        this.vx = 0; this.vy = 0;
-        this.facing = Math.atan2(t.y - this.y, t.x - this.x);
-        if (this.atkCd <= 0) this.attack(t);
-      } else if (t === this.scene.keep) {
-        this.followFlow(sp, dt);
-      } else if (t.isStructure) {
-        this.navigateTo(t.x, t.y, sp, dt, 1500);
-      } else {
-        // chase a unit
-        const p = this.scene.pathing;
-        if (p.los(this.x, this.y, t.x, t.y, this.radius)) this.moveToward(t.x, t.y, sp, dt, 1500);
-        else this.navigateTo(t.x, t.y, sp, dt, 1500);
-      }
-    } else {
+    if (!t) { this.followFlow(sp, dt); return; }
+    const dist = t.edgeDist(this.x, this.y) - this.radius;
+    if (d.keepRange && !t.isStructure && dist < d.keepRange) {
+      // kite: back off from the unit, still firing when the cooldown is up
+      const dx = this.x - t.x, dy = this.y - t.y, l = Math.hypot(dx, dy) || 1;
+      this.steer(dx / l, dy / l, sp * d.kiteMul, dt, 1500);
+      this.facing = Math.atan2(t.y - this.y, t.x - this.x);
+      if (this.atkCd <= 0) this.attack(t);
+    } else if (dist <= this.range) {
+      this.vx = 0; this.vy = 0;
+      this.facing = Math.atan2(t.y - this.y, t.x - this.x);
+      if (this.atkCd <= 0) this.attack(t);
+    } else if (t === this.scene.keep) {
       this.followFlow(sp, dt);
+    } else if (t.isStructure) {
+      this.navigateTo(t.x, t.y, sp, dt, 1500);
+    } else {
+      // chase a unit
+      const p = this.scene.pathing;
+      if (p.los(this.x, this.y, t.x, t.y, this.radius)) this.moveToward(t.x, t.y, sp, dt, 1500);
+      else this.navigateTo(t.x, t.y, sp, dt, 1500);
     }
-    this.syncGfx();
   }
 
-  // Polymorphed: a harmless critter hopping around (no attacks, a boss's slam fizzles).
+  // Polymorphed: a harmless critter hopping around (no attacks; a boss's casts are cleared by the Boss subclass).
   wander(dt) {
-    if (this.slam) { this.slam.g.destroy(); this.slam = null; }
     this.wanderT = (this.wanderT || 0) - dt;
     if (this.wanderT <= 0) { this.wanderT = 0.4 + Math.random() * 0.4; this.wanderA = Math.random() * Math.PI * 2; }
     this.steer(Math.cos(this.wanderA), Math.sin(this.wanderA), CONFIG.skills.mage.polymorph.critterSpeed, dt, 1500);
@@ -178,10 +182,12 @@ class Enemy extends Unit {
     this.atkCd = 1 / this.rate;
     const d = this.def;
     const structMul = d.structureMul || 1;
+    this.facing = Math.atan2(t.y - this.y, t.x - this.x);
     if (d.ranged) {
       this.scene.spawnProjectile({
-        x: this.x, y: this.y, target: t, speed: d.projSpeed, color: this.type === 'shaman' ? 0xc77dff : 0xff8080,
-        kind: this.type === 'shaman' ? 'ball' : 'arrow', radius: 4,
+        x: this.x, y: this.y, target: t, speed: d.projSpeed,
+        color: d.projColor || (this.type === 'shaman' ? 0xc77dff : 0xff8080),
+        kind: d.projKind || (this.type === 'shaman' ? 'ball' : 'arrow'), radius: 4,
         onHit: (pr, tgt) => { if (tgt) Combat.dealDamage(tgt, this.damage, { source: this, structureMul: structMul }); },
       });
     } else {
@@ -197,18 +203,7 @@ class Enemy extends Unit {
 
   updateSpecial(dt) {
     const d = this.def;
-    if (this.type === 'boss') {
-      this.specialT -= dt;
-      if (this.specialT <= 0) {
-        const targets = Combat.playerUnitsInRadius(this.x, this.y, d.slamRadius * 0.9);
-        const structNear = Combat.structuresInRadius(this.x, this.y, d.slamRadius * 0.6).length > 0;
-        if (targets.length || structNear) {
-          this.specialT = d.slamEvery;
-          this.slam = { t: d.slamWindup, x: this.x, y: this.y, g: this.scene.add.graphics().setDepth(8) };
-          Sfx.play('boss');
-        } else this.specialT = 0.5;
-      }
-    } else if (this.type === 'shaman') {
+    if (this.type === 'shaman') {
       this.specialT -= dt;
       if (this.specialT <= 0) {
         this.specialT = d.healEvery;
@@ -225,35 +220,6 @@ class Enemy extends Unit {
     }
   }
 
-  updateSlam(dt) {
-    const s = this.slam, d = this.def;
-    s.t -= dt;
-    const prog = 1 - s.t / d.slamWindup;
-    s.g.clear();
-    s.g.fillStyle(0xff2020, 0.12 + 0.18 * prog);
-    s.g.fillCircle(s.x, s.y, d.slamRadius);
-    s.g.lineStyle(3, 0xff3030, 0.9);
-    s.g.strokeCircle(s.x, s.y, d.slamRadius);
-    s.g.fillStyle(0xff3030, 0.35);
-    s.g.fillCircle(s.x, s.y, d.slamRadius * prog);
-    if (s.t <= 0) {
-      s.g.destroy();
-      this.slam = null;
-      for (const u of Combat.playerUnitsInRadius(s.x, s.y, d.slamRadius)) {
-        Combat.dealDamage(u, d.slamDamage * (this.damage / d.damage), { source: this, knock: { x: u.x - s.x, y: u.y - s.y, force: 380 } });
-        if (u.alive) u.applyStun(d.slamStun);
-      }
-      for (const st of Combat.structuresInRadius(s.x, s.y, d.slamRadius)) {
-        Combat.dealDamage(st, d.slamDamage * (this.damage / d.damage), { source: this, structureMul: d.structureMul });
-      }
-      Feel.ring(s.x, s.y, d.slamRadius, 0xff5030, { duration: 400, width: 6, fill: true });
-      Feel.burst(s.x, s.y, 0x8b1a1a, 24);
-      Feel.shake(0.012, 260);
-      Feel.hitstop(CONFIG.feel.hitstop.boss);
-      Sfx.play('thump');
-    }
-  }
-
   onDamaged(dmg, opts) {
     super.onDamaged(dmg, opts);
     if (this.neutral && opts.source && opts.source.isHero) for (const m of this.camp.units) m.provoked = true;
@@ -264,7 +230,6 @@ class Enemy extends Unit {
     if (!this.alive) return;
     this.alive = false;
     const sc = this.scene;
-    if (this.slam) { this.slam.g.destroy(); this.slam = null; }
     sc.onEnemyKilled(this, killer);
     Feel.burst(this.x, this.y, this.color, this.isBoss ? 40 : 10);
     if (this.isBoss) { Feel.shake(0.01, 300); Feel.hitstop(0.08); }

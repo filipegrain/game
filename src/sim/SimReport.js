@@ -21,6 +21,10 @@ const SimReport = {
   skillName(h, id) { return CONFIG.skills[h] && CONFIG.skills[h][id] ? CONFIG.skills[h][id].name : id; },
   isSkillDamage(k) { return k.startsWith('hero:') && !['hero:attack', 'hero:chain', 'hero:thorns'].includes(k); },
   stratName(k) { return CONFIG.sim.strategies[k] ? CONFIG.sim.strategies[k].label : k; },
+  // Enemy and boss ids both appear in the damage categories; neither has to be in CONFIG.enemies.
+  enemyName(type) {
+    return (CONFIG.enemies[type] && CONFIG.enemies[type].name) || (CONFIG.bosses[type] && CONFIG.bosses[type].name) || type;
+  },
 
   // ------------------------------------------------------------------ aggregate
   build(runs, settings, meta) {
@@ -34,7 +38,7 @@ const SimReport = {
       version: 1,
       generated: new Date().toISOString(),
       settings, meta: Object.assign({ completed: runs.length }, meta),
-      config: { startGold: CONFIG.startGold, waves: CONFIG.waves, heroes: CONFIG.heroes, skills: CONFIG.skills, buildings: CONFIG.buildings, items: CONFIG.items, itemOrder: CONFIG.itemOrder, enemies: CONFIG.enemies, keep: CONFIG.keep, sim: CONFIG.sim },
+      config: { startGold: CONFIG.startGold, waves: CONFIG.waves, heroes: CONFIG.heroes, skills: CONFIG.skills, buildings: CONFIG.buildings, items: CONFIG.items, itemOrder: CONFIG.itemOrder, enemies: CONFIG.enemies, bosses: CONFIG.bosses, keep: CONFIG.keep, sim: CONFIG.sim },
       combos: list,
       towerValue: this.towerValue(runs),
       skills: this.skillTable(runs),
@@ -93,7 +97,7 @@ const SimReport = {
     for (const c of C) this.sumInto(kd, c.keepDamage);
     const kdTot = Object.values(kd).reduce((a, b) => a + b, 0);
     const topKd = Object.entries(kd).sort((a, b) => b[1] - a[1])[0];
-    if (topKd && kdTot > 0) pts.push({ label: 'Top Keep damage', value: `${CONFIG.enemies[topKd[0]] ? CONFIG.enemies[topKd[0]].name : topKd[0]} · ${this.pct(topKd[1], kdTot)}%`, detail: 'share of all damage dealt to the Keep' });
+    if (topKd && kdTot > 0) pts.push({ label: 'Top Keep damage', value: `${this.enemyName(topKd[0])} · ${this.pct(topKd[1], kdTot)}%`, detail: 'share of all damage dealt to the Keep' });
     // lowest-impact skill the bot actually took
     let low = null;
     for (const h in rep.skills) for (const id in rep.skills[h].keys) {
@@ -252,7 +256,7 @@ const SimReport = {
     const kd = {};
     for (const c of C) this.sumInto(kd, c.keepDamage);
     const kdTot = Object.values(kd).reduce((a, b) => a + b, 0);
-    for (const t in kd) if (kdTot > 0 && kd[t] / kdTot > F.keepDamageShare) add('medium', 'Enemies', `${CONFIG.enemies[t] ? CONFIG.enemies[t].name : t} deals ${this.pct(kd[t], kdTot)}% of all Keep damage.`);
+    for (const t in kd) if (kdTot > 0 && kd[t] / kdTot > F.keepDamageShare) add('medium', 'Enemies', `${this.enemyName(t)} deals ${this.pct(kd[t], kdTot)}% of all Keep damage.`);
     // early losses, caps, stalls
     for (const c of C) {
       const name = `${this.heroName(c.build)} · ${this.stratName(c.strategy)}`;
@@ -297,6 +301,35 @@ const SimReport = {
       rows.push([this.heroName(h), this.stratName(st), c ? `${c.waves.mean} ±${c.waves.se.toFixed(1)} [${c.waves.min}–${c.waves.max}]${c.capped ? ' +' + c.capped : ''}` : '–']);
     }
     table(['Hero', 'Strategy', 'Waves'], rows);
+
+    L.push('## Boss waves (types seen across runs)', '');
+    const bossWaves = {};
+    for (const r of rep.runs) for (const [wave, types] of (r.bossWaves || [])) {
+      const row = bossWaves[wave] = bossWaves[wave] || {};
+      for (const t of types) row[t] = (row[t] || 0) + 1;
+    }
+    const bwRows = Object.entries(bossWaves)
+      .sort((a, b) => Number(a[0]) - Number(b[0]))
+      .map(([wave, m]) => {
+        const parts = Object.entries(m).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t, n]) => this.enemyName(t) + ' ×' + n);
+        return [wave, parts.join(', ')];
+      });
+    if (bwRows.length) table(['Wave', 'Bosses (appearances)'], bwRows);
+    else L.push('No boss waves recorded.', '');
+
+    L.push('## Boss fights (seconds from first damage to death)', '');
+    const bossFights = {};
+    for (const r of rep.runs) for (const [type, wave, secs] of (r.bossFights || [])) {
+      (bossFights[wave + '|' + type] = bossFights[wave + '|' + type] || []).push(secs);
+    }
+    const bfRows = Object.entries(bossFights)
+      .sort((a, b) => Number(a[0].split('|')[0]) - Number(b[0].split('|')[0]) || a[0].localeCompare(b[0]))
+      .map(([k, times]) => {
+        const [wave, type] = k.split('|');
+        return [wave, this.enemyName(type), times.length, `${Math.round(this.mean(times))} (${Math.min(...times)}–${Math.max(...times)})`];
+      });
+    if (bfRows.length) table(['Wave', 'Boss', 'Kills', 'Mean s (min–max)'], bfRows);
+    else L.push('No boss fights recorded.', '');
 
     L.push('## Damage share by source (% of damage dealt to enemies)', '');
     const srcCols = [['Atk', ['hero:attack', 'hero:chain', 'hero:thorns']], ['Skills', (c) => Object.keys(c.damage).filter(k => this.isSkillDamage(k))],

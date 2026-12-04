@@ -16,6 +16,9 @@ class SimRecorder {
     this.goldOut = {};       // category -> gold spent
     this.purchases = [];     // [wave, kind, key, level]
     this.waves = [];         // per survived wave: [wave, duration, keepHp%, heroLevel, goldEarned, heroDeaths]
+    this.bossWaves = [];     // per boss wave: [wave, [types]]
+    this.bossFights = [];    // per boss killed: [type, wave, seconds from first damage to death]
+    this.bossBorn = new Map();
     this.keepTiers = [];     // [wave, tier]
     this.waveStartT = 0;
     // scene.events outlives a scene restart: unsubscribe on shutdown or the next run reports into this one
@@ -24,8 +27,9 @@ class SimRecorder {
     ev.once('shutdown', () => subs.forEach(([n, f]) => ev.off(n, f)));
     on('skillCast', (k) => { const id = scene.hero.skillIds[k]; this.casts[id] = (this.casts[id] || 0) + 1; });
     on('heroDied', () => { const h = scene.hero; this.heroDeaths.push([this.wave(), Math.round(scene.stats.time), h.level]); });
-    on('waveStart', (n) => {
+    on('waveStart', (n, plan) => {
       const k = scene.keep, h = scene.hero;
+      if (plan && plan.bossList.length) this.bossWaves.push([n, plan.bossList.map(b => b.type)]);
       if (n > 1) this.waves.push([n - 1, +(scene.stats.time - this.waveStartT).toFixed(1), Math.round(k.hp / k.maxHp * 100), h.level, scene.economy.totalEarned, this.heroDeaths.length]);
       this.waveStartT = scene.stats.time;
     });
@@ -59,6 +63,13 @@ class SimRecorder {
     if (target.team === 'enemy') {
       const c = this.category(opts);
       this.damage[c] = (this.damage[c] || 0) + dmg;
+      if (target.isBoss) {
+        if (!this.bossBorn.has(target)) this.bossBorn.set(target, this.scene.stats.time);
+        if (killed) {
+          this.bossFights.push([target.type, this.wave(), +(this.scene.stats.time - this.bossBorn.get(target)).toFixed(1)]);
+          this.bossBorn.delete(target);
+        }
+      }
       if (killed) this.kills[c] = (this.kills[c] || 0) + 1;
       return;
     }
@@ -95,6 +106,7 @@ class SimRecorder {
       casts: this.casts, heroDeaths: this.heroDeaths,
       goldIn: this.goldIn, goldOut: this.goldOut, purchases: this.purchases,
       items: Object.assign({}, h.itemLevels), ascensions: Object.assign({}, h.skillTiers), towers, keepTiers: this.keepTiers, waves: this.waves,
+      bossWaves: this.bossWaves, bossFights: this.bossFights,
       error: this.error || null,
     }));
   }

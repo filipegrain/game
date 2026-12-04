@@ -74,10 +74,10 @@ const CONFIG = {
     dmgPerWave: 0.10,
     speedPerWave: 0.012,
     speedCap: 1.35,
-    bossHpMul: 0.9,            // boss max HP on top of the normal hp scaling
-    bossEvery: 5,
-    bossGrowEvery: 15,         // one more boss per boss wave every this many waves
+    bossEvery: 3,              // every Nth wave is a boss wave
     bossReplaces: 10,          // regular enemies removed from the wave per boss
+    bossTiers: [{ from: 3, count: 1 }, { from: 21, count: 2 }, { from: 45, count: 3 }],   // bosses per boss wave
+    bossHpExp: 0.65,           // boss HP uses mods.hp^this instead of mods.hp: flatter than regular enemies
     unlocks: { grunt: 1, runner: 2, brute: 3, archer: 4, sapper: 6, shaman: 8 },
     weights: { grunt: 10, runner: 5, brute: 3, archer: 4, sapper: 2, shaman: 1.5 },
     spawnInterval: 0.35,       // seconds between spawns at one spawn point
@@ -96,8 +96,51 @@ const CONFIG = {
     sapper: { name: 'Sapper', shape: 'square',   color: 0xe0802a, radius: 11, hp: 48,   speed: 129, damage: 4,  range: 24,  rate: 1.0, armor: 2, aggro: 120, gold: 3,   xp: 12, structureMul: 4, structureBreaker: 520 },   // ignores hero/creeps, rushes structures within this range (else the Keep)
     shaman: { name: 'Shaman', shape: 'circle',   color: 0x9b4dca, radius: 12, hp: 60,   speed: 105, damage: 3,  range: 180, rate: 0.7, armor: 1, aggro: 200, gold: 4,   xp: 16, ranged: true, projSpeed: 420,
               healEvery: 2.5, healRadius: 170, healPct: 0.08, hasteMul: 1.25, hasteTime: 3 },
-    boss:   { name: 'Boss',   shape: 'hexagon',  color: 0xc81e1e, radius: 30, hp: 2600, speed: 82,  damage: 55, range: 30,  rate: 0.6, armor: 8, aggro: 200, gold: 150, xp: 400,
-              structureMul: 2, slamEvery: 6.5, slamRadius: 160, slamDamage: 90, slamWindup: 1.0, slamStun: 0.8 },
+  },
+
+  // ---------------------------------------------------------------- BOSSES
+  // Five boss types drawn from a bag (see WaveManager): one per boss wave until the bag is empty, then reshuffled.
+  // A boss spawns first in its lane and replaces CONFIG.waves.bossReplaces regular enemies. All telegraphed
+  // mechanics run from Boss.update(dt) (no Phaser timers or tweens), so pause, hitstop and stun freeze them.
+  // Bosses keep the normal control package: stun ×0.4, knockback ÷6, Polymorph 1s, normal slow/taunt.
+  bosses: {
+    warlord: {
+      name: 'Warlord', shape: 'hexagon', color: 0xc81e1e, radius: 32, hp: 820, speed: 78, damage: 40, range: 34, rate: 0.7,
+      armor: 5, aggro: 240, gold: 160, xp: 420, boss: true, structureMul: 2,
+      hint: 'sidestep the slam — it enrages below 50% HP',
+      slamEvery: 7, slamRadius: 150, slamDamage: 60, slamWindup: 1.1, slamStun: 0.6, slamKnock: 380,
+      enrageAt: 0.5, enrageSpeed: 1.25, enrageDamage: 1.2, enrageSlamEvery: 5,
+    },
+    necromancer: {
+      name: 'Necromancer', shape: 'circle', color: 0x7c3aed, radius: 26, hp: 720, speed: 95, damage: 22, range: 280, rate: 0.8,
+      armor: 3, aggro: 320, gold: 150, xp: 400, boss: true, structureMul: 1.5,
+      hint: 'kill the skeletons or dive the caster',
+      ranged: true, projSpeed: 480, projColor: 0xb18cff, projKind: 'ball', keepRange: 220, kiteMul: 0.85,
+      summonEvery: 8, summonFirst: 4, summonCount: 2, summonCap: 6, summonColor: 0xcbb6f0, summonHpMul: 0.5,
+    },
+    stormcaller: {
+      name: 'Stormcaller', shape: 'diamond', color: 0x38bdf8, radius: 26, hp: 520, speed: 90, damage: 24, range: 300, rate: 0.8,
+      armor: 3, aggro: 320, gold: 140, xp: 380, boss: true, structureMul: 1.5,
+      hint: 'keep moving — the lightning circles telegraph for 1.1s',
+      ranged: true, projSpeed: 520, projColor: 0x7ee8ff, projKind: 'bolt', keepRange: 240, kiteMul: 0.85,
+      chainCount: 2, chainMul: 0.6, chainRange: 240,
+      stormEvery: 9, stormRange: 1200, stormCount: 3, stormRadius: 120, stormDamage: 55, stormWindup: 1.1, stormSlow: 0.55, stormSlowTime: 2,
+      stormFallbackR: 90, stormFallbackVar: 80,
+    },
+    ravager: {
+      name: 'Ravager', shape: 'triangle', color: 0xe0552b, radius: 28, hp: 760, speed: 112, damage: 45, range: 32, rate: 0.8,
+      armor: 4, aggro: 260, gold: 150, xp: 400, boss: true, structureMul: 2,
+      hint: 'step off the charge line — punish the miss',
+      chargeEvery: 8, chargeRange: 500, chargeSpeed: 1000, chargeWindup: 0.7, chargeDamage: 55, chargeKnock: 400, chargeExposed: 1,
+      chargeHeroRange: 350, chargeWidth: 46, chargeSubstep: 16, chargeHitPad: 16,
+    },
+    siegebreaker: {
+      name: 'Siegebreaker', shape: 'square', color: 0x6b7280, radius: 32, hp: 880, speed: 65, damage: 55, range: 34, rate: 0.6,
+      armor: 7, aggro: 300, gold: 180, xp: 450, boss: true, structureMul: 3,
+      hint: 'intercept it or taunt it off your towers',
+      structureBreaker: 520,
+      mortarEvery: 6, mortarRange: 450, mortarRadius: 140, mortarWindup: 1.2, mortarStructureDamage: 100, mortarUnitDamage: 20,
+    },
   },
 
   // ---------------------------------------------------------------- HEROES
@@ -382,7 +425,7 @@ const CONFIG = {
     defaultWaveCap: 30,      // a run that clears this many waves ends as "cap"
     baseSeed: 1000,          // seed index i uses baseSeed + i (same seeds for every combination)
     stallTime: 3600,         // s a wave may stay alive before the run ends as "stalled". Boss waves with the Keep
-                             // shield legitimately run very long (wave 15 alone can take ~500s, deeper bosses more).
+                             // shield legitimately run long; the 21+ waves field two bosses and 45+ three.
 
     bot: {
       thinkEvery: 0.25,      // s between movement decisions
@@ -405,6 +448,10 @@ const CONFIG = {
       netThreat: 160,        // Net Shot the nearest threat this close
       trapLead: 0.6,         // s of the lead enemy's movement to place a trap ahead of it
       snipeMinHp: 150,       // Snipe only bosses or enemies with this much max HP
+      bossFocusRange: 650,   // fight a boss that is already targeting the hero within this range...
+      bossKeepFd: 45,        // ...unless a regular enemy is already this close to the Keep
+      telegraphDodge: 170,   // step this far out of a pending boss telegraph
+      telegraphReorder: 40,  // only re-issue the dodge move when the target point moved this far
     },
 
     // Skill loadouts the bot plays (every job runs once per loadout). Skill ids from CONFIG.skills[hero], Q/W/E in order.

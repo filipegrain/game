@@ -53,7 +53,7 @@
     return b ? b.name : k;
   };
   const enemyName = (k) => {
-    const e = state.cfg.enemies && state.cfg.enemies[k];
+    const e = (state.cfg.enemies && state.cfg.enemies[k]) || (state.cfg.bosses && state.cfg.bosses[k]);
     return e ? e.name : k;
   };
   const heroColor = (build) => {

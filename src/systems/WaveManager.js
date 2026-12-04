@@ -4,6 +4,10 @@
 // Starting a wave also runs the upkeep: creeps spawn at each lane whose first tower stands, cleared neutral camps
 // refill and wave gold (plus the Gold Mines' per-wave payout) is paid. Mines also tick gold every second in
 // Economy.update, so this lump stays on top of that. Endless; enemy count and stats grow per wave.
+//
+// Boss waves every `bossEvery` waves: a boss spawns first in a random lane and replaces `bossReplaces` regular
+// enemies each. Boss types are drawn from a bag without replacement; when it empties it is reshuffled, putting the
+// previous boss wave's types last so the next wave avoids repeating them where possible.
 
 class WaveManager {
   constructor(scene) {
@@ -13,6 +17,8 @@ class WaveManager {
     this.waveXp = 0;                             // XP of the current wave's spawned enemies, paid on clear
     this.queues = CONFIG.map.spawns.map(() => ({ items: [], t: 0 }));   // per spawn: pending { type, at }
     this.camps = CONFIG.map.camps.map(def => ({ def, units: [] }));
+    this.bossBag = [];                           // undrawn boss types (fresh per run)
+    this.lastBossTypes = [];                     // types of the most recently planned boss wave
     this.curMods = this.mods(1);
     this.next = this.planWave(1);
     this.refillCamps(this.curMods);
@@ -29,19 +35,56 @@ class WaveManager {
     };
   }
 
+  // Bosses on this wave: 0 on regular waves, else the last bossTiers entry whose `from` wave has been reached.
+  bossCount(n) {
+    if (n % CONFIG.waves.bossEvery !== 0) return 0;
+    let count = 0;
+    for (const tier of CONFIG.waves.bossTiers) if (n >= tier.from) count = tier.count;
+    return Math.min(count, CONFIG.map.spawns.length, Object.keys(CONFIG.bosses).length);
+  }
+
+  // Refill the bag: allowed types first (shuffled), then the avoided ones, so the first draws skip the previous
+  // boss wave's types where possible.
+  refillBossBag(exclude = []) {
+    const order = Object.keys(CONFIG.bosses);
+    const avoid = new Set([...exclude, ...this.lastBossTypes]);
+    const pool = order.filter(t => !avoid.has(t));
+    const rest = order.filter(t => avoid.has(t));
+    this.bossBag = Phaser.Utils.Array.Shuffle(pool).concat(Phaser.Utils.Array.Shuffle(rest));
+  }
+
+  // Draw `count` distinct types without replacement, reshuffling as needed.
+  drawBosses(count) {
+    const types = [];
+    for (let i = 0; i < count; i++) {
+      if (!this.bossBag.length) this.refillBossBag(types);
+      let idx = this.bossBag.findIndex(t => !types.includes(t));
+      if (idx < 0) { this.refillBossBag(types); idx = this.bossBag.findIndex(t => !types.includes(t)); }
+      types.push(this.bossBag.splice(idx, 1)[0]);
+    }
+    return types;
+  }
+
   planWave(n) {
     const W = CONFIG.waves;
-    const bosses = n % W.bossEvery === 0 ? Math.floor(n / W.bossGrowEvery) + 1 : 0;
-    const count = Math.max(0, W.baseCount + W.countPerWave * (n - 1) - bosses * W.bossReplaces);
+    const count = this.bossCount(n);
+    const bossList = [];
+    if (count) {
+      const types = this.drawBosses(count);
+      this.lastBossTypes = types.slice();
+      const lanes = Phaser.Utils.Array.Shuffle(CONFIG.map.spawns.map((_, i) => i));
+      for (let i = 0; i < count; i++) bossList.push({ type: types[i], lane: lanes[i] });
+    }
+    const regular = Math.max(0, W.baseCount + W.countPerWave * (n - 1) - count * W.bossReplaces);
     const pool = Object.keys(W.weights).filter(t => n >= W.unlocks[t]);
     const totalW = pool.reduce((s, t) => s + W.weights[t], 0);
     const list = [];
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < regular; i++) {
       let r = Math.random() * totalW, pick = pool[0];
       for (const t of pool) { r -= W.weights[t]; if (r <= 0) { pick = t; break; } }
       list.push(pick);
     }
-    return { n, list, bosses, count: count + bosses, mods: this.mods(n) };
+    return { n, list, bossList, count: regular + count, mods: this.mods(n) };
   }
 
   update(dt) {
@@ -72,10 +115,10 @@ class WaveManager {
     this.curMods = plan.mods;
     this.waveXp = 0;
 
-    // enemies: round-robin over the spawns, bosses last
+    // enemies: round-robin over the spawns, each boss first in its own lane's queue
     const lists = this.queues.map(() => []);
     Phaser.Utils.Array.Shuffle(plan.list.slice()).forEach((t, i) => lists[i % lists.length].push(t));
-    for (let b = 0; b < plan.bosses; b++) lists[b % lists.length].push('boss');
+    for (const b of plan.bossList) lists[b.lane].unshift(b.type);
     this.queues.forEach((q, lane) => {
       q.t = 0;
       q.items = lists[lane].map((type, i) => ({ type, at: i * W.spawnInterval }));
@@ -85,9 +128,10 @@ class WaveManager {
     this.upkeep(plan.n);
 
     Sfx.play('wave');
-    if (plan.bosses) Sfx.play('boss');
+    if (plan.bossList.length) Sfx.play('boss');
     sc.events.emit('waveStart', this.wave, plan);
     for (let l = 0; l < this.queues.length; l++) sc.ping(this.spawnPoint(l).x, this.spawnPoint(l).y, 0xff4040);
+    for (const b of plan.bossList) sc.ping(this.spawnPoint(b.lane).x, this.spawnPoint(b.lane).y, 0xff2020);
     this.next = this.planWave(this.wave + 1);
   }
 

@@ -31,6 +31,7 @@ class GameScene extends Phaser.Scene {
     this.rightHeld = false;
     this.followT = 0;
     this.pointerInside = false;
+    this.seenBosses = new Set();   // boss ids already announced this run
 
     this.pathing = new Pathing(this);
     if (this.simJob && this.textures.exists('map')) this.add.image(0, 0, 'map').setOrigin(0).setDepth(0);
@@ -481,10 +482,13 @@ class GameScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- spawning & bookkeeping
   spawnEnemy(type, x, y, mods, camp) {
-    const e = new Enemy(this, type, x, y, mods, camp);
+    const e = CONFIG.bosses[type] ? new Boss(this, type, x, y, mods) : new Enemy(this, type, x, y, mods, camp);
     this.enemies.push(e);
-    if (type === 'boss') {
-      this.events.emit('notice', 'BOSS INCOMING!');
+    if (e.isBoss) {
+      if (!this.seenBosses.has(type)) {
+        this.seenBosses.add(type);
+        this.events.emit('notice', e.def.name.toUpperCase() + ' — ' + e.def.hint);
+      }
       Feel.shake(0.006, 300);
     }
     return e;
@@ -641,7 +645,7 @@ class GameScene extends Phaser.Scene {
     const vis = (x, y) => x > cam.scrollX - 60 && x < cam.scrollX + CONFIG.VIEW_W + 60 && y > cam.scrollY - 60 && y < cam.scrollY + CONFIG.VIEW_H + 60;
     for (const e of this.enemies) {
       if (!e.alive || !vis(e.x, e.y)) continue;
-      if (e.hp < e.maxHp || e.isBoss) bar(e.x, headY(e) - 8, e.isBoss ? 70 : Math.max(20, e.radius * 2.2), e.isBoss ? 6 : 4, e.hp / e.maxHp, e.isBoss ? 0xff3030 : e.neutral ? 0x5fd3c6 : 0xe04040);
+      if (e.hp < e.maxHp || e.isBoss) bar(e.x, headY(e) - 8, e.isBoss ? 84 : Math.max(20, e.radius * 2.2), e.isBoss ? 6 : 4, e.hp / e.maxHp, e.isBoss ? 0xff3030 : e.neutral ? 0x5fd3c6 : 0xe04040);
       if (e.stunned) { g.fillStyle(e.status.frozen ? 0x9fe9ff : 0xffd23f, 1); g.fillCircle(e.x - 5, headY(e) - 14, 2.5); g.fillCircle(e.x + 5, headY(e) - 14, 2.5); }
       if (e.status.tauntT > 0) { g.fillStyle(0xffb347, 1); g.fillRect(e.x - 1.5, headY(e) - 20, 3, 7); g.fillRect(e.x - 1.5, headY(e) - 11, 3, 2.5); }
     }

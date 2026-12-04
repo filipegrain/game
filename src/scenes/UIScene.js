@@ -56,7 +56,14 @@ class UIScene extends Phaser.Scene {
 
     const on = (name, fn) => { this.gs.events.on(name, fn, this); this.listeners.push([name, fn]); };
     on('notice', (msg) => this.notice(msg));
-    on('waveStart', (n, plan) => this.banner('WAVE ' + n, (plan.bosses ? 'BOSS WAVE — ' : '') + plan.count + ' enemies on all lanes', plan.bosses ? '#ff5050' : '#ffffff'));
+    on('waveStart', (n, plan) => {
+      if (plan.bossList.length) {
+        const lanes = plan.bossList.map(b => (CONFIG.bosses[b.type].name + ' (' + (CONFIG.map.spawns[b.lane].name || '?') + ')').toUpperCase());
+        this.banner('WAVE ' + n, lanes.join(' + '), '#ff5050', 2400);
+      } else {
+        this.banner('WAVE ' + n, plan.count + ' enemies on all lanes', '#ffffff');
+      }
+    });
     on('waveCleared', (n, xp) => this.banner('WAVE ' + n + ' CLEARED', '+' + xp + ' XP   ·   next wave in ' + CONFIG.waves.clearDelay + 's', '#7cf29a'));
     on('levelUp', () => Feel.popScale(this.portraitLevel, 1.6, 150));
     on('goldChanged', (amt, source) => { if (amt > 0 && source !== 'tick') Feel.popScale(this.goldText, 1.25, 80); });
@@ -730,7 +737,7 @@ class UIScene extends Phaser.Scene {
     this.setText(this.rateText, 'rate', '+' + gs.economy.rate + '/s');
     this.setText(this.waveText, 'wave', 'Wave ' + wv.wave);
     this.setText(this.nextText, 'next', wv.nextIn != null
-      ? 'Wave ' + wv.next.n + ' in ' + Math.max(0, Math.ceil(wv.nextIn)) + 's' + (wv.next.bosses ? '  BOSS' : '')
+      ? 'Wave ' + wv.next.n + ' in ' + Math.max(0, Math.ceil(wv.nextIn)) + 's' + (wv.next.bossList.length ? '  BOSS' + (wv.next.bossList.length > 1 ? ' ×' + wv.next.bossList.length : '') : '')
       : 'Clear!');
     const k = gs.keep, towersAlive = gs.towers.filter(t => t.alive).length;
     const kb = this.keepBarG;

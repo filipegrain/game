@@ -274,6 +274,15 @@ const Feel = {
     this.ring(x, y, 4, color, { from: 18, duration: 260, width: 2.5, depth: 5 });
   },
 
+  // Stormcaller chain bolt: body to body between two units.
+  bolt(a, b, color, dur = 140) {
+    if (!this.enabled) return;
+    const g = this.scene.add.graphics().setDepth(36), ay = bodyY(a), by = bodyY(b);
+    g.lineStyle(3, color, 0.75); g.lineBetween(a.x, ay, b.x, by);
+    g.lineStyle(1.5, 0xffffff, 0.9); g.lineBetween(a.x, ay, b.x, by);
+    this.scene.tweens.add({ targets: g, alpha: 0, duration: dur, onComplete: () => g.destroy() });
+  },
+
   arc(x, y, radius, angle, arcRad, color, duration = 220) {
     if (!this.enabled) return;
     const g = this.scene.add.graphics().setDepth(34).setPosition(x, y);

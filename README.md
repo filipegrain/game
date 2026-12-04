@@ -49,7 +49,7 @@ Keys below are defaults; **CONTROLS** in the menu rebinds Attack-move, Stop, Bui
 ## How it plays
 
 - **Map:** the Keep sits west of a river. Three lanes cross it on bridges and branch through a forest to three enemy spawns in the east. Rocks, trees and the river block movement. The map is drawn from `docs/map-sketch.png`; `node tools/sketch2map.mjs docs/map-sketch.png` regenerates the grid in `CONFIG.map`.
-- **Waves:** the first wave comes after 10 s; each next one 5 s after the last is wiped out. Clearing a wave pays the XP of every enemy in it, whoever killed them. Wave 1 has 15 enemies and each wave adds 5; every fifth wave brings a boss in place of 10 of them. Enemy stats scale forever.
+- **Waves:** the first wave comes after 10 s; each next one 5 s after the last is wiped out. Clearing a wave pays the XP of every enemy in it, whoever killed them. Wave 1 has 15 enemies and each wave adds 5. Every third wave is a boss wave: bosses spawn first in a random lane (distinct lanes for several bosses) and replace 10 regular enemies each. There are five bosses — Warlord, Necromancer, Stormcaller, Ravager and Siegebreaker — each with its own telegraphed mechanic, and the first five boss waves show all five exactly once before the bag reshuffles. One boss from wave 3, two from wave 21 and three from wave 45. Enemy stats scale forever.
 - **Lane towers and creeps:** each lane has 2–3 allied towers. When a wave starts, 4 creeps march from the lane's first tower (the one nearest the Keep) toward the enemy spawn, plus one more per lane every 3 waves (up to 12). Lose that tower and the lane gets no more creeps. Towers are never rebuilt. While any tower stands, the Keep is shielded and cannot be attacked; the last one to fall exposes it.
 - **Neutral camps:** monsters in the corners and the forest fight back only when the hero hits them. They give gold and XP, and a cleared camp refills when the next wave starts.
 - **Buildings** go on any grass or dirt tile (not rocks, trees, the river or bridges). They block movement, so enemies attack the ones in their way. Sappers go straight for towers and buildings. A spot that would wall off every route to the Keep is refused.
@@ -76,7 +76,7 @@ node tools/simpar.mjs 6 '{"heroes":["mage"],"seeds":5,"waveCap":20}'
 node .claude/skills/verify-castle-defense/scripts/cdg.mjs stop
 ```
 
-It writes a report to `.verify/artifacts/` as `.md` and `.json`. The Markdown report shows waves cleared per class, per hero loadout and strategy, plus automatic balance flags and the full tables: damage share by source, building damage per gold, skill usage, hero and Keep damage taken, economy, Keep HP over time, item timings and every run. The JSON holds the raw data for diffing two balance passes. Bot behavior, strategies and flag thresholds are in `CONFIG.sim`.
+It writes a report to `.verify/artifacts/` as `.md` and `.json`. The Markdown report shows waves cleared per class, per hero loadout and strategy, boss fight times, plus automatic balance flags and the full tables: damage share by source, building damage per gold, skill usage, hero and Keep damage taken, economy, Keep HP over time, item timings and every run. The JSON holds the raw data for diffing two balance passes. Bot behavior, strategies and flag thresholds are in `CONFIG.sim`.
 
 ## Development
 
@@ -89,7 +89,7 @@ src/
   main.js      Phaser boot
   scenes/      Menu, Game (simulation), UI (HUD), GameOver, MapEditor
   sim/         balance simulation: runner, bot, recorder, report, storage, in-menu session
-  entities/    Unit base, Hero, Enemy (also neutral camps), Ally (lane creeps), Building, Tower (lane towers), Keep, Projectile
+  entities/    Unit base, Hero, Enemy (also neutral camps), Boss (five telegraphed types), Ally (lane creeps), Building, Tower (lane towers), Keep, Projectile
   heroes/      HeroKit base and the Warrior, Mage and Archer skill kits
   systems/     waves, pathing (flow fields), combat, economy, building, item picks, ascensions, leveling, game feel, keybinds
 tools/         sketch2map.mjs (map sketch PNG → CONFIG.map grid), png.mjs

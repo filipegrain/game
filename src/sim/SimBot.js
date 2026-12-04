@@ -54,6 +54,13 @@ class SimBot {
       return;
     }
 
+    // step out of a telegraphed boss slam / storm / charge / mortar under the hero
+    if (this.inBossTelegraph()) {
+      const spot = this.awayFrom(this.telegraphWarnings(), this.B.telegraphDodge);
+      if (!(h.order && h.order.type === 'move' && dist(h.order, spot) < this.B.telegraphReorder)) h.commandMove(spot.x, spot.y);
+      return;
+    }
+
     // most threatening enemy: closest to the Keep along the flow field
     const p = sc.pathing;
     let focus = null, fd = Infinity;
@@ -62,6 +69,15 @@ class SimBot {
       const d = p.flowDistAt(e.x, e.y);
       if (d < fd) { fd = d; focus = e; }
     }
+    // A boss already fighting the hero outranks regular enemies, so kiting bosses are not left alive off the lane.
+    // A Sapper on a tower keeps priority unless the boss is on the hero and nothing regular is at the Keep.
+    let boss = null, bossD = Infinity;
+    for (const e of sc.enemies) {
+      if (!e.alive || e.neutral || !e.isBoss || e.target !== h) continue;
+      const d = dist(h, e);
+      if (d <= B.bossFocusRange && d < bossD) { bossD = d; boss = e; }
+    }
+    if (boss && fd > B.bossKeepFd) { focus = boss; fd = p.flowDistAt(boss.x, boss.y); }
     this.focus = focus;
 
     if (!focus) {
@@ -149,12 +165,30 @@ class SimBot {
     const d = Math.hypot(dx, dy) || 1;
     return { x: h.x + dx / d * dist, y: h.y + dy / d * dist };
   }
-  threatsWithin(r) { return this.near(r).filter(e => !e.def.structureBreaker); }
+  threatsWithin(r) { return this.near(r).filter(e => !e.def.structureBreaker || e.isBoss); }
   bigTarget(near, range) {
     const h = this.hero;
     let best = null;
     for (const e of near) if (e.edgeDist(h.x, h.y) <= range && (!best || e.maxHp > best.maxHp)) best = e;
     return best;
+  }
+
+  // Is the hero standing in a pending boss telegraph? (Boss.dangerAt covers circles and charge lines.)
+  inBossTelegraph() {
+    const h = this.hero;
+    for (const e of this.scene.enemies) {
+      if (e.alive && e.isBoss && e.dangerAt && e.dangerAt(h.x, h.y)) return true;
+    }
+    return false;
+  }
+
+  // Points to step away from: the pending telegraph centres (Boss.dangerCentres knows the geometry).
+  telegraphWarnings() {
+    const out = [];
+    for (const e of this.scene.enemies) {
+      if (e.alive && e.dangerCentres) out.push(...e.dangerCentres());
+    }
+    return out;
   }
 
   // ================================================================ spending

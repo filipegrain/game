@@ -447,14 +447,14 @@ class Hero extends Unit {
       x: this.x + Math.cos(this.facing) * 14, y: this.y + Math.sin(this.facing) * 14, target: t, speed: d.projSpeed,
     }, o));
     if (d.attack === 'cleave') {
-      // every enemy in the half circle toward the target
-      const reach = this.radius + d.cleaveReach;
+      // every enemy in the cleaveArc cone toward the target
+      const reach = this.radius + d.cleaveReach, arc = d.cleaveArc * Math.PI / 180;
       for (const e of Combat.enemiesInRadius(this.x, this.y, reach)) {
-        if (e !== t && (!struck(e) || Math.abs(Combat.angleDiff(this.facing, Math.atan2(e.y - this.y, e.x - this.x))) > Math.PI / 2)) continue;
+        if (e !== t && (!struck(e) || Math.abs(Combat.angleDiff(this.facing, Math.atan2(e.y - this.y, e.x - this.x))) > arc / 2)) continue;
         hit(e, { x: e.x - this.x, y: e.y - this.y, force: d.cleaveKnock });
       }
       if (t.alive) this.chainFrom(t, dmg);
-      Feel.arc(this.x, this.y, reach + 8, this.facing, Math.PI, crit ? 0xffd23f : 0xffffff, 150);
+      Feel.arc(this.x, this.y, reach + 8, this.facing, arc, crit ? 0xffd23f : 0xffffff, 150);
       Sfx.play('hit');
       if (crit) Feel.hitstop(CONFIG.feel.hitstop.small);
     } else if (d.attack === 'splash') {

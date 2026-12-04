@@ -166,7 +166,7 @@ const CONFIG = {
   // ---------------------------------------------------------------- HEROES
   // perLevel: flat hp / hpRegen / damage per level; attackSpeed and speed are fractions of the base per level
   // (speed growth capped at heroCommon.speedGrowthCap). Armor does not grow.
-  // attack: 'cleave' = every enemy in the half circle toward the target, out to cleaveReach px from the hero's edge;
+  // attack: 'cleave' = every enemy in a cleaveArc-degree cone toward the target, out to cleaveReach px from the hero's edge;
   //         'splash' = a fireball that explodes in splashRadius; 'arrow' = a fast single-target arrow.
   heroes: {
     warrior: {
@@ -175,21 +175,21 @@ const CONFIG = {
       damage: 30, attackRate: 0.8, windup: 0.16, range: 34, armor: 6,
       speed: 255, accel: 9000, acquireRange: 220,
       perLevel: { hp: 95, hpRegen: 0.6, damage: 3.4, attackSpeed: 0.03, speed: 0.008 },
-      attack: 'cleave', cleaveReach: 60, cleaveKnock: 60, attackDesc: 'Attack: cleaves every enemy in a half circle',
+      attack: 'cleave', cleaveReach: 60, cleaveArc: 120, cleaveKnock: 60, attackDesc: 'Attack: cleaves every enemy in a cone in front',
     },
     mage: {
       name: 'Mage', tagline: 'Ranged · fragile · fast · exploding fireballs', color: 0xa855f7, radius: 13,
       hp: 380, hpRegen: 1.5,
-      damage: 24, attackRate: 0.9, windup: 0.14, range: 340, armor: 1,
-      speed: 290, accel: 9000, acquireRange: 380,
+      damage: 24, attackRate: 0.9, windup: 0.14, range: 400, armor: 1,
+      speed: 290, accel: 9000, acquireRange: 440,
       perLevel: { hp: 34, hpRegen: 0.2, damage: 2.6, attackSpeed: 0.04, speed: 0.015 },
       attack: 'splash', splashRadius: 46, projSpeed: 820, attackDesc: 'Attack: fireball that explodes in a small area',
     },
     archer: {
       name: 'Archer', tagline: 'Ranged · rapid single-target arrows', color: 0x22c55e, radius: 13,
       hp: 500, hpRegen: 2.5,
-      damage: 18, attackRate: 1.5, windup: 0.08, range: 420, armor: 3,
-      speed: 270, accel: 9000, acquireRange: 460,
+      damage: 18, attackRate: 1.5, windup: 0.08, range: 520, armor: 3,
+      speed: 270, accel: 9000, acquireRange: 560,
       perLevel: { hp: 50, hpRegen: 0.33, damage: 2.3, attackSpeed: 0.045, speed: 0.011 },
       attack: 'arrow', projSpeed: 1800, attackDesc: 'Attack: very fast single-target arrow',
     },

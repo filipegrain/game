@@ -1,15 +1,15 @@
-// Allied lane creep: spawned at its lane's first tower when a wave starts, pushes toward that lane's enemy spawn
-// along the spawn's flow field and fights the enemies it meets.
+// Allied lane creep: spawned at the Keep when a wave starts, marches down its lane (via the lane's bridge) toward the
+// enemy spawn and fights the enemies it meets. With nothing in aggro it hunts the nearest enemy in its own lane, then
+// anywhere on the map, and only walks on toward the spawn once no enemy is left. Keep levels scale its HP and damage.
 
 class Ally extends Unit {
-  constructor(scene, kind, x, y, tier, lane) {
+  constructor(scene, kind, x, y, keepLevel, lane) {
     const d = CONFIG.allies[kind];
-    const mul = 1 + CONFIG.keep.tierScaling * (tier - 1);
-    super(scene, x, y, { radius: d.radius, hp: Math.round(d.hp * mul), armor: d.armor, team: 'player', color: d.color, shape: d.shape });
+    super(scene, x, y, { radius: d.radius, hp: d.hp, armor: d.armor, team: 'player', color: d.color, shape: d.shape });
     this.kind = kind;
     this.def = d;
     this.lane = lane;
-    this.damage = d.damage * mul;
+    this.applyKeepLevel(keepLevel);
     this.range = d.range;
     this.rate = d.rate;
     this.speed = d.speed;
@@ -18,6 +18,25 @@ class Ally extends Unit {
     this.target = null;
     this.rotates = d.shape === 'diamond';
     this.viaBridge = true;   // walk to the lane's bridge first
+  }
+
+  // Keep level → HP and damage. Gained max HP is also healed.
+  applyKeepLevel(level) {
+    const mul = Keep.levelDef(level).creepMul;
+    Combat.setMaxHp(this, Math.round(this.def.hp * mul));
+    this.damage = this.def.damage * mul;
+  }
+
+  // Nothing in aggro: the nearest living enemy in this creep's lane, else the nearest anywhere.
+  hunt() {
+    let own = null, ownD = Infinity, any = null, anyD = Infinity;
+    for (const e of this.scene.enemies) {
+      if (!e.alive) continue;
+      const d = (e.x - this.x) * (e.x - this.x) + (e.y - this.y) * (e.y - this.y);
+      if (e.lane === this.lane && d < ownD) { ownD = d; own = e; }
+      if (d < anyD) { anyD = d; any = e; }
+    }
+    return own || any;
   }
 
   update(dt) {
@@ -34,7 +53,7 @@ class Ally extends Unit {
       const t = this.target;
       // keep the current target unless it got away
       if (!(t && t.alive && t.edgeDist(this.x, this.y) <= this.def.aggro * 1.5)) {
-        this.target = Combat.nearestEnemy(this.x, this.y, this.def.aggro);
+        this.target = Combat.nearestEnemy(this.x, this.y, this.def.aggro) || this.hunt();
       }
     }
 

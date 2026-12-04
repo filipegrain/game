@@ -79,7 +79,7 @@ const MAP = {
     { name: 'MID', x: 109, y: 32.5 },
     { name: 'BOT', x: 109, y: 58.5 },
   ],
-  towers: [                       // allied lane towers, per lane ordered from the Keep outward. Creeps spawn at the first one.
+  towers: [                       // allied lane towers, per lane ordered from the Keep outward. Creeps leave the Keep toward the first one.
     [{ x: 16, y: 27 }],
     [{ x: 30, y: 32.5 }],
     [{ x: 16, y: 36 }],

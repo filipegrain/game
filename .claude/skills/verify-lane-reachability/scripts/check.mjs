@@ -14,7 +14,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-const FILES = ['src/map.js', 'src/config.js', 'src/systems/Pathing.js', 'src/entities/Building.js', 'src/entities/Tower.js', 'src/entities/Keep.js', 'src/systems/BuildSystem.js'];
+const FILES = ['src/map.js', 'src/config.js', 'src/systems/Pathing.js', 'src/systems/Combat.js', 'src/entities/Building.js', 'src/entities/Tower.js', 'src/entities/Keep.js', 'src/systems/BuildSystem.js'];
 
 // Broken variants used to prove the check can fail. Each is a literal text edit on one real source file.
 const MUTANTS = {
@@ -115,9 +115,8 @@ function run(mutant) {
     else if (c.near.size !== n) fail('P2', `creeps of lane ${s.name} pass only ${c.near.size}/${n} of their lane's towers`);
   });
 
-  // P3: at max Keep tier, for every building type and tile, BuildSystem.checkPlace accepts only grass/dirt
-  // footprints, and an accepted footprint leaves every spawn with a route to the Keep.
-  while (scene.keep.nextTierDef) scene.keep.upgrade();
+  // P3: for every building type and tile, BuildSystem.checkPlace accepts only grass/dirt footprints, and an
+  // accepted footprint leaves every spawn with a route to the Keep. Keep levels gate no building, so level 1 covers all.
   const fp = CONFIG.buildings.footprint;
   const types = Object.keys(CONFIG.buildings).filter(k => CONFIG.buildings[k] && CONFIG.buildings[k].cost);
   let accepted = 0;

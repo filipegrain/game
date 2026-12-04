@@ -393,11 +393,11 @@ class GameScene extends Phaser.Scene {
   }
 
   upgradeKeep() {
-    const next = this.keep.nextTierDef;
-    if (!next) { Sfx.play('error'); this.events.emit('notice', 'Keep is at max tier'); return; }
-    if (!this.economy.spend(next.cost)) return;
-    this.keep.upgrade();
-    this.events.emit('keepUpgraded', this.keep.tier);
+    const k = this.keep;
+    if (!k.canUpgrade) { Sfx.play('error'); this.events.emit('notice', 'Next Keep level unlocks at wave ' + k.unlockWave); return; }
+    if (!this.economy.spend(k.next.cost)) return;
+    k.upgrade();
+    this.events.emit('keepUpgraded', k.level);
     this.events.emit('selectionChanged');
   }
 
@@ -492,9 +492,9 @@ class GameScene extends Phaser.Scene {
     return e;
   }
 
-  spawnAlly(kind, x, y, tier, lane) {
+  spawnAlly(kind, x, y, keepLevel, lane) {
     const p = this.pathing.nearestWalkable(x, y, 10);
-    const a = new Ally(this, kind, p.x, p.y, tier, lane);
+    const a = new Ally(this, kind, p.x, p.y, keepLevel, lane);
     this.allies.push(a);
     Feel.ring(a.x, a.y, 24, 0x4a8fe0, { duration: 300, width: 2 });
     return a;
@@ -700,7 +700,7 @@ class GameScene extends Phaser.Scene {
     if (sel && sel.alive) {
       if (sel === this.keep) {
         ig.lineStyle(2, 0xffd23f, 0.9); ig.strokeRect(k.rx - 8, k.ry - 8, k.rw + 16, k.rh + 16);
-        if (k.tierDef.attack) { ig.lineStyle(1.5, 0xffd23f, 0.3); ig.strokeCircle(k.x, k.y, k.tierDef.attack.range); }
+        const atk = k.def.attack; if (atk) { ig.lineStyle(1.5, 0xffd23f, 0.3); ig.strokeCircle(k.x, k.y, atk.range); }
       } else {
         const s = CONFIG.px(sel.fp);
         ig.lineStyle(2, 0xffd23f, 0.9); ig.strokeRect(CONFIG.px(sel.tx) - 2, CONFIG.px(sel.ty) - 2, s + 4, s + 4);

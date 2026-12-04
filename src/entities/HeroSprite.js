@@ -58,6 +58,20 @@ const SpriteBank = {
     for (let i = a; i <= b; i++) ms += s.durations[i];
     return ms / 1000;
   },
+
+  // A basic attack's timing, shared by Hero (when the hit lands) and HeroSprite (how the frames play), so the hit,
+  // arrow or fireball comes out on the attack tag's impact frame (CONFIG.view.heroSprite.impactFrame). The tag is
+  // squeezed into attackFit of the interval; the frames before impact are squeezed further to fit `cap` s.
+  // Reads only SPRITES data, so the sim (no HeroSprite) gets the same wind-up.
+  attackTiming(hero, interval, cap) {
+    const s = SPRITES.heroes[hero], [a] = s.tags.attack, V = CONFIG.view.heroSprite;
+    let lead = 0;
+    for (let i = a; i < a + V.impactFrame[hero]; i++) lead += s.durations[i];
+    lead /= 1000;
+    const nat = this.tagLength(hero, 'attack'), fit = interval * V.attackFit, k = Math.min(1, fit / nat);
+    const windup = Math.min(lead * k, cap);
+    return { windup, len: windup + Math.max(0.05, Math.min(nat - lead, fit - windup)), lead, nat };
+  },
 };
 
 class HeroSprite {
@@ -81,8 +95,15 @@ class HeroSprite {
     this.apply();
   }
 
-  // A basic attack: the attack tag squeezed into the attack interval so fast attack speeds never fall behind.
-  attack(interval) { this.play('attack', Math.min(SpriteBank.tagLength(this.hero.heroKey, 'attack'), interval * CONFIG.view.heroSprite.attackFit)); }
+  // A basic attack (SpriteBank.attackTiming): the impact frame shows when the wind-up ends. `fromImpact` starts on it
+  // (shots fired without a wind-up, e.g. Rapid Fire while moving).
+  attack(tm, fromImpact) {
+    this.oneShot = { tag: 'attack', t: fromImpact ? tm.windup : 0, len: tm.len, nat: tm.nat, pre: tm.windup, lead: tm.lead };
+    this.apply();
+  }
+
+  // A move order cancels the wind-up: drop the swing if it hasn't reached the impact frame yet.
+  cancelAttack() { if (this.playing('attack') && this.oneShot.t < this.oneShot.pre) this.oneShot = null; }
 
   // True while the one-shot `tag` is playing.
   playing(tag) { return !!this.oneShot && this.oneShot.tag === tag; }
@@ -132,7 +153,11 @@ class HeroSprite {
 
   apply() {
     const o = this.oneShot;
-    const f = o ? this.frameAt(o.tag, o.t, o.len / o.nat, false) : this.frameAt(this.loopTag, this.loopT, 1, true);
+    let f;
+    if (o && o.pre != null) {   // attack: the lead frames over `pre` s, the rest over what is left of `len`
+      const nt = o.t < o.pre ? o.t / o.pre * o.lead : o.lead + (o.t - o.pre) / Math.max(1e-3, o.len - o.pre) * (o.nat - o.lead);
+      f = this.frameAt(o.tag, nt, 1, false);
+    } else f = o ? this.frameAt(o.tag, o.t, o.len / o.nat, false) : this.frameAt(this.loopTag, this.loopT, 1, true);
     if (f !== this.frame) { this.frame = f; this.img.setFrame(f); }
   }
 

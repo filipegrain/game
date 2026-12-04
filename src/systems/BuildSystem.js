@@ -16,14 +16,12 @@ class BuildSystem {
     return job ? !!CONFIG.sim.strategies[job.strategy].maxBuild : !!Settings.data.maxBuild;
   }
 
-  isUnlocked(type) { return this.keep.tier >= CONFIG.buildings[type].tier; }
-
   // What placing this type would cost right now: the level the MAX toggle buys (level 1 when it is off).
   plan(type) {
     const base = Building.costFor(type, 1), gold = this.scene.economy.gold;
     if (!this.maxBuild) return { level: 1, cost: base };
     let best = { level: 1, cost: base };
-    for (let lv = 2; lv <= Building.levelCap(this.keep.tier); lv++) {
+    for (let lv = 2; lv <= Building.maxLevel(); lv++) {
       const cost = Building.costFor(type, lv);
       if (cost > gold) break;
       best = { level: lv, cost };
@@ -43,7 +41,6 @@ class BuildSystem {
       if (x >= k.x - 1 && x <= k.x + k.w && y >= k.y - 1 && y <= k.y + k.h) nearKeep = true;
     });
     if (oob) return { ok: false, reason: 'Out of bounds' };
-    if (!this.isUnlocked(type)) return { ok: false, reason: 'Requires Keep tier ' + def.tier };
     if (occupied) return { ok: false, reason: 'Occupied' };
     if (terrain) return { ok: false, reason: 'Build on grass or dirt' };
     if (nearKeep) return { ok: false, reason: 'Too close to the Keep' };
@@ -63,11 +60,6 @@ class BuildSystem {
   }
 
   startPlacing(type) {
-    if (!this.isUnlocked(type)) {
-      Sfx.play('error');
-      this.scene.events.emit('notice', CONFIG.buildings[type].name + ' requires Keep tier ' + CONFIG.buildings[type].tier);
-      return;
-    }
     this.placing = type;
     this.scene.setBuildSelection(null);
     this.scene.hero.aiming = null;
@@ -114,7 +106,6 @@ class BuildSystem {
     if (b === this.keep) { this.scene.upgradeKeep(); return true; }
     const cost = b.upgradeCost();
     if (cost == null) { Sfx.play('error'); this.scene.events.emit('notice', 'Max level'); return false; }
-    if (!b.canUpgradeTier()) { Sfx.play('error'); this.scene.events.emit('notice', 'Level 3 requires Keep tier ' + CONFIG.buildings.level3KeepTier); return false; }
     if (!this.scene.economy.spend(cost)) return false;
     b.upgrade();
     Sfx.play('build');

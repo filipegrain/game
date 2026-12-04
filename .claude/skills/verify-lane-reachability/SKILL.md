@@ -1,6 +1,6 @@
 ---
 name: verify-lane-reachability
-description: Exhaustively checks, on the real game code, that enemies can always walk from every spawn to the Keep along their own lane (past that lane's towers), that creeps reach their lane's enemy spawn, and that no building the player can legally place, alone or piled up on the route, walls a spawn off. Use whenever a change touches the map grid, spawns or lane towers in src/map.js (including saves from the map editor), building placement rules (BuildSystem.check/checkPlace, Building, Keep tiers), or Pathing's flow fields and lane routing.
+description: Exhaustively checks, on the real game code, that enemies can always walk from every spawn to the Keep along their own lane (past that lane's towers), that creeps reach their lane's enemy spawn, and that no building the player can legally place, alone or piled up on the route, walls a spawn off. Use whenever a change touches the map grid, spawns or lane towers in src/map.js (including saves from the map editor), building placement rules (BuildSystem.check/checkPlace, Building), or Pathing's flow fields and lane routing.
 ---
 
 # Verify lane reachability
@@ -24,7 +24,7 @@ You need Node 22+. There are no npm packages and no browser. The script loads th
 | --- | --- | --- |
 | P1 | Every spawn and lane tower stands on walkable ground with a route to the Keep. Every tile connected to the Keep has a flow route, and following `Pathing.flowNext` from any tile strictly descends to a goal next to the Keep | All ~5,000 walkable tiles: a 4-neighbour BFS from the Keep goals must find no tile with `dist = Infinity`, and each `flowNext` walk must strictly decrease with no loop |
 | P2 | Enemies from spawn *i*, routed by `Pathing.laneNext` (to lane *i*'s bridge, then the Keep field), reach the Keep and pass within 3 tiles (96 px, the radius at which `laneNext` counts the bridge as reached) of every tower of lane *i*. Creeps from lane *i*'s first tower reach spawn *i* the same way, past the same towers | One walk per spawn and one per lane |
-| P3 | At max Keep tier, for every building type and every tile (including off-map offsets), `checkPlace` accepts only grass/dirt footprints, and an accepted footprint leaves every spawn with a route to the Keep | Exhaustive: each accepted footprint is occupied and the Keep field is recomputed |
+| P3 | For every building type and every tile (including off-map offsets), `checkPlace` accepts only grass/dirt footprints, and an accepted footprint leaves every spawn with a route to the Keep | Exhaustive: each accepted footprint is occupied and the Keep field is recomputed |
 | P4 | Buildings piling up on the route never wall a spawn off | An adversarial builder places up to 400 buildings, each on the current enemy route of some spawn (`checkPlace` then `occupyBuilding`, as the game does). After each one, every spawn must still reach the Keep |
 
 **Scope and assumptions.**
@@ -56,7 +56,7 @@ If a design change legitimately alters the promise (for example, a lane without 
 | --- | --- |
 | P1 | `src/map.js` `grid`, `keep`, `spawns`, `towers`; `src/config.js` `map.grassCost`; `src/systems/Pathing.js` `buildMap`, `isWalkable`, `fillField`, `computeFlowField`, `flowNext`, `nearestWalkable` |
 | P2 | `src/systems/Pathing.js` `laneNext`, `bridgeDist`, `spawnDist`; `src/entities/Tower.js` position; `src/map.js` `towers` order |
-| P3 | `src/systems/BuildSystem.js` `check`, `checkPlace`; `src/entities/Building.js` (`fp`); `src/entities/Keep.js` tiers; `src/config.js` `buildings`, `map.spawnClear`; `src/systems/Pathing.js` `isBuildable`, `forEachFootprint`, `wouldDisconnect` |
+| P3 | `src/systems/BuildSystem.js` `check`, `checkPlace`; `src/entities/Building.js` (`fp`); `src/config.js` `buildings`, `map.spawnClear`; `src/systems/Pathing.js` `isBuildable`, `forEachFootprint`, `wouldDisconnect` |
 | P4 | as P3, plus `src/systems/Pathing.js` `occupyBuilding` |
 
 **Sync commit: the commit that introduced the sketch map (`f2d27ba`).** To see whether the check needs another look:

@@ -55,6 +55,7 @@ const CONFIG = {
       leapLift: 40,         // px Leap Slam lifts the sprite off the ground at the top of the arc
       walkSpeed: 5,         // px/s above which the hero plays walk instead of idle
       attackFit: 0.95,      // the attack tag fills at most this share of the attack interval
+      impactFrame: { warrior: 3, mage: 6, archer: 8 },   // frame inside the attack tag where the hit / shot happens
       fadeTime: 0.4,        // s the corpse takes to fade after corpseTime
       ghostTime: 0.22,      // s a dash/speed-trail afterimage takes to fade
     },
@@ -168,11 +169,13 @@ const CONFIG = {
   // (speed growth capped at heroCommon.speedGrowthCap). Armor does not grow.
   // attack: 'cleave' = every enemy in a cleaveArc-degree cone toward the target, out to cleaveReach px from the hero's edge;
   //         'splash' = a fireball that explodes in splashRadius; 'arrow' = a fast single-target arrow.
+  // windup: the most s (÷ attack speed) from starting an attack to the hit; the hit lands on the attack animation's
+  //         impact frame (view.heroSprite.impactFrame), sooner when the squeezed animation gets there first.
   heroes: {
     warrior: {
       name: 'Warrior', tagline: 'Melee · tank · cleaves everything in front', color: 0x3b82f6, radius: 15,
       hp: 780, hpRegen: 5,
-      damage: 30, attackRate: 0.8, windup: 0.16, range: 34, armor: 6,
+      damage: 30, attackRate: 0.8, windup: 0.24, range: 34, armor: 6,
       speed: 255, accel: 9000, acquireRange: 220,
       perLevel: { hp: 95, hpRegen: 0.6, damage: 3.4, attackSpeed: 0.03, speed: 0.008 },
       attack: 'cleave', cleaveReach: 60, cleaveArc: 120, cleaveKnock: 60, attackDesc: 'Attack: cleaves every enemy in a cone in front',
@@ -180,7 +183,7 @@ const CONFIG = {
     mage: {
       name: 'Mage', tagline: 'Ranged · fragile · fast · exploding fireballs', color: 0xa855f7, radius: 13,
       hp: 380, hpRegen: 1.5,
-      damage: 24, attackRate: 0.9, windup: 0.14, range: 400, armor: 1,
+      damage: 24, attackRate: 0.9, windup: 0.2, range: 400, armor: 1,
       speed: 290, accel: 9000, acquireRange: 440,
       perLevel: { hp: 34, hpRegen: 0.2, damage: 2.6, attackSpeed: 0.04, speed: 0.015 },
       attack: 'splash', splashRadius: 46, projSpeed: 820, attackDesc: 'Attack: fireball that explodes in a small area',
@@ -188,7 +191,7 @@ const CONFIG = {
     archer: {
       name: 'Archer', tagline: 'Ranged · rapid single-target arrows', color: 0x22c55e, radius: 13,
       hp: 500, hpRegen: 2.5,
-      damage: 18, attackRate: 1.5, windup: 0.08, range: 520, armor: 3,
+      damage: 18, attackRate: 1.5, windup: 0.16, range: 520, armor: 3,
       speed: 270, accel: 9000, acquireRange: 560,
       perLevel: { hp: 50, hpRegen: 0.33, damage: 2.3, attackSpeed: 0.045, speed: 0.011 },
       attack: 'arrow', projSpeed: 1800, attackDesc: 'Attack: very fast single-target arrow',
@@ -346,26 +349,29 @@ const CONFIG = {
   },
 
   // ---------------------------------------------------------------- KEEP, TOWERS & CREEPS
-  // Keep tiers make the lane towers and creeps stronger (tierScaling per tier above 1).
+  // The Keep levels up endlessly (Keep.levelDef computes each level). A new level unlocks every `unlockEvery` waves
+  // reached (missed ones pile up) and costs `cost.base × cost.growth^(level-2)`. Every level adds flat creep, lane tower
+  // and Keep stats; arrows start at `attack.from`, repair at `repair.from`, both growing per level.
   keep: {
-    tiers: [
-      { cost: 0,   hp: 1600, attack: null,                                         repair: 0 },
-      { cost: 300, hp: 2400, attack: { damage: 66, range: 1080, rate: 1.0, shots: 1 },  repair: 0 },
-      { cost: 550, hp: 3400, attack: { damage: 90, range: 1140, rate: 1.2, shots: 1 },  repair: 0 },
-      { cost: 900, hp: 4800, attack: { damage: 144, range: 1260, rate: 1.5, shots: 2 }, repair: 10 },
-    ],
-    tierScaling: 0.15,   // tower and creep hp/damage per Keep tier above 1
+    hp: 1600, hpPerLevel: 400,
+    unlockEvery: 5,                  // waves per new level: level 2 at wave 5, level 3 at wave 10, ...
+    cost: { base: 400, growth: 1.4 },
+    creepScaling: 0.12,              // creep hp/damage per level above 1
+    towerScaling: 0.08,              // lane tower hp/damage per level above 1
+    attack: { from: 2, damage: 60, damagePerLevel: 14, range: 1080, rangePerLevel: 30, rangeMax: 1320,
+              rate: 1.0, ratePerLevel: 0.05, rateMax: 1.8, shotsEvery: 5 },   // +1 shot every shotsEvery levels
+    repair: { from: 4, base: 10, perLevel: 2 },   // HP/s to the Keep and structures within repairRadius
     repairRadius: 1200,  // a repairing Keep also repairs structures this close (px), same HP/s
   },
   tower: {               // allied lane tower (fixed on the map; destroyed for good)
     hp: 1400, armor: 6, range: 390, damage: 30, rate: 1.0, projSpeed: 750,
     regenPct: 0.02,      // allied lane towers: max HP per second, always on
   },
-  allies: {              // lane creeps: spawned at a lane's first tower when a wave starts, push toward the enemy spawn
-    perLane: 4,          // creeps per lane when the first wave starts...
+  allies: {              // lane creeps: spawned at the Keep when a wave starts, march down their lane toward the enemy spawn
+    perLane: 4,          // creeps per lane when the first wave starts (survivors count: a wave only tops a lane up)...
     perLaneEvery: 3,     // +1 per lane every this many waves...
     perLaneMax: 12,      // ...up to this many
-    archersPerLane: [1, 1, 2, 2],   // archers among them, by Keep tier
+    archerEvery: 4,      // 1 archer per this many creeps in a lane (at least 1)
     soldier: { name: 'Soldier', shape: 'circle',  color: 0x4a8fe0, radius: 10, hp: 160, damage: 11, range: 22,  rate: 1.0, armor: 3, speed: 110, aggro: 230 },
     archer:  { name: 'Archer',  shape: 'diamond', color: 0x6fb6ff, radius: 9,  hp: 90,  damage: 10, range: 210, rate: 0.9, armor: 1, speed: 110, aggro: 260, ranged: true, projSpeed: 600 },
   },
@@ -374,19 +380,18 @@ const CONFIG = {
   buildings: {
     footprint: 2,   // each building occupies footprint x footprint tiles (top-left = placement tile). Buildings block movement and can be destroyed.
     regenPct: 0.02, // arrow / cannon / frost towers: max HP per second, always on (Gold Mines do not regenerate)
-    arrow:  { name: 'Arrow Tower', key: '1', cost: 100, color: 0x5a6270, core: 0xffffff, tier: 1, hp: 750,
+    arrow:  { name: 'Arrow Tower', key: '1', cost: 100, color: 0x5a6270, core: 0xffffff, hp: 750,
               range: 345, damage: 26, rate: 1.7, projSpeed: 1000, desc: 'Fast single-target arrows.' },
-    cannon: { name: 'Cannon',      key: '2', cost: 190, color: 0x5a6270, core: 0xff9a3c, tier: 2, hp: 900,
+    cannon: { name: 'Cannon',      key: '2', cost: 190, color: 0x5a6270, core: 0xff9a3c, hp: 900,
               range: 390, damage: 48, rate: 0.45, aoe: 70, projSpeed: 480, desc: 'Slow, heavy AoE shots.' },
-    frost:  { name: 'Frost Tower', key: '3', cost: 125, color: 0x5a6270, core: 0x5ee0ff, tier: 3, hp: 750,
+    frost:  { name: 'Frost Tower', key: '3', cost: 125, color: 0x5a6270, core: 0x5ee0ff, hp: 750,
               range: 330, damage: 15, rate: 1.1, aoe: 55, slow: 0.6, slowTime: 2, vuln: 0.12, vulnTime: 2, projSpeed: 620,
               desc: 'Slows enemies in a small area and makes them take 12% more damage.' },
-    mine:   { name: 'Gold Mine',   key: '4', cost: 150, color: 0xd8b21c, core: null,     tier: 3, hp: 400,
+    mine:   { name: 'Gold Mine',   key: '4', cost: 150, color: 0xd8b21c, core: null,     hp: 400,
               income: [25, 45, 70], desc: 'Gold every second and a payout each wave.' },
     levelMul: { damage: [1, 1.6, 2.4], range: [0, 20, 40], rate: [1, 1.1, 1.2], hp: [1, 1.5, 2.2] },
     armor: 4,
     upgradeCostMul: [0.8, 1.2],   // cost of level 2, level 3 (× base cost)
-    level3KeepTier: 4,
     sellRefund: 0.5,
   },
 

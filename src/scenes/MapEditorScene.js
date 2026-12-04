@@ -22,7 +22,7 @@ const MapFile = {
       '  spawns: [                       // enemy spawns, one per lane',
       ...m.spawns.map(s => `    { name: '${s.name}', x: ${s.x}, y: ${s.y} },`),
       '  ],',
-      '  towers: [                       // allied lane towers, per lane ordered from the Keep outward. Creeps spawn at the first one.',
+      '  towers: [                       // allied lane towers, per lane ordered from the Keep outward. Creeps leave the Keep toward the first one.',
       ...m.towers.map(l => `    [${l.map(pt).join(', ')}],`),
       '  ],',
       '};',

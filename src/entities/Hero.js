@@ -34,7 +34,7 @@ class Hero extends Unit {
     this.order = null;
     this.path = null; this.pathIdx = 0;
     this.stuckT = 0;
-    this.windupT = 0; this.windupTarget = null;
+    this.windupT = 0; this.windupTarget = null; this.windupLen = 0;
     this.atkCd = 0;
     this.autoTarget = null;
     this.needReplan = false;
@@ -154,7 +154,10 @@ class Hero extends Unit {
     return dest;
   }
 
-  cancelWindup() { this.windupT = 0; this.windupTarget = null; }
+  cancelWindup() {
+    if (this.windupT > 0 && this.sprite) this.sprite.cancelAttack();
+    this.windupT = 0; this.windupTarget = null;
+  }
 
   commandMove(x, y) {
     if (!this.alive) return null;
@@ -329,7 +332,7 @@ class Hero extends Unit {
       else {
         this.facing = Math.atan2(t.y - this.y, t.x - this.x);
         this.windupT -= dt;
-        if (this.windupT <= 0) this.performAttack(t);
+        if (this.windupT <= 0) this.performAttack(t, this.windupLen);
         this.syncGfx();
         return;
       }
@@ -387,9 +390,10 @@ class Hero extends Unit {
       this.vx = 0; this.vy = 0;
       this.facing = Math.atan2(t.y - this.y, t.x - this.x);
       if (this.atkCd <= 0 && this.windupT <= 0) {
-        this.windupT = this.def.windup / this.stats.attackSpeed;
+        const tm = this.attackTiming();
+        this.windupT = this.windupLen = tm.windup;
         this.windupTarget = t;
-        if (this.sprite) this.sprite.attack(this.attackInterval());
+        if (this.sprite) this.sprite.attack(tm);
       }
     } else {
       this.navigateTo(t.x, t.y, this.moveSpeed, dt, this.def.accel, 0);
@@ -425,12 +429,17 @@ class Hero extends Unit {
     return false;
   }
 
+  // When the hit lands inside the attack animation (its impact frame), capped at `windup` s.
+  attackTiming() { return SpriteBank.attackTiming(this.heroKey, this.attackInterval(), this.def.windup / this.stats.attackSpeed); }
+
   attackInterval() { return 1 / (this.def.attackRate * this.stats.attackSpeed * this.atkSpeedMul); }
 
-  performAttack(t) {
+  // `windup`: s the wind-up already ran (0 for shots fired on the move), taken off the cooldown so one attack lands
+  // every attack interval.
+  performAttack(t, windup = 0) {
+    this.atkCd = this.attackInterval() - windup;
     this.windupT = 0; this.windupTarget = null;
-    this.atkCd = this.attackInterval();
-    if (this.sprite && !this.sprite.playing('attack')) this.sprite.attack(this.atkCd);   // Rapid Fire's moving shots
+    if (this.sprite && !this.sprite.playing('attack')) this.sprite.attack(this.attackTiming(), true);   // Rapid Fire's moving shots
     const hc = CONFIG.heroCommon, d = this.def;
     const fan = this.kit.guaranteedCrit();   // Tumble: a forced crit, fired as a fan of arrows
     const crit = !!fan || Math.random() < hc.critChance + this.stats.critChance;

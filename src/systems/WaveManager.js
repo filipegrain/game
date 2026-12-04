@@ -4,7 +4,7 @@
 // toggle skips every one of them (GameScene.step drives that, so WaveManager stays free of player settings).
 // Waves 1-2 start with extra HP (earlyHp) fading out by wave 10.
 // Clearing pays the hero the XP of every enemy in the wave, whoever killed them.
-// Starting a wave also runs the upkeep: creeps spawn at each lane whose first tower stands and wave gold (plus the
+// Starting a wave also runs the upkeep: creeps top up every lane from the Keep and wave gold (plus the
 // Gold Mines' per-wave payout) is paid. Mines also tick gold every second in
 // Economy.update, so this lump stays on top of that. Endless; enemy count and stats grow per wave.
 //
@@ -113,6 +113,7 @@ class WaveManager {
 
   startWave() {
     const W = CONFIG.waves, sc = this.scene, plan = this.next;
+    const keepCap = sc.keep.maxLevel;   // before the wave counter moves
     this.wave = plan.n;
     this.curMods = plan.mods;
     this.waveXp = 0;
@@ -128,6 +129,10 @@ class WaveManager {
 
     // creeps and income land together with the wave's first enemies
     this.upkeep(plan.n);
+    if (sc.keep.maxLevel > keepCap) {   // this wave unlocked a new Keep level
+      sc.events.emit('notice', 'Keep level ' + sc.keep.maxLevel + ' available');
+      Sfx.play('levelup');
+    }
 
     Sfx.play('wave');
     if (plan.bossList.length) Sfx.play('boss');
@@ -175,19 +180,26 @@ class WaveManager {
     if (sc.recorder) { sc.recorder.goldEarned('wave', gold); sc.recorder.goldEarned('mines', mineGold); }
   }
 
-  // `count` creeps at each lane's first tower, if it still stands. The count grows every `perLaneEvery` waves, up to
-  // `perLaneMax`.
+  // Tops every lane up to `count` creeps (survivors count, wherever they went hunting), 1 archer per `archerEvery`.
+  // They spawn just outside the Keep, on the side facing the lane's first tower; the count grows every
+  // `perLaneEvery` waves, up to `perLaneMax`. Lanes get creeps even after their towers fall.
   spawnCreeps(wave) {
-    const sc = this.scene, A = CONFIG.allies, tier = sc.keep.tier;
-    const archers = A.archersPerLane[tier - 1];
+    const sc = this.scene, A = CONFIG.allies, k = sc.keep, level = k.level;
     const count = Math.min(A.perLaneMax, A.perLane + Math.floor((wave - 1) / A.perLaneEvery));
-    for (const t of sc.towers) {
-      if (!t.alive || t.order !== 0) continue;
-      for (let i = 0; i < count; i++) {
-        const a = (i / count) * Math.PI * 2;
-        sc.spawnAlly(i < count - archers ? 'soldier' : 'archer', t.x + Math.cos(a) * 44, t.y + Math.sin(a) * 44, tier, t.lane);
+    const want = { archer: Math.max(1, Math.floor(count / A.archerEvery)) };
+    want.soldier = count - want.archer;
+    CONFIG.map.towers.forEach((lane, l) => {
+      const t = lane[0], dx = CONFIG.px(t.x) - k.x, dy = CONFIG.px(t.y) - k.y, d = Math.hypot(dx, dy) || 1;
+      const ox = k.x + dx / d * (k.radius + 40), oy = k.y + dy / d * (k.radius + 40);
+      let i = 0;
+      for (const kind of ['soldier', 'archer']) {
+        const have = sc.allies.filter(a => a.alive && a.lane === l && a.kind === kind).length;
+        for (let n = have; n < want[kind]; n++, i++) {
+          const a = i * 2.4;   // a small spiral so they don't stack
+          sc.spawnAlly(kind, ox + Math.cos(a) * (8 + i * 3), oy + Math.sin(a) * (8 + i * 3), level, l);
+        }
       }
-    }
+    });
   }
 
   spawnPoint(lane) {

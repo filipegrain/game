@@ -6,6 +6,9 @@ const Combat = {
 
   armorMul(armor) { return 20 / (20 + Math.max(-10, armor || 0)); },
 
+  // Set a new max HP and heal (or drop) the difference, so a stat rescale never changes missing HP.
+  setMaxHp(obj, maxHp) { obj.hp += maxHp - obj.maxHp; obj.maxHp = maxHp; },
+
   // Structure HP regeneration, the inverse of dealDamage: `pct` is the fraction of max HP restored per second.
   regen(obj, pct, dt) { if (obj.hp < obj.maxHp) obj.hp = Math.min(obj.maxHp, obj.hp + obj.maxHp * pct * dt); },
 

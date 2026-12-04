@@ -89,20 +89,20 @@ const SimReport = {
       time: Math.round(this.mean(R.map(r => r.time))),
       heroLevel: Math.round(this.mean(R.map(r => r.heroLevel)) * 10) / 10,
       heroDeaths: Math.round(this.mean(R.map(r => r.heroDeaths.length)) * 10) / 10,
-      keepTier: Math.round(this.mean(R.map(r => r.keepTier)) * 10) / 10,
+      keepLevel: Math.round(this.mean(R.map(r => r.keepLevel)) * 10) / 10,
       goldEarned: Math.round(this.mean(R.map(r => r.goldEarned))),
       goldUnspent: Math.round(this.mean(R.map(r => r.goldUnspent))),
       damage: dmg, kills, keepDamage: keepDmg, heroDamage: heroDmg, casts, goldIn, goldOut, keepHpAt, firstItem,
     };
   },
 
-  // Damage per gold for each building type and for Keep tiers (Keep arrows + allies).
+  // Damage per gold for each building type and for Keep levels (Keep arrows + allies).
   towerValue(runs) {
     const out = {};
     const add = (k, dmg, gold) => { const o = out[k] = out[k] || { damage: 0, gold: 0 }; o.damage += dmg; o.gold += gold; };
     for (const r of runs) {
       for (const t of ['arrow', 'cannon', 'frost']) if (r.goldOut[t]) add(t, r.damage['tower:' + t] || 0, r.goldOut[t]);
-      if (r.goldOut.keep) add('keep tiers (Keep arrows only)', (r.damage.keep || 0), r.goldOut.keep);
+      if (r.goldOut.keep) add('keep levels (Keep arrows only)', (r.damage.keep || 0), r.goldOut.keep);
     }
     for (const k in out) out[k].perGold = out[k].gold ? Math.round(out[k].damage / out[k].gold * 10) / 10 : 0;
     return out;
@@ -298,10 +298,10 @@ const SimReport = {
 
     L.push('## Keep', '');
     const hpWaves = []; for (let w = 5; w <= s.waveCap; w += 5) hpWaves.push(w);
-    table(['Hero', 'Strategy', 'Final tier', 'Damage taken by type'].concat(hpWaves.map(w => 'HP% w' + w)), C.map(c => {
+    table(['Hero', 'Strategy', 'Final Keep level', 'Damage taken by type'].concat(hpWaves.map(w => 'HP% w' + w)), C.map(c => {
       const tot = Object.values(c.keepDamage).reduce((a, b) => a + b, 0);
       const top = Object.entries(c.keepDamage).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} ${this.pct(v, tot)}%`).join(', ');
-      return [this.heroName(c.build), this.stratName(c.strategy), c.keepTier, top || '–'].concat(hpWaves.map(w => c.keepHpAt[w] != null ? c.keepHpAt[w] : '–'));
+      return [this.heroName(c.build), this.stratName(c.strategy), c.keepLevel, top || '–'].concat(hpWaves.map(w => c.keepHpAt[w] != null ? c.keepHpAt[w] : '–'));
     }));
 
     L.push('## Economy (mean per run)', '');
@@ -318,8 +318,8 @@ const SimReport = {
       [this.heroName(c.build), this.stratName(c.strategy)].concat(items.map(k => c.firstItem[k] != null ? c.firstItem[k] : '–'))));
 
     L.push('## Runs', '');
-    table(['Hero', 'Strategy', 'Seed', 'Waves', 'End', 'Time', 'Level', 'Kills', 'Deaths', 'Keep tier', 'Items'], rep.runs.map(r =>
-      [this.heroName(r.hero + '/' + r.loadout), this.stratName(r.strategy), r.seed, r.wavesCleared, r.end, fmtT(r.time), r.heroLevel, r.kills, r.heroDeaths.length, r.keepTier,
+    table(['Hero', 'Strategy', 'Seed', 'Waves', 'End', 'Time', 'Level', 'Kills', 'Deaths', 'Keep level', 'Items'], rep.runs.map(r =>
+      [this.heroName(r.hero + '/' + r.loadout), this.stratName(r.strategy), r.seed, r.wavesCleared, r.end, fmtT(r.time), r.heroLevel, r.kills, r.heroDeaths.length, r.keepLevel,
         Object.entries(r.items).map(([k, v]) => k + v).join(' ') || '–']));
     return L.join('\n');
   },

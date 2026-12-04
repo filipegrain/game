@@ -16,6 +16,7 @@ class SimBot {
     this.focus = null;
     this.laneRR = 0;
     this.leak = [0, 0, 0];   // Keep damage taken per origin lane
+    this.keepOwed = 0;       // 'keep' steps skipped while the next Keep level was wave-locked, bought once it unlocks
     this.itemBuild = CONFIG.sim.itemBuilds[scene.heroKey];
   }
 
@@ -206,8 +207,18 @@ class SimBot {
 
   spend() {
     if (!this.strat.loop.length && !this.inOpening) return;
+    // A 'keep' step hit while the next Keep level is wave-locked is owed: bought first once it unlocks.
+    const k = this.scene.keep;
+    if (this.keepOwed && k.canUpgrade) {
+      const act = this.resolve('keep');
+      if (this.scene.economy.gold < act.cost) return;
+      act.run();
+      this.keepOwed--;
+    }
     for (let guard = 0; guard < 20; guard++) {
-      const act = this.resolve(this.currentStep());
+      const step = this.currentStep();
+      if (step === 'keep' && !k.canUpgrade) { this.keepOwed++; this.advance(); continue; }
+      const act = this.resolve(step);
       if (!act) { this.advance(); continue; }           // impossible: skip
       if (this.scene.economy.gold < act.cost) return;   // save up
       act.run();
@@ -224,11 +235,12 @@ class SimBot {
   resolve(step) {
     const sc = this.scene;
     if (step === 'keep') {
-      const next = sc.keep.nextTierDef;
-      if (!next) return null;
-      return { cost: next.cost, run: () => { this.pay('keep', next.cost, 'keep', 'tier', sc.keep.tier + 1); sc.keep.upgrade(); sc.events.emit('keepUpgraded', sc.keep.tier); } };
+      const k = sc.keep;
+      if (!k.canUpgrade) return null;
+      const cost = k.next.cost;
+      return { cost, run: () => { this.pay('keep', cost, 'keep', 'level', k.level + 1); k.upgrade(); sc.events.emit('keepUpgraded', k.level); } };
     }
-    if (!CONFIG.buildings[step] || !sc.build.isUnlocked(step)) return null;
+    if (!CONFIG.buildings[step]) return null;
     const isTower = !!CONFIG.buildings[step].range;
     const up = this.upgradable(step);
     const doUpgrade = () => { this.pay(step, up.upgradeCost(), 'upgrade', step, up.level + 1); up.upgrade(); };
@@ -254,7 +266,7 @@ class SimBot {
   upgradable(type) {
     let best = null;
     for (const b of this.scene.buildings) {
-      if (!b.alive || b.type !== type || b.upgradeCost() == null || !b.canUpgradeTier()) continue;
+      if (!b.alive || b.type !== type || b.upgradeCost() == null) continue;
       if (!best || b.level < best.level) best = b;
     }
     return best;

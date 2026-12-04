@@ -115,9 +115,6 @@ class Building {
 
   // Level cap and prices are shared with BuildSystem.plan (the MAX toggle), so the curve lives in one place.
   static maxLevel() { return CONFIG.buildings.levelMul.hp.length; }
-  static levelCap(keepTier) {
-    return keepTier >= CONFIG.buildings.level3KeepTier ? Building.maxLevel() : Building.maxLevel() - 1;
-  }
   static upgradePrice(type, level) {
     return Math.round(CONFIG.buildings[type].cost * CONFIG.buildings.upgradeCostMul[level - 1]);
   }
@@ -130,9 +127,6 @@ class Building {
   upgradeCost() {
     if (this.level >= Building.maxLevel()) return null;
     return Building.upgradePrice(this.type, this.level);
-  }
-  canUpgradeTier() {
-    return this.level < Building.levelCap(this.scene.keep.tier);
   }
   upgrade() {
     const cost = this.upgradeCost();

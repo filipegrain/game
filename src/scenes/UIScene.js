@@ -142,7 +142,7 @@ class UIScene extends Phaser.Scene {
       Sfx.play('click');
       onClick(p);
     });
-    bg.on('pointerover', () => { bg.setFillStyle(opts.hover || 0x3b4557, opts.alpha || 1); if (opts.tip) this.showTip(opts.tip()); });
+    bg.on('pointerover', () => { bg.setFillStyle(opts.hover || 0x3b4557, opts.alpha || 1); if (opts.tip) this.showTip(opts.tip); });
     bg.on('pointerout', () => { bg.setFillStyle(btn.color, opts.alpha || 1); this.hideTip(); });
     btn.setVisible = (v) => { bg.setVisible(v); txt.setVisible(v); return btn; };
     btn.setColor = (c) => { btn.color = c; bg.setFillStyle(c, opts.alpha || 1); };
@@ -218,7 +218,7 @@ class UIScene extends Phaser.Scene {
       const sx = X + 272 + i * 40, sy = Y + 9, S = 36;
       const def = this.hero.skillDefs[k];
       const zone = this.add.zone(sx, sy, S, S).setOrigin(0).setInteractive().setDepth(UI_DEPTH.content);
-      zone.on('pointerover', () => this.showTip(this.skillTip(k)));
+      zone.on('pointerover', () => this.showTip(() => this.skillTip(k)));
       zone.on('pointerout', () => this.hideTip());
       const keyT = this.text(sx + 2, sy + 1, k, 9, '#ffffff', { fontStyle: 'bold' }).setDepth(UI_DEPTH.content + 3);
       const nameT = this.text(sx + S / 2, sy + 28, def.name.split(' ')[0], 7, '#e5e7eb').setOrigin(0.5).setDepth(UI_DEPTH.content + 3);
@@ -242,7 +242,7 @@ class UIScene extends Phaser.Scene {
   // hover zone over the i-th owned item icon (HUD row and pick panel)
   ownedItemZone(x, y, w, h, i) {
     const z = this.add.zone(x, y, w, h).setOrigin(0).setInteractive();
-    z.on('pointerover', () => { const key = this.ownedItems()[i]; if (key) this.showTip(this.itemTip(key)); });
+    z.on('pointerover', () => { const key = this.ownedItems()[i]; if (key) this.showTip(() => this.itemTip(key)); });
     z.on('pointerout', () => this.hideTip());
     return z;
   }
@@ -360,14 +360,14 @@ class UIScene extends Phaser.Scene {
   }
 
   keepTip() {
-    const k = this.gs.keep, n = k.nextTierDef;
-    if (!n) return 'Keep tier ' + k.tier + ' (max)';
-    const perks = {
-      2: '+HP, Keep shoots arrows,\nunlocks Cannon',
-      3: '+HP, 2 archers per creep wave,\nunlocks Frost Tower + Gold Mine',
-      4: '+HP, stronger Keep attack, building level 3,\nrepairs nearby structures',
-    }[k.tier + 1];
-    return 'Upgrade Keep to tier ' + (k.tier + 1) + ' (' + Keybinds.label('upgradeKeep') + ') — ' + n.cost + 'g\n' + perks + '\nLane towers and creeps +' + Math.round(CONFIG.keep.tierScaling * 100) + '% HP and damage.';
+    const k = this.gs.keep, cur = k.def, n = k.next, K = CONFIG.keep;
+    const lines = ['Creeps +' + Math.round(K.creepScaling * 100) + '% and lane towers +' + Math.round(K.towerScaling * 100) + '% HP and damage',
+      'Keep +' + (n.hp - cur.hp) + ' max HP (repaired to full)'];
+    if (n.attack) lines.push(cur.attack ? 'Keep arrows ' + cur.attack.damage + ' → ' + n.attack.damage + (n.attack.shots > cur.attack.shots ? ', ' + n.attack.shots + ' shots' : '')
+      : 'Keep shoots arrows (' + n.attack.damage + ' damage)');
+    if (n.repair) lines.push(cur.repair ? 'Repair ' + cur.repair + ' → ' + n.repair + ' HP/s' : 'Repairs nearby structures ' + n.repair + ' HP/s');
+    const head = 'Upgrade Keep to level ' + (k.level + 1) + ' (' + Keybinds.label('upgradeKeep') + ') — ' + n.cost + 'g';
+    return (k.canUpgrade ? head : head + '\nUnlocks at wave ' + k.unlockWave) + '\n' + lines.join('\n');
   }
 
   createBuildPanel() {
@@ -382,7 +382,7 @@ class UIScene extends Phaser.Scene {
         if (this.gs.build.placing === type) this.gs.build.cancel(); else this.gs.build.startPlacing(type);
       }, { clickDisabled: true, tip: () => {
         return def.name + ' — ' + this.buildCostLabel(type) + '  [' + def.key + ']\n' +
-          def.desc + (this.gs.build.isUnlocked(type) ? '' : '\nRequires Keep tier ' + def.tier);
+          def.desc;
       } });
       b.costT = this.text(x + S / 2, y + S - 3, def.cost + 'g', 8, '#ffd23f', { fontStyle: 'bold' }).setOrigin(0.5, 1).setDepth(UI_DEPTH.content + 3);
       b.keyT = this.text(x + 3, y + 2, def.key, 8, '#9ca3af', { fontStyle: 'bold' }).setDepth(UI_DEPTH.content + 3);
@@ -392,7 +392,7 @@ class UIScene extends Phaser.Scene {
     this.maxBtn = this.button(X, Y + S * 2 + GAP + 4, S * 2 + GAP, 20, 'MAX: OFF', () => {
       Settings.toggle('maxBuild');   // persists like AUTO; BuildSystem reads it
       this.refreshBuildPanel();
-    }, { size: 9, color: AUTO_OFF, tip: () => 'MAX build: pay for the highest level your gold covers\nLevel 3 needs Keep tier ' + CONFIG.buildings.level3KeepTier });
+    }, { size: 9, color: AUTO_OFF, tip: () => 'MAX build: pay for the highest level your gold covers' });
     this.refreshBuildPanel();
   }
 
@@ -404,9 +404,9 @@ class UIScene extends Phaser.Scene {
 
   // One build card's price and tint: the panel refresh and the per-frame gold / MAX poll both use this.
   refreshBuildCard(type) {
-    const t = this.buildBtns[type], unlocked = this.gs.build.isUnlocked(type), plan = this.gs.build.plan(type);
-    t.costT.setText(unlocked ? this.buildCostLabel(type) : 'T' + CONFIG.buildings[type].tier);
-    t.costT.setColor(!unlocked ? '#6b7280' : this.gs.economy.canAfford(plan.cost) ? '#ffd23f' : '#ef4444');
+    const t = this.buildBtns[type], plan = this.gs.build.plan(type);
+    t.costT.setText(this.buildCostLabel(type));
+    t.costT.setColor(this.gs.economy.canAfford(plan.cost) ? '#ffd23f' : '#ef4444');
   }
 
   refreshBuildPanel() {
@@ -422,14 +422,12 @@ class UIScene extends Phaser.Scene {
       const vis = this.buildOpen;
       b.setVisible(vis); b.costT.setVisible(vis); b.keyT.setVisible(vis);
       this.refreshBuildCard(type);
-      const unlocked = this.gs.build.isUnlocked(type);
       const selected = this.gs.build.placing === type;
       b.bg.setStrokeStyle(2, selected ? 0x44ff66 : 0x4b5563);
       if (!vis) return;
       const cx = b.x + b.S / 2, cy = b.y + 18;
-      const a = unlocked ? 1 : 0.35;
-      if (type === 'mine') { g.fillStyle(def.color, a); g.fillRect(cx - 9, cy - 9, 18, 18); }
-      else { g.fillStyle(def.color, a); g.fillRect(cx - 10, cy - 10, 20, 20); g.fillStyle(def.core, a); g.fillCircle(cx, cy, 5); }
+      if (type === 'mine') { g.fillStyle(def.color, 1); g.fillRect(cx - 9, cy - 9, 18, 18); }
+      else { g.fillStyle(def.color, 1); g.fillRect(cx - 10, cy - 10, 20, 20); g.fillStyle(def.core, 1); g.fillCircle(cx, cy, 5); }
     });
   }
 
@@ -457,7 +455,6 @@ class UIScene extends Phaser.Scene {
     if (s === this.gs.keep) return this.keepTip();
     const cost = s.upgradeCost();
     if (cost == null) return 'Max level';
-    if (!s.canUpgradeTier()) return 'Level 3 requires Keep tier ' + CONFIG.buildings.level3KeepTier;
     const gain = s.type === 'mine'
       ? '+' + (s.def.income[s.level] - s.def.income[s.level - 1]) + ' gold per wave, +' +
         (CONFIG.economy.mineTick[s.level] - CONFIG.economy.mineTick[s.level - 1]).toFixed(1) + ' gold/s'
@@ -490,12 +487,12 @@ class UIScene extends Phaser.Scene {
 
   updateStructure(s) {
     if (s === this.gs.keep) {
-      const n = s.nextTierDef;
-      this.setText(this.selTitle, 'selT', 'Keep — Tier ' + s.tier);
+      const d = s.def, n = s.next;
+      this.setText(this.selTitle, 'selT', 'Keep — Level ' + s.level);
       this.setText(this.selInfo, 'selI', 'HP ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '   Creeps ' + this.gs.allies.length +
-        '\nTowers/creeps +' + Math.round(CONFIG.keep.tierScaling * 100 * (s.tier - 1)) + '%' + (s.tierDef.attack ? '   Arrows ' + s.tierDef.attack.damage : ''));
-      this.setText(this.selUp.txt, 'selU', n ? 'Upgrade ' + n.cost + 'g' : 'Max tier');
-      this.selUp.bg.setFillStyle(n && this.gs.economy.canAfford(n.cost) ? 0x24563a : 0x2a3140);
+        '\nCreeps +' + Math.round((d.creepMul - 1) * 100) + '%  Towers +' + Math.round((d.towerMul - 1) * 100) + '%' + (d.attack ? '  Arrows ' + d.attack.damage : ''));
+      this.setText(this.selUp.txt, 'selU', s.canUpgrade ? 'Upgrade ' + n.cost + 'g' : 'Wave ' + s.unlockWave);
+      this.selUp.bg.setFillStyle(s.canUpgrade && this.gs.economy.canAfford(n.cost) ? 0x24563a : 0x2a3140);
       return;
     }
     const d = s.def;
@@ -506,7 +503,7 @@ class UIScene extends Phaser.Scene {
     else info += '\nHP ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '  (+' + Math.round(s.maxHp * CONFIG.buildings.regenPct) + '/s)';
     this.setText(this.selInfo, 'selI', info);
     const uc = s.upgradeCost();
-    this.setText(this.selUp.txt, 'selU', uc == null ? 'Max' : (!s.canUpgradeTier() ? 'Need T4' : 'Up ' + uc + 'g'));
+    this.setText(this.selUp.txt, 'selU', uc == null ? 'Max' : 'Up ' + uc + 'g');
     this.setText(this.selSell.txt, 'selS', 'Sell +' + s.sellValue());
   }
 
@@ -775,7 +772,11 @@ class UIScene extends Phaser.Scene {
     this.tipText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', lineSpacing: 3 }).setDepth(UI_DEPTH.tooltip + 1).setVisible(false);
   }
 
-  showTip(str) {
+  // `src` is the tip text or a function returning it; a function is re-read every frame while the tip shows, so the
+  // text follows the game (a Keep or building upgrade bought while hovering, a cooldown, gold).
+  showTip(src) {
+    this.tipSrc = typeof src === 'function' ? src : () => src;
+    const str = this.tipSrc();
     if (!str) return;
     this.tipText.setText(str).setVisible(true);
     this.tipBg.setVisible(true);
@@ -829,11 +830,16 @@ class UIScene extends Phaser.Scene {
     kb.lineStyle(1, 0x6b7280, 1); kb.strokeRect(720, 6, 200, 12);
     this.setText(this.keepHpText, 'khp', k.invulnerable
       ? 'SHIELDED · ' + towersAlive + '/' + gs.towers.length + ' towers'
-      : Math.ceil(k.hp) + ' / ' + k.maxHp + ' · T' + k.tier);
-    const n = k.nextTierDef;
-    this.setText(this.colBtns.keep.txt, 'keepbtn', 'KEEP\nT' + k.tier);
-    this.setText(this.keepCostT, 'keepcost', n ? n.cost + 'g' : 'MAX');
-    this.keepCostT.setColor(n ? (gs.economy.canAfford(n.cost) ? '#ffd23f' : '#ef4444') : '#9ca3af');
+      : Math.ceil(k.hp) + ' / ' + k.maxHp + ' · L' + k.level);
+    const n = k.next, open = k.canUpgrade;
+    this.setText(this.colBtns.keep.txt, 'keepbtn', 'KEEP\nL' + k.level);
+    this.setText(this.keepCostT, 'keepcost', open ? n.cost + 'g' : 'WAVE ' + k.unlockWave);
+    this.keepCostT.setColor(open ? (gs.economy.canAfford(n.cost) ? '#ffd23f' : '#ef4444') : '#9ca3af');
+    if (this.keepOpen !== open) {   // greyed while the next level is wave-locked
+      this.keepOpen = open;
+      this.colBtns.keep.setColor(open ? 0x4a3a10 : 0x2a3140);
+      this.colBtns.keep.bg.setStrokeStyle(2, open ? 0xffd23f : 0x4b5563);
+    }
     this.colBtns.build.bg.setStrokeStyle(2, this.buildOpen ? 0x44ff66 : 0x4b5563);
 
     this.drawHeroPanel(dt);
@@ -874,7 +880,11 @@ class UIScene extends Phaser.Scene {
         vg.fillRect(0, 0, t, 720); vg.fillRect(1280 - t, 0, t, 720);
       }
     }
-    if (this.tipShown) this.positionTip();
+    if (this.tipShown) {
+      const str = this.tipSrc();
+      if (!str) this.hideTip();
+      else { if (str !== this.tipText.text) this.tipText.setText(str); this.positionTip(); }
+    }
   }
 
   // ------------------------------------------------------------------ upgrade chips
@@ -887,7 +897,7 @@ class UIScene extends Phaser.Scene {
       .setDepth(UI_DEPTH.content).setInteractive({ useHandCursor: true });
     const txt = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '10px', color: '#ffd23f', fontStyle: 'bold' })
       .setOrigin(0.5).setDepth(UI_DEPTH.content + 1);
-    bg.on('pointerover', () => this.showTip(this.chipTip(b)));
+    bg.on('pointerover', () => this.showTip(() => this.chipTip(b)));
     bg.on('pointerout', () => this.hideTip());
     bg.on('pointerdown', (p) => {
       if (!p.leftButtonDown()) return;
@@ -915,13 +925,13 @@ class UIScene extends Phaser.Scene {
       const vis = world && cost != null && sx > 30 && sx < 1250 && sy > TOP_BAR + 10 && sy < HERO_PANEL.y - 10 && !this.overStaticUI(sx, sy);
       chip.bg.setVisible(vis); chip.txt.setVisible(vis);
       if (!vis) continue;
-      const locked = !b.canUpgradeTier(), poor = !gs.economy.canAfford(cost);
+      const poor = !gs.economy.canAfford(cost);
       // The label is cached on the chip itself: its Text is new per building, so the scene-wide text cache would
       // reuse a stale value when a building is sold and another is raised on the same tile.
-      const label = locked ? 'T' + CONFIG.buildings.level3KeepTier : 'UP ' + cost + 'g';
+      const label = 'UP ' + cost + 'g';
       if (chip.label !== label) { chip.label = label; chip.txt.setText(label); }
-      chip.bg.setPosition(sx, sy).setStrokeStyle(2, locked || poor ? 0xef4444 : 0xffd23f);
-      chip.txt.setPosition(sx, sy).setColor(locked || poor ? '#ef4444' : '#ffd23f');
+      chip.bg.setPosition(sx, sy).setStrokeStyle(2, poor ? 0xef4444 : 0xffd23f);
+      chip.txt.setPosition(sx, sy).setColor(poor ? '#ef4444' : '#ffd23f');
     }
     for (const [b, chip] of this.chips) {
       if (seen.has(b)) continue;

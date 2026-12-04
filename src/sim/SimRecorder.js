@@ -19,7 +19,7 @@ class SimRecorder {
     this.bossWaves = [];     // per boss wave: [wave, [types]]
     this.bossFights = [];    // per boss killed: [type, wave, seconds from first damage to death]
     this.bossBorn = new Map();
-    this.keepTiers = [];     // [wave, tier]
+    this.keepLevels = [];     // [wave, level]
     this.waveStartT = 0;
     // scene.events outlives a scene restart: unsubscribe on shutdown or the next run reports into this one
     const ev = scene.events, subs = [];
@@ -33,7 +33,7 @@ class SimRecorder {
       if (n > 1) this.waves.push([n - 1, +(scene.stats.time - this.waveStartT).toFixed(1), Math.round(k.hp / k.maxHp * 100), h.level, scene.economy.totalEarned, this.heroDeaths.length]);
       this.waveStartT = scene.stats.time;
     });
-    on('keepUpgraded', (tier) => { this.keepTiers.push([this.wave(), tier]); });
+    on('keepUpgraded', (level) => { this.keepLevels.push([this.wave(), level]); });
     this.buildingsLost = 0;
     on('buildingLost', () => { this.buildingsLost++; });
   }
@@ -98,14 +98,14 @@ class SimRecorder {
       hero: sc.heroKey, loadout: sc.simJob.loadout, strategy: sc.simJob.strategy, seed: sc.simJob.seed,
       end: reason, wavesCleared: sc.stats.wavesCleared, reachedWave: sc.waves.wave,
       time: Math.round(sc.stats.time), kills: sc.stats.kills,
-      heroLevel: h.level, keepTier: sc.keep.tier, keepHpPct: Math.round(Math.max(0, sc.keep.hp) / sc.keep.maxHp * 100),
+      heroLevel: h.level, keepLevel: sc.keep.level, keepHpPct: Math.round(Math.max(0, sc.keep.hp) / sc.keep.maxHp * 100),
       goldEarned: sc.economy.totalEarned, goldUnspent: sc.economy.gold,
       damage: r(this.damage), kills_by: this.kills, keepDamage: r(this.keepDamage), heroDamage: r(this.heroDamage),
       allyDamageTaken: Math.round(this.allyDamageTaken), structureDamage: r(this.structureDamage),
       towersLost: sc.towers.filter(t => !t.alive).length, buildingsLost: this.buildingsLost,
       casts: this.casts, heroDeaths: this.heroDeaths,
       goldIn: this.goldIn, goldOut: this.goldOut, purchases: this.purchases,
-      items: Object.assign({}, h.itemLevels), ascensions: Object.assign({}, h.skillTiers), towers, keepTiers: this.keepTiers, waves: this.waves,
+      items: Object.assign({}, h.itemLevels), ascensions: Object.assign({}, h.skillTiers), towers, keepLevels: this.keepLevels, waves: this.waves,
       bossWaves: this.bossWaves, bossFights: this.bossFights,
       error: this.error || null,
     }));

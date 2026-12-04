@@ -19,19 +19,17 @@ class Tower {
     this.maxHp = this.hp = CONFIG.tower.hp;
     this.mul = 1;
     this.gfx = scene.add.graphics().setDepth(CONFIG.depthY(this.y + this.radius)).setPosition(this.x, this.y);
-    this.applyTier(scene.keep.tier);
+    this.applyKeepLevel(scene.keep.level);
     this.redraw();
   }
 
   get range() { return CONFIG.tower.range; }
   get damage() { return CONFIG.tower.damage * this.mul; }
 
-  // Keep tier → stats. Gained max HP is also healed.
-  applyTier(tier) {
-    this.mul = 1 + CONFIG.keep.tierScaling * (tier - 1);
-    const maxHp = Math.round(CONFIG.tower.hp * this.mul);
-    this.hp += maxHp - this.maxHp;
-    this.maxHp = maxHp;
+  // Keep level → stats. Gained max HP is also healed.
+  applyKeepLevel(level) {
+    this.mul = Keep.levelDef(level).towerMul;
+    Combat.setMaxHp(this, Math.round(CONFIG.tower.hp * this.mul));
   }
 
   redraw(flash) {

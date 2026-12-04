@@ -1,4 +1,5 @@
-// The Keep: lose condition. Its tier powers up lane towers and creeps; it shoots arrows at higher tiers.
+// The Keep: lose condition. It levels up endlessly (one new level every CONFIG.keep.unlockEvery waves); every level
+// powers up creeps, lane towers and the Keep itself, which shoots arrows and repairs structures from set levels.
 
 class Keep {
   constructor(scene) {
@@ -8,8 +9,8 @@ class Keep {
     this.x = this.rx + this.rw / 2; this.y = this.ry + this.rh / 2;
     this.radius = this.rw / 2;
     this.height = CONFIG.view.keep;
-    this.tier = 1;
-    this.maxHp = CONFIG.keep.tiers[0].hp; this.hp = this.maxHp;
+    this.level = 1;
+    this.maxHp = Keep.levelDef(1).hp; this.hp = this.maxHp;
     this.alive = true;
     this.isStructure = true;
     this.team = 'player';
@@ -24,15 +25,40 @@ class Keep {
   // Where the hero spawns and respawns: just off the Keep's south-east corner, clear of the mid tower.
   get front() { return { x: this.rx + this.rw + 40, y: this.ry + this.rh + 30 }; }
 
-  get tierDef() { return CONFIG.keep.tiers[this.tier - 1]; }
-  get nextTierDef() { return CONFIG.keep.tiers[this.tier] || null; }
+  // Everything a Keep level gives (no table: levels are endless).
+  static levelDef(level) {
+    const K = CONFIG.keep, A = K.attack, R = K.repair, n = level - 1;
+    const attack = level < A.from ? null : {
+      damage: A.damage + A.damagePerLevel * (level - A.from),
+      range: Math.min(A.rangeMax, A.range + A.rangePerLevel * (level - A.from)),
+      rate: Math.min(A.rateMax, A.rate + A.ratePerLevel * (level - A.from)),
+      shots: 1 + Math.floor((level - A.from) / A.shotsEvery),
+    };
+    return {
+      hp: K.hp + K.hpPerLevel * n,
+      creepMul: 1 + K.creepScaling * n,
+      towerMul: 1 + K.towerScaling * n,
+      attack,
+      repair: level < R.from ? 0 : R.base + R.perLevel * (level - R.from),
+      cost: Math.round(K.cost.base * Math.pow(K.cost.growth, level - 2)),   // price of reaching this level
+    };
+  }
+
+  get def() { return Keep.levelDef(this.level); }
+  get next() { return Keep.levelDef(this.level + 1); }
+  // Highest level the waves reached so far allow (missed levels pile up).
+  get maxLevel() { return 1 + Math.floor(this.scene.waves.wave / CONFIG.keep.unlockEvery); }
+  get canUpgrade() { return this.level < this.maxLevel; }
+  // Wave that unlocks the next level.
+  get unlockWave() { return this.level * CONFIG.keep.unlockEvery; }
 
   redraw(flash) {
     const g = this.gfx;
     g.clear();
     const x = this.rx, y = this.ry, w = this.rw, h = this.rh, H = this.height;
-    const wallC = flash ? 0xff6060 : [0x6b7280, 0x7b8494, 0x8c96a8, 0xa3aec2][this.tier - 1];
-    const ts = 18 + this.tier * 4;   // corner towers grow with tier
+    const look = Math.min(4, this.level);   // four looks; past them the banner shows the level number
+    const wallC = flash ? 0xff6060 : [0x6b7280, 0x7b8494, 0x8c96a8, 0xa3aec2][look - 1];
+    const ts = 18 + look * 4;   // corner towers grow with level
     // ground shadow and the south faces of the wall and the two front corner towers
     drawShadow(g, x + w / 2, y + h + 6, w + 40, 24);
     const front = shade(wallC, CONFIG.view.sideShade);
@@ -51,10 +77,12 @@ class Keep {
         g.fillRect(cx - ts / 2, cy - ts / 2, ts, ts);
         g.lineStyle(2, 0x1f2329, 1); g.strokeRect(cx - ts / 2, cy - ts / 2, ts, ts);
       });
-      // tier banners
+      // level banners (up to four; the number above says the rest)
       g.fillStyle(0xffd23f, 1);
-      for (let i = 0; i < this.tier; i++) g.fillRect(x + 8 + i * 12, y + h - 14, 8, 8);
+      for (let i = 0; i < look; i++) g.fillRect(x + 8 + i * 12, y + h - 14, 8, 8);
     });
+    if (!this.levelT) this.levelT = this.scene.add.text(0, 0, '', { fontFamily: 'Arial Black, Arial', fontSize: '16px', color: '#ffd23f', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+    this.levelT.setText(this.level > 1 ? 'LV ' + this.level : '').setPosition(x + w / 2, y + h / 2 - H).setDepth(CONFIG.depthY(y + h) + 0.001);
   }
 
   edgeDist(px, py) {
@@ -64,16 +92,16 @@ class Keep {
   }
 
   upgrade() {
-    const next = this.nextTierDef;
-    if (!next) return false;
-    this.tier++;
-    this.maxHp = next.hp;
-    this.hp = this.maxHp;   // a tier-up repairs the Keep to full
-    for (const t of this.scene.towers) if (t.alive) t.applyTier(this.tier);
+    if (!this.canUpgrade) return false;
+    this.level++;
+    this.maxHp = this.def.hp;
+    this.hp = this.maxHp;   // a level-up repairs the Keep to full
+    for (const t of this.scene.towers) if (t.alive) t.applyKeepLevel(this.level);
+    for (const a of this.scene.allies) if (a.alive) a.applyKeepLevel(this.level);
     this.redraw();
     Feel.ring(this.x, this.y, 260, 0xffd23f, { duration: 600, width: 6 });
     Feel.burst(this.x, this.y, 0xffd23f, 30);
-    Feel.floatText(this.x, this.ry - this.height - 20, 'KEEP TIER ' + this.tier, '#ffd23f', 22, 1400);
+    Feel.floatText(this.x, this.ry - this.height - 20, 'KEEP LEVEL ' + this.level, '#ffd23f', 22, 1400);
     Sfx.play('levelup');
     return true;
   }
@@ -87,7 +115,7 @@ class Keep {
 
   update(dt) {
     if (!this.alive) return;
-    const td = this.tierDef;
+    const td = this.def;
     if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) this.redraw(); }
     if (td.repair) {
       for (const s of Combat.structuresInRadius(this.x, this.y, CONFIG.keep.repairRadius)) s.hp = Math.min(s.maxHp, s.hp + td.repair * dt);

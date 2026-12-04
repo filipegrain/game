@@ -25,6 +25,8 @@ class SimBot {
     this.spendT -= dt;
     if (this.spendT <= 0) { this.spendT = 0.5; this.spend(); }
     const h = this.hero;
+    // Skip every interval after wave 1 (same gold the top bar pays) so runs are not 20 s of waiting per wave.
+    if (CONFIG.sim.bot.skipsIntervals && this.scene.waves.wave >= 1) this.scene.waves.skip();
     if (!h.alive) return;
     this.thinkT -= dt;
     if (this.thinkT <= 0) { this.thinkT = this.B.thinkEvery; this.think(); }

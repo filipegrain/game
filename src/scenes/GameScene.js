@@ -65,7 +65,7 @@ class GameScene extends Phaser.Scene {
 
     if (this.simJob) {
       // the bot drives the hero; no HUD, no player input
-      this.ui = { isOverUI: () => false, toggleBuildPanel() { } };
+      this.ui = { isOverUI: () => false, toggleBuildPanel() { }, pauseKey() { } };
       this.recorder = new SimRecorder(this);
       this.bot = new SimBot(this, this.simJob.strategy);
       this.cameras.main.setVisible(false);
@@ -343,6 +343,8 @@ class GameScene extends Phaser.Scene {
   onKeyDown(e) {
     Sfx.resume();
     if (this.ended) return;
+    // Paused: the pause overlay owns the keyboard (rebinds, Esc/pause resumes, mute).
+    if (this.paused) { if (this.ui.pauseKey) this.ui.pauseKey(e); return; }
     const code = e.code;
     const mod = e.ctrlKey || e.shiftKey;
     if (code === 'Escape') {
@@ -601,6 +603,10 @@ class GameScene extends Phaser.Scene {
       this.timers = this.timers.filter(t => { t.t -= dt; if (t.t <= 0) { due.push(t); return false; } return true; });
       due.forEach(t => t.fn());
     }
+
+    // AUTO: the top bar's toggle starts each intermission immediately (same gold as pressing SKIP). Never in a sim
+    // job — the bot skips on its own, so runs stay independent of the player's saved toggle.
+    if (!this.simJob && Settings.data.autoSkip && this.waves.wave > 0) this.waves.skip();
 
     this.waves.update(dt);
 

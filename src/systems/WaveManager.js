@@ -1,6 +1,9 @@
 // Waves and their upkeep (see CONFIG.waves).
 // Waves: wave 1 after firstDelay; a wave is cleared once every enemy of it has spawned and died, and the next one
-// starts clearDelay s later. Clearing pays the hero the XP of every enemy in the wave, whoever killed them.
+// starts clearDelay s later. That interval can be skipped for gold (skipGoldMul × seconds left); the top bar's AUTO
+// toggle skips every one of them (GameScene.step drives that, so WaveManager stays free of player settings).
+// Waves 1-2 start with extra HP (earlyHp) fading out by wave 10.
+// Clearing pays the hero the XP of every enemy in the wave, whoever killed them.
 // Starting a wave also runs the upkeep: creeps spawn at each lane whose first tower stands, cleared neutral camps
 // refill and wave gold (plus the Gold Mines' per-wave payout) is paid. Mines also tick gold every second in
 // Economy.update, so this lump stays on top of that. Endless; enemy count and stats grow per wave.
@@ -25,9 +28,10 @@ class WaveManager {
   }
 
   mods(n) {
-    const W = CONFIG.waves, e = (n - 1) * W.scaling;
+    const W = CONFIG.waves, e = (n - 1) * W.scaling, E = W.earlyHp;
+    const t = Math.max(0, Math.min(1, (E.fadeToWave - n) / (E.fadeToWave - E.holdWaves)));
     return {
-      hp: W.enemyMul * (1 + W.hpLinear * e) * Math.pow(W.hpExp, e),
+      hp: (1 + E.mul * t) * W.enemyMul * (1 + W.hpLinear * e) * Math.pow(W.hpExp, e),
       dmg: W.enemyMul * (1 + W.dmgPerWave * e),
       speed: Math.min(W.speedCap, 1 + W.speedPerWave * e),
       gold: 1 + W.goldPerWaveScaling * (n - 1),
@@ -143,6 +147,20 @@ class WaveManager {
     sc.events.emit('waveCleared', this.wave, xp);
     sc.leveling.addXp(xp);
   }
+
+  // Start the next wave now, paying skipGoldMul × the seconds left on the interval. Returns false when no interval
+  // is pending (a wave is already on) or a level-up modal owns the screen.
+  skip() {
+    if (this.nextIn == null || this.scene.modalOpen()) return false;
+    const gold = this.skipGold();
+    this.nextIn = null;
+    if (gold > 0) this.scene.economy.add(gold, null, null, 'skip');
+    this.startWave();
+    return true;
+  }
+
+  // What skipping right now pays: the top bar's SKIP button shows this same number.
+  skipGold() { return this.nextIn == null ? 0 : Math.floor(Math.max(0, this.nextIn) * CONFIG.waves.skipGoldMul); }
 
   // Wave upkeep: creeps, camp refills, income. Only ever runs from startWave, never on a timer.
   upkeep(wave) {

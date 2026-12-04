@@ -6,6 +6,9 @@ const Combat = {
 
   armorMul(armor) { return 20 / (20 + Math.max(-10, armor || 0)); },
 
+  // Structure HP regeneration, the inverse of dealDamage: `pct` is the fraction of max HP restored per second.
+  regen(obj, pct, dt) { if (obj.hp < obj.maxHp) obj.hp = Math.min(obj.maxHp, obj.hp + obj.maxHp * pct * dt); },
+
   // opts: { source, melee, crit, skill, knock: {x, y, force}, structureMul, noNumber, lifesteal, color, isAttack }
   // target hooks: absorb(dmg, opts) -> damage a shield soaks before HP, onDamaged(dmg, opts), onKill(target) for a source's kill.
   dealDamage(target, amount, opts = {}) {

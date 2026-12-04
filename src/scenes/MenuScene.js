@@ -31,10 +31,7 @@ class MenuScene extends Phaser.Scene {
     this.lastMeta = null;
     this.skillGrid = null;
     this.controlsModal = null;
-    this.bindingAction = null;
-    this.controlsRows = null;
-    this.controlsError = '';
-    this.controlsMsg = null;
+    this.controls = null;
     const bg = this.add.graphics();
     bg.fillStyle(0x86754f, 0.18);
     // Divider between the hero column and the skill grid, spanning the card band plus its padding.
@@ -322,104 +319,23 @@ class MenuScene extends Phaser.Scene {
   // ---------------------------------------------------------------- controls
   openControls() {
     if (this.controlsModal) return;
-    this.bindingAction = null;
-    this.controlsError = '';
     const L = this.controlsModal = this.layer().setDepth(1000);
     L.add(this.add.rectangle(0, 0, 1280, 720, 0x000000, 0.72).setOrigin(0).setInteractive());
-    L.add(this.add.rectangle(640, 360, 760, 560, 0x0f141c, 0.98).setStrokeStyle(2, 0xffd23f));
-    L.add(this.add.text(640, 112, 'CONTROLS', { fontFamily: FONT, fontSize: '26px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0.5));
-    L.add(this.add.text(640, 146, 'Click a key to rebind it. Skill keys stay on Q / W / E.', { fontFamily: FONT, fontSize: '13px', color: '#9ca3af' }).setOrigin(0.5));
-    L.add(this.add.text(300, 184, 'EDITABLE', { fontFamily: FONT, fontSize: '14px', color: '#9ca3af', fontStyle: 'bold' }));
-    L.add(this.add.text(660, 184, 'FIXED', { fontFamily: FONT, fontSize: '14px', color: '#9ca3af', fontStyle: 'bold' }));
-
-    this.controlsRows = {};
-    Keybinds.actions.forEach(({ id: action, name }, i) => {
-      const y = 216 + i * 40;
-      L.add(this.add.text(300, y, name, { fontFamily: FONT, fontSize: '14px', color: '#e5e7eb' }).setOrigin(0, 0.5));
-      const r = this.add.rectangle(480, y, 150, 30, 0x1f2937).setOrigin(0, 0.5).setStrokeStyle(2, 0x4b5563).setInteractive({ useHandCursor: true });
-      const t = this.add.text(555, y, '', { fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
-      r.on('pointerover', () => { if (this.bindingAction !== action) r.setFillStyle(0x2b3546); });
-      r.on('pointerout', () => r.setFillStyle(0x1f2937));
-      r.on('pointerdown', () => {
-        Sfx.resume(); Sfx.play('click');
-        this.bindingAction = action; this.controlsError = '';
-        this.refreshControls();
-      });
-      L.add([r, t]);
-      this.controlsRows[action] = { r, t };
-    });
-
-    const fixed = [
-      ['Skills', SKILL_KEYS.join(' / ')],
-      ['Place building', '1 / 2 / 3 / 4'],
-      ['Cancel / pause', 'Esc'],
-      ['Move / attack', 'Right-click'],
-      ['Inspect / select', 'Left-click'],
-      ['Pan camera', 'Middle-drag / edges'],
-    ];
-    fixed.forEach(([label, val], i) => {
-      const y = 216 + i * 40;
-      L.add(this.add.text(660, y, label, { fontFamily: FONT, fontSize: '14px', color: '#e5e7eb' }).setOrigin(0, 0.5));
-      L.add(this.add.text(980, y, val, { fontFamily: FONT, fontSize: '13px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(1, 0.5));
-    });
-
-    this.controlsMsg = this.add.text(640, 492, '', { fontFamily: FONT, fontSize: '13px', color: '#fca5a5' }).setOrigin(0.5);
-    L.add(this.controlsMsg);
-    this.btn(L, 330, 522, 190, 42, 'RESET DEFAULTS', () => this.resetControls(), 0x1f2937, 0x4b5563, 14);
+    this.controls = new ControlsUI(this, L);
+    this.btn(L, 330, 522, 190, 42, 'RESET DEFAULTS', () => this.controls.reset(), 0x1f2937, 0x4b5563, 14);
     this.btn(L, 760, 522, 190, 42, 'BACK', () => this.closeControls(), 0x7a2a2a, 0xff6060, 18);
-    L.add(this.add.text(640, 596, 'Esc closes this screen. Bindings are saved for this browser.',
-      { fontFamily: FONT, fontSize: '12px', color: '#6b7280' }).setOrigin(0.5));
-    this.refreshControls();
   }
 
-  refreshControls() {
-    if (!this.controlsRows) return;
-    for (const action in this.controlsRows) {
-      const row = this.controlsRows[action], active = this.bindingAction === action;
-      row.t.setText(active ? 'PRESS A KEY…' : Keybinds.label(action));
-      row.t.setColor(active ? '#ffd23f' : '#ffffff');
-      row.r.setStrokeStyle(2, active ? 0xffd23f : 0x4b5563);
-    }
-    if (this.controlsMsg) this.controlsMsg.setText(this.controlsError || '');
-  }
-
-  // Keydown while the Controls screen is open: capture a rebind, or close on Esc.
+  // Keydown while the Controls screen is open: a rebind captures the key, otherwise Esc closes.
   onControlsKey(e) {
-    if (!this.controlsModal) return;
-    if (this.bindingAction) {
-      if (e.preventDefault) e.preventDefault();
-      if (e.code === 'Escape') {
-        this.bindingAction = null; this.controlsError = '';
-        this.refreshControls();
-        return;
-      }
-      const res = Keybinds.set(this.bindingAction, e.code);
-      if (res.ok) {
-        Sfx.play('click');
-        this.bindingAction = null; this.controlsError = '';
-      } else {
-        Sfx.play('error');
-        this.controlsError = res.msg;
-      }
-      this.refreshControls();
-      return;
-    }
+    if (!this.controlsModal || !this.controls) return;
+    if (this.controls.key(e)) return;
     if (e.code === 'Escape') this.closeControls();
   }
 
-  resetControls() {
-    Keybinds.reset();
-    this.bindingAction = null;
-    this.controlsError = '';
-    this.refreshControls();
-  }
-
   closeControls() {
+    if (this.controls) { this.controls.destroy(); this.controls = null; }
     if (this.controlsModal) { this.controlsModal.destroy(); this.controlsModal = null; }
-    this.bindingAction = null;
-    this.controlsRows = null;
-    this.controlsMsg = null;
-    this.controlsError = '';
   }
 
   makeHeroRow(L, key, x, y) {

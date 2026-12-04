@@ -85,16 +85,21 @@ class BuildSystem {
   }
 
   upgradeSelected() {
-    const b = this.selected;
-    if (!b || !b.alive) return;
-    if (b === this.keep) { this.scene.upgradeKeep(); return; }
+    return this.upgradeBuilding(this.selected);
+  }
+
+  // Upgrade one building (or the Keep) without selecting it: the top-bar chip calls this. Notices on refusal.
+  upgradeBuilding(b) {
+    if (!b || !b.alive) return false;
+    if (b === this.keep) { this.scene.upgradeKeep(); return true; }
     const cost = b.upgradeCost();
-    if (cost == null) { Sfx.play('error'); this.scene.events.emit('notice', 'Max level'); return; }
-    if (!b.canUpgradeTier()) { Sfx.play('error'); this.scene.events.emit('notice', 'Level 3 requires Keep tier ' + CONFIG.buildings.level3KeepTier); return; }
-    if (!this.scene.economy.spend(cost)) return;
+    if (cost == null) { Sfx.play('error'); this.scene.events.emit('notice', 'Max level'); return false; }
+    if (!b.canUpgradeTier()) { Sfx.play('error'); this.scene.events.emit('notice', 'Level 3 requires Keep tier ' + CONFIG.buildings.level3KeepTier); return false; }
+    if (!this.scene.economy.spend(cost)) return false;
     b.upgrade();
     Sfx.play('build');
     this.scene.events.emit('selectionChanged');
+    return true;
   }
 
   sellSelected() {

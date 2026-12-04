@@ -55,7 +55,7 @@ const CONFIG = {
   startGold: 200,
   economy: {
     passive: 1,             // gold per second from t = 0 (Economy.update; pauses with the game)
-    mineTick: [1, 2, 3],    // gold per second per Gold Mine, by mine level (stacks)
+    mineTick: [0.2, 0.5, 1],   // gold per second per Gold Mine, by mine level (stacks)
   },
 
   // ---------------------------------------------------------------- WAVES
@@ -64,7 +64,9 @@ const CONFIG = {
   // whose first tower stands, refills cleared neutral camps and pays wave gold plus Gold Mine income.
   waves: {
     firstDelay: 10,
-    clearDelay: 5,
+    clearDelay: 20,            // s between a cleared wave and the next one
+    skipGoldMul: 2,            // manual skip pays this × the seconds left on the interval
+    earlyHp: { mul: 0.5, holdWaves: 2, fadeToWave: 10 },   // waves 1-2 have +50% HP, fading linearly to +0% at wave 10
     baseCount: 15,             // enemies in wave 1 (all spawns together)
     countPerWave: 5,           // + this many per wave after
     enemyMul: 1.3,             // flat multiplier on enemy hp and damage
@@ -336,6 +338,7 @@ const CONFIG = {
   },
   tower: {               // allied lane tower (fixed on the map; destroyed for good)
     hp: 1400, armor: 6, range: 390, damage: 30, rate: 1.0, projSpeed: 750,
+    regenPct: 0.02,      // allied lane towers: max HP per second, always on
   },
   allies: {              // lane creeps: spawned at a lane's first tower when a wave starts, push toward the enemy spawn
     perLane: 4,          // creeps per lane when the first wave starts...
@@ -359,14 +362,16 @@ const CONFIG = {
   // ---------------------------------------------------------------- BUILDINGS
   buildings: {
     footprint: 2,   // each building occupies footprint x footprint tiles (top-left = placement tile). Buildings block movement and can be destroyed.
+    regenPct: 0.02, // arrow / cannon / frost towers: max HP per second, always on (Gold Mines do not regenerate)
     arrow:  { name: 'Arrow Tower', key: '1', cost: 100, color: 0x5a6270, core: 0xffffff, tier: 1, hp: 700,
               range: 345, damage: 18, rate: 1.6, projSpeed: 750, desc: 'Fast single-target arrows.' },
-    cannon: { name: 'Cannon',      key: '2', cost: 175, color: 0x5a6270, core: 0xff9a3c, tier: 2, hp: 900,
+    cannon: { name: 'Cannon',      key: '2', cost: 190, color: 0x5a6270, core: 0xff9a3c, tier: 2, hp: 900,
               range: 390, damage: 48, rate: 0.45, aoe: 70, projSpeed: 480, desc: 'Slow, heavy AoE shots.' },
-    frost:  { name: 'Frost Tower', key: '3', cost: 150, color: 0x5a6270, core: 0x5ee0ff, tier: 3, hp: 700,
-              range: 300, damage: 9, rate: 1.0, aoe: 55, slow: 0.55, slowTime: 1.5, projSpeed: 620, desc: 'Slows enemies in a small area.' },
+    frost:  { name: 'Frost Tower', key: '3', cost: 125, color: 0x5a6270, core: 0x5ee0ff, tier: 3, hp: 700,
+              range: 330, damage: 12, rate: 1.1, aoe: 55, slow: 0.65, slowTime: 2, vuln: 0.1, vulnTime: 2, projSpeed: 620,
+              desc: 'Slows enemies in a small area and makes them take 10% more damage.' },
     mine:   { name: 'Gold Mine',   key: '4', cost: 150, color: 0xd8b21c, core: null,     tier: 3, hp: 400,
-              income: [25, 45, 70], desc: 'Gold when each wave starts.' },
+              income: [25, 45, 70], desc: 'Gold every second and a payout each wave.' },
     levelMul: { damage: [1, 1.6, 2.4], range: [0, 20, 40], rate: [1, 1.1, 1.2], hp: [1, 1.5, 2.2] },
     armor: 4,
     upgradeCostMul: [0.8, 1.2],   // cost of level 2, level 3 (× base cost)
@@ -430,6 +435,7 @@ const CONFIG = {
     bot: {
       thinkEvery: 0.25,      // s between movement decisions
       skillEvery: 0.1,       // s between skill checks
+      skipsIntervals: true,  // bot skips every wave interval (collecting the same skip gold) so runs are not 20 s idle
       retreatHp: 0.3,        // fall back to the Keep below this HP fraction...
       resumeHp: 0.65,        // ...and return to the fight above this one
       clusterMin: 3,         // area skills wait for this many enemies (or a boss)

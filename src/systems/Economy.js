@@ -1,7 +1,7 @@
 // Gold and run statistics.
-// Gold arrives from four streams: a passive tick (CONFIG.economy.passive) plus every Gold Mine's per-second tick,
-// enemy bounties, and the wave-start payout (wave gold + mine income) in WaveManager.upkeep. The tick goes through
-// `update`, so pause, hitstop and the level-up modals freeze it with everything else.
+// Gold arrives from five streams: a passive tick (CONFIG.economy.passive) plus every Gold Mine's per-second tick,
+// enemy bounties, the wave-start payout (wave gold + mine income) in WaveManager.upkeep, and skipping a wave interval.
+// The tick goes through `update`, so pause, hitstop and the level-up modals freeze it with everything else.
 
 class Economy {
   constructor(scene, startGold) {
@@ -36,6 +36,7 @@ class Economy {
     if (x != null) Feel.floatText(x, y, '+' + amount + 'g', '#ffd23f', 13, 700);
     this.scene.events.emit('goldChanged', amount, source || (x != null ? 'payout' : 'add'));
     if (source === 'tick' && this.scene.recorder) this.scene.recorder.goldEarned('tick', amount);
+    else if (source === 'skip' && this.scene.recorder) this.scene.recorder.goldEarned('skip', amount);
   }
 
   canAfford(cost) { return this.gold >= cost; }

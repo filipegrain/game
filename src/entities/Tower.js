@@ -63,6 +63,7 @@ class Tower {
 
   update(dt) {
     if (!this.alive) return;
+    Combat.regen(this, CONFIG.tower.regenPct, dt);
     if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) this.redraw(); }
     this.cd -= dt;
     if (this.cd > 0) return;

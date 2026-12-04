@@ -64,6 +64,7 @@ class Building {
 
   update(dt) {
     if (!this.alive) return;
+    if (this.type !== 'mine') Combat.regen(this, CONFIG.buildings.regenPct, dt);
     if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) this.redraw(); }
     if (!this.def.range) return;
     this.cd -= dt;
@@ -103,7 +104,7 @@ class Building {
         onHit: (p, t, x, y) => {
           for (const e of Combat.enemiesInRadius(x, y, d.aoe, true)) {
             Combat.dealDamage(e, dmg, { source: this, color: '#9fe9ff' });
-            if (e.alive) e.applySlow(d.slow, d.slowTime);
+            if (e.alive) { e.applySlow(d.slow, d.slowTime); e.applyVuln(d.vuln, d.vulnTime); }
           }
           Feel.ring(x, y, d.aoe, 0x5ee0ff, { duration: 250 });
         },
@@ -123,12 +124,12 @@ class Building {
     const cost = this.upgradeCost();
     this.invested += cost;
     this.level++;
-    const maxHp = Math.round(this.def.hp * CONFIG.buildings.levelMul.hp[this.level - 1]);
-    this.hp += maxHp - this.maxHp;
-    this.maxHp = maxHp;
+    this.maxHp = Math.round(this.def.hp * CONFIG.buildings.levelMul.hp[this.level - 1]);
+    this.hp = this.maxHp;   // a level-up repairs the building to full
     this.redraw();
     Feel.popScale(this.gfx, 1.35, 120);
     Feel.burst(this.x, this.y, 0xffd23f, 12);
+    Feel.ring(this.x, this.y, 30, 0x7cf29a, { from: 12, duration: 320, width: 2 });
   }
   sellValue() { return Math.floor(this.invested * CONFIG.buildings.sellRefund); }
 

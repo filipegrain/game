@@ -66,10 +66,9 @@ class Keep {
   upgrade() {
     const next = this.nextTierDef;
     if (!next) return false;
-    const gain = next.hp - this.tierDef.hp;
     this.tier++;
     this.maxHp = next.hp;
-    this.hp = Math.min(this.maxHp, this.hp + gain);
+    this.hp = this.maxHp;   // a tier-up repairs the Keep to full
     for (const t of this.scene.towers) if (t.alive) t.applyTier(this.tier);
     this.redraw();
     Feel.ring(this.x, this.y, 260, 0xffd23f, { duration: 600, width: 6 });

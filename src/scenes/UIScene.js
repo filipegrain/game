@@ -3,6 +3,7 @@
 const FONT = 'Arial, Helvetica, sans-serif';
 const UI_DEPTH = { panel: 10, content: 20, window: 50, tooltip: 100 };
 const BUILD_TYPES = ['arrow', 'cannon', 'frost', 'mine'];
+const AUTO_OFF = 0x2a3140, AUTO_ON = 0x24563a;   // top-bar AUTO toggle fill
 const PCT = (v) => Math.round(v * 100) + '%';
 const STAT_FMT = {
   damage: v => '+' + +v.toFixed(2) + ' damage', hp: v => '+' + v + ' HP', armor: v => '+' + v + ' armor', speed: v => '+' + v + ' move speed',
@@ -41,6 +42,7 @@ class UIScene extends Phaser.Scene {
     this.vignette = 0;
     this.lastKeepPing = 0;
     this.cache = {};
+    this.chips = new Map();
     this.input.mouse.disableContextMenu();
 
     this.createTopBar();
@@ -64,7 +66,8 @@ class UIScene extends Phaser.Scene {
         this.banner('WAVE ' + n, plan.count + ' enemies on all lanes', '#ffffff');
       }
     });
-    on('waveCleared', (n, xp) => this.banner('WAVE ' + n + ' CLEARED', '+' + xp + ' XP   ·   next wave in ' + CONFIG.waves.clearDelay + 's', '#7cf29a'));
+    on('waveCleared', (n, xp) => this.banner('WAVE ' + n + ' CLEARED', '+' + xp + ' XP   ·   ' +
+      (Settings.data.autoSkip ? 'auto-skip on' : 'next wave in ' + CONFIG.waves.clearDelay + 's'), '#7cf29a'));
     on('levelUp', () => Feel.popScale(this.portraitLevel, 1.6, 150));
     on('goldChanged', (amt, source) => { if (amt > 0 && source !== 'tick') Feel.popScale(this.goldText, 1.25, 80); });
     on('keepHit', () => {
@@ -95,7 +98,23 @@ class UIScene extends Phaser.Scene {
   region(x, y, w, h, visibleFn) { const r = { x, y, w, h, visible: visibleFn || (() => true) }; this.regions.push(r); return r; }
 
   isOverUI(x, y) {
-    for (const r of this.regions) if (r.visible() && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return true;
+    return this.overStaticUI(x, y) || this.overChip(x, y);
+  }
+
+  inRect(x, y, r) { return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; }
+
+  overStaticUI(x, y) {
+    for (const r of this.regions) if (r.visible() && this.inRect(x, y, r)) return true;
+    return false;
+  }
+
+  // Upgrade chips move with the camera: their bounds are checked separately from the fixed HUD regions.
+  overChip(x, y) {
+    if (!this.chips) return false;
+    for (const c of this.chips.values()) {
+      const b = c.bg;
+      if (b.visible && this.inRect(x, y, { x: b.x - b.width / 2, y: b.y - b.height / 2, w: b.width, h: b.height })) return true;
+    }
     return false;
   }
 
@@ -151,11 +170,22 @@ class UIScene extends Phaser.Scene {
     this.nextText = this.text(252, mid, '', 11, '#ff8a8a').setOrigin(0, 0.5);
     this.keepBarG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.keepHpText = this.text(820, mid, '', 9, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
+    this.skipBtn = this.button(930, 2, 78, 20, '', () => this.gs.waves.skip(), { size: 9, color: 0x3a2f0a, hover: 0x574714, stroke: 0xffd23f, tip: () => 'Skip the wait and start the next wave now: pays ' + CONFIG.waves.skipGoldMul + '× the seconds left in gold' });
+    this.autoBtn = this.button(1012, 2, 70, 20, '', () => {
+      Settings.toggle('autoSkip');
+      this.refreshToggles();
+    }, { size: 9, color: AUTO_OFF, tip: () => 'Auto-skip: start each next wave immediately for the same gold' });
     this.pauseBtn = this.button(1242, 2, 32, 20, 'II', () => this.gs.togglePause(), { size: 10, tip: () => 'Pause (' + Keybinds.label('pause') + ' / Esc)' });
   }
 
-  // Sound and screen-shake now live in the pause overlay.
+  // Sound and screen-shake live in the pause overlay; AUTO lives in the top bar.
   refreshToggles() {
+    if (this.autoBtn) {
+      const on = !!Settings.data.autoSkip;
+      this.autoBtn.txt.setText(on ? 'AUTO ON' : 'AUTO OFF');
+      this.autoBtn.setColor(on ? AUTO_ON : AUTO_OFF);   // setColor, so the hover-out restores the right tint
+      this.autoBtn.bg.setStrokeStyle(2, on ? 0x7cf29a : 0x4b5563);
+    }
     if (!this.muteBtn) return;
     this.muteBtn.txt.setText(Settings.data.mute ? 'SOUND: OFF' : 'SOUND: ON');
     this.shakeBtn.txt.setText(Settings.data.shake ? 'SHAKE: ON' : 'SHAKE: OFF');
@@ -398,13 +428,22 @@ class UIScene extends Phaser.Scene {
     this.refreshSelection();
   }
 
+  // What the next level gives: the selection panel and the floating upgrade chips both read this.
+  upgradeTip(s) {
+    if (s === this.gs.keep) return this.keepTip();
+    const cost = s.upgradeCost();
+    if (cost == null) return 'Max level';
+    if (!s.canUpgradeTier()) return 'Level 3 requires Keep tier ' + CONFIG.buildings.level3KeepTier;
+    const gain = s.type === 'mine'
+      ? '+' + (s.def.income[s.level] - s.def.income[s.level - 1]) + ' gold per wave, +' +
+        (CONFIG.economy.mineTick[s.level] - CONFIG.economy.mineTick[s.level - 1]).toFixed(1) + ' gold/s'
+      : '+damage, +range, +fire rate, repairs to full HP';
+    return 'Upgrade ' + s.def.name + ' to level ' + (s.level + 1) + ' — ' + cost + 'g\n' + gain;
+  }
+
   selUpTip() {
     const s = this.gs.build.selected;
-    if (!s) return '';
-    if (s === this.gs.keep) return this.keepTip();
-    if (s.level >= 3) return 'Max level';
-    if (!s.canUpgradeTier()) return 'Level 3 requires Keep tier ' + CONFIG.buildings.level3KeepTier;
-    return 'Upgrade to level ' + (s.level + 1) + ' — ' + s.upgradeCost() + 'g\n+damage, +range, +fire rate';
+    return s ? this.upgradeTip(s) : '';
   }
 
   // The panel shows one thing: a selected building/Keep (with buttons) or an inspected unit (read-only).
@@ -440,7 +479,7 @@ class UIScene extends Phaser.Scene {
     let info = '';
     if (d.range) info += 'DMG ' + Math.round(s.damage) + '  Range ' + s.range + '  Rate ' + s.rate.toFixed(1) + '/s';
     if (s.type === 'mine') info += '+' + d.income[s.level - 1] + ' gold per wave\nTick +' + CONFIG.economy.mineTick[s.level - 1] + ' gold/s';
-    else info += '\nHP ' + Math.ceil(s.hp) + ' / ' + s.maxHp;
+    else info += '\nHP ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '  (+' + Math.round(s.maxHp * CONFIG.buildings.regenPct) + '/s)';
     this.setText(this.selInfo, 'selI', info);
     const uc = s.upgradeCost();
     this.setText(this.selUp.txt, 'selU', uc == null ? 'Max' : (!s.canUpgradeTier() ? 'Need T4' : 'Up ' + uc + 'g'));
@@ -461,7 +500,7 @@ class UIScene extends Phaser.Scene {
     } else if (u.isTower) {
       title = 'Lane Tower' + lane;
       lines = [
-        'HP ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '   Armor ' + u.armor,
+        'HP ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '  (+' + Math.round(u.maxHp * CONFIG.tower.regenPct) + '/s)   Armor ' + u.armor,
         'DMG ' + Math.round(u.damage) + '   Range ' + u.range + '   Rate ' + CONFIG.tower.rate.toFixed(2) + '/s',
         'Its fall exposes the Keep',
       ];
@@ -657,31 +696,40 @@ class UIScene extends Phaser.Scene {
     this.vigG = this.add.graphics().setDepth(UI_DEPTH.panel - 2);
 
     this.pauseLayer = this.add.container(0, 0).setDepth(UI_DEPTH.window + 20).setVisible(false);
-    const dim = this.add.rectangle(0, 0, 1280, 720, 0x000000, 0.6).setOrigin(0);
-    const pt = this.add.text(640, 110, 'PAUSED', { fontFamily: FONT, fontSize: '48px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
-    const help = this.add.text(640, 340, [
-      'Right-click: move / attack (hold to follow cursor)      ' + Keybinds.label('attackMove') + ' + left-click: attack-move      ' + Keybinds.label('stop') + ': stop',
-      'Q W E: aim a skill, then left-click to cast (right-click / Esc cancels). Instant skills fire on key press.',
-      'Clear a whole wave for its XP; the next wave comes ' + CONFIG.waves.clearDelay + 's later.',
-      Keybinds.label('build') + ': build panel   1-4: place building on grass or dirt    Right-click / Esc: cancel',
-      'Left-click: inspect a unit, or select a building / the Keep (upgrade / sell)    ' + Keybinds.label('upgradeKeep') + ': upgrade Keep',
-      'Gold: +' + CONFIG.economy.passive + '/s always, plus each Gold Mine every second and at every wave start.',
-      'Level up: pick 1 of 3 items; every ' + CONFIG.heroCommon.ascensionEvery + ' levels ascend one picked skill',
-      'Camera: ' + Keybinds.label('camLock') + ' locks onto the hero (' + Keybinds.label('camLock') + ' again frees it); middle-drag, minimap or screen edges pan',
-      Keybinds.label('pause') + ' / Esc: pause   ' + Keybinds.label('mute') + ': mute',
-    ].join('\n'), { fontFamily: FONT, fontSize: '15px', color: '#e5e7eb', align: 'center', lineSpacing: 8 }).setOrigin(0.5);
-    this.muteBtn = this.button(500, 480, 130, 32, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 12, depth: UI_DEPTH.window + 21, tip: () => 'Sound on/off (' + Keybinds.label('mute') + ')' });
-    this.shakeBtn = this.button(650, 480, 130, 32, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 12, depth: UI_DEPTH.window + 21, tip: () => 'Screen shake on/off' });
-    const resume = this.button(560, 530, 160, 40, 'Resume', () => this.gs.togglePause(false), { size: 16, depth: UI_DEPTH.window + 21 });
-    const quit = this.button(560, 585, 160, 36, 'Quit to Menu', () => {
+    const dim = this.add.rectangle(0, 0, 1280, 720, 0x000000, 0.72).setOrigin(0).setInteractive();
+    this.pauseLayer.add(dim);
+    // The pause screen is the menu's CONTROLS screen, with the run's own actions along the bottom.
+    this.controlsUI = new ControlsUI(this, this.pauseLayer, {
+      title: 'PAUSED',
+      footer: 'Esc cancels a pending bind, otherwise resumes. Bindings are saved for this browser.',
+    });
+    const bw = 132, bh = 34, gap = 8, bx = (i) => 640 - (bw * 5 + gap * 4) / 2 + i * (bw + gap), by = 522;
+    const depth = UI_DEPTH.window + 21;
+    const reset = this.button(bx(0), by, bw, bh, 'RESET', () => this.controlsUI.reset(), { size: 11, depth, tip: () => 'Restore the default keys' });
+    const resume = this.button(bx(1), by, bw, bh, 'RESUME', () => this.gs.togglePause(false), { size: 12, depth, color: 0x7a2a2a, hover: 0x963a3a, stroke: 0xff6060 });
+    this.muteBtn = this.button(bx(2), by, bw, bh, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Sound on/off (' + Keybinds.label('mute') + ')' });
+    this.shakeBtn = this.button(bx(3), by, bw, bh, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Screen shake on/off' });
+    const quit = this.button(bx(4), by, bw, bh, 'QUIT', () => {
       this.gs.ended = true;
       this.gs.togglePause(false);
       this.scene.stop('GameScene');
       this.scene.start('MenuScene');
-    }, { size: 14, color: 0x5a2a2a, depth: UI_DEPTH.window + 21 });
-    this.pauseLayer.add([dim, pt, help, this.muteBtn.bg, this.muteBtn.txt, this.shakeBtn.bg, this.shakeBtn.txt, resume.bg, resume.txt, quit.bg, quit.txt]);
+    }, { size: 11, depth, color: 0x5a2a2a, hover: 0x7a3a3a });
+    this.pauseLayer.add([reset.bg, reset.txt, resume.bg, resume.txt, this.muteBtn.bg, this.muteBtn.txt,
+      this.shakeBtn.bg, this.shakeBtn.txt, quit.bg, quit.txt]);
     this.region(0, 0, 1280, 720, () => this.gs.paused);
     this.refreshToggles();
+  }
+
+  // The pause screen owns every key while the game is frozen (GameScene.onKeyDown forwards here): a pending bind
+  // captures first, then Esc / the pause key resumes and the mute key toggles sound. The rest is swallowed on
+  // purpose, so nothing reaches the sim while paused.
+  pauseKey(e) {
+    if (!this.gs.paused) return;
+    if (this.controlsUI && this.controlsUI.key(e)) return;
+    const action = Keybinds.actionFor(e.code);
+    if (e.code === 'Escape' || action === 'pause') this.gs.togglePause(false);
+    else if (action === 'mute') { Settings.toggle('mute'); this.refreshToggles(); }
   }
 
   notice(msg, dur = 2200) {
@@ -731,14 +779,19 @@ class UIScene extends Phaser.Scene {
     const dt = Math.min(delta / 1000, 0.05);
     const gs = this.gs, h = this.hero, wv = gs.waves;
     if (!gs.sys.isActive() && !gs.ended) return;
+    // A world tooltip left open under the pause overlay would sit above its dim (tooltip depth > pause layer).
+    if (gs.paused !== this.cache.paused) { this.cache.paused = gs.paused; if (gs.paused) this.hideTip(); }
 
     // top bar
     this.setText(this.goldText, 'gold', String(gs.economy.gold));
-    this.setText(this.rateText, 'rate', '+' + gs.economy.rate + '/s');
+    const rate = gs.economy.rate;
+    this.setText(this.rateText, 'rate', '+' + (Number.isInteger(rate) ? rate : rate.toFixed(1)) + '/s');
     this.setText(this.waveText, 'wave', 'Wave ' + wv.wave);
     this.setText(this.nextText, 'next', wv.nextIn != null
       ? 'Wave ' + wv.next.n + ' in ' + Math.max(0, Math.ceil(wv.nextIn)) + 's' + (wv.next.bossList.length ? '  BOSS' + (wv.next.bossList.length > 1 ? ' ×' + wv.next.bossList.length : '') : '')
       : 'Clear!');
+    this.skipBtn.setVisible(wv.nextIn != null && !gs.modalOpen());
+    this.setText(this.skipBtn.txt, 'skiplbl', 'SKIP +' + wv.skipGold() + 'g');
     const k = gs.keep, towersAlive = gs.towers.filter(t => t.alive).length;
     const kb = this.keepBarG;
     kb.clear();
@@ -762,6 +815,7 @@ class UIScene extends Phaser.Scene {
     this.drawHeroPanel(dt);
     this.drawMinimap(dt);
     this.updateSelection();
+    this.syncUpgradeChips();
     if (this.buildOpen && this.cache.buildGoldVal !== gs.economy.gold) {
       this.cache.buildGoldVal = gs.economy.gold;
       BUILD_TYPES.forEach(t => {
@@ -799,6 +853,59 @@ class UIScene extends Phaser.Scene {
       }
     }
     if (this.tipShown) this.positionTip();
+  }
+
+  // ------------------------------------------------------------------ upgrade chips
+  // A small button above each buildable structure's HP bar: upgrade without selecting it first. Hidden at max
+  // level, while the world is frozen, or when it would sit over another HUD region.
+  chipFor(b) {
+    let chip = this.chips.get(b);
+    if (chip) return chip;
+    const bg = this.add.rectangle(0, 0, 68, 18, 0x0b0e14, 0.92).setStrokeStyle(2, 0xffd23f)
+      .setDepth(UI_DEPTH.content).setInteractive({ useHandCursor: true });
+    const txt = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '10px', color: '#ffd23f', fontStyle: 'bold' })
+      .setOrigin(0.5).setDepth(UI_DEPTH.content + 1);
+    bg.on('pointerover', () => this.showTip(this.chipTip(b)));
+    bg.on('pointerout', () => this.hideTip());
+    bg.on('pointerdown', (p) => {
+      if (!p.leftButtonDown()) return;
+      Sfx.resume(); Sfx.play('click');
+      this.gs.build.upgradeBuilding(b);
+      this.syncUpgradeChips();
+    });
+    chip = { bg, txt };
+    this.chips.set(b, chip);
+    return chip;
+  }
+
+  chipTip(b) { return b.upgradeCost() == null ? '' : this.upgradeTip(b); }
+
+  syncUpgradeChips() {
+    const gs = this.gs, cam = gs.cameras.main;
+    const world = !gs.paused && !gs.modalOpen() && !gs.ended && !gs.build.placing && !this.hero.aiming;
+    const seen = new Set();
+    for (const b of gs.buildings) {
+      if (!b.alive) continue;
+      seen.add(b);
+      const chip = this.chipFor(b);
+      const cost = b.upgradeCost();
+      const sx = b.x - cam.scrollX, sy = headY(b) - 28 - cam.scrollY;
+      const vis = world && cost != null && sx > 30 && sx < 1250 && sy > TOP_BAR + 10 && sy < HERO_PANEL.y - 10 && !this.overStaticUI(sx, sy);
+      chip.bg.setVisible(vis); chip.txt.setVisible(vis);
+      if (!vis) continue;
+      const locked = !b.canUpgradeTier(), poor = !gs.economy.canAfford(cost);
+      // The label is cached on the chip itself: its Text is new per building, so the scene-wide text cache would
+      // reuse a stale value when a building is sold and another is raised on the same tile.
+      const label = locked ? 'T' + CONFIG.buildings.level3KeepTier : 'UP ' + cost + 'g';
+      if (chip.label !== label) { chip.label = label; chip.txt.setText(label); }
+      chip.bg.setPosition(sx, sy).setStrokeStyle(2, locked || poor ? 0xef4444 : 0xffd23f);
+      chip.txt.setPosition(sx, sy).setColor(locked || poor ? '#ef4444' : '#ffd23f');
+    }
+    for (const [b, chip] of this.chips) {
+      if (seen.has(b)) continue;
+      chip.bg.destroy(); chip.txt.destroy();
+      this.chips.delete(b);
+    }
   }
 
   drawHeroPanel(dt) {

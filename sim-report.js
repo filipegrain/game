@@ -209,7 +209,7 @@
 
     // economy
     parts.push(`<section><h2>Economy · mean per run</h2>
-      <p class="note">Four income streams (passive tick, Gold Mines, bounties, wave payout) and what the bot bought with them.</p>
+      <p class="note">Five income streams (passive tick, Gold Mines, bounties, wave payout, skip) and what the bot bought with them.</p>
       <div class="chart-box">${chartEconomy(combos)}</div>
       ${economyTable(combos)}
     </section>`);
@@ -387,12 +387,22 @@
     return svg(W, H, s);
   }
 
+  // One list of income streams for the economy chart and its table, so a new stream is added in one place.
+  const INCOME = [
+    { k: 'bounty', label: 'Bounties', col: 'Bounty', color: '#ffd23f' },
+    { k: 'wave', label: 'Wave start', col: 'Wave', color: '#60a5fa' },
+    { k: 'mines', label: 'Gold mines', col: 'Mines', color: '#4ade80' },
+    { k: 'tick', label: 'Passive tick', col: 'Tick', color: '#a78bfa' },
+    { k: 'skip', label: 'Wave skips', col: 'Skip', color: '#f472b6' },
+  ];
+
   function chartEconomy(combos) {
-    const inc = { bounty: 0, wave: 0, mines: 0, tick: 0 }, out = { keep: 0, arrow: 0, cannon: 0, frost: 0, mine: 0 };
+    const inc = {}, out = { keep: 0, arrow: 0, cannon: 0, frost: 0, mine: 0 };
+    for (const it of INCOME) inc[it.k] = 0;
     for (const c of combos) for (const k in inc) inc[k] += (c.goldIn && c.goldIn[k]) || 0;
     for (const c of combos) for (const k in out) out[k] += (c.goldOut && c.goldOut[k]) || 0;
     const n = Math.max(1, combos.reduce((a, c) => a + (c.n || 1), 0));
-    const incItems = [{ k: 'bounty', label: 'Bounties', color: '#ffd23f' }, { k: 'wave', label: 'Wave start', color: '#60a5fa' }, { k: 'mines', label: 'Gold mines', color: '#4ade80' }, { k: 'tick', label: 'Passive tick', color: '#a78bfa' }];
+    const incItems = INCOME;
     const outItems = [{ k: 'keep', label: 'Keep tiers', color: '#e5e9f0' }, { k: 'arrow', label: 'Arrow', color: '#60a5fa' }, { k: 'cannon', label: 'Cannon', color: '#f97316' }, { k: 'frost', label: 'Frost', color: '#67e8f9' }, { k: 'mine', label: 'Gold mines', color: '#4ade80' }];
     const incTot = sum(Object.values(inc)), outTot = sum(Object.values(out));
     const W = 900, L = 140, plotW = W - L - 140, barH = 34;
@@ -516,9 +526,9 @@
 
   function economyTable(combos) {
     const outCats = ['keep', 'arrow', 'cannon', 'frost', 'mine'];
-    return table(['Hero', 'Strategy', { label: 'Earned', num: true }, { label: 'Bounty', num: true }, { label: 'Wave', num: true }, { label: 'Mines', num: true }, { label: 'Tick', num: true }, { label: 'Unspent', num: true }].concat(outCats.map((k) => ({ label: 'Spent ' + k, num: true }))), combos.map((c) => {
+    return table(['Hero', 'Strategy', { label: 'Earned', num: true }].concat(INCOME.map((it) => ({ label: it.col, num: true })), [{ label: 'Unspent', num: true }], outCats.map((k) => ({ label: 'Spent ' + k, num: true }))), combos.map((c) => {
       const per = (v) => Math.round((v || 0) / (c.n || 1));
-      return [esc(heroName(c.build)), esc(stratName(c.strategy)), c.goldEarned, per(c.goldIn && c.goldIn.bounty), per(c.goldIn && c.goldIn.wave), per(c.goldIn && c.goldIn.mines), per(c.goldIn && c.goldIn.tick), c.goldUnspent].concat(outCats.map((k) => per(c.goldOut && c.goldOut[k])));
+      return [esc(heroName(c.build)), esc(stratName(c.strategy)), c.goldEarned].concat(INCOME.map((it) => per(c.goldIn && c.goldIn[it.k])), [c.goldUnspent], outCats.map((k) => per(c.goldOut && c.goldOut[k])));
     }));
   }
 

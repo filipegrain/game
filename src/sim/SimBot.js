@@ -321,7 +321,15 @@ SimBot.SKILL_AI = {
     return this.lineAt(def, near, this.B.lineCluster);
   },
   leap(def, near) { return this.retreating ? null : this.areaAt(def, near); },
-  whirlwind(def) { return this.selfCount(this.hero.skillRadius(def.radius)) >= this.B.clusterMin ? this.hero : null; },
+  whirlwind(def) {   // aimed at the focus so the first swing (and tier II's front/back) faces the fight
+    if (this.selfCount(this.hero.skillRadius(def.radius)) < this.B.clusterMin) return null;
+    const f = this.focus;
+    if (f && f.alive) return f;
+    const h = this.hero, r = h.skillRadius(def.radius);
+    let best = null, bd = r;
+    for (const e of this.scene.enemies) { const d = Math.hypot(e.x - h.x, e.y - h.y); if (e.alive && d < bd) { bd = d; best = e; } }
+    return best || h;
+  },
   warcry(def) {
     const h = this.hero, n = this.selfCount(h.skillRadius(def.radius));
     return n >= this.B.clusterMin + 1 || (n && h.hp < h.maxHp * this.B.warcryHp) ? h : null;

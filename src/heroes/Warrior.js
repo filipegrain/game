@@ -3,23 +3,23 @@
 class WarriorKit extends HeroKit {
   constructor(hero) {
     super(hero);
-    this.spinT = 0; this.spinTick = 0; this.spinDef = null;
+    this.swingsLeft = 0; this.spinTick = 0; this.spinDir = 0; this.swingIndex = 0; this.spinDef = null;   // Whirlwind
     this.guardT = 0; this.guardDef = null;
     this.block = null;   // Riposte { t, stored, def }
   }
 
-  get moveMul() { return this.spinT > 0 ? this.spinDef.moveMul : 1; }
+  get moveMul() { return this.swingsLeft > 0 ? this.spinDef.moveMul : 1; }
 
   drawEmblem(g) { g.fillStyle(0xffd23f, 1); g.fillRect(-4, -4, 8, 8); }
 
   cancel() {
     super.cancel();
-    this.spinT = 0; this.guardT = 0; this.block = null;
+    this.swingsLeft = 0; this.guardT = 0; this.block = null;
   }
 
   skillLabel(k) {
     const id = this.hero.skillIds[k];
-    if (id === 'whirlwind' && this.spinT > 0) return 'SPIN ' + Math.ceil(this.spinT);
+    if (id === 'whirlwind' && this.swingsLeft > 0) return 'SPIN ' + Math.ceil(this.swingsLeft * this.spinDef.tick);
     if (id === 'warcry' && this.guardT > 0) return 'GUARD ' + Math.ceil(this.guardT);
     if (id === 'riposte' && this.block) return 'BLOCK ' + Math.round(this.block.stored);
     return '';
@@ -32,9 +32,7 @@ class WarriorKit extends HeroKit {
       return 0;
     }
     if (this.guardT > 0) {
-      amount *= 1 - this.guardDef.reduction;
-      if (this.guardDef.undying) amount = Math.min(amount, Math.max(0, this.hero.hp - 1));   // tier III: never below 1 HP
-      return amount;
+      return amount * (1 - this.guardDef.reduction);
     }
     return amount;
   }
@@ -156,97 +154,47 @@ class WarriorKit extends HeroKit {
   }
 
   // ---------------------------------------------------------------- Whirlwind
-  whirlwind(def) {
+  // Swing pattern: see the Whirlwind comment in CONFIG.skills.warrior.
+  whirlwind(def, x, y) {
     this.spinDef = def;
-    this.spinT = this.hero.skillDuration(def.duration);
-    this.spinTick = 0;
-    Sfx.play('swoosh');
+    this.swingsLeft = def.ticks;
+    this.swingIndex = 0;
+    this.spinTick = 0;   // the first swing lands on cast
+    const d = this.dirTo(x, y);
+    this.spinDir = Math.atan2(d.y, d.x);
   }
 
   updateSpin(dt) {
     const h = this.hero, def = this.spinDef;
-    this.spinT -= dt;
     h.atkCd = Math.max(h.atkCd, 0.05);   // no basic attacks while spinning
     h.cancelWindup();
-    const r = h.skillRadius(def.radius) * (1 + (def.growth || 0));
-    if (this.spinT <= 0) {   // tier III: the storm tears free and roams
-      this.spinT = 0;
-      if (def.detach) this.tornado(def, h.x, h.y, r);
-      return;
-    }
     this.spinTick -= dt;
     if (this.spinTick > 0) return;
     this.spinTick += def.tick;
-    const dmg = this.dmg(def);
+    const r = h.skillRadius(def.radius), dmg = this.dmg(def);
+    const arc = def.arc * Math.PI / 180, dir = this.spinDir + this.swingIndex * def.step * Math.PI / 180;
     for (const e of Combat.enemiesInRadius(h.x, h.y, r)) {
+      if (arc < Math.PI * 2 && Math.abs(Combat.angleDiff(dir, Math.atan2(e.y - h.y, e.x - h.x))) > arc / 2) continue;
       this.hit(e, dmg, def, { knock: { x: e.x - h.x, y: e.y - h.y, force: def.knock } });
-      if (def.pull) {   // tier II: drag them into the blades
-        const dx = h.x - e.x, dy = h.y - e.y, d = Math.hypot(dx, dy) || 1;
-        this.scene.pathing.moveUnit(e, dx / d * Math.min(def.pull, d), dy / d * Math.min(def.pull, d));
-        e.syncGfx();
-      }
     }
-    Feel.arc(h.x, h.y, r, this.spinT * 14, Math.PI * 1.2, 0x7ee8ff, 160);
-    Feel.ring(h.x, h.y, r, 0x7ee8ff, { from: h.radius, duration: 180, width: 3 });
+    if (this.swingIndex === 0 || def.step % 360 !== 180) h.facing = dir;   // front/back patterns keep the first swing's facing so the sprite doesn't flip
+    Feel.arc(h.x, h.y, r, dir, arc, 0x7ee8ff, 180);
+    if (arc >= Math.PI * 2) Feel.ring(h.x, h.y, r, 0x7ee8ff, { from: h.radius, duration: 180, width: 3 });
     Sfx.play('swoosh');
-  }
-
-  // Whirlwind tier III: a roaming tornado that chases the nearest enemy.
-  tornado(def, x, y, r) {
-    const h = this.hero, g = this.scene.add.graphics().setDepth(6);
-    const tw = { x, y, radius: 12, g, left: def.tornadoTime, tickT: 0 };
-    tw.update = (dt) => {
-      tw.left -= dt;
-      let best = null, bd = def.tornadoRange;
-      for (const e of this.scene.enemies) {
-        if (!e.alive) continue;
-        const d = Math.hypot(e.x - tw.x, e.y - tw.y);
-        if (d < bd) { bd = d; best = e; }
-      }
-      if (best) {
-        const dx = best.x - tw.x, dy = best.y - tw.y, d = Math.hypot(dx, dy) || 1;
-        const step = Math.min(d, def.tornadoSpeed * dt);
-        this.scene.pathing.moveUnit(tw, dx / d * step, dy / d * step);
-      }
-      tw.tickT -= dt;
-      if (tw.tickT <= 0) {
-        tw.tickT += def.tick;
-        const dmg = this.dmg(def);
-        for (const e of Combat.enemiesInRadius(tw.x, tw.y, r)) {
-          this.hit(e, dmg, def, { knock: { x: e.x - tw.x, y: e.y - tw.y, force: def.knock } });
-        }
-      }
-      g.clear();
-      const a = Math.min(1, tw.left / 0.5);
-      g.fillStyle(0x7ee8ff, 0.1 * a); g.fillCircle(tw.x, tw.y, r);
-      g.lineStyle(3, 0x7ee8ff, 0.7 * a); g.strokeCircle(tw.x, tw.y, r * 0.9);
-      for (let i = 0; i < 5; i++) {
-        const ang = tw.left * 9 + i / 5 * Math.PI * 2;
-        g.lineStyle(2, 0xffffff, 0.5 * a);
-        g.lineBetween(tw.x + Math.cos(ang) * r * 0.3, tw.y + Math.sin(ang) * r * 0.3, tw.x + Math.cos(ang) * r * 0.8, tw.y + Math.sin(ang) * r * 0.8);
-      }
-      if (Math.random() < 0.2) Feel.burst(tw.x, tw.y, 0x7ee8ff, 1);
-      return tw.left > 0;
-    };
-    this.addEffect(tw);
-    Sfx.play('swoosh');
+    this.swingIndex++;
+    this.swingsLeft--;
   }
 
   // ---------------------------------------------------------------- War Cry
+  // The taunt lasts `duration`; the guard (damage reduction, tier attack speed) lasts `guardTime`.
   warcry(def) {
-    const h = this.hero, r = h.skillRadius(def.radius), t = h.skillDuration(def.duration);
+    const h = this.hero, r = h.skillRadius(def.radius), t = h.skillDuration(def.duration), gt = h.skillDuration(def.guardTime);
     for (const e of Combat.enemiesInRadius(h.x, h.y, r)) { e.status.tauntT = t; e.status.tauntBy = h; e.target = h; }
-    if (def.healFrac) {   // tier II: rally the line
-      for (const u of Combat.playerUnitsInRadius(h.x, h.y, r)) {
-        u.heal(u.maxHp * def.healFrac);
-        if (def.rally) u.applyAtkSpeed(def.rally, t);
-        if (u !== h && u.alive) Feel.ring(u.x, u.y, 24, 0x7cf29a, { from: 2, duration: 300, width: 2 });
-      }
-    }
+    if (def.atkSpeed) h.applyAtkSpeed(def.atkSpeed, gt);
     this.guardDef = def;
-    this.guardT = t;
+    this.guardT = gt;
     Feel.ring(h.x, h.y, r, 0xff6040, { from: 10, duration: 450, width: 8, fill: true });
-    Feel.floatText(h.x, headY(h) - 26, def.undying ? 'UNDYING!' : 'WAR CRY!', '#ff6040', 20, 900);
+    Feel.floatText(h.x, headY(h) - 26, 'WAR CRY!', '#ff6040', 20, 900);
     Feel.shake(0.006, 160);
     Sfx.play('cry');
   }
@@ -502,18 +450,8 @@ class WarriorKit extends HeroKit {
 
   update(dt) {
     super.update(dt);
-    if (this.spinT > 0 && this.hero.alive) this.updateSpin(dt);
-    if (this.guardT > 0) {
-      this.guardT -= dt;
-      if (this.guardT <= 0 && this.guardDef.undying && this.hero.alive) {   // tier III: the cry ends in a shockwave
-        const d = this.guardDef, h = this.hero;
-        this.areaHit(h.x, h.y, h.skillRadius(d.shockRadius), h.skillDamage(d.shockDamage), d,
-          { stun: h.skillDuration(d.shockStun), hit: { knock: { x: 0, y: 0, force: d.shockKnock } } });
-        Feel.ring(h.x, h.y, h.skillRadius(d.shockRadius), 0xff6040, { from: 10, duration: 400, width: 8, fill: true });
-        Feel.shake(0.008, 160);
-        Sfx.play('thump');
-      }
-    }
+    if (this.swingsLeft > 0 && this.hero.alive) this.updateSpin(dt);
+    if (this.guardT > 0) this.guardT -= dt;
     if (this.block) { this.block.t -= dt; if (this.block.t <= 0 && this.hero.alive) this.releaseRiposte(); }
   }
 }

@@ -31,7 +31,7 @@ class Boss extends Enemy {
     const d = CONFIG.bosses[type];
     // Boss HP scales flatter than regular enemy HP (CONFIG.waves.bossHpExp), so late waves stay killable.
     const bossMods = Object.assign({}, mods, { hp: Math.pow(mods.hp, CONFIG.waves.bossHpExp) });
-    super(scene, type, x, y, bossMods, null, d);
+    super(scene, type, x, y, bossMods, d);
     this.casts = [];
     this.castG = null;
     this.charge = null;

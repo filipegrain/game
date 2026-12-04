@@ -84,6 +84,4 @@ const MAP = {
     [{ x: 30, y: 32.5 }],
     [{ x: 16, y: 36 }],
   ],
-  camps: [                        // neutral camps
-  ],
 };

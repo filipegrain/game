@@ -28,7 +28,7 @@ const MUTANTS = {
 function load(mutant) {
   // Anything the code under test touches for drawing or sound is a no-op that returns itself.
   const noop = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : noop, apply: () => noop });
-  const ctx = vm.createContext({ Phaser: { Math: { Clamp: (v, a, b) => Math.max(a, Math.min(b, v)) } }, Feel: noop, Sfx: noop, console, Math });
+  const ctx = vm.createContext({ Phaser: { Math: { Clamp: (v, a, b) => Math.max(a, Math.min(b, v)) } }, Feel: noop, Sfx: noop, Settings: { data: {} }, drawShadow: noop, drawFace: noop, drawRaisedTop: noop, shade: () => 0, console, Math });
   for (const f of FILES) {
     let src = fs.readFileSync(path.join(REPO, f), 'utf8');
     if (mutant && mutant.file === f) {
@@ -54,9 +54,9 @@ function run(mutant) {
   const fails = [];
   const fail = (prop, msg) => { if (fails.filter(f => f.prop === prop).length < 5) fails.push({ prop, msg }); else if (!fails.some(f => f.prop === prop && f.more)) fails.push({ prop, more: true, msg: '(more counterexamples omitted)' }); };
 
-  // P1: every spawn, tower and camp sits on walkable ground with a route to the Keep, and from every tile with a
+  // P1: every spawn and tower sits on walkable ground with a route to the Keep, and from every tile with a
   // route, following the enemy flow field (Pathing.flowNext) strictly descends to a goal tile next to the Keep.
-  const marks = [...m.spawns.map(s => ['spawn ' + s.name, s]), ...m.towers.flat().map((t, i) => ['tower ' + i, t]), ...m.camps.map((c, i) => ['camp ' + i, c])];
+  const marks = [...m.spawns.map(s => ['spawn ' + s.name, s]), ...m.towers.flat().map((t, i) => ['tower ' + i, t])];
   for (const [name, s] of marks) {
     const tx = Math.floor(s.x), ty = Math.floor(s.y);
     if (!p.isWalkable(tx, ty)) fail('P1', `${name} at tile (${tx},${ty}) is not walkable`);

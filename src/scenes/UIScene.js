@@ -324,7 +324,7 @@ class UIScene extends Phaser.Scene {
     g.fillStyle(0x60a5fa, 1);
     for (const a of gs.allies) g.fillRect(X + a.x * s - 1, Y + a.y * s - 1, 2.5, 2.5);
     for (const e of gs.enemies) {
-      g.fillStyle(e.isBoss ? 0xff0000 : e.neutral ? 0x9fe9ff : 0xff5050, 1);
+      g.fillStyle(e.isBoss ? 0xff0000 : 0xff5050, 1);
       const r = e.isBoss ? 3 : 1.5;
       g.fillRect(X + e.x * s - r, Y + e.y * s - r, r * 2, r * 2);
     }
@@ -510,7 +510,7 @@ class UIScene extends Phaser.Scene {
     this.setText(this.selSell.txt, 'selS', 'Sell +' + s.sellValue());
   }
 
-  // Read-only inspect of a unit (hero, enemy, neutral, ally, lane tower): live HP, stats, bounty, status tags.
+  // Read-only inspect of a unit (hero, enemy, ally, lane tower): live HP, stats, bounty, status tags.
   updateUnit(u) {
     const lane = u.lane != null && CONFIG.map.spawns[u.lane] ? ' — ' + CONFIG.map.spawns[u.lane].name : '';
     let title, lines;
@@ -529,7 +529,7 @@ class UIScene extends Phaser.Scene {
         'Its fall exposes the Keep',
       ];
     } else if (u.team === 'enemy') {
-      title = u.def.name + (u.neutral ? '  (neutral)' : lane);
+      title = u.def.name + lane;
       lines = [
         'HP ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '   Armor ' + u.armor,
         'DMG ' + Math.round(u.damage) + '   Range ' + u.range + '   Rate ' + u.rate.toFixed(2) + '/s',

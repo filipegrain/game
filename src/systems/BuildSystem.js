@@ -50,7 +50,6 @@ class BuildSystem {
     const cx = tx + fp / 2, cy = ty + fp / 2;
     if (this.scene.towers.some(t => t.alive && Math.abs(t.x / T - cx) < fp && Math.abs(t.y / T - cy) < fp)) return { ok: false, reason: 'Occupied' };
     if (m.spawns.some(s => Math.hypot(s.x - cx, s.y - cy) < m.spawnClear)) return { ok: false, reason: 'Too close to an enemy spawn' };
-    if (m.camps.some(s => Math.hypot(s.x - cx, s.y - cy) < m.campClear)) return { ok: false, reason: 'Too close to a camp' };
     if (!this.scene.economy.canAfford(this.plan(type).cost)) return { ok: false, reason: 'Not enough gold', gold: true };
     return { ok: true };
   }

@@ -341,7 +341,7 @@ class Hero extends Unit {
     const range = this.stats.acquireRange;
     const t = this.autoTarget;
     if (t && t.alive && t.edgeDist(this.x, this.y) <= range + 120) return t;
-    this.autoTarget = Combat.nearestEnemy(this.x, this.y, range, e => !e.neutral || e.provoked);
+    this.autoTarget = Combat.nearestEnemy(this.x, this.y, range);
     return this.autoTarget;
   }
 
@@ -398,7 +398,7 @@ class Hero extends Unit {
     const empowered = this.spellbladeT > 0 && this.stats.spellblade > 0;
     if (empowered) { this.spellbladeT = 0; Feel.ring(this.x, this.y, 55, 0xc084fc, { from: 8, duration: 260, width: 3 }); }
     const dmg = this.stats.damage * (crit ? hc.critMult + this.stats.critDamage : 1) * (empowered ? 1 + this.stats.spellblade : 1);
-    const struck = (e) => e.alive && (t.neutral || !e.neutral);   // splash and cleave spare camps unless the target is one
+    const struck = (e) => e.alive;
     const hit = (tgt, knock) => {
       Combat.dealDamage(tgt, dmg, { source: this, crit, isAttack: true, knock });
       this.kit.onBasicHit(tgt);
@@ -451,7 +451,6 @@ class Hero extends Unit {
   frostfireNova(x, y) {
     const it = CONFIG.items.frostfire.effect;
     for (const e of Combat.enemiesInRadius(x, y, it.radius)) {
-      if (e.neutral && !e.provoked) continue;
       Combat.dealDamage(e, this.stats.frostfire, { source: this, isAttack: true, color: '#67e8f9' });
       if (e.alive) e.applySlow(it.slow, it.slowTime);
     }

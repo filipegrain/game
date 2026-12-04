@@ -67,7 +67,7 @@ class SimBot {
     const p = sc.pathing;
     let focus = null, fd = Infinity;
     for (const e of sc.enemies) {
-      if (!e.alive || e.neutral) continue;
+      if (!e.alive) continue;
       const d = p.flowDistAt(e.x, e.y);
       if (d < fd) { fd = d; focus = e; }
     }
@@ -75,7 +75,7 @@ class SimBot {
     // A Sapper on a tower keeps priority unless the boss is on the hero and nothing regular is at the Keep.
     let boss = null, bossD = Infinity;
     for (const e of sc.enemies) {
-      if (!e.alive || e.neutral || !e.isBoss || e.target !== h) continue;
+      if (!e.alive || !e.isBoss || e.target !== h) continue;
       const d = dist(h, e);
       if (d <= B.bossFocusRange && d < bossD) { bossD = d; boss = e; }
     }
@@ -111,7 +111,7 @@ class SimBot {
   // ================================================================ skills
   near(range) {
     const h = this.hero, out = [];
-    for (const e of this.scene.enemies) if (e.alive && !e.neutral && Math.hypot(e.x - h.x, e.y - h.y) <= range) out.push(e);
+    for (const e of this.scene.enemies) if (e.alive && Math.hypot(e.x - h.x, e.y - h.y) <= range) out.push(e);
     return out;
   }
 

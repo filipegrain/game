@@ -31,7 +31,7 @@ class ArcherKit extends HeroKit {
     const d = this.rapidDef;
     if (this.rapidT <= 0 || !d || !d.multi) return;
     const h = this.hero;
-    const extras = Combat.enemiesInRadius(t.x, t.y, d.multiRange).filter(e => e !== t && (t.neutral || !e.neutral)).slice(0, d.multi);
+    const extras = Combat.enemiesInRadius(t.x, t.y, d.multiRange).filter(e => e !== t).slice(0, d.multi);
     for (const e of extras) {
       const dir = { x: e.x - h.x, y: e.y - h.y }, l = Math.hypot(dir.x, dir.y) || 1;
       this.arrow(d, { x: dir.x / l, y: dir.y / l }, d.multiSpeed, d.multiDist, dmg * d.multiMul, { color: 0xfde047 });
@@ -208,7 +208,7 @@ class ArcherKit extends HeroKit {
       g.lineStyle(2, 0xf97316, armed ? 0.6 + 0.4 * Math.sin(this.scene.stats.time * 8) : 0.3); g.strokeCircle(trap.x, trap.y, 10);
       g.fillStyle(armed ? 0xf97316 : 0x6b7280, 1); g.fillCircle(trap.x, trap.y, 3);
       if (!armed) return true;
-      const trig = Combat.enemiesInRadius(trap.x, trap.y, def.trigger, true);
+      const trig = Combat.enemiesInRadius(trap.x, trap.y, def.trigger);
       if (!trig.length) return true;
       this.detonateTrap(def, trap);
       return this.dropTrap(trap);
@@ -406,7 +406,7 @@ class ArcherKit extends HeroKit {
         if (def.pierce) {   // tier II: through the target and everything behind it
           const ex = h.x + Math.cos(h.facing) * def.range, ey = h.y + Math.sin(h.facing) * def.range;
           for (const e of this.scene.enemies) {
-            if (!e.alive || (e.neutral && !t.neutral) || segDist(e.x, e.y, h.x, h.y, ex, ey) > def.width / 2 + e.radius) continue;
+            if (!e.alive || segDist(e.x, e.y, h.x, h.y, ex, ey) > def.width / 2 + e.radius) continue;
             if (execute && e === t) this.lethal(e, def, crit);
             else this.hit(e, dmg, def, crit);
             Feel.burst(e.x, e.y, 0xffffff, 8);

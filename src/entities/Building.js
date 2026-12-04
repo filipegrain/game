@@ -91,7 +91,7 @@ class Building {
       sc.spawnProjectile({
         x: this.x, y: this.y, launchHeight: this.height, tx, ty, speed: d.projSpeed, color: 0x222222, kind: 'ball', radius: 6,
         onHit: (p, t, x, y) => {
-          for (const e of Combat.enemiesInRadius(x, y, d.aoe, true)) Combat.dealDamage(e, dmg, { source: this, knock: { x: e.x - x, y: e.y - y, force: 120 } });
+          for (const e of Combat.enemiesInRadius(x, y, d.aoe)) Combat.dealDamage(e, dmg, { source: this, knock: { x: e.x - x, y: e.y - y, force: 120 } });
           Feel.ring(x, y, d.aoe, 0xff9a3c, { duration: 280, fill: true });
           Feel.burst(x, y, 0xff9a3c, 10);
           Feel.shake(0.003, 90);
@@ -102,7 +102,7 @@ class Building {
       sc.spawnProjectile({
         x: this.x, y: this.y, launchHeight: this.height, target, speed: d.projSpeed, color: 0x5ee0ff, kind: 'ball', radius: 5,
         onHit: (p, t, x, y) => {
-          for (const e of Combat.enemiesInRadius(x, y, d.aoe, true)) {
+          for (const e of Combat.enemiesInRadius(x, y, d.aoe)) {
             Combat.dealDamage(e, dmg, { source: this, color: '#9fe9ff' });
             if (e.alive) { e.applySlow(d.slow, d.slowTime); e.applyVuln(d.vuln, d.vulnTime); }
           }

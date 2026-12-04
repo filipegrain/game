@@ -4,8 +4,8 @@
 // toggle skips every one of them (GameScene.step drives that, so WaveManager stays free of player settings).
 // Waves 1-2 start with extra HP (earlyHp) fading out by wave 10.
 // Clearing pays the hero the XP of every enemy in the wave, whoever killed them.
-// Starting a wave also runs the upkeep: creeps spawn at each lane whose first tower stands, cleared neutral camps
-// refill and wave gold (plus the Gold Mines' per-wave payout) is paid. Mines also tick gold every second in
+// Starting a wave also runs the upkeep: creeps spawn at each lane whose first tower stands and wave gold (plus the
+// Gold Mines' per-wave payout) is paid. Mines also tick gold every second in
 // Economy.update, so this lump stays on top of that. Endless; enemy count and stats grow per wave.
 //
 // Boss waves every `bossEvery` waves: a boss spawns first in a random lane and replaces `bossReplaces` regular
@@ -19,12 +19,10 @@ class WaveManager {
     this.nextIn = CONFIG.waves.firstDelay;       // s until the next wave, or null while a wave is on
     this.waveXp = 0;                             // XP of the current wave's spawned enemies, paid on clear
     this.queues = CONFIG.map.spawns.map(() => ({ items: [], t: 0 }));   // per spawn: pending { type, at }
-    this.camps = CONFIG.map.camps.map(def => ({ def, units: [] }));
     this.bossBag = [];                           // undrawn boss types (fresh per run)
     this.lastBossTypes = [];                     // types of the most recently planned boss wave
     this.curMods = this.mods(1);
     this.next = this.planWave(1);
-    this.refillCamps(this.curMods);
   }
 
   mods(n) {
@@ -128,7 +126,7 @@ class WaveManager {
       q.items = lists[lane].map((type, i) => ({ type, at: i * W.spawnInterval }));
     });
 
-    // creeps, camp refills and income land together with the wave's first enemies
+    // creeps and income land together with the wave's first enemies
     this.upkeep(plan.n);
 
     Sfx.play('wave');
@@ -162,11 +160,10 @@ class WaveManager {
   // What skipping right now pays: the top bar's SKIP button shows this same number.
   skipGold() { return this.nextIn == null ? 0 : Math.floor(Math.max(0, this.nextIn) * CONFIG.waves.skipGoldMul); }
 
-  // Wave upkeep: creeps, camp refills, income. Only ever runs from startWave, never on a timer.
+  // Wave upkeep: creeps, income. Only ever runs from startWave, never on a timer.
   upkeep(wave) {
     const W = CONFIG.waves, sc = this.scene;
     this.spawnCreeps(wave);
-    this.refillCamps(this.curMods);
     let mineGold = 0;
     for (const b of sc.buildings) if (b.alive && b.type === 'mine') {
       const g = b.def.income[b.level - 1];
@@ -193,24 +190,10 @@ class WaveManager {
     }
   }
 
-  // Camps with no living monster get a fresh set.
-  refillCamps(mods) {
-    const N = CONFIG.neutrals, T = CONFIG.TILE;
-    for (const camp of this.camps) {
-      if (camp.units.some(u => u.alive)) continue;
-      camp.units = [];
-      for (let i = 0; i < N.perCamp; i++) {
-        const a = (i / N.perCamp) * Math.PI * 2;
-        const p = this.scene.pathing.nearestWalkable(camp.def.x * T + Math.cos(a) * 30, camp.def.y * T + Math.sin(a) * 30, 14);
-        camp.units.push(this.scene.spawnEnemy(camp.def.kind, p.x, p.y, mods, camp));
-      }
-    }
-  }
-
   spawnPoint(lane) {
     const T = CONFIG.TILE, s = CONFIG.map.spawns[lane];
     return { x: s.x * T, y: s.y * T };
   }
 
-  get hostileCount() { return this.scene.enemies.filter(e => e.alive && !e.neutral).length + this.queues.reduce((s, q) => s + q.items.length, 0); }
+  get hostileCount() { return this.scene.enemies.filter(e => e.alive).length + this.queues.reduce((s, q) => s + q.items.length, 0); }
 }

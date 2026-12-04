@@ -1,4 +1,4 @@
-// Map editor (Menu → Map Editor): paint terrain, move the Keep and spawns, add/move/remove lane towers and camps.
+// Map editor (Menu → Map Editor): paint terrain, move the Keep and spawns, add/move/remove lane towers.
 // Edits CONFIG.map in place, so a game started afterwards plays the edited map; Save rewrites src/map.js.
 
 // src/map.js on disk: text format plus a File System Access API writer (Chrome/Edge). The chosen file handle is kept
@@ -24,9 +24,6 @@ const MapFile = {
       '  ],',
       '  towers: [                       // allied lane towers, per lane ordered from the Keep outward. Creeps spawn at the first one.',
       ...m.towers.map(l => `    [${l.map(pt).join(', ')}],`),
-      '  ],',
-      '  camps: [                        // neutral camps',
-      ...m.camps.map(c => `    { x: ${c.x}, y: ${c.y}, kind: '${c.kind}' },`),
       '  ],',
       '};',
       '',
@@ -77,12 +74,11 @@ const EDITOR_TILES = [
   { ch: '#', label: 'Rock', color: 0x5f6770 },
   { ch: 'T', label: 'Trees', color: 0x6fa83a },
 ];
-const EDITOR_TOOLS = { move: 'Move', tower: 'Tower', camp: 'Camp' };
+const EDITOR_TOOLS = { move: 'Move', tower: 'Tower' };
 const EDITOR_HELP = {
   paint: 'Left-drag paints · right-click picks the tile · [ ] brush size',
-  move: 'Drag the Keep, a spawn, a tower or a camp',
+  move: 'Drag the Keep, a spawn or a tower',
   tower: 'Click adds a tower to the selected lane (Tab) · drag moves · right-click removes',
-  camp: 'Click adds a camp · drag moves · Shift+click switches weak/strong · right-click removes',
 };
 const LANE_COLORS = [0xffd23f, 0xff7ad9, 0x7ad7ff];
 const BRUSHES = [1, 2, 3, 5, 8];
@@ -246,7 +242,7 @@ class MapEditorScene extends Phaser.Scene {
       this.paintAt(at);
       return;
     }
-    const kinds = { move: ['keep', 'spawn', 'tower', 'camp'], tower: ['tower'], camp: ['camp'] }[this.tool];
+    const kinds = { move: ['keep', 'spawn', 'tower'], tower: ['tower'] }[this.tool];
     const hit = this.markerAt(at.fx, at.fy, kinds);
     if (p.button === 2) {
       if (hit && hit.kind === 'tower') {
@@ -254,20 +250,11 @@ class MapEditorScene extends Phaser.Scene {
         this.pushUndo();
         m.towers[hit.lane].splice(m.towers[hit.lane].indexOf(hit.obj), 1);
         this.revalidate();
-      } else if (hit && hit.kind === 'camp') {
-        this.pushUndo();
-        m.camps.splice(m.camps.indexOf(hit.obj), 1);
-        this.revalidate();
       }
       return;
     }
     if (p.button !== 0 || !this.inMap(at.tx, at.ty)) return;
     this.pushUndo();
-    if (hit && hit.kind === 'camp' && p.event.shiftKey) {
-      hit.obj.kind = hit.obj.kind === 'weak' ? 'strong' : 'weak';
-      this.revalidate();
-      return;
-    }
     if (hit) {
       if (hit.kind === 'tower') this.lane = hit.lane;
       this.drag = { kind: 'marker', hit, grabX: at.fx, grabY: at.fy, moved: false };
@@ -276,7 +263,6 @@ class MapEditorScene extends Phaser.Scene {
     }
     const snap = (v) => Math.round(v * 2) / 2;
     if (this.tool === 'tower') m.towers[this.lane].push({ x: snap(at.fx), y: snap(at.fy) });
-    else if (this.tool === 'camp') m.camps.push({ x: snap(at.fx), y: snap(at.fy), kind: 'weak' });
     else { this.undo.pop(); return; }
     this.revalidate();
   }
@@ -335,7 +321,6 @@ class MapEditorScene extends Phaser.Scene {
     };
     if (kinds.includes('spawn')) m.spawns.forEach((s, i) => consider('spawn', s, i));
     if (kinds.includes('tower')) m.towers.forEach((l, i) => l.forEach(t => consider('tower', t, i)));
-    if (kinds.includes('camp')) m.camps.forEach(c => consider('camp', c));
     return best;
   }
 
@@ -354,7 +339,7 @@ class MapEditorScene extends Phaser.Scene {
 
   snapshot() {
     const m = CONFIG.map;
-    return JSON.stringify({ grid: m.grid, keep: m.keep, spawns: m.spawns, towers: m.towers, camps: m.camps });
+    return JSON.stringify({ grid: m.grid, keep: m.keep, spawns: m.spawns, towers: m.towers });
   }
 
   pushUndo() {
@@ -420,7 +405,6 @@ class MapEditorScene extends Phaser.Scene {
       const bridge = m.towers[i][m.towers[i].length - 1];
       if (ground(s) && ground(bridge) && !Number.isFinite(p.spawnDist[i][at(bridge)])) issues.push(`${s.name} spawn cannot reach its outer tower`);
     });
-    m.camps.forEach((c, i) => place(c, `Camp ${i + 1}`));
     this.issues = issues;
     this.issuesText.setText(issues.length ? ['Problems (the game may break):', ...issues.slice(0, 8), issues.length > 8 ? `…and ${issues.length - 8} more` : ''].join('\n') : '');
     this.routes = m.spawns.map((s, i) => this.route(p, s, m.towers[i][m.towers[i].length - 1], i));
@@ -481,11 +465,6 @@ class MapEditorScene extends Phaser.Scene {
       pts.forEach(([x, y], j) => (j ? rg.lineTo : rg.moveTo).call(rg, x * T + T / 2, y * T + T / 2));
       rg.strokePath();
     });
-    for (const c of m.camps) {
-      g.lineStyle(4, 0x9fe9ff, 0.5).strokeCircle(c.x * T, c.y * T, 70);
-      g.fillStyle(c.kind === 'strong' ? 0x3f8f86 : 0x5fb3a8, 1).fillCircle(c.x * T, c.y * T, c.kind === 'strong' ? 22 : 15);
-      g.lineStyle(3, 0x000000, 0.6).strokeCircle(c.x * T, c.y * T, c.kind === 'strong' ? 22 : 15);
-    }
     g.fillStyle(0x1f1833, 1).fillRect(k.x * T, k.y * T, k.w * T, k.h * T);
     g.lineStyle(4, 0xffd23f, 1).strokeRect(k.x * T, k.y * T, k.w * T, k.h * T);
     label((k.x + k.w / 2) * T, (k.y + k.h / 2) * T, 'KEEP', '#ffd23f', 28);

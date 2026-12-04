@@ -1,10 +1,9 @@
 // Enemy unit: flow-field toward the Keep, aggro on the hero, creeps and lane towers; attacks buildings that are
-// in the way. With `camp` set it is a neutral camp monster instead: idle until the hero hits it, then fights the
-// hero until leashed back to the camp. Bosses are the `Boss` subclass (Boss.js) and pass their def explicitly.
+// in the way. Bosses are the `Boss` subclass (Boss.js) and pass their def explicitly.
 
 class Enemy extends Unit {
-  constructor(scene, type, x, y, mods, camp = null, def = null) {
-    const d = def || (camp ? CONFIG.neutrals[type] : CONFIG.enemies[type]);
+  constructor(scene, type, x, y, mods, def = null) {
+    const d = def || CONFIG.enemies[type];
     super(scene, x, y, {
       radius: d.radius, hp: Math.round(d.hp * mods.hp), armor: d.armor, team: 'enemy',
       color: d.color, shape: d.shape,
@@ -28,8 +27,6 @@ class Enemy extends Unit {
     this.healT = 0;          // shaman heals do not stack: one heal per enemy per healEvery
     if (this.isBoss) this.stunResist = 0.5;
     this.progT = 1.5; this.lastFd = Infinity;
-    this.neutral = !!camp;
-    if (camp) { this.camp = camp; this.home = { x, y }; this.provoked = false; }
   }
 
   applyStun(t, freeze) { super.applyStun(this.isBoss ? t * 0.4 : t, freeze); }
@@ -99,7 +96,6 @@ class Enemy extends Unit {
 
     if (this.stunned) { this.vx = 0; this.vy = 0; this.syncGfx(); return; }
     if (this.status.polyT > 0) { this.wander(dt); this.syncGfx(); return; }
-    if (this.neutral) { this.updateNeutral(dt); this.syncGfx(); return; }
     this.updateSpecial(dt);
     this.trackProgress(dt);
     this.moveAndAttack(dt);
@@ -148,24 +144,6 @@ class Enemy extends Unit {
     this.steer(Math.cos(this.wanderA), Math.sin(this.wanderA), CONFIG.skills.mage.polymorph.critterSpeed, dt, 1500);
   }
 
-  // Neutral: idle at the camp; once provoked, fight the hero until leashed, then walk home healing.
-  updateNeutral(dt) {
-    const h = this.scene.hero, sp = this.speed * this.speedMul;
-    const fromHome = Math.hypot(this.x - this.home.x, this.y - this.home.y);
-    if (this.provoked && (!h.alive || h.invulnerable || fromHome > CONFIG.neutrals.leash)) this.provoked = false;
-    if (this.provoked) {
-      const dist = h.edgeDist(this.x, this.y) - this.radius;
-      if (dist <= this.range) {
-        this.vx = 0; this.vy = 0;
-        this.facing = Math.atan2(h.y - this.y, h.x - this.x);
-        if (this.atkCd <= 0) this.attack(h);
-      } else this.navigateTo(h.x, h.y, sp, dt, 1500);
-      return;
-    }
-    if (fromHome > 8) { this.navigateTo(this.home.x, this.home.y, sp * 1.3, dt, 1500); this.heal(this.maxHp * 0.25 * dt); }
-    else { this.vx = 0; this.vy = 0; this.heal(this.maxHp * 0.1 * dt); }
-  }
-
   followFlow(sp, dt) {
     const p = this.scene.pathing;
     const next = this.lane != null ? p.laneNext(this, p.dist) : p.flowNext(this.x, this.y);
@@ -208,7 +186,7 @@ class Enemy extends Unit {
       if (this.specialT <= 0) {
         this.specialT = d.healEvery;
         let any = false;
-        for (const e of Combat.enemiesInRadius(this.x, this.y, d.healRadius, true)) {
+        for (const e of Combat.enemiesInRadius(this.x, this.y, d.healRadius)) {
           if (e === this || e.healT > 0) continue;   // stacked shamans heal at one shaman's rate, not N×
           any = true;
           e.healT = d.healEvery;
@@ -222,7 +200,6 @@ class Enemy extends Unit {
 
   onDamaged(dmg, opts) {
     super.onDamaged(dmg, opts);
-    if (this.neutral && opts.source && opts.source.isHero) for (const m of this.camp.units) m.provoked = true;
     if (opts.source && opts.source.isHero) Sfx.play('enemyHit');
   }
 

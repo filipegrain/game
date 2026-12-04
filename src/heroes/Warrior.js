@@ -198,7 +198,7 @@ class WarriorKit extends HeroKit {
       tw.left -= dt;
       let best = null, bd = def.tornadoRange;
       for (const e of this.scene.enemies) {
-        if (!e.alive || e.neutral) continue;
+        if (!e.alive) continue;
         const d = Math.hypot(e.x - tw.x, e.y - tw.y);
         if (d < bd) { bd = d; best = e; }
       }
@@ -212,7 +212,6 @@ class WarriorKit extends HeroKit {
         tw.tickT += def.tick;
         const dmg = this.dmg(def);
         for (const e of Combat.enemiesInRadius(tw.x, tw.y, r)) {
-          if (e.neutral) continue;   // it only chases real enemies, so it only hits them
           this.hit(e, dmg, def, { knock: { x: e.x - tw.x, y: e.y - tw.y, force: def.knock } });
         }
       }
@@ -235,7 +234,7 @@ class WarriorKit extends HeroKit {
   // ---------------------------------------------------------------- War Cry
   warcry(def) {
     const h = this.hero, r = h.skillRadius(def.radius), t = h.skillDuration(def.duration);
-    for (const e of Combat.enemiesInRadius(h.x, h.y, r, true)) { e.status.tauntT = t; e.status.tauntBy = h; e.target = h; }
+    for (const e of Combat.enemiesInRadius(h.x, h.y, r)) { e.status.tauntT = t; e.status.tauntBy = h; e.target = h; }
     if (def.healFrac) {   // tier II: rally the line
       for (const u of Combat.playerUnitsInRadius(h.x, h.y, r)) {
         u.heal(u.maxHp * def.healFrac);

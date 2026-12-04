@@ -14,7 +14,6 @@ const Combat = {
   dealDamage(target, amount, opts = {}) {
     if (!target || !target.alive || target.invulnerable) return 0;
     const src = opts.source;
-    if (target.neutral && !(src && src.isHero)) return 0;   // only the hero fights neutral camps
     if (target.isHero) { amount = target.kit.onIncoming(amount, opts); if (amount <= 0) return 0; }   // War Cry, Riposte
     if (target.vulnMul) amount *= target.vulnMul;   // War Banner, Hunter's Mark
     const armor = target.getArmor ? target.getArmor() : (target.armor || 0);
@@ -58,11 +57,11 @@ const Combat = {
     return hpDmg;
   },
 
-  // Enemies (including neutrals unless hostileOnly) within r.
-  enemiesInRadius(x, y, r, hostileOnly = false) {
+  // Enemies within r.
+  enemiesInRadius(x, y, r) {
     const out = [];
     for (const e of this.scene.enemies) {
-      if (!e.alive || (hostileOnly && e.neutral)) continue;
+      if (!e.alive) continue;
       const rr = r + e.radius;
       if ((e.x - x) ** 2 + (e.y - y) ** 2 <= rr * rr) out.push(e);
     }
@@ -94,26 +93,23 @@ const Combat = {
     return out;
   },
 
-  // Nearest enemy within range. Neutrals count only if `filter` accepts them (default: hostile enemies only).
-  nearestEnemy(x, y, range, filter = Combat.hostile) {
+  // Nearest enemy within range.
+  nearestEnemy(x, y, range) {
     let best = null, bestD = Infinity;
     for (const e of this.scene.enemies) {
       if (!e.alive) continue;
       const dx = e.x - x, dy = e.y - y, reach = Math.min(range, bestD) + e.radius;
       if (dx > reach || -dx > reach || dy > reach || -dy > reach) continue;   // cheap box reject before the sqrt
-      if (!filter(e)) continue;
       const d = Math.sqrt(dx * dx + dy * dy) - e.radius;
       if (d <= range && d < bestD) { bestD = d; best = e; }
     }
     return best;
   },
 
-  hostile(e) { return !e.neutral; },
-
-  // Hostile enemies sorted by distance (for chain lightning etc.)
+  // Enemies sorted by distance (for chain lightning etc.)
   enemiesByDistance(x, y, range, exclude) {
     return this.scene.enemies
-      .filter(e => e.alive && !e.neutral && !(exclude && exclude.has(e)) && Math.hypot(e.x - x, e.y - y) - e.radius <= range)
+      .filter(e => e.alive && !(exclude && exclude.has(e)) && Math.hypot(e.x - x, e.y - y) - e.radius <= range)
       .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
   },
 

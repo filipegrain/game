@@ -1,6 +1,6 @@
 # Build towers
 
-The player opens the build panel, picks a building, sees a green or red placement ghost, and left-clicks a valid grass or dirt tile anywhere on the map (not rocks, trees, river, bridges, the Keep's surroundings, spawns or camps). Buildings block movement, and a spot that would cut every path from a spawn to the Keep is rejected. Gold is deducted and the building appears. Invalid tiles show a notice and cost nothing.
+The player opens the build panel, picks a building, sees a green or red placement ghost, and left-clicks a valid grass or dirt tile anywhere on the map (not rocks, trees, river, bridges, the Keep's surroundings or spawns). Buildings block movement, and a spot that would cut every path from a spawn to the Keep is rejected. Gold is deducted and the building appears. Invalid tiles show a notice and cost nothing.
 
 ## Sub-features
 
@@ -8,7 +8,7 @@ The player opens the build panel, picks a building, sees a green or red placemen
 - `build-pick` picks a building with a hotkey (1–4) or a panel button. Locked tiers show a notice.
 - `build-max` toggles MAX under the cards: placement buys the highest level the current gold covers (level 3 only once the Keep is tier 4), and the setting survives a reload.
 - `build-place` places a building on a valid tile and deducts its cost (or the MAX plan's total).
-- `build-invalid` rejects rocks/trees/water/bridges, the Keep's surroundings, spawns, camps, route-blocking spots and unaffordable buildings, showing a reason and keeping the gold.
+- `build-invalid` rejects rocks/trees/water/bridges, the Keep's surroundings, spawns, route-blocking spots and unaffordable buildings, showing a reason and keeping the gold.
 - `build-cancel` stops placing with right-click or Escape.
 
 ## How to get to it (user POV)

@@ -126,10 +126,6 @@ class GameScene extends Phaser.Scene {
         g.fillStyle(0x3d9a60, 1); g.fillCircle(cx + rnd.between(-10, 10), cy + rnd.between(-10, 10), 3);
       }
     }
-    // neutral camps
-    for (const c of m.camps) {
-      g.lineStyle(3, 0x9fe9ff, 0.35); g.strokeCircle(c.x * T, c.y * T, 70);
-    }
     // enemy spawn portals
     for (const s of m.spawns) {
       const sx = s.x * T, sy = s.y * T;
@@ -483,8 +479,8 @@ class GameScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- spawning & bookkeeping
-  spawnEnemy(type, x, y, mods, camp) {
-    const e = CONFIG.bosses[type] ? new Boss(this, type, x, y, mods) : new Enemy(this, type, x, y, mods, camp);
+  spawnEnemy(type, x, y, mods) {
+    const e = CONFIG.bosses[type] ? new Boss(this, type, x, y, mods) : new Enemy(this, type, x, y, mods);
     this.enemies.push(e);
     if (e.isBoss) {
       if (!this.seenBosses.has(type)) {
@@ -529,7 +525,6 @@ class GameScene extends Phaser.Scene {
     if (killer === this.hero) this.hero.kills++;
     this.economy.add(e.gold, e.x, headY(e) - 4);
     if (this.recorder) this.recorder.goldEarned('bounty', e.gold);
-    if (e.neutral) this.leveling.addXp(e.xp);   // wave enemies pay their XP when the whole wave is cleared (WaveManager)
   }
 
   ping(x, y, color) { this.pings.push({ x, y, color, t: 2.5 }); }
@@ -651,7 +646,7 @@ class GameScene extends Phaser.Scene {
     const vis = (x, y) => x > cam.scrollX - 60 && x < cam.scrollX + CONFIG.VIEW_W + 60 && y > cam.scrollY - 60 && y < cam.scrollY + CONFIG.VIEW_H + 60;
     for (const e of this.enemies) {
       if (!e.alive || !vis(e.x, e.y)) continue;
-      if (e.hp < e.maxHp || e.isBoss) bar(e.x, headY(e) - 8, e.isBoss ? 84 : Math.max(20, e.radius * 2.2), e.isBoss ? 6 : 4, e.hp / e.maxHp, e.isBoss ? 0xff3030 : e.neutral ? 0x5fd3c6 : 0xe04040);
+      if (e.hp < e.maxHp || e.isBoss) bar(e.x, headY(e) - 8, e.isBoss ? 84 : Math.max(20, e.radius * 2.2), e.isBoss ? 6 : 4, e.hp / e.maxHp, e.isBoss ? 0xff3030 : 0xe04040);
       if (e.stunned) { g.fillStyle(e.status.frozen ? 0x9fe9ff : 0xffd23f, 1); g.fillCircle(e.x - 5, headY(e) - 14, 2.5); g.fillCircle(e.x + 5, headY(e) - 14, 2.5); }
       if (e.status.tauntT > 0) { g.fillStyle(0xffb347, 1); g.fillRect(e.x - 1.5, headY(e) - 20, 3, 7); g.fillRect(e.x - 1.5, headY(e) - 11, 3, 2.5); }
     }

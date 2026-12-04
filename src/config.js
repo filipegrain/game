@@ -49,7 +49,6 @@ const CONFIG = {
     ...MAP,
     grassCost: 3,                   // flow-field cost of a grass tile (dirt/bridge = 1): waves keep to the lanes
     spawnClear: 4,                  // no building within this many tiles of an enemy spawn
-    campClear: 3,                   // ...or of a camp centre
   },
 
   startGold: 200,
@@ -61,7 +60,7 @@ const CONFIG = {
   // ---------------------------------------------------------------- WAVES
   // Wave 1 comes after `firstDelay` s; each next wave `clearDelay` s after the last one is wiped out (all
   // spawned, none alive). Clearing a wave pays its enemies' XP. Starting a wave also spawns creeps at every lane
-  // whose first tower stands, refills cleared neutral camps and pays wave gold plus Gold Mine income.
+  // whose first tower stands and pays wave gold plus Gold Mine income.
   waves: {
     firstDelay: 10,
     clearDelay: 20,            // s between a cleared wave and the next one
@@ -348,16 +347,6 @@ const CONFIG = {
     archersPerLane: [1, 1, 2, 2],   // archers among them, by Keep tier
     soldier: { name: 'Soldier', shape: 'circle',  color: 0x4a8fe0, radius: 10, hp: 160, damage: 11, range: 22,  rate: 1.0, armor: 3, speed: 110, aggro: 230 },
     archer:  { name: 'Archer',  shape: 'diamond', color: 0x6fb6ff, radius: 9,  hp: 90,  damage: 10, range: 210, rate: 0.9, armor: 1, speed: 110, aggro: 260, ranged: true, projSpeed: 600 },
-  },
-
-  // ---------------------------------------------------------------- NEUTRALS
-  // Camps of neutral monsters. They fight back only when the hero hits them; only the hero can damage them.
-  // A cleared camp refills when the next wave starts. Stats scale with the current wave like enemies.
-  neutrals: {
-    perCamp: 3,
-    leash: 320,          // px from the camp before they give up and walk home (healing)
-    weak:   { name: 'Wolf',  shape: 'circle',  color: 0x5fb3a8, radius: 12, hp: 160, speed: 150, damage: 10, range: 24, rate: 1.0, armor: 2, gold: 12, xp: 25 },
-    strong: { name: 'Golem', shape: 'hexagon', color: 0x3f8f86, radius: 16, hp: 420, speed: 120, damage: 22, range: 28, rate: 0.8, armor: 6, gold: 30, xp: 60 },
   },
 
   // ---------------------------------------------------------------- BUILDINGS

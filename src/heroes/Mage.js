@@ -33,7 +33,7 @@ class MageKit extends HeroKit {
       Feel.burst(nx, ny, 0x9fe9ff, 10);
     };
     nova(ox, oy);
-    Feel.afterimage(ox, oy, 'circle', h.radius, 0xc77dff, 0, 0.7);
+    h.afterimage(0xc77dff, 0.7, ox, oy);
     h.x = dest.x; h.y = dest.y; h.vx = 0; h.vy = 0;
     h.facing = Math.atan2(dest.y - oy, dest.x - ox);
     h.syncGfx();

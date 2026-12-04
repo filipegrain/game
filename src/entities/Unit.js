@@ -57,7 +57,7 @@ class Unit {
       });
       return;
     }
-    const c = color != null ? color : (this.status.frozen ? 0x9fe9ff : this.color);
+    const c = color != null ? color : (this.status.frozen ? CONFIG.view.frozenTint : this.color);
     drawBody(g, this.shape, this.radius, c, rot, (g) => drawShape(g, this.shape, this.radius, c, { line: 2, lineColor: 0x000000, lineAlpha: 0.5 }));
   }
 

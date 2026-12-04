@@ -11,7 +11,7 @@ class Hero extends Unit {
     this.isHero = true;
     this.heroKey = heroKey;
     this.def = d;
-    this.rotates = true;
+    this.rotates = true;   // the shape fallback turns; the sprite hero turns by flipping (HeroSprite.sync)
     this.level = 1;
     this.xp = 0;
     this.skillIds = {};      // key -> skill id
@@ -46,8 +46,14 @@ class Hero extends Unit {
     this.recalcStats();
     this.hp = this.maxHp;
     this.kit = new (HERO_KITS[heroKey]())(this);
+    this.airLift = 0; this.airSwell = 1;   // Leap Slam's arc (setAir)
+    // the animated body; never in the balance sim (nothing is drawn there, and frames must not affect the run)
+    this.sprite = scene.simJob || !scene.textures.exists(SpriteBank.heroKey(heroKey)) ? null : new HeroSprite(this);
     this.redraw();
   }
+
+  // A sprite hero stands taller than the shape body: marks and numbers sit above its head.
+  get height() { return this.sprite ? CONFIG.view.heroSprite.height : super.height; }
 
   redraw(color) {
     const g = this.gfx;
@@ -55,6 +61,14 @@ class Hero extends Unit {
     g.clear();
     const c = color != null ? color : this.color;
     const r = this.radius;
+    if (this.sprite) {   // sprite hero: a ground shadow and a hero-colour ring at the feet; flashes tint the sprite
+      if (!Feel.enabled) return;
+      const sq = CONFIG.view.squash;
+      drawShadow(g, 0, 0, r * 2.3, r * 2.3 * sq);
+      g.lineStyle(2, this.color, CONFIG.view.heroSprite.ringAlpha); g.strokeEllipse(0, 0, r * 2.1, r * 2.1 * sq);
+      this.sprite.tint(color, this.status.frozen);
+      return;
+    }
     drawBody(g, 'circle', r, c, this.faceAngle(), (g) => {
       g.fillStyle(c, 1); g.fillCircle(0, 0, r);
       g.lineStyle(2.5, 0xffffff, 0.95); g.strokeCircle(0, 0, r);
@@ -215,6 +229,7 @@ class Hero extends Unit {
     const cd = this.skillCooldown(key);
     this.cooldowns[key] = cd; this.cdMax[key] = cd;
     if (this.stats.spellblade > 0) this.spellbladeT = CONFIG.items.spellblade.effect.window;
+    if (this.sprite) this.sprite.cast(def);
     ui.emit('skillCast', key);
     return true;
   }
@@ -250,9 +265,28 @@ class Hero extends Unit {
     Feel.ring(this.x, this.y, 36, 0xef4444, { from: 4, duration: 260, width: 2 });
   }
 
+  // A fading body copy for dash and speed trails: the current sprite frame, or the circle without sprites.
+  afterimage(color = this.color, alpha = 0.5, x = this.x, y = this.y) {
+    if (!Feel.enabled) return;
+    if (this.sprite) this.sprite.ghost(color, alpha, x, y);
+    else Feel.afterimage(x, y, 'circle', this.radius, color, 0, alpha);
+  }
+
+  // Mid-air pose: `lift` px off the ground (sprite) and the body swelled by `swell`; setAir() lands.
+  setAir(lift = 0, swell = 1) {
+    this.airLift = lift; this.airSwell = swell;
+    if (this.gfx) this.gfx.setScale(swell);
+  }
+
+  syncGfx() {
+    super.syncGfx();
+    if (this.sprite) this.sprite.sync();
+  }
+
   // ------------------------------------------------------------ update
   update(dt) {
     if (!this.alive) {
+      if (this.sprite) { this.sprite.update(dt); this.sprite.sync(); }
       this.respawnT -= dt;
       this.kit.update(dt);   // lingering effects (zones, traps) keep ticking
       if (this.respawnT <= 0) this.respawn();
@@ -260,6 +294,7 @@ class Hero extends Unit {
     }
     this.updateStatus(dt);
     if (!this.alive) return;
+    if (this.sprite && !this.stunned) this.sprite.update(dt);   // stun and freeze hold the pose
 
     const s = this.stats;
     this.hp = Math.min(this.maxHp, this.hp + s.hpRegen * dt);
@@ -332,7 +367,7 @@ class Hero extends Unit {
     const sp = Math.hypot(this.vx, this.vy);
     if (sp > this.def.speed * 1.15) {
       this.trailT -= dt;
-      if (this.trailT <= 0) { this.trailT = 0.045; Feel.afterimage(this.x, this.y, 'circle', this.radius, this.color, 0, 0.3); }
+      if (this.trailT <= 0) { this.trailT = 0.045; this.afterimage(this.color, 0.3); }
     }
     this.syncGfx();
   }
@@ -351,9 +386,10 @@ class Hero extends Unit {
     if (d <= this.def.range) {
       this.vx = 0; this.vy = 0;
       this.facing = Math.atan2(t.y - this.y, t.x - this.x);
-      if (this.atkCd <= 0) {
+      if (this.atkCd <= 0 && this.windupT <= 0) {
         this.windupT = this.def.windup / this.stats.attackSpeed;
         this.windupTarget = t;
+        if (this.sprite) this.sprite.attack(this.attackInterval());
       }
     } else {
       this.navigateTo(t.x, t.y, this.moveSpeed, dt, this.def.accel, 0);
@@ -389,9 +425,12 @@ class Hero extends Unit {
     return false;
   }
 
+  attackInterval() { return 1 / (this.def.attackRate * this.stats.attackSpeed * this.atkSpeedMul); }
+
   performAttack(t) {
     this.windupT = 0; this.windupTarget = null;
-    this.atkCd = 1 / (this.def.attackRate * this.stats.attackSpeed * this.atkSpeedMul);
+    this.atkCd = this.attackInterval();
+    if (this.sprite && !this.sprite.playing('attack')) this.sprite.attack(this.atkCd);   // Rapid Fire's moving shots
     const hc = CONFIG.heroCommon, d = this.def;
     const fan = this.kit.guaranteedCrit();   // Tumble: a forced crit, fired as a fan of arrows
     const crit = !!fan || Math.random() < hc.critChance + this.stats.critChance;
@@ -420,7 +459,7 @@ class Hero extends Unit {
       if (crit) Feel.hitstop(CONFIG.feel.hitstop.small);
     } else if (d.attack === 'splash') {
       shoot({
-        color: crit ? 0xffd23f : 0xff7a2a, kind: 'bolt', radius: crit ? 7 : 6,
+        color: crit ? 0xffd23f : 0xff7a2a, kind: 'bolt', radius: crit ? 7 : 6, sprite: 'fireball', crit,
         onHit: (p, tgt, px, py) => {
           for (const e of Combat.enemiesInRadius(px, py, d.splashRadius)) if (e === tgt || struck(e)) hit(e);
           if (tgt && tgt.alive) this.chainFrom(tgt, dmg);
@@ -432,7 +471,7 @@ class Hero extends Unit {
       Sfx.play('shoot');
     } else {
       const opts = {
-        color: crit ? 0xffd23f : 0xfef3c7, kind: 'arrow',
+        color: crit ? 0xffd23f : 0xfef3c7, kind: 'arrow', sprite: 'arrow', crit,
         onHit: (p, tgt) => { if (tgt) { hit(tgt); this.chainFrom(tgt, dmg); } },
       };
       if (fan && fan.arrows > 1) {
@@ -483,6 +522,7 @@ class Hero extends Unit {
   onDamaged(dmg, opts) {
     super.onDamaged(dmg, opts);
     if (dmg > this.maxHp * 0.08) Feel.shake(0.003, 80);
+    if (this.sprite && this.alive && dmg >= this.maxHp * CONFIG.view.heroSprite.hitPct) this.sprite.hurt();
   }
 
   die() {
@@ -493,6 +533,7 @@ class Hero extends Unit {
     this.order = null; this.path = null; this.cancelWindup(); this.buffered = null; this.aiming = null;
     this.respawnT = Math.min(CONFIG.heroCommon.respawnBase + this.level, CONFIG.heroCommon.respawnMax);
     this.gfx.setVisible(false);
+    if (this.sprite) { this.sprite.die(); this.sprite.sync(); }
     Feel.burst(this.x, this.y, this.color, 30);
     Feel.shake(0.008, 250);
     Sfx.play('heroDeath');
@@ -508,6 +549,7 @@ class Hero extends Unit {
     this.status.stunT = 0; this.status.slowT = 0;
     this.kvx = 0; this.kvy = 0;
     this.gfx.setVisible(true);
+    if (this.sprite) this.sprite.reset();
     this.syncGfx();
     Feel.ring(this.x, this.y, 80, 0xffffff, { duration: 400 });
     this.scene.events.emit('heroRespawn');

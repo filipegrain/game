@@ -109,11 +109,12 @@ class WarriorKit extends HeroKit {
         const k = t / T;
         h.x = sx + (land.x - sx) * k; h.y = sy + (land.y - sy) * k;
         shadow.clear(); drawShadow(shadow, h.x, h.y + 4, 30, 14);
-        if (h.gfx) h.gfx.setScale(1 + 0.5 * Math.sin(Math.PI * k));
+        const arc = Math.sin(Math.PI * k);
+        h.setAir(CONFIG.view.heroSprite.leapLift * arc, 1 + 0.5 * arc);
         h.syncGfx();
         if (k < 1) return false;
         shadow.destroy();
-        if (h.gfx) h.gfx.setScale(1);
+        h.setAir();
         h.invulnerable = false;
         const r = h.skillRadius(def.radius), dmg = this.dmg(def);
         for (const e of Combat.enemiesInRadius(h.x, h.y, r)) this.hit(e, dmg, def, { knock: { x: e.x - h.x, y: e.y - h.y, force: def.knock } });
@@ -456,7 +457,7 @@ class WarriorKit extends HeroKit {
         const step = Math.min(gap, def.speed * dt);
         this.scene.pathing.moveUnit(h, dx / d * step, dy / d * step);
         travelled += step;
-        Feel.afterimage(h.x, h.y, 'circle', h.radius, 0xd02020, 0, 0.4);
+        h.afterimage(0xd02020, 0.4);
         h.syncGfx();
         if (travelled > def.range + def.overshoot) { strike(); return true; }
         return false;

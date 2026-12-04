@@ -1,6 +1,8 @@
 // Boot.
 
-const game = new Phaser.Game({
+// The hero and projectile sheets are embedded images (src/sprites.js); decode them before any scene needs them.
+let game;
+SpriteBank.preload().then(() => { game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
   width: CONFIG.VIEW_W,
@@ -10,4 +12,4 @@ const game = new Phaser.Game({
   render: { antialias: true },
   disableContextMenu: true,
   scene: [MenuScene, GameScene, UIScene, GameOverScene, MapEditorScene],
-});
+}); });

@@ -305,7 +305,12 @@ const Feel = {
     g.save(); g.translateCanvas(0, -bodyHeight(r)); g.scaleCanvas(1, CONFIG.view.squash); g.rotateCanvas(rotation);
     drawShape(g, shape, r, color, { alpha });
     g.restore();
-    this.scene.tweens.add({ targets: g, alpha: 0, scale: 0.8, duration: 220, onComplete: () => g.destroy() });
+    this.fadeAway(g, { scale: 0.8 });
+  },
+
+  // Fades a throwaway display object out over `CONFIG.view.heroSprite.ghostTime` s and destroys it (afterimages).
+  fadeAway(obj, extra = {}) {
+    this.scene.tweens.add({ targets: obj, alpha: 0, ...extra, duration: CONFIG.view.heroSprite.ghostTime * 1000, onComplete: () => obj.destroy() });
   },
 
   flashRect(x, y, w, h, color, dur = 200) {

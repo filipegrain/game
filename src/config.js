@@ -41,6 +41,25 @@ const CONFIG = {
     keep: 40,
     projLift: 14,         // projectiles fly this high (from a structure: start at its top, descend to this)
     waterBank: 7,         // dark bank where water meets land to the north (sunken water)
+    // Hero sprite sheets (src/entities/HeroSprite.js): 32px frames scaled up, anchored at the feet.
+    heroSprite: {
+      scale: 3,
+      originY: 0.95,        // feet row of the 32px frame (0..1 from the top)
+      height: 30,           // the hero's drawn height above the feet (headY/bodyY anchors) with a sprite body
+      flipDeadZone: 0.2,    // |cos(facing)| below this keeps the current left/right flip (no flicker moving up/down)
+      ringAlpha: 0.9,       // hero-colour ring at the feet
+      hitPct: 0.05,         // a hit of at least this share of max HP plays the hurt animation
+      corpseTime: 1.2,      // s the last death frame stays before fading out
+      skillAnim: { warrior: 'attack', mage: 'spell', archer: 'attack2' },   // a skill def's `anim` overrides
+      menuScale: 3,
+      leapLift: 40,         // px Leap Slam lifts the sprite off the ground at the top of the arc
+      walkSpeed: 5,         // px/s above which the hero plays walk instead of idle
+      attackFit: 0.95,      // the attack tag fills at most this share of the attack interval
+      fadeTime: 0.4,        // s the corpse takes to fade after corpseTime
+      ghostTime: 0.22,      // s a dash/speed-trail afterimage takes to fade
+    },
+    frozenTint: 0x9fe9ff,   // icy tint on frozen units (shape and sprite)
+    projSprite: { scale: 2 },   // hero basic-attack projectile sprites (16px cells)
   },
 
   // ---------------------------------------------------------------- MAP
@@ -213,7 +232,7 @@ const CONFIG = {
                    icon: ['circle', 0x7ee8ff], desc: 'Spin for 3s, hitting everything around you several times a second. You can move, slowly.',
                    up: [{ name: 'Blade Cyclone', desc: 'The spin reaches up to 60% further and every tick drags enemies 40px inward.', growth: 0.6, pull: 40 },
                         { name: 'Release the Storm', desc: 'When the spin ends it tears free as a roaming tornado for 3s.', detach: true, tornadoTime: 3, tornadoSpeed: 190, tornadoRange: 520 }] },
-      warcry:    { name: 'War Cry', cast: 'instant', cd: 18, radius: 230, duration: 3, reduction: 0.5, utility: true,
+      warcry:    { name: 'War Cry', anim: 'block', cast: 'instant', cd: 18, radius: 230, duration: 3, reduction: 0.5, utility: true,
                    icon: ['diamond', 0xff6040], desc: 'Taunt every enemy nearby for 3s and take 50% less damage meanwhile.',
                    up: [{ name: 'Rallying Cry', desc: 'Heals you and nearby creeps 12% max HP, gives allies +25% attack speed and +30% radius.', radius: 300, healFrac: 0.12, rally: 0.25 },
                         { name: 'Undying', desc: 'While active you cannot drop below 1 HP; when it ends it releases a damaging shockwave.', undying: true, shockRadius: 240, shockDamage: 90, shockStun: 0.4, shockKnock: 260 }] },
@@ -226,7 +245,7 @@ const CONFIG = {
                    icon: ['square', 0x9a6b3f], desc: 'A shockwave runs along the ground, hitting and slowing everything it crosses.',
                    up: [{ name: 'Rending Fissure', desc: 'Leaves a ruptured trench for 3s that slows 50% and burns.', width: 55, trenchTime: 3, trenchSlow: 0.5, trenchDps: 45 },
                         { name: 'Earthshatter', desc: 'When the wave finishes, the whole length erupts again and knocks enemies up.', erupt: true, eruptStun: 0.7, eruptMul: 1.2, eruptKnockMul: 2 }] },
-      riposte:   { name: 'Riposte', cast: 'instant', cd: 15, duration: 1.5, range: 190, arc: 2.1, damage: 40, adMul: 1, reflect: 2, knock: 220,
+      riposte:   { name: 'Riposte', anim: 'block', cast: 'instant', cd: 15, duration: 1.5, range: 190, arc: 2.1, damage: 40, adMul: 1, reflect: 2, knock: 220,
                    icon: ['diamond', 0xe8d9a0], desc: 'Block all damage for 1.5s, then release a cone blast: base damage plus twice what you blocked.',
                    up: [{ name: 'Perfect Parry', desc: 'Stores 3x the damage blocked and the blast stuns for 0.8s.', reflect: 3, blastStun: 0.8 },
                         { name: 'Unbreakable Riposte', desc: 'The blast becomes a full circle, heals 40% of what you stored and half cooldown if nothing was blocked.', arc: 6.283, healStored: 0.4, cdHalf: true }] },
@@ -235,7 +254,7 @@ const CONFIG = {
                    icon: ['triangle', 0xd02020], desc: 'Leap at an enemy for one huge strike, up to 4x stronger at low HP. A kill resets the cooldown.',
                    up: [{ name: 'Guillotine', desc: 'The strike cleaves around the target with the missing-HP bonus; survivors are stunned 0.5s.', cleaveRadius: 70, blastStun: 0.5 },
                         { name: "Death's Verdict", desc: 'Targets below 30% HP are executed outright; a kill triggers a blood nova and a burst of speed.', execHp: 0.3, novaRadius: 130, novaSlow: 0.7, novaSlowTime: 1.5, haste: 0.3, hasteTime: 2 }] },
-      banner:    { name: 'War Banner', cast: 'aim', aim: 'circle', cd: 25, range: 400, radius: 190, duration: 8, atkSpeed: 0.4, vuln: 0.25, utility: true,
+      banner:    { name: 'War Banner', anim: 'block', cast: 'aim', aim: 'circle', cd: 25, range: 400, radius: 190, duration: 8, atkSpeed: 0.4, vuln: 0.25, utility: true,
                    icon: ['square', 0xffd23f], desc: 'Plant a banner for 8s: you and your creeps inside attack 40% faster, enemies inside take 25% more damage.',
                    up: [{ name: 'Standard of Conquest', desc: 'Enemies inside are slowed 35%, allies heal 2% max HP per second and +25% radius.', radius: 240, slow: 0.65, allyHeal: 0.02 },
                         { name: 'Warband', desc: 'The banner marches with you as an aura and stomps the ground every 2s.', aura: true, stompEvery: 2, stompRadius: 200, stompDamage: 70, stompStun: 0.3, stompKnock: 220 }] },
@@ -245,11 +264,11 @@ const CONFIG = {
                    icon: ['diamond', 0xc77dff], desc: 'Teleport a short distance. The spot you left bursts in a frost nova that hits and slows.',
                    up: [{ name: 'Frost Step', desc: 'The nova freezes for 0.8s and you may Blink again for free within 2s.', freeze: 0.8, freeRecast: 2 },
                         { name: 'Riftwalk', desc: 'Both ends detonate 50% larger and you are invulnerable for 0.5s after blinking.', radius: 180, bothEnds: true, invuln: 0.5 }] },
-      freeze:    { name: 'Deep Freeze', cast: 'aim', aim: 'circle', cd: 12, range: 500, radius: 150, damage: 35, freeze: 1.5,
+      freeze:    { name: 'Deep Freeze', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 12, range: 500, radius: 150, damage: 35, freeze: 1.5,
                    icon: ['hexagon', 0x5ee0ff], desc: 'Freeze enemies in an area, rooting them in place.',
                    up: [{ name: 'Permafrost', desc: 'Leaves a frozen field for 2.5s that slows 60% and burns anyone entering.', fieldTime: 2.5, fieldTick: 0.5, fieldSlow: 0.4, fieldDps: 40 },
                         { name: 'Absolute Zero', desc: 'Frozen enemies that die shatter, freezing and damaging those nearby; frozen enemies take 30% more damage.', shatter: true, shatterRadius: 120, shatterStun: 0.5, bonusVuln: 0.3 }] },
-      meteor:    { name: 'Meteor', cast: 'aim', aim: 'circle', cd: 16, range: 620, radius: 130, warn: 1, damage: 190, knock: 220, burnDps: 35, burnTime: 3, tick: 0.5,
+      meteor:    { name: 'Meteor', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 16, range: 620, radius: 130, warn: 1, damage: 190, knock: 220, burnDps: 35, burnTime: 3, tick: 0.5,
                    icon: ['circle', 0xff5030], desc: 'One meteor, telegraphed for 1s. Huge area damage, and the ground burns for 3s.',
                    up: [{ name: 'Meteor Shower', desc: 'Three meteors land in sequence around the target.', shower: 3, showerDelay: 0.3, showerMul: 0.7, showerRadius: 0.75 },
                         { name: 'Extinction', desc: 'The crater erupts twice more, scorching survivors for +25% damage taken.', eruptions: 2, eruptionDelay: 0.9, scorch: 0.25, scorchTime: 3 }] },
@@ -261,11 +280,11 @@ const CONFIG = {
                    icon: ['circle', 0x7cd63c], desc: 'Poison the ground for 5s: damage over time and a 30% slow.',
                    up: [{ name: 'Creeping Plague', desc: 'The pool crawls toward the nearest enemy and its slow lingers after leaving.', creep: 45, linger: 2 },
                         { name: 'Toxic Bloom', desc: 'Enemies that die inside burst into small pools; the pool erupts when it expires.', bloom: true, bloomRadius: 0.5, bloomTime: 2, erupt: 1.4, eruptSlowTime: 2 }] },
-      gravity:   { name: 'Gravity Well', cast: 'aim', aim: 'circle', cd: 20, range: 520, radius: 210, duration: 2.5, pull: 230, implodeRadius: 120, damage: 120,
+      gravity:   { name: 'Gravity Well', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 20, range: 520, radius: 210, duration: 2.5, pull: 230, implodeRadius: 120, damage: 120,
                    icon: ['hexagon', 0x6b4dca], desc: 'A singularity pulls enemies to its centre for 2.5s, then implodes.',
                    up: [{ name: 'Event Horizon', desc: 'Enemies at the centre are stunned and crushed while they are held.', holdStun: 0.8, crushDps: 45 },
                         { name: 'Supernova', desc: 'The implosion erupts twice and every kill throws a shockwave.', double: true, novaRadius: 130, novaStun: 0.3 }] },
-      flamewall: { name: 'Flame Wall', cast: 'aim', aim: 'wall', cd: 14, range: 480, length: 280, width: 30, duration: 4, dps: 85, tick: 0.25,
+      flamewall: { name: 'Flame Wall', anim: 'spell2', cast: 'aim', aim: 'wall', cd: 14, range: 480, length: 280, width: 30, duration: 4, dps: 85, tick: 0.25,
                    icon: ['square', 0xff7a2a], desc: 'Raise a wall of fire across the cursor for 4s. Enemies crossing it burn.',
                    up: [{ name: 'Creeping Inferno', desc: 'The wall advances slowly, slowing enemies 40% inside it.', moveSpeed: 45, slow: 0.6 },
                         { name: 'Firestorm', desc: 'It leaves burning ground behind and ends in a fire nova.', scorchTime: 3, novaRadius: 170, novaKnock: 220 }] },

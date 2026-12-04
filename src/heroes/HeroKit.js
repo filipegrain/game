@@ -33,6 +33,7 @@ class HeroKit {
     if (this.channel && this.channel.g) this.channel.g.destroy();
     this.channel = null;
     this.hero.invulnerable = false;
+    this.hero.setAir();
   }
 
   cast(key, x, y) {
@@ -112,7 +113,7 @@ class HeroKit {
         const bumped = pathing.moveUnit(h, dir.x * step, dir.y * step);
         left -= step;
         trailT -= dt;
-        if (trailT <= 0) { trailT = 0.02; Feel.afterimage(h.x, h.y, 'circle', h.radius, opts.color || h.color, 0, 0.5); }
+        if (trailT <= 0) { trailT = 0.02; h.afterimage(opts.color || h.color, 0.5); }
         const stop = opts.onStep ? opts.onStep() : false;
         if (stop || left <= 0.5 || (bumped && Math.hypot(h.x - ox, h.y - oy) < step * 0.3)) {
           h.vx = 0; h.vy = 0;

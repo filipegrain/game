@@ -32,6 +32,7 @@ class MenuScene extends Phaser.Scene {
   }
 
   create() {
+    SpriteBank.install(this);   // textures are shared by every scene
     this.cameras.main.setBackgroundColor('#0f1a12');
     this.input.mouse.disableContextMenu();
     this.skillGrid = null;
@@ -73,6 +74,7 @@ class MenuScene extends Phaser.Scene {
     const L = this.layer();
     this.heroCards = {};
     this.heroPicksText = {};
+    this.heroSprites = {};
     Object.keys(CONFIG.heroes).forEach((key, i) => this.makeHeroCard(L, key, MENU.colX(i), MENU.heroY));
 
     // Header row between the hero strip and the skill grid: what a pick does, and how tiers arrive.
@@ -155,9 +157,18 @@ class MenuScene extends Phaser.Scene {
     });
     const g = this.add.graphics();
     g.fillStyle(d.color, 0.16); g.fillRect(x, y, 6, H);          // colour accent on the card edge
-    g.fillStyle(d.color, 1); g.fillCircle(x + 44, y + H / 2, 24);
-    g.lineStyle(3, 0xffffff, 1); g.strokeCircle(x + 44, y + H / 2, 24);
     L.add([r, g]);
+    if (this.textures.exists(SpriteBank.heroKey(key))) {   // the hero's sprite: walking when selected, idle otherwise
+      const fy = y + H - 24, V = CONFIG.view.heroSprite;   // feet clear of the attack line at the card bottom
+      g.fillStyle(0x000000, 0.35); g.fillEllipse(x + 44, fy, 40, 12);
+      g.lineStyle(2, d.color, 0.9); g.strokeEllipse(x + 44, fy, 40, 12);
+      const s = this.add.sprite(x + 44, fy, SpriteBank.heroKey(key), 0).setOrigin(0.5, V.originY).setScale(V.menuScale);
+      L.add(s);
+      this.heroSprites[key] = s;
+    } else {
+      g.fillStyle(d.color, 1); g.fillCircle(x + 44, y + H / 2, 24);
+      g.lineStyle(3, 0xffffff, 1); g.strokeCircle(x + 44, y + H / 2, 24);
+    }
     L.add(this.add.text(x + 82, y + 10, d.name, { fontFamily: FONT, fontSize: '21px', color: '#ffffff', fontStyle: 'bold' }));
     L.add(this.add.text(x + 82, y + 42, d.tagline, { fontFamily: FONT, fontSize: '12px', color: '#9ca3af', wordWrap: { width: W - 110 } }));
     L.add(this.add.text(x + 16, y + H - 16, d.attackDesc, { fontFamily: FONT, fontSize: '10px', color: '#77808f', wordWrap: { width: W - 32 } }));
@@ -172,6 +183,8 @@ class MenuScene extends Phaser.Scene {
     for (const k in this.heroCards) {
       const picked = (this.choice.skills[k] || []).length;
       this.heroCards[k].setStrokeStyle(3, this.choice.hero === k ? 0xffd23f : 0x4b5563);
+      const s = this.heroSprites[k], tag = this.choice.hero === k ? 'walk' : 'idle';
+      if (s && s.anims.getName() !== SpriteBank.menuAnimKey(k, tag)) s.play(SpriteBank.menuAnim(this, k, tag));
       this.heroPicksText[k].setText(picked + '/' + n).setColor(picked === n ? '#fde68a' : '#9ca3af');
     }
   }

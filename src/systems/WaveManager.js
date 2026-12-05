@@ -9,8 +9,8 @@
 // Economy.update, so this lump stays on top of that. Endless; enemy count and stats grow per wave.
 //
 // Boss waves every `bossEvery` waves: a boss spawns first in a random lane and replaces `bossReplaces` regular
-// enemies each. Boss types are drawn from a bag without replacement; when it empties it is reshuffled, putting the
-// previous boss wave's types last so the next wave avoids repeating them where possible.
+// enemies each. With several bosses, each after the first spawns `bossStagger` s after the one before. Boss types are
+// drawn from a bag without replacement; when it empties it is reshuffled, putting the previous boss wave's types last so the next wave avoids repeating them where possible.
 
 class WaveManager {
   constructor(scene) {
@@ -102,6 +102,7 @@ class WaveManager {
         const sp = this.spawnPoint(lane);
         const p = this.scene.pathing.nearestWalkable(sp.x + (Math.random() - 0.5) * 60, sp.y + (Math.random() - 0.5) * 60, 14);
         const e = this.scene.spawnEnemy(it.type, p.x, p.y, this.curMods);
+        if (it.boss) { this.scene.ping(sp.x, sp.y, 0xff2020); Sfx.play('boss'); }   // a staggered boss arrives
         e.lane = lane;
         e.viaBridge = true;
         this.waveXp += e.xp;
@@ -121,10 +122,14 @@ class WaveManager {
     // enemies: round-robin over the spawns, each boss first in its own lane's queue
     const lists = this.queues.map(() => []);
     Phaser.Utils.Array.Shuffle(plan.list.slice()).forEach((t, i) => lists[i % lists.length].push(t));
-    for (const b of plan.bossList) lists[b.lane].unshift(b.type);
     this.queues.forEach((q, lane) => {
       q.t = 0;
       q.items = lists[lane].map((type, i) => ({ type, at: i * W.spawnInterval }));
+    });
+    // each boss leads its lane; the second and third come bossStagger s apart so one hero can meet them in turn
+    plan.bossList.forEach((b, i) => {
+      const q = this.queues[b.lane], at = i * W.bossStagger;
+      q.items.splice(q.items.filter(it => it.at <= at).length, 0, { type: b.type, at, boss: i > 0 });
     });
 
     // creeps and income land together with the wave's first enemies

@@ -56,7 +56,7 @@ class WarriorKit extends HeroKit {
         Feel.shake(0.008, 140);
         Sfx.play('thump');
         if (list.length) this.scene.later(0.02, () => {
-          h.cooldowns[key] = Math.max(0, h.cooldowns[key] - def.cdRefund * list.length);
+          h.cooldowns[key] = Math.max(0, h.cooldowns[key] - Math.min(def.cdRefund * list.length, h.cdMax[key] * def.refundCap));
           if (h.cooldowns[key] <= 0) h.resetCooldown(key);
         });
       }

@@ -412,7 +412,7 @@ class Boss extends Enemy {
       drawCircleTelegraph(g, tx, ty, d.mortarRadius, prog, 0xffa64d);
     }, () => {
       for (const s of Combat.structuresInRadius(tx, ty, d.mortarRadius)) {
-        Combat.dealDamage(s, d.mortarStructureDamage * this.dmgMul, { source: this });
+        Combat.dealDamage(s, s.maxHp * d.mortarStructurePct, { source: this });   // a share of max HP: no wave scaling
       }
       for (const u of Combat.playerUnitsInRadius(tx, ty, d.mortarRadius)) {
         Combat.dealDamage(u, d.mortarUnitDamage * this.dmgMul, { source: this, color: '#ffb347' });

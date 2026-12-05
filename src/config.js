@@ -98,6 +98,7 @@ const CONFIG = {
     bossEvery: 5,              // every Nth wave is a boss wave
     bossReplaces: 10,          // regular enemies removed from the wave per boss
     bossTiers: [{ from: 5, count: 1 }, { from: 25, count: 2 }, { from: 45, count: 3 }],   // bosses per boss wave
+    bossStagger: 35,           // s between the bosses of one wave (each in its own lane)
     bossHpExp: 0.65,           // boss HP uses mods.hp^this instead of mods.hp: flatter than regular enemies
     unlocks: { grunt: 1, runner: 2, brute: 3, archer: 4, sapper: 6, shaman: 8 },
     weights: { grunt: 10, runner: 5, brute: 3, archer: 4, sapper: 2, shaman: 1.5 },
@@ -160,7 +161,7 @@ const CONFIG = {
       armor: 7, aggro: 300, gold: 270, xp: 675, boss: true, structureMul: 3,
       hint: 'intercept it or taunt it off your towers',
       structureBreaker: 520,
-      mortarEvery: 6, mortarRange: 450, mortarRadius: 140, mortarWindup: 1.2, mortarStructureDamage: 300, mortarUnitDamage: 60,
+      mortarEvery: 6, mortarRange: 450, mortarRadius: 140, mortarWindup: 1.2, mortarStructurePct: 0.2, mortarUnitDamage: 60,
     },
   },
 
@@ -226,7 +227,7 @@ const CONFIG = {
       charge:    { name: 'Charge', cast: 'aim', aim: 'dash', cd: 10, range: 320, speed: 1400, width: 26, minDist: 80, damage: 30, adMul: 1, stun: 1, knock: 260, move: true,
                    icon: ['triangle', 0x9cc8ff], desc: 'Rush toward the cursor. The first enemy hit is stunned for 1s; everyone in the way is hit and shoved aside.',
                    up: [{ name: 'Bulldoze', desc: 'Carries the first enemy hit and slams them when the rush ends for +100% damage and a 0.8s stun.', carry: true, slamMul: 1, slamStun: 0.8, carryStun: 0.2 },
-                        { name: 'Juggernaut', desc: 'The rush ends in a 150px shockwave that stuns, and every enemy hit refunds 1.5s of cooldown.', shockRadius: 150, shockStun: 0.6, shockKnock: 240, shockMul: 0.6, cdRefund: 1.5 }] },
+                        { name: 'Juggernaut', desc: 'The rush ends in a 150px shockwave that stuns; each enemy it hits takes 0.5s off the cooldown, up to half of it.', shockRadius: 150, shockStun: 0.6, shockKnock: 240, shockMul: 0.6, cdRefund: 0.5, refundCap: 0.5 }] },
       leap:      { name: 'Leap Slam', cast: 'aim', aim: 'circle', cd: 12, range: 300, radius: 110, airTime: 0.45, damage: 50, adMul: 1.2, knock: 300, move: true,
                    icon: ['hexagon', 0xffb347], desc: 'Jump to a spot. The landing hits everything around and knocks it away.',
                    up: [{ name: 'Seismic Leap', desc: 'Landing cracks a crater for 3s that slows 45% and burns; the jump is 25% faster.', airTime: 0.34, craterTime: 3, craterRadius: 0.8, craterSlow: 0.55, craterDps: 45 },
@@ -357,7 +358,7 @@ const CONFIG = {
     unlockEvery: 5,                  // waves per new level: level 2 at wave 5, level 3 at wave 10, ...
     cost: { base: 400, growth: 1.4 },
     creepScaling: 0.12,              // creep hp/damage per level above 1
-    towerScaling: 0.08,              // lane tower hp/damage per level above 1
+    towerScaling: 0.2,               // lane tower hp/damage per level above 1
     attack: { from: 2, damage: 60, damagePerLevel: 14, range: 1080, rangePerLevel: 30, rangeMax: 1320,
               rate: 1.0, ratePerLevel: 0.05, rateMax: 1.8, shotsEvery: 5 },   // +1 shot every shotsEvery levels
     repair: { from: 4, base: 10, perLevel: 2 },   // HP/s to the Keep and structures within repairRadius

@@ -64,9 +64,9 @@ class ArcherKit extends HeroKit {
   // ---------------------------------------------------------------- Tumble
   tumble(def, x, y) {
     const dir = this.dirTo(x, y), h = this.hero;
-    this.critFan = def.critFan ? { arrows: def.critFan, arc: def.critFanArc, rangeMul: def.critFanRange } : null;
     this.dash(dir, def.range, def.speed, { color: 0x86efac, onEnd: () => {
-      this.critT = def.critWindow;
+      this.critT = def.critWindow;   // armed together with the fan: update() drops the fan while critT is 0
+      this.critFan = def.critFan ? { arrows: def.critFan, arc: def.critFanArc, rangeMul: def.critFanRange } : null;
       if (def.caltropTime) this.caltrops(def, h.x, h.y);   // tier II: spikes at the landing spot
     } });
     Sfx.play('dash');

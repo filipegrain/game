@@ -298,7 +298,7 @@ class UIScene extends Phaser.Scene {
       Sfx.resume();
       const w = toWorld(ptr);
       if (ptr.rightButtonDown()) {
-        if (this.gs.hero.alive) {
+        if (this.gs.hero.alive && !this.gs.paused && !this.gs.modalOpen()) {   // orders wait like the world's; panning doesn't
           const dest = this.gs.hero.commandMove(w.x, w.y);
           if (dest) Feel.clickRing(dest.x, dest.y, 0x44ff66);
           this.gs.ping(dest.x, dest.y, 0x44ff66);
@@ -523,7 +523,7 @@ class UIScene extends Phaser.Scene {
       lines = [
         'HP ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '  (+' + Math.round(u.maxHp * CONFIG.tower.regenPct) + '/s)   Armor ' + u.armor,
         'DMG ' + Math.round(u.damage) + '   Range ' + u.range + '   Rate ' + CONFIG.tower.rate.toFixed(2) + '/s',
-        'Its fall exposes the Keep',
+        this.gs.towers.filter(t => t.alive).length > 1 ? 'Shields the Keep with the other towers' : 'Its fall exposes the Keep',
       ];
     } else if (u.team === 'enemy') {
       title = u.def.name + lane;

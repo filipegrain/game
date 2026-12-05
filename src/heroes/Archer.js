@@ -64,9 +64,9 @@ class ArcherKit extends HeroKit {
   // ---------------------------------------------------------------- Tumble
   tumble(def, x, y) {
     const dir = this.dirTo(x, y), h = this.hero;
-    this.critFan = def.critFan ? { arrows: def.critFan, arc: def.critFanArc, rangeMul: def.critFanRange } : null;
     this.dash(dir, def.range, def.speed, { color: 0x86efac, onEnd: () => {
-      this.critT = def.critWindow;
+      this.critT = def.critWindow;   // armed together with the fan: update() drops the fan while critT is 0
+      this.critFan = def.critFan ? { arrows: def.critFan, arc: def.critFanArc, rangeMul: def.critFanRange } : null;
       if (def.caltropTime) this.caltrops(def, h.x, h.y);   // tier II: spikes at the landing spot
     } });
     Sfx.play('dash');
@@ -151,7 +151,7 @@ class ArcherKit extends HeroKit {
     if (def.finale) hooks.onEnd = (z) => {   // tier III: the sky falls in at the end
       const fr = z.r * def.finaleRadius;
       this.areaHit(z.x, z.y, fr, this.hero.skillDamage(def.dps) * def.finaleMul, def,
-        { hit: { knock: { x: 0, y: 0, force: def.finaleKnock } } });
+        { knock: def.finaleKnock });
       Feel.ring(z.x, z.y, fr, 0xfacc15, { from: 8, duration: 360, width: 9, fill: true });
       Feel.shake(0.01, 200);
       Sfx.play('explode');

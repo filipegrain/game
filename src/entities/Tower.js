@@ -1,5 +1,5 @@
-// Allied lane tower: fixed on the map, shoots enemies, can be destroyed for good.
-// The first tower of a lane (closest to the Keep) spawns that lane's creeps; once it falls, the lane gets none.
+// Allied lane tower: fixed on the map, shoots enemies, can be destroyed for good. Creeps come from the Keep, so a
+// lane keeps getting them after its towers fall (WaveManager.spawnCreeps).
 
 class Tower {
   constructor(scene, lane, order, def) {
@@ -43,7 +43,6 @@ class Tower {
       g.lineStyle(3, 0x11151c, 1); g.strokeRect(-r, -r, r * 2, r * 2);
       g.fillStyle(flash ? 0xffb0b0 : 0x4b5568, 1); g.fillRect(-r + 6, -r + 6, r * 2 - 12, r * 2 - 12);
       g.fillStyle(0x3b82f6, 1); g.fillCircle(0, 0, 8);
-      if (this.order === 0) { g.lineStyle(2, 0x93c5fd, 0.9); g.strokeCircle(0, 0, 13); }   // creep spawner
     });
   }
 
@@ -82,8 +81,7 @@ class Tower {
     Feel.burst(this.x, this.y, 0x4b5568, 40);
     Feel.shake(0.01, 300);
     Sfx.play('explode');
-    const lane = CONFIG.map.spawns[this.lane].name;
-    this.scene.events.emit('notice', this.order === 0 ? lane + ' lane tower destroyed: no more creeps on ' + lane : lane + ' lane tower destroyed');
+    this.scene.events.emit('notice', CONFIG.map.spawns[this.lane].name + ' lane tower destroyed');
     this.scene.ping(this.x, this.y, 0xff3030);
     this.scene.events.emit('towerLost', this);
     if (this.gfx) { this.gfx.destroy(); this.gfx = null; }

@@ -486,7 +486,7 @@ class Hero extends Unit {
       if (fan && fan.arrows > 1) {
         for (let i = 0; i < fan.arrows; i++) {
           const a = this.facing + (i / (fan.arrows - 1) - 0.5) * fan.arc;
-          shoot(Object.assign({ dir: { x: Math.cos(a), y: Math.sin(a) }, maxDist: d.range * fan.rangeMul }, opts));
+          shoot(Object.assign({ dir: { x: Math.cos(a), y: Math.sin(a) }, maxDist: d.range * fan.rangeMul, hitTeam: 'enemy' }, opts));
         }
       } else shoot(opts);
       Sfx.play('arrow');

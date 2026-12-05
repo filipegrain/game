@@ -79,8 +79,8 @@ const CONFIG = {
 
   // ---------------------------------------------------------------- WAVES
   // Wave 1 comes after `firstDelay` s; each next wave `clearDelay` s after the last one is wiped out (all
-  // spawned, none alive). Clearing a wave pays its enemies' XP. Starting a wave also spawns creeps at every lane
-  // whose first tower stands and pays wave gold plus Gold Mine income.
+  // spawned, none alive). Clearing a wave pays its enemies' XP. Starting a wave also tops up every lane's creeps
+  // from the Keep and pays wave gold plus Gold Mine income.
   waves: {
     firstDelay: 10,
     clearDelay: 20,            // s between a cleared wave and the next one

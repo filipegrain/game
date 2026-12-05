@@ -366,7 +366,7 @@ class MageKit extends HeroKit {
         }
         if (def.novaRadius) {
           this.areaHit(mx, my, h.skillRadius(def.novaRadius), this.hero.skillDamage(def.dps) * 1.5, def,
-            { hit: { knock: { x: 0, y: 0, force: def.novaKnock } } });
+            { knock: def.novaKnock });
           Feel.ring(mx, my, h.skillRadius(def.novaRadius), 0xff7a2a, { from: 8, duration: 340, width: 8, fill: true });
           Feel.shake(0.008, 160); Sfx.play('explode');
         }

@@ -62,11 +62,13 @@ class HeroKit {
     return this.hit(e, e.hp + 999999, def, Object.assign({ noNumber: true }, opts));
   }
 
-  // Damages every enemy in a circle and applies common riders. Returns the enemies hit.
+  // Damages every enemy in a circle and applies common riders. `knock` is a force pushing each enemy away from the
+  // centre. Returns the enemies hit.
   areaHit(x, y, r, amount, def, opts = {}) {
     const out = Combat.enemiesInRadius(x, y, r);
     for (const e of out) {
-      this.hit(e, amount, def, opts.hit || {});
+      const knock = opts.knock ? { knock: { x: e.x - x, y: e.y - y, force: opts.knock } } : {};
+      this.hit(e, amount, def, Object.assign(knock, opts.hit));
       if (e.alive) {
         if (opts.stun) e.applyStun(opts.stun);
         if (opts.slow) e.applySlow(opts.slow, opts.slowTime || 1);
@@ -135,7 +137,7 @@ class HeroKit {
       if (hooks.step) hooks.step(z, dt);
       z.left -= dt;
       z.tickT -= dt;
-      if (z.tickT <= 0) { z.tickT += tick; onTick(z); }
+      while (z.tickT <= 0) { z.tickT += tick; onTick(z); }   // a frame longer than `tick` (Gravity Well's 1/30 s) owes several
       z.g.clear();
       draw(z.g, z, Math.max(0, Math.min(1, z.left / 0.4)));
       if (z.left > 0) return true;
@@ -166,7 +168,7 @@ class HeroKit {
     }
     const c = this.clampToRange(mx, my, def.range), dir = this.dirTo(mx, my);
     if (def.aim === 'circle') {
-      const r = h.skillRadius(def.radius);
+      const r = h.skillRadius(def.radius) * (1 + (def.grow || 0));   // Skyfall's bigger rain
       g.fillStyle(col, 0.16); g.fillCircle(c.x, c.y, r);
       g.lineStyle(2, col, 0.85); g.strokeCircle(c.x, c.y, r);
     } else if (def.aim === 'dash') {

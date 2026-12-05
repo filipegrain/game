@@ -29,7 +29,7 @@ class WaveManager {
     const W = CONFIG.waves, e = (n - 1) * W.scaling, E = W.earlyHp;
     const t = Math.max(0, Math.min(1, (E.fadeToWave - n) / (E.fadeToWave - E.holdWaves)));
     return {
-      hp: (1 + E.mul * t) * W.enemyMul * (1 + W.hpLinear * e) * Math.pow(W.hpExp, e),
+      hp: (1 + E.mul * t) * W.enemyMul * (1 + W.hpLinear * e) * Math.pow(W.hpExp, e) * Math.pow(W.lateHpExp, Math.max(0, n - W.lateFrom)),
       dmg: W.enemyMul * (1 + W.dmgPerWave * e),
       speed: Math.min(W.speedCap, 1 + W.speedPerWave * e),
       gold: 1 + W.goldPerWaveScaling * (n - 1),

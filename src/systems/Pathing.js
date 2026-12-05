@@ -154,7 +154,10 @@ class Pathing {
     const r = u.radius * 0.75;
     if (dx === 0 && dy === 0) return false;
     if (this.circleBlocked(u.x, u.y, r)) {
-      // Stuck inside something: let the unit walk out.
+      // Stuck inside something: walk out toward the nearest open ground at the requested speed, whatever the
+      // requested direction (a kiting boss once backed itself deep into the map-edge rock, out of every reach).
+      const p = this.nearestWalkable(u.x, u.y), ox = p.x - u.x, oy = p.y - u.y, d = Math.hypot(ox, oy);
+      if (d >= 1) { const s = Math.min(d, Math.hypot(dx, dy)) / d; dx = ox * s; dy = oy * s; }
       u.x = Phaser.Math.Clamp(u.x + dx, r, CONFIG.WORLD_W - r);
       u.y = Phaser.Math.Clamp(u.y + dy, r, CONFIG.WORLD_H - r);
       return false;

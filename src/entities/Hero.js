@@ -489,6 +489,16 @@ class Hero extends Unit {
           shoot(Object.assign({ dir: { x: Math.cos(a), y: Math.sin(a) }, maxDist: d.range * fan.rangeMul, hitTeam: 'enemy' }, opts));
         }
       } else shoot(opts);
+      if (d.split) {   // split shot: a weaker arrow at each of the nearest other enemies around the target
+        const near = Combat.enemiesByDistance(t.x, t.y, d.splitRange, new Set([t])).slice(0, d.split);
+        for (const e of near) {
+          const dx = e.x - this.x, dy = e.y - this.y, l = Math.hypot(dx, dy) || 1;
+          shoot(Object.assign({}, opts, {
+            x: this.x + dx / l * 14, y: this.y + dy / l * 14, target: e,
+            onHit: (p, tgt) => { if (tgt) { Combat.dealDamage(tgt, dmg * d.splitMul, { source: this, crit, isAttack: true }); this.kit.onBasicHit(tgt); } },
+          }));
+        }
+      }
       Sfx.play('arrow');
     }
     this.attackCount++;

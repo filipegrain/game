@@ -67,6 +67,7 @@ class ArcherKit extends HeroKit {
     this.dash(dir, def.range, def.speed, { color: 0x86efac, onEnd: () => {
       this.critT = def.critWindow;   // armed together with the fan: update() drops the fan while critT is 0
       this.critFan = def.critFan ? { arrows: def.critFan, arc: def.critFanArc, rangeMul: def.critFanRange } : null;
+      h.applyAtkSpeed(def.atkSpeed, h.skillDuration(def.atkSpeedTime), 'tumble');
       if (def.caltropTime) this.caltrops(def, h.x, h.y);   // tier II: spikes at the landing spot
     } });
     Sfx.play('dash');
@@ -352,6 +353,7 @@ class ArcherKit extends HeroKit {
             n.syncGfx();
           }
           n.applyStun(n === e ? root : root * def.splashRoot);
+          n.applyVuln(def.vuln, root);   // tangled: easy to hit
         }
         Feel.ring(px, py, def.netRadius, 0xd6d3d1, { from: 10, duration: 260, width: 3 });
         if (def.webTime) this.web(def, px, py);   // tier III: the net stays as a web

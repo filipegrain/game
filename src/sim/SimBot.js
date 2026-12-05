@@ -105,8 +105,9 @@ class SimBot {
     if (this.ranged && this.kite()) return;
 
     const t = h.autoTarget;
+    // a leftover move order (a retreat or dodge) keeps the hero walking, not fighting, even with a target in range
     const engaged = h.windupT > 0 || (h.order && h.order.type === 'attack' && h.order.target.alive) ||
-      (t && t.alive && t.edgeDist(h.x, h.y) <= h.stats.acquireRange);
+      (t && t.alive && t.edgeDist(h.x, h.y) <= h.stats.acquireRange && !(h.order && h.order.type === 'move'));
     // override a local fight only if the focus is much closer to the Keep
     const override = engaged && t && t.alive && p.flowDistAt(t.x, t.y) - fd > 12;
     if (engaged && !override) return;
@@ -183,12 +184,16 @@ class SimBot {
   }
 
   // ---- rule helpers (return a cast point or null)
+  // The last few enemies of a wave are worth an area skill too (else a pair of healing Shamans can outlast the hero).
+  mopUp(min) { return Math.max(1, Math.min(min, this.scene.waves.hostileCount)); }
   areaAt(def, near, min = this.B.clusterMin) {
+    min = this.mopUp(min);
     const h = this.hero, r = h.skillRadius(def.radius || 100);
     const c = this.cluster(near, h.x, h.y, def.range, r * 0.8);
     return c.count >= min || c.boss ? c : null;
   }
   lineAt(def, near, min = this.B.lineMin) {
+    min = this.mopUp(min);
     const h = this.hero, c = this.cluster(near, h.x, h.y, def.range * 0.8, 90);
     if (c.count >= min || c.boss) return c;
     const f = this.focus;

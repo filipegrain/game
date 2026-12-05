@@ -89,9 +89,11 @@ const CONFIG = {
     baseCount: 15,             // enemies in wave 1 (all spawns together)
     countPerWave: 5,           // + this many per wave after
     enemyMul: 1.3,             // flat multiplier on enemy hp and damage
-    scaling: 1.1,              // how fast waves ramp: e = (wave-1) * scaling
+    scaling: 1.05,             // how fast waves ramp: e = (wave-1) * scaling
     hpLinear: 0.12,            // hp mul = enemyMul * (1 + hpLinear*e) * hpExp^e
     hpExp: 1.115,
+    lateFrom: 30,              // past this wave enemy hp also grows Ã— lateHpExp per wave: the endgame steepens
+    lateHpExp: 1.08,
     dmgPerWave: 0.10,
     speedPerWave: 0.012,
     speedCap: 1.35,
@@ -169,7 +171,8 @@ const CONFIG = {
   // perLevel: flat hp / hpRegen / damage per level; attackSpeed and speed are fractions of the base per level
   // (speed growth capped at heroCommon.speedGrowthCap). Armor does not grow.
   // attack: 'cleave' = every enemy in a cleaveArc-degree cone toward the target, out to cleaveReach px from the hero's edge;
-  //         'splash' = a fireball that explodes in splashRadius; 'arrow' = a fast single-target arrow.
+  //         'splash' = a fireball that explodes in splashRadius; 'arrow' = a fast arrow, plus `split` weaker ones
+  //         (splitMul × damage) at the nearest other enemies within splitRange of the target.
   // windup: the most s (÷ attack speed) from starting an attack to the hit; the hit lands on the attack animation's
   //         impact frame (view.heroSprite.impactFrame), sooner when the squeezed animation gets there first.
   heroes: {
@@ -190,12 +193,13 @@ const CONFIG = {
       attack: 'splash', splashRadius: 46, projSpeed: 820, attackDesc: 'Attack: fireball that explodes in a small area',
     },
     archer: {
-      name: 'Archer', tagline: 'Ranged · rapid single-target arrows', color: 0x22c55e, radius: 13,
+      name: 'Archer', tagline: 'Ranged · rapid arrows that split to a second target', color: 0x22c55e, radius: 13,
       hp: 500, hpRegen: 2.5,
-      damage: 18, attackRate: 1.5, windup: 0.16, range: 520, armor: 3,
+      damage: 22, attackRate: 1.7, windup: 0.16, range: 520, armor: 3,
       speed: 270, accel: 9000, acquireRange: 560,
-      perLevel: { hp: 50, hpRegen: 0.33, damage: 2.3, attackSpeed: 0.045, speed: 0.011 },
-      attack: 'arrow', projSpeed: 1800, attackDesc: 'Attack: very fast single-target arrow',
+      perLevel: { hp: 50, hpRegen: 0.33, damage: 2.8, attackSpeed: 0.045, speed: 0.011 },
+      attack: 'arrow', projSpeed: 1800, split: 1, splitMul: 0.6, splitRange: 260,
+      attackDesc: 'Attack: very fast arrow; a second arrow hits an enemy near the target for 60%',
     },
   },
   heroCommon: {
@@ -270,10 +274,10 @@ const CONFIG = {
                    icon: ['diamond', 0xc77dff], desc: 'Teleport a short distance. The spot you left bursts in a frost nova that hits and slows.',
                    up: [{ name: 'Frost Step', desc: 'The nova freezes for 0.8s and you may Blink again for free within 2s.', freeze: 0.8, freeRecast: 2 },
                         { name: 'Riftwalk', desc: 'Both ends detonate 50% larger and you are invulnerable for 0.5s after blinking.', radius: 180, bothEnds: true, invuln: 0.5 }] },
-      freeze:    { name: 'Deep Freeze', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 12, range: 500, radius: 150, damage: 35, freeze: 1.5,
+      freeze:    { name: 'Deep Freeze', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 15, range: 500, radius: 130, damage: 25, freeze: 1.2,
                    icon: ['hexagon', 0x5ee0ff], desc: 'Freeze enemies in an area, rooting them in place.',
-                   up: [{ name: 'Permafrost', desc: 'Leaves a frozen field for 2.5s that slows 60% and burns anyone entering.', fieldTime: 2.5, fieldTick: 0.5, fieldSlow: 0.4, fieldDps: 40 },
-                        { name: 'Absolute Zero', desc: 'Frozen enemies that die shatter, freezing and damaging those nearby; frozen enemies take 30% more damage.', shatter: true, shatterRadius: 120, shatterStun: 0.5, bonusVuln: 0.3 }] },
+                   up: [{ name: 'Permafrost', desc: 'Leaves a frozen field for 2.5s that slows 60% and burns anyone entering.', fieldTime: 2.5, fieldTick: 0.5, fieldSlow: 0.4, fieldDps: 25 },
+                        { name: 'Absolute Zero', desc: 'Frozen enemies that die shatter, freezing and damaging those nearby; frozen enemies take 20% more damage.', shatter: true, shatterRadius: 120, shatterStun: 0.5, bonusVuln: 0.2 }] },
       meteor:    { name: 'Meteor', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 16, range: 620, radius: 130, warn: 1, damage: 190, knock: 220, burnDps: 35, burnTime: 3, tick: 0.5,
                    icon: ['circle', 0xff5030], desc: 'One meteor, telegraphed for 1s. Huge area damage, and the ground burns for 3s.',
                    up: [{ name: 'Meteor Shower', desc: 'Three meteors land in sequence around the target.', shower: 3, showerDelay: 0.3, showerMul: 0.7, showerRadius: 0.75 },
@@ -282,13 +286,13 @@ const CONFIG = {
                    icon: ['triangle', 0x7ee8ff], desc: 'A bolt that jumps between up to 7 enemies, a little weaker with each jump.',
                    up: [{ name: 'Forked Storm', desc: 'Three more jumps at longer range; struck enemies are slowed.', jumps: 9, jumpRange: 320, slow: 0.7, slowTime: 1 },
                         { name: 'Eye of the Storm', desc: 'A storm cloud lingers over the last target, striking nearby enemies for 3s.', cloudTime: 3, cloudRange: 220, cloudEvery: 0.4, cloudMul: 0.35 }] },
-      pool:      { name: 'Poison Pool', cast: 'aim', aim: 'circle', cd: 10, range: 450, radius: 110, duration: 5, dps: 30, tick: 0.5, slow: 0.7,
+      pool:      { name: 'Poison Pool', cast: 'aim', aim: 'circle', cd: 10, range: 450, radius: 100, duration: 5, dps: 20, tick: 0.5, slow: 0.7,
                    icon: ['circle', 0x7cd63c], desc: 'Poison the ground for 5s: damage over time and a 30% slow.',
                    up: [{ name: 'Creeping Plague', desc: 'The pool crawls toward the nearest enemy and its slow lingers after leaving.', creep: 45, linger: 2 },
                         { name: 'Toxic Bloom', desc: 'Enemies that die inside burst into small pools; the pool erupts when it expires.', bloom: true, bloomRadius: 0.5, bloomTime: 2, erupt: 1.4, eruptSlowTime: 2 }] },
-      gravity:   { name: 'Gravity Well', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 22, range: 520, radius: 170, duration: 2, pull: 230, implodeRadius: 120, damage: 120,
-                   icon: ['hexagon', 0x6b4dca], desc: 'A singularity pulls enemies to its centre for 2.5s, then implodes.',
-                   up: [{ name: 'Event Horizon', desc: 'Enemies at the centre are stunned and crushed while they are held.', holdStun: 0.8, crushDps: 45 },
+      gravity:   { name: 'Gravity Well', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 24, range: 520, radius: 170, duration: 2, pull: 230, implodeRadius: 120, damage: 90,
+                   icon: ['hexagon', 0x6b4dca], desc: 'A singularity pulls enemies to its centre for 2s, then implodes.',
+                   up: [{ name: 'Event Horizon', desc: 'Enemies at the centre are stunned and crushed while they are held.', holdStun: 0.8, crushDps: 30 },
                         { name: 'Supernova', desc: 'The implosion erupts twice and every kill throws a shockwave.', double: true, novaRadius: 130, novaStun: 0.3 }] },
       flamewall: { name: 'Flame Wall', anim: 'spell2', cast: 'aim', aim: 'wall', cd: 14, range: 480, length: 300, width: 30, duration: 4, dps: 85, tick: 0.25, burnDps: 50, burnTime: 3,
                    icon: ['square', 0xff7a2a], desc: 'Raise a wall of fire across the cursor for 4s. Enemies crossing it catch fire and burn for 3s.',
@@ -304,23 +308,23 @@ const CONFIG = {
                         { name: 'Sheep Bomb', desc: 'Critters explode when it ends, and a critter kill spreads the polymorph.', bomb: true, bombRadius: 120, bombDamage: 160, bombStun: 0.4, spreadRange: 220 }] },
     },
     archer: {
-      tumble:    { name: 'Tumble', cast: 'aim', aim: 'dash', cd: 5, range: 170, speed: 1100, critWindow: 3, critFan: 3, critFanArc: 0.5, critFanRange: 1, move: true, utility: true,
-                   icon: ['triangle', 0x86efac], desc: 'Roll toward the cursor. Your next attack within 3s fires three critting arrows.',
+      tumble:    { name: 'Tumble', cast: 'aim', aim: 'dash', cd: 5, range: 170, speed: 1100, critWindow: 3, critFan: 3, critFanArc: 0.5, critFanRange: 1, atkSpeed: 0.5, atkSpeedTime: 3, move: true, utility: true,
+                   icon: ['triangle', 0x86efac], desc: 'Roll toward the cursor: +50% attack speed for 3s, and your next attack fires three critting arrows.',
                    up: [{ name: 'Caltrops', desc: 'Leaves a 3s spike patch that slows and bleeds; the crit window is 4s.', critWindow: 4, caltropRadius: 90, caltropTime: 3, caltropSlow: 0.5, caltropDps: 30 },
                         { name: 'Shadow Volley', desc: 'The crit becomes a wide fan of seven arrows that fly 30% farther.', critFan: 7, critFanArc: 1, critFanRange: 1.3 }] },
-      volley:    { name: 'Volley', cast: 'aim', aim: 'cone', cd: 7.5, range: 520, arc: 0.9, arrows: 11, speed: 1300, damage: 50, adMul: 1.1, pierce: 1,
-                   icon: ['triangle', 0xfacc15], desc: 'Fire a fan of 11 arrows in a cone; each passes through one enemy.',
+      volley:    { name: 'Volley', cast: 'aim', aim: 'cone', cd: 5.5, range: 520, arc: 0.9, arrows: 13, speed: 1300, damage: 60, adMul: 1.3, pierce: 2,
+                   icon: ['triangle', 0xfacc15], desc: 'Fire a fan of 13 arrows in a cone; each passes through two enemies.',
                    up: [{ name: 'Triple Volley', desc: 'Fires three volleys in quick succession, each wider.', bursts: 3, burstDelay: 0.3, burstArc: 0.22 },
-                        { name: 'Storm Ring', desc: 'Arrows leave in a full circle and pierce three enemies.', ring: true, arrows: 24, pierce: 3 }] },
+                        { name: 'Storm Ring', desc: 'Arrows leave in a full circle and pierce four enemies.', ring: true, arrows: 24, pierce: 4 }] },
       pierce:    { name: 'Piercing Shot', cast: 'aim', aim: 'line', cd: 9, range: 950, width: 10, speed: 2400, damage: 90, adMul: 1.5, knock: 90,
                    icon: ['diamond', 0xe5e7eb], desc: 'A long-range arrow that hits every enemy in a line.',
                    up: [{ name: 'Rail Shot', desc: 'Twice as wide, heavier knockback, and enemies hit are marked for +15% damage.', width: 20, vuln: 0.15, vulnTime: 3 },
                         { name: 'Boomerang Shot', desc: 'The arrow comes back along its path, hitting everything again for +50%.', boomerang: true, returnMul: 1.5 }] },
-      rain:      { name: 'Arrow Rain', cast: 'aim', aim: 'circle', cd: 14, range: 560, radius: 140, duration: 3, dps: 40, tick: 0.25, slow: 0.6,
+      rain:      { name: 'Arrow Rain', cast: 'aim', aim: 'circle', cd: 12, range: 560, radius: 140, duration: 3, dps: 55, tick: 0.25, slow: 0.6,
                    icon: ['hexagon', 0xa3e635], desc: 'Arrows rain on an area for 3s, hitting and slowing everything inside.',
                    up: [{ name: 'Twin Rain', desc: 'A second, smaller rain chases the nearest enemy.', twin: true, twinRadius: 0.6, twinChase: 420, twinSpeed: 130, twinMul: 0.7 },
                         { name: 'Skyfall', desc: 'The zone grows 50% and ends with a massive volley that knocks everything back.', grow: 0.5, finale: true, finaleKnock: 260, finaleRadius: 1.15, finaleMul: 4 }] },
-      trap:      { name: 'Explosive Trap', cast: 'aim', aim: 'circle', cd: 6, range: 420, radius: 110, trigger: 34, arm: 0.3, life: 60, max: 3, damage: 140, root: 1.5,
+      trap:      { name: 'Explosive Trap', cast: 'aim', aim: 'circle', cd: 6, range: 420, radius: 110, trigger: 34, arm: 0.3, life: 60, max: 3, damage: 180, root: 1.5,
                    icon: ['square', 0xf97316], desc: 'Place a trap (up to 3). The first enemy to step on it sets off an explosion that roots everything nearby.',
                    up: [{ name: 'Cluster Mines', desc: 'The trap scatters three bomblets that detonate 0.25s later.', cluster: 3, clusterRadius: 90, clusterDelay: 0.25, clusterOffset: 55, clusterMul: 0.45 },
                         { name: 'Demolition Network', desc: 'One trap detonates every armed trap and the blasts leave scorched ground.', network: true, scorchTime: 3, scorchDps: 40 }] },
@@ -332,8 +336,8 @@ const CONFIG = {
                    icon: ['circle', 0xfde047], desc: '5s of double attack speed, and you can shoot while moving.',
                    up: [{ name: 'Suppressive Fire', desc: 'Your arrows slow, and Rapid Fire lasts 2s longer.', duration: 7, suppress: 0.7, suppressTime: 1 },
                         { name: 'Lead Storm', desc: 'Each attack fires at two more nearby enemies and you move 20% faster.', multi: 2, moveBoost: 0.2, multiRange: 340, multiSpeed: 1300, multiDist: 520, multiMul: 0.7 }] },
-      net:       { name: 'Net Shot', cast: 'aim', aim: 'line', cd: 9, range: 460, width: 14, speed: 1500, damage: 110, adMul: 1.2, root: 2.2, netRadius: 90, splashRoot: 0.6, recoil: 220, recoilSpeed: 1100, move: true,
-                   icon: ['hexagon', 0xd6d3d1], desc: 'Fire a net that roots the first enemy hit (and those next to it) and throws you backward.',
+      net:       { name: 'Net Shot', cast: 'aim', aim: 'line', cd: 9, range: 460, width: 14, speed: 1500, damage: 110, adMul: 1.2, root: 2.2, netRadius: 90, splashRoot: 0.6, vuln: 0.3, recoil: 220, recoilSpeed: 1100, move: true,
+                   icon: ['hexagon', 0xd6d3d1], desc: 'Fire a net that roots the first enemy hit (and those next to it), leaving them 30% more vulnerable, and throws you backward.',
                    up: [{ name: 'Bola Shot', desc: 'The impact drags enemies toward the centre and roots them longer.', drag: 80, root: 2.5 },
                         { name: "Weaver's Web", desc: 'Leaves a web for 4s that roots anyone entering.', webTime: 4, webRadius: 120, webRoot: 1, webSlow: 0.5 }] },
       snipe:     { name: 'Snipe', cast: 'aim', aim: 'target', cd: 16, range: 1400, channel: 0.9, damage: 260, adMul: 6, knock: 200,
@@ -417,7 +421,7 @@ const CONFIG = {
   itemOrder: ['sword', 'gloves', 'stalker', 'aegis', 'bloodstone', 'hourglass', 'fang', 'storm', 'thorns', 'spellblade', 'focus', 'frostfire'],
   itemPickCount: 3,
   itemPickOwnedWeight: 1,   // pick weight = 1 + item level x this (owned items show up more)
-  itemCaps: { cdr: 0.4, lifesteal: 0.5, thorns: 0.8, critChance: 0.6, shield: 0.36, killHeal: 0.1, spellblade: 3, chain: 6 },
+  itemCaps: { cdr: 0.4, lifesteal: 0.5, thorns: 0.8, critChance: 0.6, shield: 0.36, killHeal: 0.1, spellblade: 3, chain: 6, skillDamage: 3 },
 
   // ---------------------------------------------------------------- FEEL
   feel: {

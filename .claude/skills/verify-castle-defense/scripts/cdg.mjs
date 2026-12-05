@@ -255,7 +255,7 @@ async function doctor() {
       c.close();
     } catch (e) { out.cdpError = e.message; }
   }
-  out.ok = !!(out.serverAlive && out.chromeAlive && out.sameRepo && out.servesThisRepo && out.booted && out.phaser === '3.80.1');
+  out.ok = !!(out.serverAlive && out.chromeAlive && out.sameRepo && out.servesThisRepo && out.booted && out.phaser === '4.2.1');
   console.log(JSON.stringify(out, null, 2));
   process.exit(out.ok ? 0 : 1);
 }

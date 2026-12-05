@@ -174,16 +174,16 @@ class HeroSprite {
 
   // color: a flash (filled), null: none. Frozen heroes get an icy tint.
   tint(color, frozen) {
-    if (color != null) this.img.setTintFill(color);
-    else if (frozen) this.img.setTint(CONFIG.view.frozenTint);
-    else this.img.clearTint();
+    if (color != null) this.img.setTint(color).setTintMode(Phaser.TintModes.FILL);
+    else if (frozen) this.img.setTint(CONFIG.view.frozenTint).setTintMode(Phaser.TintModes.MULTIPLY);
+    else this.img.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
   }
 
   // A fading copy of the current frame (dash and speed trails).
   ghost(color, alpha = 0.5, x = this.hero.x, y = this.hero.y) {
     const s = this.img, scene = this.hero.scene;
     const g = scene.add.image(x, y, this.texture, this.frame).setOrigin(s.originX, s.originY).setScale(s.scaleX)
-      .setFlipX(this.flip).setDepth(CONFIG.depthY(y)).setAlpha(alpha).setTintFill(color);
+      .setFlipX(this.flip).setDepth(CONFIG.depthY(y)).setAlpha(alpha).setTint(color).setTintMode(Phaser.TintModes.FILL);
     Feel.fadeAway(g);
   }
 

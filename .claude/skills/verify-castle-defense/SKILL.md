@@ -30,7 +30,7 @@ You can run one instance per checkout. `launch` refuses to start if this checkou
 node $CDG doctor
 ```
 
-This is a read-only check. It exits 0 only when the server and Chrome PIDs are alive, the server serves this checkout's `index.html` byte for byte, Phaser is `3.80.1`, and `game` has booted. It also reports the active scenes, the renderer, the error count, and the commit at launch compared with the current commit. Run it first whenever something looks off. If `launchedCommit` differs from `currentCommit` there's no harm, because the server reads files live, but the page only picks up changed JS after a relaunch (`stop`, then `launch`).
+This is a read-only check. It exits 0 only when the server and Chrome PIDs are alive, the server serves this checkout's `index.html` byte for byte, Phaser is `4.2.1`, and `game` has booted. It also reports the active scenes, the renderer, the error count, and the commit at launch compared with the current commit. Run it first whenever something looks off. If `launchedCommit` differs from `currentCommit` there's no harm, because the server reads files live, but the page only picks up changed JS after a relaunch (`stop`, then `launch`).
 
 ## Drive
 

@@ -9,7 +9,7 @@ SpriteBank.preload().then(() => { game = new Phaser.Game({
   height: CONFIG.VIEW_H,
   backgroundColor: '#0b0d12',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  render: { antialias: true },
+  render: { antialias: true, roundPixels: true },   // Phaser 4 defaults roundPixels to false; keep the v3 look
   disableContextMenu: true,
   scene: [MenuScene, GameScene, UIScene, GameOverScene, MapEditorScene],
 }); });

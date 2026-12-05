@@ -1,7 +1,7 @@
 // Loads the game's scripts into this thread's global scope with a no-render Phaser stand-in, so the balance sim runs
 // in plain Node: no browser, no canvas, no frame loop. Same files and order as index.html, minus the CDN and main.js.
 // Real: scene events (Phaser's EventEmitter order) and the Phaser.Math/Utils helpers the game calls, copied from
-// Phaser 3.80.1 because they roll Math.random. Inert: every display object, camera, tween and input.
+// Phaser because they roll Math.random. Inert: every display object, camera, tween and input.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -21,7 +21,7 @@ for (const k of ['clear', 'fillStyle', 'lineStyle', 'fillCircle', 'strokeCircle'
   'strokeTriangle', 'lineBetween', 'beginPath', 'moveTo', 'lineTo', 'closePath', 'strokePath', 'fillPath', 'arc', 'fillEllipse',
   'strokeEllipse', 'fillPoints', 'strokePoints', 'fillRoundedRect', 'strokeRoundedRect', 'save', 'restore', 'translateCanvas',
   'rotateCanvas', 'scaleCanvas', 'setPosition', 'setDepth', 'setVisible', 'setAlpha', 'setScale', 'setRotation', 'setOrigin',
-  'setTint', 'clearTint', 'setText', 'setFrame', 'setFlipX', 'setBlendMode', 'setScrollFactor', 'destroy', 'generateTexture',
+  'setTint', 'setTintMode', 'clearTint', 'setText', 'setFrame', 'setFlipX', 'setBlendMode', 'setScrollFactor', 'destroy', 'generateTexture',
   'setStyle', 'setColor', 'setFontSize', 'add']) Stub.prototype[k] = chain;
 const stub = () => new Stub();
 // scene.add / scene.make: every factory call (graphics, text, image, sprite, ...) makes a fresh inert object.
@@ -67,6 +67,7 @@ class Scene {
 
 globalThis.Phaser = {
   Scene,
+  TintModes: { MULTIPLY: 0, FILL: 1 },
   Math: {
     Clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
     Between: (min, max) => Math.floor(Math.random() * (max - min + 1) + min),

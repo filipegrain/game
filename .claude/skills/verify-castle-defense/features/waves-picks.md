@@ -1,6 +1,6 @@
 # Waves and level-up picks
 
-Wave 1 comes after `CONFIG.waves.firstDelay` s and spawns enemies at all three red spawns (they cross their lane's bridge, then go for the Keep). Once the whole wave has spawned and died, the hero gets the XP of every enemy in it (a "WAVE N CLEARED" banner) and the next wave comes `clearDelay` s later. Kills pay gold. Starting a wave also runs its upkeep in the same instant: creeps spawn at each lane whose first tower stands (4 per lane at wave 1, +1 per lane every 3 waves up to 12) and wave gold is paid. Each level-up pauses the game and offers item cards. Picking one adds the item, or raises its level if the hero already owns it.
+Wave 1 comes after `CONFIG.waves.firstDelay` s and spawns enemies at all three red spawns (they cross their lane's bridge, then go for the Keep). Once the whole wave has spawned and died, the hero gets the XP of every enemy in it (a "WAVE N CLEARED" banner) and the next wave comes `clearDelay` s later. Kills pay gold. Starting a wave also runs its upkeep in the same instant: creeps top up every lane from the Keep, towers standing or not (4 per lane at wave 1, +1 per lane every 3 waves up to 12) and wave gold is paid. Each level-up pauses the game and offers item cards. Picking one adds the item, or raises its level if the hero already owns it.
 
 ## Sub-features
 

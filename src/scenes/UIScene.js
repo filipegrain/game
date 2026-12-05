@@ -298,7 +298,7 @@ class UIScene extends Phaser.Scene {
       Sfx.resume();
       const w = toWorld(ptr);
       if (ptr.rightButtonDown()) {
-        if (this.gs.hero.alive) {
+        if (this.gs.hero.alive && !this.gs.paused && !this.gs.modalOpen()) {   // orders wait like the world's; panning doesn't
           const dest = this.gs.hero.commandMove(w.x, w.y);
           if (dest) Feel.clickRing(dest.x, dest.y, 0x44ff66);
           this.gs.ping(dest.x, dest.y, 0x44ff66);

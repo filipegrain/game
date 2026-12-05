@@ -45,7 +45,7 @@ class Enemy extends Unit {
     let best = null, bestD = Infinity;
     const consider = (t, maxD) => {
       if (!t.alive || t.invulnerable) return;
-      // Hot (every target-less enemy, every tick): an edge is at least |dx| - radius away for every unit and square
+      // Hot (every enemy, every retarget): an edge is at least |dx| - radius away for every unit and square
       // structure here, so a box test (1 px slack for rounding) skips the exact distance for anything too far.
       const lim = Math.min(maxD, bestD) + t.radius + 1, dx = t.x - this.x, dy = t.y - this.y;
       if (dx > lim || -dx > lim || dy > lim || -dy > lim) return;

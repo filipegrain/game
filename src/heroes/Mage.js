@@ -466,7 +466,7 @@ class MageKit extends HeroKit {
     for (const e of Combat.enemiesInRadius(c.x, c.y, r)) {
       const t = h.skillDuration(e.isBoss ? def.bossDuration : def.duration);
       e.applyPoly(t);
-      if (def.vuln) e.applyVuln(def.vuln, t);   // tier II: helpless and brittle
+      if (def.vuln) e.applyVuln(def.vuln, t);   // helpless and brittle
       affected.add(e);
       list.push({ e, done: false });
       Feel.burst(e.x, e.y, 0xff9ad5, 6);

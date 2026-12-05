@@ -55,6 +55,7 @@ const Combat = {
       killed = !target.alive;
     }
     if (killed && src && src.onKill) src.onKill(target);
+    if (this.scene.matchStats) this.scene.matchStats.onDamage(target, Math.min(hpDmg, Math.max(0, hpBefore)), opts, killed);
     // balance simulation: attribute damage and kills to their source
     if (this.scene.recorder) this.scene.recorder.onDamage(target, Math.min(hpDmg, Math.max(0, hpBefore)), opts, killed);
     return hpDmg;

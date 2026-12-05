@@ -424,7 +424,8 @@ const CONFIG = {
     damageNumberPool: 70,
   },
 
-  score: { perWave: 150, perKill: 3, perLevel: 75, perSecond: 0.75, bestKey: 'cd_best_hard' },   // key name kept so best scores from the old Hard mode carry over
+  score: { perWave: 150, perKill: 3, perLevel: 75, perSecond: 0.75, bestKey: 'cd_best_hard',   // key name kept so best scores from the old Hard mode carry over
+    historyKey: 'cd_runs', historyMax: 20 },   // last runs' summaries, compared on the game-over screen
 
   // ---------------------------------------------------------------- BALANCE SIMULATION
   // Bot sweeps: tools/simpar.mjs (headless windows).

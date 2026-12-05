@@ -1,4 +1,15 @@
-// Run summary + best score.
+// Run summary: score, then the MatchStats breakdown in four columns (hero damage, team and defense, economy,
+// run), damage per wave and a comparison with the previous and best runs (MatchStats.record).
+
+const GO = {
+  bg: 0x0f131a, line: 0x3a4252, label: '#9ca3af', value: '#ffffff', dim: '#6b7280', gold: '#ffd23f',
+  good: '#7cf29a', bad: '#ff7a7a', team: 0x8b95a5, rowH: 17,
+};
+
+const fmtN = (n) => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e5 ? (n / 1e3).toFixed(1) + 'k' : Math.round(n).toLocaleString('en-US');
+const fmtT = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const pct = (a, b) => b > 0 ? Math.round(a / b * 100) + '%' : '';
+const hexCss = (c) => '#' + c.toString(16).padStart(6, '0');
 
 class GameOverScene extends Phaser.Scene {
   constructor() { super('GameOverScene'); }
@@ -6,33 +17,226 @@ class GameOverScene extends Phaser.Scene {
   init(data) { this.data_ = data; }
 
   create() {
-    const d = this.data_;
+    const d = this.data_, s = d.stats, t = MatchStats.totals(s), hd = CONFIG.heroes[d.hero];
     this.cameras.main.setBackgroundColor('#140b0b');
-    this.add.text(640, 110, 'THE KEEP HAS FALLEN', { fontFamily: FONT, fontSize: '52px', color: '#ff5050', fontStyle: 'bold', stroke: '#000', strokeThickness: 8 }).setOrigin(0.5);
-    const mins = Math.floor(d.time / 60), secs = Math.floor(d.time % 60);
-    const rows = [
-      ['Hero', CONFIG.heroes[d.hero].name],
-      ['Waves survived', String(d.waves)],
-      ['Time', mins + ':' + String(secs).padStart(2, '0')],
-      ['Kills', String(d.kills)],
-      ['Hero level', String(d.level)],
+    this.g = this.add.graphics();
+    this.add.text(640, 30, 'THE KEEP HAS FALLEN', { fontFamily: FONT, fontSize: '36px', color: '#ff5050', fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5);
+
+    // summary strip
+    const strip = [
+      [hd.name, 'Lv ' + d.level, hexCss(hd.color)],
+      ['Wave', s.wave + '  (' + s.wavesCleared + ' cleared)'],
+      ['Time', fmtT(s.time)],
+      ['Kills', fmtN(s.kills)],
     ];
-    rows.forEach(([k, v], i) => {
-      this.add.text(560, 200 + i * 36, k, { fontFamily: FONT, fontSize: '20px', color: '#9ca3af' }).setOrigin(1, 0);
-      this.add.text(590, 200 + i * 36, v, { fontFamily: FONT, fontSize: '20px', color: '#ffffff', fontStyle: 'bold' });
-    });
-    const score = this.add.text(640, 445, 'SCORE ' + d.score, { fontFamily: FONT, fontSize: '40px', color: '#ffd23f', fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5);
+    let x = 110;
+    for (const [k, v, c] of strip) {
+      const a = this.add.text(x, 66, k, { fontFamily: FONT, fontSize: '15px', color: c || GO.label, fontStyle: c ? 'bold' : '' }).setOrigin(0, 0.5);
+      const b = this.add.text(a.x + a.width + 8, 66, v, { fontFamily: FONT, fontSize: '17px', color: GO.value, fontStyle: 'bold' }).setOrigin(0, 0.5);
+      x = b.x + b.width + 34;
+    }
+    const score = this.add.text(980, 66, 'SCORE ' + fmtN(d.score), { fontFamily: FONT, fontSize: '26px', color: GO.gold, fontStyle: 'bold', stroke: '#000', strokeThickness: 5 }).setOrigin(0.5);
     this.tweens.add({ targets: score, scale: { from: 0.6, to: 1 }, duration: 500, ease: 'Back.easeOut' });
-    this.add.text(640, 490, d.newBest ? 'NEW BEST!' : 'Best: ' + d.best,
-      { fontFamily: FONT, fontSize: '20px', color: d.newBest ? '#7cf29a' : '#cbd5e1', fontStyle: 'bold' }).setOrigin(0.5);
+    this.add.text(1110, 66, d.newBest ? 'NEW BEST!' : 'Best ' + fmtN(d.best), { fontFamily: FONT, fontSize: '16px', color: d.newBest ? GO.good : '#cbd5e1', fontStyle: 'bold' }).setOrigin(0, 0.5);
+
+    const Y = 92, H = 412, W = 304;
+    this.heroColumn(this.panel(16, Y, W, H, 'HERO DAMAGE', hexCss(hd.color)), s, t, hd);
+    this.teamColumn(this.panel(332, Y, W, H, 'TEAM & DEFENSE', '#93c5fd'), s, t, hd);
+    this.goldColumn(this.panel(648, Y, W, H, 'GOLD', GO.gold), s, t);
+    this.runColumn(this.panel(964, Y, W, H, 'RUN', '#c4b5fd'), s);
+    this.waveChart(this.panel(16, 514, 620, 130, 'DAMAGE PER WAVE', '#cbd5e1'), s, hd);
+    this.compare(this.panel(648, 514, 620, 130, 'VS EARLIER RUNS', '#cbd5e1'), s, t);
 
     const mk = (x, label, color, fn) => {
-      const r = this.add.rectangle(x, 560, 200, 50, color).setOrigin(0).setStrokeStyle(2, 0xffffff).setInteractive({ useHandCursor: true });
-      this.add.text(x + 100, 585, label, { fontFamily: FONT, fontSize: '20px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
+      const r = this.add.rectangle(x, 658, 200, 44, color).setOrigin(0).setStrokeStyle(2, 0xffffff).setInteractive({ useHandCursor: true });
+      this.add.text(x + 100, 680, label, { fontFamily: FONT, fontSize: '20px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
       r.on('pointerdown', () => { Sfx.play('click'); fn(); });
     };
     mk(420, 'Retry', 0x7a2a2a, () => this.scene.start('GameScene', { hero: d.hero, skills: d.skills }));
     mk(660, 'Menu', 0x1f2937, () => this.scene.start('MenuScene', { hero: d.hero }));
     this.input.keyboard.on('keydown-ENTER', () => this.scene.start('GameScene', { hero: d.hero, skills: d.skills }));
+  }
+
+  // ---------------------------------------------------------------- layout helpers
+  // A titled box; returns a cursor for row() / head() / note().
+  panel(x, y, w, h, title, color) {
+    const g = this.g;
+    g.fillStyle(GO.bg, 0.92); g.fillRoundedRect(x, y, w, h, 8);
+    g.lineStyle(2, GO.line, 1); g.strokeRoundedRect(x, y, w, h, 8);
+    this.add.text(x + 12, y + 8, title, { fontFamily: FONT, fontSize: '15px', color, fontStyle: 'bold' });
+    return { x: x + 12, y: y + 32, w: w - 24, bottom: y + h - 6 };
+  }
+
+  head(p, label) {
+    if (p.y + GO.rowH > p.bottom) return;
+    p.y += 4;
+    this.add.text(p.x, p.y, label, { fontFamily: FONT, fontSize: '12px', color: GO.dim, fontStyle: 'bold' });
+    p.y += 15;
+  }
+
+  // label .... value [extra]; opts: { bar: 0..1, barColor, color, dot, bold }
+  row(p, label, value, extra, opts = {}) {
+    if (p.y + GO.rowH > p.bottom) return;
+    const st = { fontFamily: FONT, fontSize: '13px' };
+    let lx = p.x;
+    if (opts.dot != null) { this.g.fillStyle(opts.dot, 1); this.g.fillCircle(p.x + 4, p.y + 8, 4); lx += 12; }
+    if (opts.bar != null) {
+      this.g.fillStyle(0x1f2633, 1); this.g.fillRect(p.x, p.y + 15, p.w, 2);
+      this.g.fillStyle(opts.barColor != null ? opts.barColor : GO.team, 1); this.g.fillRect(p.x, p.y + 15, Math.max(1, p.w * Math.min(1, opts.bar)), 2);
+    }
+    this.add.text(lx, p.y, label, Object.assign({ color: opts.labelColor || GO.label }, st));
+    const right = extra ? p.x + p.w - 62 : p.x + p.w;
+    this.add.text(right, p.y, value, Object.assign({ color: opts.color || GO.value, fontStyle: opts.bold ? 'bold' : '' }, st)).setOrigin(1, 0);
+    if (extra) this.add.text(p.x + p.w, p.y, extra, Object.assign({ color: GO.dim }, st)).setOrigin(1, 0);
+    p.y += GO.rowH + (opts.bar != null ? 2 : 0);
+  }
+
+  note(p, text, color) {
+    if (p.y + GO.rowH > p.bottom) return;
+    const tx = this.add.text(p.x, p.y, text, { fontFamily: FONT, fontSize: '13px', color: color || GO.value, wordWrap: { width: p.w } });
+    const room = p.bottom - p.y;
+    if (tx.height > room) tx.setCrop(0, 0, p.w, room);
+    p.y += tx.height + 2;
+  }
+
+  skillName(hero, id) { const def = CONFIG.skills[hero][id]; return def ? def.name : id; }
+
+  // ---------------------------------------------------------------- columns
+  heroColumn(p, s, t, hd) {
+    const hero = s.heroKey;
+    this.row(p, 'Total', fmtN(t.hero), null, { bold: true });
+    this.row(p, 'DPS while alive', t.dps.toFixed(1));
+    // stacked split bar: attacks | spells | items
+    const parts = [[s.dmg.attack, 0xe5e7eb], [t.spell, hd.color], [s.dmg.other, 0x7cd67c]];
+    let bx = p.x;
+    for (const [v, c] of parts) {
+      if (!(t.hero > 0) || v <= 0) continue;
+      const w = p.w * v / t.hero;
+      this.g.fillStyle(c, 1); this.g.fillRect(bx, p.y + 2, w, 6); bx += w;
+    }
+    p.y += 12;
+    this.row(p, 'Basic attacks', fmtN(s.dmg.attack), pct(s.dmg.attack, t.hero), { dot: 0xe5e7eb });
+    this.row(p, 'Spells', fmtN(t.spell), pct(t.spell, t.hero), { dot: hd.color });
+    if (s.dmg.other > 0) this.row(p, 'Items & thorns', fmtN(s.dmg.other), pct(s.dmg.other, t.hero), { dot: 0x7cd67c });
+
+    this.head(p, 'SPELLS  (damage · casts)');
+    const ids = Object.keys(s.ascensions);
+    for (const id of Object.keys(s.dmg.skills)) if (!ids.includes(id)) ids.push(id);
+    const top = ids.reduce((a, id) => ((s.dmg.skills[id] || 0) > (s.dmg.skills[a] || 0) ? id : a), ids[0]);
+    for (const id of ids) {
+      const v = s.dmg.skills[id] || 0, def = CONFIG.skills[hero][id], casts = s.casts[id] || 0;
+      const mvp = id === top && v > 0;
+      this.row(p, (mvp ? '★ ' : '') + this.skillName(hero, id), fmtN(v), casts + '×',
+        { bar: t.spell > 0 ? v / t.spell : 0, barColor: def ? def.icon[1] : GO.team, labelColor: mvp ? GO.gold : GO.label });
+    }
+    const best = ids.filter(id => s.casts[id] && s.dmg.skills[id]).sort((a, b) => s.dmg.skills[b] / s.casts[b] - s.dmg.skills[a] / s.casts[a])[0];
+    if (best) this.row(p, 'Best per cast', fmtN(s.dmg.skills[best] / s.casts[best]), this.skillName(hero, best).split(' ')[0]);
+
+    this.head(p, 'HITS');
+    this.row(p, 'Crits', fmtN(s.crits.n), s.crits.dmg > 0 ? fmtN(s.crits.dmg) : '');
+    const src = s.best.src, srcName = src === 'attack' ? 'attack' : src === 'other' ? 'item' : src ? this.skillName(hero, src) : '';
+    this.row(p, 'Best hit', fmtN(s.best.dmg), srcName.length > 7 ? srcName.slice(0, 6) + '.' : srcName);
+    this.row(p, 'Hero kills', fmtN(s.killsBy.hero), pct(s.killsBy.hero, s.kills));
+  }
+
+  teamColumn(p, s, t, hd) {
+    const all = t.hero + t.team;
+    this.head(p, 'DAMAGE DEALT  (share)');
+    const rows = [[hd.name, t.hero, hd.color], ['Lane towers', s.dmg.laneTowers, 0x93c5fd], ['Creeps', s.dmg.creeps, 0x86efac]];
+    for (const type in s.dmg.buildings) rows.push([CONFIG.buildings[type] ? CONFIG.buildings[type].name : type, s.dmg.buildings[type], CONFIG.buildings[type] && CONFIG.buildings[type].core || GO.team]);
+    rows.push(['Keep', s.dmg.keep, 0xffe08a]);
+    for (const [label, v, c] of rows) this.row(p, label, fmtN(v), pct(v, all), { bar: all > 0 ? v / all : 0, barColor: c });
+
+    this.head(p, 'HERO');
+    this.row(p, 'Damage taken', fmtN(s.taken.hero));
+    this.row(p, 'Deaths', String(s.deaths), s.deaths ? fmtT(s.deadTime) + ' dead' : '', { color: s.deaths ? GO.bad : GO.good });
+    const foe = Object.keys(s.takenBy).sort((a, b) => s.takenBy[b] - s.takenBy[a])[0];
+    if (foe) this.row(p, 'Hurt most by', this.enemyName(foe), pct(s.takenBy[foe], s.taken.hero));
+
+    this.head(p, 'STRUCTURES & CREEPS  (damage taken)');
+    this.row(p, 'Keep', fmtN(s.taken.keep));
+    this.row(p, 'Lane towers', fmtN(s.taken.towers), s.towersLost + '/' + s.towersTotal + ' lost', { color: s.towersLost ? GO.bad : GO.value });
+    this.row(p, 'Buildings', fmtN(s.taken.buildings), s.buildingsLost ? s.buildingsLost + ' lost' : '');
+    this.row(p, 'Creeps', fmtN(s.taken.creeps));
+  }
+
+  enemyName(type) {
+    const def = CONFIG.enemies[type] || CONFIG.bosses[type];
+    return def ? def.name : type;
+  }
+
+  goldColumn(p, s, t) {
+    const gi = s.goldIn, go = s.goldOut;
+    this.row(p, 'Earned', fmtN(t.goldIn) + 'g', null, { bold: true, color: GO.gold });
+    this.row(p, 'Per minute', fmtN(t.goldIn / Math.max(1, s.time / 60)) + 'g');
+    this.head(p, 'INCOME');
+    const inRows = [['Passive', gi.passive], ['Gold Mines', gi.mines], ['Bounties', gi.bounty], ['Wave payouts', gi.wave], ['Skipped waits', gi.skip], ['Sold buildings', gi.sell]];
+    for (const [label, v] of inRows) if (v > 0 || label !== 'Sold buildings') this.row(p, label, fmtN(v), pct(v, t.goldIn), { bar: t.goldIn > 0 ? v / t.goldIn : 0, barColor: 0xffd23f });
+    this.head(p, 'SPENDING');
+    this.row(p, 'Spent', fmtN(t.goldOut) + 'g', null, { bold: true });
+    const outRows = [['New buildings', go.build], ['Upgrades', go.upgrade], ['Keep levels', go.keep]];
+    for (const [label, v] of outRows) this.row(p, label, fmtN(v), pct(v, t.goldOut), { bar: t.goldOut > 0 ? v / t.goldOut : 0, barColor: 0xd8b21c });
+    this.row(p, 'Unspent at the end', fmtN(s.unspent) + 'g', null, { color: s.unspent > 300 ? GO.bad : GO.value });
+  }
+
+  runColumn(p, s) {
+    const roman = ['I', 'II', 'III'];
+    this.row(p, 'Kills', fmtN(s.kills), null, { bold: true });
+    this.row(p, 'Kills per minute', (s.kills / Math.max(1, s.time / 60)).toFixed(1));
+    this.head(p, 'BOSSES  (time to kill)');
+    if (!s.bosses.length) this.note(p, 'None met', GO.dim);
+    for (const b of s.bosses.slice(0, 6)) this.row(p, this.enemyName(b.type), b.secs == null ? 'alive' : b.secs.toFixed(0) + 's', 'W' + b.wave, { color: b.secs == null ? GO.bad : GO.value });
+    if (s.bosses.length > 6) this.note(p, '+' + (s.bosses.length - 6) + ' more', GO.dim);
+    this.head(p, 'ASCENSIONS');
+    for (const id in s.ascensions) this.row(p, this.skillName(s.heroKey, id), 'Tier ' + roman[s.ascensions[id]], null, { color: s.ascensions[id] ? GO.gold : GO.dim });
+    this.head(p, 'ITEMS');
+    const items = Object.keys(s.items).filter(k => s.items[k] > 0).sort((a, b) => s.items[b] - s.items[a]);
+    this.note(p, items.length ? items.map(k => (CONFIG.items[k] ? CONFIG.items[k].name : k) + (s.items[k] > 1 ? ' ×' + s.items[k] : '')).join(', ') : 'None', items.length ? GO.value : GO.dim);
+  }
+
+  // Stacked bars: hero damage on top of the team's, one bar per wave; a red tick marks waves with a hero death.
+  waveChart(p, s, hd) {
+    const ws = s.waves, g = this.g, top = p.y, h = p.bottom - top - 16;
+    if (!ws.length) { this.note(p, 'No wave started', GO.dim); return; }
+    const max = Math.max(1, ...ws.map(w => w.hero + w.team));
+    const step = p.w / ws.length, bw = Math.max(2, Math.min(22, step - 2)), every = Math.ceil(ws.length / 12);
+    ws.forEach((w, i) => {
+      const x = p.x + i * step + (step - bw) / 2, base = top + h;
+      const th = h * w.team / max, hh = h * w.hero / max;
+      g.fillStyle(GO.team, 0.8); g.fillRect(x, base - th, bw, th);
+      g.fillStyle(hd.color, 1); g.fillRect(x, base - th - hh, bw, hh);
+      if (w.deaths) { g.fillStyle(0xff5050, 1); g.fillRect(x, base + 2, bw, 3); }
+      if (i % every === 0 || i === ws.length - 1) this.add.text(x + bw / 2, base + 4, String(w.wave), { fontFamily: FONT, fontSize: '10px', color: GO.dim }).setOrigin(0.5, 0);
+    });
+    const lx = p.x + p.w;
+    this.add.text(lx, top - 26, 'hero', { fontFamily: FONT, fontSize: '11px', color: hexCss(hd.color) }).setOrigin(1, 0);
+    this.add.text(lx - 36, top - 26, 'team', { fontFamily: FONT, fontSize: '11px', color: '#8b95a5' }).setOrigin(1, 0);
+    this.add.text(lx - 72, top - 26, 'death', { fontFamily: FONT, fontSize: '11px', color: '#ff5050' }).setOrigin(1, 0);
+  }
+
+  // This run against the previous run and the best earlier run with this hero (by score), in two side-by-side
+  // tables; this run's value is green when it beats the previous run, red when it is worse.
+  compare(p, s, t) {
+    const { prev, best } = MatchStats.record(s);
+    const cur = { score: s.score, wave: s.wave, heroDmg: t.hero, dps: t.dps, gold: t.goldIn, deaths: s.deaths };
+    const metrics = [['Score', 'score', fmtN], ['Wave', 'wave', String], ['Hero damage', 'heroDmg', fmtN],
+      ['DPS', 'dps', (v) => String(Math.round(v))], ['Gold earned', 'gold', fmtN], ['Deaths', 'deaths', String, true]];
+    const heads = ['This', prev && prev.hero !== s.heroKey ? 'Prev (' + CONFIG.heroes[prev.hero].name + ')' : 'Prev', 'Best'];
+    const small = { fontFamily: FONT, fontSize: '11px', color: GO.dim, fontStyle: 'bold' };
+    const tw = (p.w - 24) / 2, colR = [150, 215, 280];
+    for (let half = 0; half < 2; half++) {
+      const x0 = p.x + half * (tw + 24);
+      heads.forEach((h, j) => this.add.text(x0 + colR[j], p.y - 4, h, small).setOrigin(1, 0));
+      metrics.slice(half * 3, half * 3 + 3).forEach(([label, k, f, lowerBetter], i) => {
+        const y = p.y + 14 + i * 18;
+        this.add.text(x0, y, label, { fontFamily: FONT, fontSize: '13px', color: GO.label });
+        [cur, prev, best].forEach((r, j) => {
+          const v = r ? r[k] : null;
+          let color = j === 0 ? GO.value : '#cbd5e1';
+          if (j === 0 && prev && prev[k] != null && v !== prev[k]) color = (v > prev[k]) !== !!lowerBetter ? GO.good : GO.bad;
+          this.add.text(x0 + colR[j], y, v == null ? '-' : f(v), { fontFamily: FONT, fontSize: '13px', color, fontStyle: j === 0 ? 'bold' : '' }).setOrigin(1, 0);
+        });
+      });
+    }
   }
 }

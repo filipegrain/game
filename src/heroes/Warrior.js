@@ -51,7 +51,7 @@ class WarriorKit extends HeroKit {
       }
       if (def.shockRadius) {   // tier III: the rush ends in a shockwave
         const list = this.areaHit(h.x, h.y, h.skillRadius(def.shockRadius), dmg * def.shockMul, def,
-          { stun: h.skillDuration(def.shockStun), hit: { knock: { x: 0, y: 0, force: def.shockKnock } } });
+          { stun: h.skillDuration(def.shockStun), knock: def.shockKnock });
         Feel.ring(h.x, h.y, h.skillRadius(def.shockRadius), 0x9cc8ff, { from: 10, duration: 340, width: 8, fill: true });
         Feel.shake(0.008, 140);
         Sfx.play('thump');
@@ -142,7 +142,7 @@ class WarriorKit extends HeroKit {
         if (def.aftershock) {   // tier III: the crater erupts again
           this.scene.later(def.aftershock, () => {
             if (!h.alive) return;
-            this.areaHit(lx, ly, r, dmg, def, { stun: def.aftershockStun, hit: { knock: { x: 0, y: 0, force: def.knock } } });
+            this.areaHit(lx, ly, r, dmg, def, { stun: def.aftershockStun, knock: def.knock });
             Feel.ring(lx, ly, r, 0xffb347, { from: r * 0.4, duration: 360, width: 9, fill: true });
             Feel.shake(0.01, 160); Sfx.play('thump');
           });
@@ -219,7 +219,7 @@ class WarriorKit extends HeroKit {
       if (!h.alive) return;
       if (def.slamRadius) {   // tier III: the whole catch slams down
         this.areaHit(h.x, h.y, h.skillRadius(def.slamRadius), dmg * 0.6, def,
-          { stun: h.skillDuration(def.slamStun), hit: { knock: { x: 0, y: 0, force: def.slamKnock } } });
+          { stun: h.skillDuration(def.slamStun), knock: def.slamKnock });
         Feel.ring(h.x, h.y, h.skillRadius(def.slamRadius), 0xc0c6d0, { from: 10, duration: 320, width: 7, fill: true });
         Feel.shake(0.007, 140);
         Sfx.play('thump');
@@ -431,7 +431,7 @@ class WarriorKit extends HeroKit {
         if (z.stompT <= 0) {
           z.stompT = def.stompEvery;
           this.areaHit(z.x, z.y, h.skillRadius(def.stompRadius), h.skillDamage(def.stompDamage), def,
-            { stun: h.skillDuration(def.stompStun), hit: { knock: { x: 0, y: 0, force: def.stompKnock } } });
+            { stun: h.skillDuration(def.stompStun), knock: def.stompKnock });
           Feel.ring(z.x, z.y, h.skillRadius(def.stompRadius), 0xffd23f, { from: 8, duration: 260, width: 6, fill: true });
           Sfx.play('thump');
         }

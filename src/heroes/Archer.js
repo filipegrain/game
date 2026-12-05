@@ -151,7 +151,7 @@ class ArcherKit extends HeroKit {
     if (def.finale) hooks.onEnd = (z) => {   // tier III: the sky falls in at the end
       const fr = z.r * def.finaleRadius;
       this.areaHit(z.x, z.y, fr, this.hero.skillDamage(def.dps) * def.finaleMul, def,
-        { hit: { knock: { x: 0, y: 0, force: def.finaleKnock } } });
+        { knock: def.finaleKnock });
       Feel.ring(z.x, z.y, fr, 0xfacc15, { from: 8, duration: 360, width: 9, fill: true });
       Feel.shake(0.01, 200);
       Sfx.play('explode');

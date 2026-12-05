@@ -62,11 +62,13 @@ class HeroKit {
     return this.hit(e, e.hp + 999999, def, Object.assign({ noNumber: true }, opts));
   }
 
-  // Damages every enemy in a circle and applies common riders. Returns the enemies hit.
+  // Damages every enemy in a circle and applies common riders. `knock` is a force pushing each enemy away from the
+  // centre. Returns the enemies hit.
   areaHit(x, y, r, amount, def, opts = {}) {
     const out = Combat.enemiesInRadius(x, y, r);
     for (const e of out) {
-      this.hit(e, amount, def, opts.hit || {});
+      const knock = opts.knock ? { knock: { x: e.x - x, y: e.y - y, force: opts.knock } } : {};
+      this.hit(e, amount, def, Object.assign(knock, opts.hit));
       if (e.alive) {
         if (opts.stun) e.applyStun(opts.stun);
         if (opts.slow) e.applySlow(opts.slow, opts.slowTime || 1);

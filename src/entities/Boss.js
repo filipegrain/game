@@ -206,7 +206,7 @@ class Boss extends Enemy {
     c.danger = { kind: 'circle', x: cx, y: cy, r: d.slamRadius };
   }
 
-  // Necromancer: summons 2 skeletons every 8 s (first at 4 s, cap 6). They die with it and pay no bounty.
+  // Necromancer: summons 2 skeletons every 8 s (first at 4 s, cap 6). They pay no bounty, killed or not, and die with it.
   updateNecromancer(dt) {
     this.summonT -= dt;
     if (this.summonT > 0) return;
@@ -225,7 +225,7 @@ class Boss extends Enemy {
       const kind = i % 2 ? 'runner' : 'grunt';
       const a = Math.random() * Math.PI * 2, dist = 40 + Math.random() * 24;
       const p = sc.pathing.nearestWalkable(this.x + Math.cos(a) * dist, this.y + Math.sin(a) * dist, 12);
-      const mods = Object.assign({}, sc.waves.curMods, { hp: sc.waves.curMods.hp * d.summonHpMul });
+      const mods = Object.assign({}, sc.waves.curMods, { hp: sc.waves.curMods.hp * d.summonHpMul, gold: 0 });
       const s = sc.spawnEnemy(kind, p.x, p.y, mods);
       s.color = d.summonColor; s.redraw();
       s.isSummon = true; s.summoner = this;
@@ -432,7 +432,7 @@ class Boss extends Enemy {
     this.charge = null;
     const summons = this.scene.enemies.filter(e => e.alive && e.summoner === this);
     super.die(killer);
-    for (const s of summons) if (s.alive) { s.gold = 0; s.die(this); }   // the summons fall with it: no bounty
+    for (const s of summons) if (s.alive) s.die(this);   // the summons fall with it
   }
 
   destroy() {

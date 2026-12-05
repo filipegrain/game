@@ -329,7 +329,7 @@ class ArcherKit extends HeroKit {
   // ---------------------------------------------------------------- Rapid Fire
   rapid(def) {
     const h = this.hero, t = h.skillDuration(def.duration);
-    h.applyAtkSpeed(def.atkSpeed, t);
+    h.applyAtkSpeed(def.atkSpeed, t, 'rapid');
     this.rapidT = t;
     this.rapidDef = def;
     Feel.ring(h.x, h.y, 50, 0xfde047, { from: 10, duration: 300, width: 4 });

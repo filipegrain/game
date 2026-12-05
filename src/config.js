@@ -329,7 +329,7 @@ const CONFIG = {
                         { name: 'Death Mark', desc: 'Marked kills explode, the mark jumps to two enemies, and the kill resets Mark.', explode: true, explodeRadius: 120, explodeDamage: 90, explodeSlow: 0.7, explodeSlowTime: 1.5, jump: 2 }] },
       rapid:     { name: 'Rapid Fire', cast: 'instant', cd: 15, duration: 5, atkSpeed: 1, utility: true,
                    icon: ['circle', 0xfde047], desc: '5s of double attack speed, and you can shoot while moving.',
-                   up: [{ name: 'Suppressive Fire', desc: 'Your arrows slow, and Rapid Fire lasts 2s longer.', duration: 6, suppress: 0.7, suppressTime: 1 },
+                   up: [{ name: 'Suppressive Fire', desc: 'Your arrows slow, and Rapid Fire lasts 2s longer.', duration: 7, suppress: 0.7, suppressTime: 1 },
                         { name: 'Lead Storm', desc: 'Each attack fires at two more nearby enemies and you move 20% faster.', multi: 2, moveBoost: 0.2, multiRange: 340, multiSpeed: 1300, multiDist: 520, multiMul: 0.7 }] },
       net:       { name: 'Net Shot', cast: 'aim', aim: 'line', cd: 9, range: 460, width: 14, speed: 1500, damage: 85, adMul: 1.2, root: 2.2, netRadius: 60, splashRoot: 0.6, recoil: 220, recoilSpeed: 1100, move: true,
                    icon: ['hexagon', 0xd6d3d1], desc: 'Fire a net that roots the first enemy hit (and those next to it) and throws you backward.',

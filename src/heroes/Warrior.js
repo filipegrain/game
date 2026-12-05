@@ -190,7 +190,7 @@ class WarriorKit extends HeroKit {
   warcry(def) {
     const h = this.hero, r = h.skillRadius(def.radius), t = h.skillDuration(def.duration), gt = h.skillDuration(def.guardTime);
     for (const e of Combat.enemiesInRadius(h.x, h.y, r)) { e.status.tauntT = t; e.status.tauntBy = h; e.target = h; }
-    if (def.atkSpeed) h.applyAtkSpeed(def.atkSpeed, gt);
+    if (def.atkSpeed) h.applyAtkSpeed(def.atkSpeed, gt, 'warcry');
     this.guardDef = def;
     this.guardT = gt;
     Feel.ring(h.x, h.y, r, 0xff6040, { from: 10, duration: 450, width: 8, fill: true });
@@ -423,7 +423,7 @@ class WarriorKit extends HeroKit {
         if (def.slow) e.applySlow(def.slow, 0.4);   // tier II: the standard pins them
       }
       for (const u of Combat.playerUnitsInRadius(z.x, z.y, z.r)) {
-        u.applyAtkSpeed(def.atkSpeed, 0.35);
+        u.applyAtkSpeed(def.atkSpeed, 0.35, 'banner');
         if (def.allyHeal) u.heal(u.maxHp * def.allyHeal * 0.25);   // tier II: allies mend inside
       }
       if (def.stompEvery) {   // tier III: the warband stomps

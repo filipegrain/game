@@ -17,7 +17,7 @@ class Unit {
     this.status = {
       slowMul: 1, slowT: 0, stunT: 0, tauntT: 0, tauntBy: null,
       hasteMul: 1, hasteT: 0,
-      atkSpeedBonus: 0, atkSpeedT: 0, armorBonus: 0, armorT: 0, frozen: false,
+      atkBuffs: {}, armorBonus: 0, armorT: 0, frozen: false,
       vuln: 0, vulnT: 0, markVuln: 0, markT: 0, polyT: 0,   // extra damage taken (War Banner, Hunter's Mark); Polymorph
     };
     this.flashT = 0;
@@ -90,9 +90,12 @@ class Unit {
     this.kvx += dx / l * force / resist;
     this.kvy += dy / l * force / resist;
   }
-  applyAtkSpeed(bonus, t) {
-    const s = this.status;
-    if (s.atkSpeedT <= 0 || bonus >= s.atkSpeedBonus) { s.atkSpeedBonus = bonus; s.atkSpeedT = Math.max(s.atkSpeedT, t); }
+  // One attack-speed buff per source (War Banner, War Cry, Rapid Fire): the strongest active one applies, and the
+  // others are still there when it ends.
+  applyAtkSpeed(bonus, t, source) {
+    const b = this.status.atkBuffs[source];
+    if (!b || bonus >= b.bonus) this.status.atkBuffs[source] = { bonus, t: Math.max(t, b ? b.t : 0) };
+    else b.t = Math.max(b.t, t);
   }
   applyVuln(v, t) { const s = this.status; s.vuln = Math.max(s.vulnT > 0 ? s.vuln : 0, v); s.vulnT = Math.max(s.vulnT, t); }
   applyMark(v, t) { this.status.markVuln = v; this.status.markT = t; }
@@ -102,14 +105,18 @@ class Unit {
 
   get stunned() { return this.status.stunT > 0; }
   get speedMul() { return (this.status.slowT > 0 ? this.status.slowMul : 1) * (this.status.hasteT > 0 ? this.status.hasteMul : 1); }
-  get atkSpeedMul() { return 1 + (this.status.atkSpeedT > 0 ? this.status.atkSpeedBonus : 0); }
+  get atkSpeedMul() {
+    let best = 0;
+    for (const k in this.status.atkBuffs) best = Math.max(best, this.status.atkBuffs[k].bonus);
+    return 1 + best;
+  }
 
   updateStatus(dt) {
     const s = this.status;
     if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) this.redraw(); }
     if (s.slowT > 0) s.slowT -= dt;
     if (s.hasteT > 0) s.hasteT -= dt;
-    if (s.atkSpeedT > 0) s.atkSpeedT -= dt;
+    for (const k in s.atkBuffs) if ((s.atkBuffs[k].t -= dt) <= 0) delete s.atkBuffs[k];
     if (s.armorT > 0) s.armorT -= dt;
     if (s.vulnT > 0) s.vulnT -= dt;
     if (s.markT > 0) s.markT -= dt;

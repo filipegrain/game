@@ -635,7 +635,7 @@ class GameScene extends Phaser.Scene {
     for (const a of this.allies) {
       if (!a.alive || !vis(a.x, a.y)) continue;
       if (a.hp < a.maxHp) bar(a.x, headY(a) - 7, 20, 3, a.hp / a.maxHp, 0x4ade80);
-      if (a.status.atkSpeedT > 0) { g.lineStyle(1.5, 0xffb347, 0.8); g.strokeCircle(a.x, a.y, a.radius + 3); }
+      if (a.atkSpeedMul > 1) { g.lineStyle(1.5, 0xffb347, 0.8); g.strokeCircle(a.x, a.y, a.radius + 3); }
     }
     const k = this.keep;
     bar(k.x, k.ry - k.height - 22, 140, 8, k.hp / k.maxHp, 0x4ade80);

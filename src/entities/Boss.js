@@ -206,7 +206,7 @@ class Boss extends Enemy {
     c.danger = { kind: 'circle', x: cx, y: cy, r: d.slamRadius };
   }
 
-  // Necromancer: summons 2 skeletons every 8 s (first at 4 s, cap 6). They die with it and pay no wave XP or bounty.
+  // Necromancer: summons 2 skeletons every 8 s (first at 4 s, cap 6). They die with it and pay no bounty.
   updateNecromancer(dt) {
     this.summonT -= dt;
     if (this.summonT > 0) return;
@@ -228,7 +228,7 @@ class Boss extends Enemy {
       const mods = Object.assign({}, sc.waves.curMods, { hp: sc.waves.curMods.hp * d.summonHpMul });
       const s = sc.spawnEnemy(kind, p.x, p.y, mods);
       s.color = d.summonColor; s.redraw();
-      s.isSummon = true; s.summoner = this; s.xp = 0;
+      s.isSummon = true; s.summoner = this;
       s.lane = this.lane; s.viaBridge = this.viaBridge;
     }
     Feel.ring(this.x, this.y, 60, 0xb18cff, { duration: 350, width: 3 });

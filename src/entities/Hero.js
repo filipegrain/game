@@ -13,7 +13,6 @@ class Hero extends Unit {
     this.def = d;
     this.rotates = true;   // the shape fallback turns; the sprite hero turns by flipping (HeroSprite.sync)
     this.level = 1;
-    this.xp = 0;
     this.skillIds = {};      // key -> skill id
     this.skillDefs = {};     // key -> base def from CONFIG.skills[heroKey][id]
     this.skillTiers = {};    // key -> ascension tier (0 base, 1, 2)

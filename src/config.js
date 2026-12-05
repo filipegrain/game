@@ -79,7 +79,7 @@ const CONFIG = {
 
   // ---------------------------------------------------------------- WAVES
   // Wave 1 comes after `firstDelay` s; each next wave `clearDelay` s after the last one is wiped out (all
-  // spawned, none alive). Clearing a wave pays its enemies' XP. Starting a wave also tops up every lane's creeps
+  // spawned, none alive). Clearing a wave levels the hero up once. Starting a wave also tops up every lane's creeps
   // from the Keep and pays wave gold plus Gold Mine income.
   waves: {
     firstDelay: 10,
@@ -87,8 +87,8 @@ const CONFIG = {
     enrage: { after: 150, perSec: 0.02 },   // a wave still alive after 150 s hits harder: +2% enemy damage per s past it
     skipGoldMul: 2,            // manual skip pays this × the seconds left on the interval
     earlyHp: { mul: 0.5, holdWaves: 2, fadeToWave: 10 },   // waves 1-2 have +50% HP, fading linearly to +0% at wave 10
-    baseCount: 15,             // enemies in wave 1 (all spawns together)
-    countPerWave: 5,           // + this many per wave after
+    baseCount: 45,             // enemies in wave 1 (all spawns together)
+    countPerWave: 15,          // + this many per wave after
     enemyMul: 1.3,             // flat multiplier on enemy hp and damage
     scaling: 1.02,             // how fast waves ramp: e = (wave-1) * scaling
     hpLinear: 0.12,            // hp mul = enemyMul * (1 + hpLinear*e) * hpExp^e
@@ -99,7 +99,7 @@ const CONFIG = {
     speedPerWave: 0.012,
     speedCap: 1.35,
     bossEvery: 5,              // every Nth wave is a boss wave
-    bossReplaces: 10,          // regular enemies removed from the wave per boss
+    bossReplaces: 30,          // regular enemies removed from the wave per boss
     bossTiers: [{ from: 5, count: 1 }, { from: 25, count: 2 }, { from: 45, count: 3 }],   // bosses per boss wave
     bossStagger: 35,           // s between the bosses of one wave (each in its own lane)
     bossHpExp: 0.7,            // boss HP uses mods.hp^this instead of mods.hp: flatter than regular enemies
@@ -109,17 +109,16 @@ const CONFIG = {
     waveGoldBase: 60,          // gold paid when a wave starts...
     waveGoldPerWave: 8,        // ...growing per wave
     goldPerWaveScaling: 0.05,  // enemy gold bounty grows by this per wave
-    xpPerWaveScaling: 0.06,    // enemy xp grows by this per wave
   },
 
   // ---------------------------------------------------------------- ENEMIES
   enemies: {
-    grunt:  { name: 'Grunt',  shape: 'circle',   color: 0xd94040, radius: 11, hp: 35,   speed: 138, damage: 3,  range: 22,  rate: 1.0, armor: 0, aggro: 160, gold: 2,   xp: 8 },
-    runner: { name: 'Runner', shape: 'triangle', color: 0xff5a5a, radius: 9,  hp: 20,   speed: 233, damage: 2,  range: 20,  rate: 1.4, armor: 0, aggro: 140, gold: 1,   xp: 6 },
-    brute:  { name: 'Brute',  shape: 'square',   color: 0x8b1a1a, radius: 16, hp: 140,  speed: 87,  damage: 9,  range: 24,  rate: 0.7, armor: 6, aggro: 150, gold: 5,   xp: 20 },
-    archer: { name: 'Archer', shape: 'diamond',  color: 0xe0505a, radius: 10, hp: 28,   speed: 126, damage: 3,  range: 220, rate: 0.8, armor: 0, aggro: 240, gold: 2,   xp: 10, ranged: true, projSpeed: 520 },
-    sapper: { name: 'Sapper', shape: 'square',   color: 0xe0802a, radius: 11, hp: 48,   speed: 129, damage: 4,  range: 24,  rate: 1.0, armor: 2, aggro: 120, gold: 3,   xp: 12, structureMul: 4, structureBreaker: 520 },   // ignores hero/creeps, rushes structures within this range (else the Keep)
-    shaman: { name: 'Shaman', shape: 'circle',   color: 0x9b4dca, radius: 12, hp: 60,   speed: 105, damage: 3,  range: 180, rate: 0.7, armor: 1, aggro: 200, gold: 4,   xp: 16, ranged: true, projSpeed: 420,
+    grunt:  { name: 'Grunt',  shape: 'circle',   color: 0xd94040, radius: 11, hp: 35,   speed: 138, damage: 3,  range: 22,  rate: 1.0, armor: 0, aggro: 160, gold: 2/3 },
+    runner: { name: 'Runner', shape: 'triangle', color: 0xff5a5a, radius: 9,  hp: 20,   speed: 233, damage: 2,  range: 20,  rate: 1.4, armor: 0, aggro: 140, gold: 1/3 },
+    brute:  { name: 'Brute',  shape: 'square',   color: 0x8b1a1a, radius: 16, hp: 140,  speed: 87,  damage: 9,  range: 24,  rate: 0.7, armor: 6, aggro: 150, gold: 5/3 },
+    archer: { name: 'Archer', shape: 'diamond',  color: 0xe0505a, radius: 10, hp: 28,   speed: 126, damage: 3,  range: 220, rate: 0.8, armor: 0, aggro: 240, gold: 2/3, ranged: true, projSpeed: 520 },
+    sapper: { name: 'Sapper', shape: 'square',   color: 0xe0802a, radius: 11, hp: 48,   speed: 129, damage: 4,  range: 24,  rate: 1.0, armor: 2, aggro: 120, gold: 1,   structureMul: 4, structureBreaker: 520 },   // ignores hero/creeps, rushes structures within this range (else the Keep)
+    shaman: { name: 'Shaman', shape: 'circle',   color: 0x9b4dca, radius: 12, hp: 60,   speed: 105, damage: 3,  range: 180, rate: 0.7, armor: 1, aggro: 200, gold: 4/3, ranged: true, projSpeed: 420,
               healEvery: 2.5, healRadius: 170, healPct: 0.08, hasteMul: 1.25, hasteTime: 3 },
   },
 
@@ -131,21 +130,21 @@ const CONFIG = {
   bosses: {
     warlord: {
       name: 'Warlord', shape: 'hexagon', color: 0xc81e1e, radius: 32, hp: 2500, speed: 78, damage: 80, range: 34, rate: 0.7,
-      armor: 5, aggro: 240, gold: 240, xp: 630, boss: true, structureMul: 1.2,
+      armor: 5, aggro: 240, gold: 240, boss: true, structureMul: 1.2,
       hint: 'sidestep the slam — it enrages below 50% HP',
       slamEvery: 7, slamRadius: 150, slamDamage: 180, slamWindup: 1.1, slamStun: 0.6, slamKnock: 380,
       enrageAt: 0.5, enrageSpeed: 1.25, enrageDamage: 1.2, enrageSlamEvery: 5,
     },
     necromancer: {
       name: 'Necromancer', shape: 'circle', color: 0x7c3aed, radius: 26, hp: 1500, speed: 95, damage: 44, range: 280, rate: 0.8,
-      armor: 3, aggro: 320, gold: 225, xp: 600, boss: true, structureMul: 1,
+      armor: 3, aggro: 320, gold: 225, boss: true, structureMul: 1,
       hint: 'kill the skeletons or dive the caster',
       ranged: true, projSpeed: 480, projColor: 0xb18cff, projKind: 'ball', keepRange: 220, kiteMul: 0.85,
       summonEvery: 8, summonFirst: 4, summonCount: 2, summonCap: 6, summonColor: 0xcbb6f0, summonHpMul: 0.5,
     },
     stormcaller: {
       name: 'Stormcaller', shape: 'diamond', color: 0x38bdf8, radius: 26, hp: 1200, speed: 90, damage: 48, range: 300, rate: 0.8,
-      armor: 3, aggro: 320, gold: 210, xp: 570, boss: true, structureMul: 1,
+      armor: 3, aggro: 320, gold: 210, boss: true, structureMul: 1,
       hint: 'keep moving — the lightning circles telegraph for 1.1s',
       ranged: true, projSpeed: 520, projColor: 0x7ee8ff, projKind: 'bolt', keepRange: 240, kiteMul: 0.85,
       chainCount: 2, chainMul: 0.6, chainRange: 240,
@@ -154,14 +153,14 @@ const CONFIG = {
     },
     ravager: {
       name: 'Ravager', shape: 'triangle', color: 0xe0552b, radius: 28, hp: 2600, speed: 112, damage: 90, range: 32, rate: 0.8,
-      armor: 4, aggro: 260, gold: 225, xp: 600, boss: true, structureMul: 1.2,
+      armor: 4, aggro: 260, gold: 225, boss: true, structureMul: 1.2,
       hint: 'step off the charge line — punish the miss',
       chargeEvery: 8, chargeRange: 500, chargeSpeed: 1000, chargeWindup: 0.7, chargeDamage: 165, chargeKnock: 400, chargeExposed: 1,
       chargeHeroRange: 350, chargeWidth: 46, chargeSubstep: 16, chargeHitPad: 16,
     },
     siegebreaker: {
       name: 'Siegebreaker', shape: 'square', color: 0x6b7280, radius: 32, hp: 2900, speed: 65, damage: 110, range: 34, rate: 0.6,
-      armor: 7, aggro: 300, gold: 270, xp: 675, boss: true, structureMul: 2,
+      armor: 7, aggro: 300, gold: 270, boss: true, structureMul: 2,
       hint: 'intercept it or taunt it off your towers',
       structureBreaker: 520,
       mortarEvery: 6, mortarRange: 450, mortarRadius: 140, mortarWindup: 1.2, mortarStructurePct: 0.2, mortarUnitDamage: 60,
@@ -212,7 +211,7 @@ const CONFIG = {
     skillBufferTime: 0.4,    // s a skill press is remembered while the hero is busy
     skillPicks: 3,           // skills chosen before the run, bound to SKILL_KEYS in pick order
     // Ascensions: every N levels the hero takes one picked skill one tier up; each skill has two tiers (CONFIG.skills[hero][id].up)
-    ascensionEvery: 4,
+    ascensionEvery: 5,
     ascensionMax: 2,
     // Skills scale with hero level (per level above 1)
     skillScaling: { damage: 0.08, radius: 0.015, duration: 0.025, cdr: 0.015, cdrCap: 0.3 },
@@ -346,12 +345,6 @@ const CONFIG = {
                    up: [{ name: 'Piercing Snipe', desc: 'The shot passes through the target and everything behind it; 0.75s aim.', channel: 0.75, pierce: true, width: 26 },
                         { name: 'Deadeye', desc: 'Executes targets below 35% HP and a kill resets Snipe.', execHp: 0.35 }] },
     },
-  },
-
-  // ---------------------------------------------------------------- LEVELING
-  leveling: {                      // no max level
-    xpToNext: [100, 160, 230, 310, 400, 500, 610, 730, 860, 1000, 1150],
-    xpGrowth: 1.15,                 // past the table, each level needs this × the previous
   },
 
   // ---------------------------------------------------------------- KEEP, TOWERS & CREEPS

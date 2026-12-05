@@ -24,6 +24,7 @@ class GameScene extends Phaser.Scene {
     this.towers = [];
     this.projectiles = [];
     this.stats = { kills: 0, time: 0, wavesCleared: 0 };
+    this.bountyAcc = 0;          // fraction of a gold carried between kills (regular bounties are fractions)
     this.cursorMode = null;      // null | 'attack'
     this.camLocked = false;      // camera-lock key: follow the hero every frame (otherwise the camera is free)
     this.inspectTarget = null;   // unit shown in the selection panel (mutually exclusive with build.selected)
@@ -524,8 +525,11 @@ class GameScene extends Phaser.Scene {
   onEnemyKilled(e, killer) {
     this.stats.kills++;
     if (killer === this.hero) this.hero.kills++;
-    this.economy.add(e.gold, e.x, headY(e) - 4, 'bounty');
-    if (this.recorder) this.recorder.goldEarned('bounty', e.gold);
+    this.bountyAcc += e.gold;
+    const gold = Math.floor(this.bountyAcc);
+    this.bountyAcc -= gold;
+    this.economy.add(gold, e.x, headY(e) - 4, 'bounty');
+    if (this.recorder) this.recorder.goldEarned('bounty', gold);
   }
 
   ping(x, y, color) { this.pings.push({ x, y, color, t: 2.5 }); }

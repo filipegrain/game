@@ -66,7 +66,7 @@ class UIScene extends Phaser.Scene {
         this.banner('WAVE ' + n, plan.count + ' enemies on all lanes', '#ffffff');
       }
     });
-    on('waveCleared', (n, xp) => this.banner('WAVE ' + n + ' CLEARED', '+' + xp + ' XP   ·   ' +
+    on('waveCleared', (n) => this.banner('WAVE ' + n + ' CLEARED', '+1 LEVEL   ·   ' +
       (Settings.data.autoSkip ? 'auto-skip on' : 'next wave in ' + CONFIG.waves.clearDelay + 's'), '#7cf29a'));
     on('levelUp', () => Feel.popScale(this.portraitLevel, 1.6, 150));
     on('goldChanged', (amt, source) => { if (amt > 0 && source !== 'tick') Feel.popScale(this.goldText, 1.25, 80); });
@@ -91,7 +91,7 @@ class UIScene extends Phaser.Scene {
     });
 
     this.time.delayedCall(400, () => this.notice('Skills: ' + SKILL_KEYS.map(k => k + ' ' + this.hero.skillDefs[k].name).join(' · ') +
-      '\nAimed skills: press the key, then left-click (right-click / Esc cancels). Clear a wave for XP.', 5000));
+      '\nAimed skills: press the key, then left-click (right-click / Esc cancels). Clear a wave to level up.', 5000));
   }
 
   // ------------------------------------------------------------------ helpers
@@ -205,10 +205,10 @@ class UIScene extends Phaser.Scene {
     pg.lineStyle(2, 0xffffff, 1); pg.strokeCircle(X + 28, Y + 27, 11);
     pg.fillStyle(0xffffff, 1); pg.fillTriangle(X + 42, Y + 27, X + 37, Y + 23, X + 37, Y + 31);
     this.portraitLevel = this.text(X + 28, Y + 41, 'Lv 1', 9, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
-    // HP and XP bars (~208px)
+    // HP and ascension-progress bars (~208px)
     this.barsG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.hpText = this.text(X + 160, Y + 15, '', 10, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5).setDepth(UI_DEPTH.content + 2);
-    this.xpText = this.text(X + 160, Y + 30, '', 8, '#d8b4fe').setOrigin(0.5);
+    this.ascText = this.text(X + 160, Y + 30, '', 8, '#d8b4fe').setOrigin(0.5);
     // three 36px skill tiles
     this.skillG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.skillPulse = { Q: 0, W: 0, E: 0 };
@@ -530,7 +530,7 @@ class UIScene extends Phaser.Scene {
       lines = [
         'HP ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '   Armor ' + u.armor,
         'DMG ' + Math.round(u.damage) + '   Range ' + u.range + '   Rate ' + u.rate.toFixed(2) + '/s',
-        'Gold ' + u.gold + '   XP ' + u.xp + '   Speed ' + Math.round(u.speed),
+        'Gold ' + +u.gold.toFixed(1) + '   Speed ' + Math.round(u.speed),
       ];
     } else {   // allied creep
       title = u.def.name + lane;
@@ -947,11 +947,12 @@ class UIScene extends Phaser.Scene {
     const bx = X + 56, bw = 208;
     g.fillStyle(0x000000, 0.6); g.fillRect(bx, Y + 8, bw, 13);
     g.fillStyle(0x22c55e, 1); g.fillRect(bx, Y + 8, bw * Math.max(0, h.hp / h.maxHp), 13);
-    const xpNeed = this.gs.leveling.xpToNext();
+    const asc = this.gs.ascension, maxed = SKILL_KEYS.every(k => asc.tier(k) >= CONFIG.heroCommon.ascensionMax);
+    const every = CONFIG.heroCommon.ascensionEvery, into = maxed ? every : h.level % every;   // levels since the last ascension
     g.fillStyle(0x000000, 0.6); g.fillRect(bx, Y + 25, bw, 8);
-    g.fillStyle(0xa855f7, 1); g.fillRect(bx, Y + 25, bw * Math.min(1, h.xp / xpNeed), 8);
+    g.fillStyle(0xa855f7, 1); g.fillRect(bx, Y + 25, bw * into / every, 8);
     this.setText(this.hpText, 'hp', Math.ceil(h.hp) + ' / ' + h.maxHp);
-    this.setText(this.xpText, 'xp', 'XP ' + h.xp + ' / ' + xpNeed);
+    this.setText(this.ascText, 'asc', maxed ? 'Skills fully ascended' : 'Ascension at Lv ' + (h.level - into + every));
     this.setText(this.portraitLevel, 'lvl', 'Lv ' + h.level);
 
     // skills

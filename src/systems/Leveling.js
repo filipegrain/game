@@ -1,26 +1,9 @@
-// Hero XP and levels. No max level: past the table each level needs xpGrowth × the previous.
+// Hero levels: one per cleared wave (WaveManager.clearWave). No max level.
 
 class Leveling {
   constructor(scene, hero) {
     this.scene = scene;
     this.hero = hero;
-  }
-
-  xpFor(level) {
-    const L = CONFIG.leveling, t = L.xpToNext;
-    if (level - 1 < t.length) return t[level - 1];
-    return Math.round(t[t.length - 1] * Math.pow(L.xpGrowth, level - t.length));
-  }
-
-  xpToNext() { return this.xpFor(this.hero.level); }
-
-  addXp(amount) {
-    const h = this.hero;
-    h.xp += Math.round(amount);
-    while (h.xp >= this.xpToNext()) {
-      h.xp -= this.xpToNext();
-      this.levelUp();
-    }
   }
 
   levelUp() {

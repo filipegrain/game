@@ -3,7 +3,7 @@
 // starts clearDelay s later. That interval can be skipped for gold (skipGoldMul × seconds left); the top bar's AUTO
 // toggle skips every one of them (GameScene.step drives that, so WaveManager stays free of player settings).
 // Waves 1-2 start with extra HP (earlyHp) fading out by wave 10.
-// Clearing pays the hero the XP of every enemy in the wave, whoever killed them.
+// Clearing a wave levels the hero up once, whoever killed its enemies.
 // Starting a wave also runs the upkeep: creeps top up every lane from the Keep and wave gold (plus the
 // Gold Mines' per-wave payout) is paid. Mines also tick gold every second in
 // Economy.update, so this lump stays on top of that. Endless; enemy count and stats grow per wave.
@@ -17,7 +17,6 @@ class WaveManager {
     this.scene = scene;
     this.wave = 0;                               // last wave started
     this.nextIn = CONFIG.waves.firstDelay;       // s until the next wave, or null while a wave is on
-    this.waveXp = 0;                             // XP of the current wave's spawned enemies, paid on clear
     this.waveT = 0;                              // s the current wave has been running (enrage)
     this.queues = CONFIG.map.spawns.map(() => ({ items: [], t: 0 }));   // per spawn: pending { type, at }
     this.bossBag = [];                           // undrawn boss types (fresh per run)
@@ -34,7 +33,6 @@ class WaveManager {
       dmg: W.enemyMul * (1 + W.dmgPerWave * e),
       speed: Math.min(W.speedCap, 1 + W.speedPerWave * e),
       gold: 1 + W.goldPerWaveScaling * (n - 1),
-      xp: 1 + W.xpPerWaveScaling * (n - 1),
     };
   }
 
@@ -119,7 +117,6 @@ class WaveManager {
         if (it.boss) { this.scene.ping(sp.x, sp.y, 0xff2020); Sfx.play('boss'); }   // a staggered boss arrives
         e.lane = lane;
         e.viaBridge = true;
-        this.waveXp += e.xp;
       }
     });
 
@@ -132,7 +129,6 @@ class WaveManager {
     this.wave = plan.n;
     this.waveT = 0;
     this.curMods = plan.mods;
-    this.waveXp = 0;
 
     // enemies: round-robin over the spawns, each boss first in its own lane's queue
     const lists = this.queues.map(() => []);
@@ -163,12 +159,11 @@ class WaveManager {
   }
 
   clearWave() {
-    const sc = this.scene, xp = this.waveXp;
+    const sc = this.scene;
     this.nextIn = CONFIG.waves.clearDelay;
-    this.waveXp = 0;
     sc.stats.wavesCleared = this.wave;
-    sc.events.emit('waveCleared', this.wave, xp);
-    sc.leveling.addXp(xp);
+    sc.events.emit('waveCleared', this.wave);
+    sc.leveling.levelUp();
   }
 
   // Start the next wave now, paying skipGoldMul × the seconds left on the interval. Returns false when no interval

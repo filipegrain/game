@@ -15,8 +15,7 @@ class Enemy extends Unit {
     this.speed = d.speed * mods.speed;
     this.range = d.range;
     this.rate = d.rate;
-    this.gold = Math.round(d.gold * mods.gold);
-    this.xp = Math.round(d.xp * mods.xp);
+    this.gold = d.gold * mods.gold;   // fractional: GameScene.onEnemyKilled carries the remainder between kills
     this.atkCd = Math.random() * 0.5;
     this.retargetT = 0;
     this.target = null;

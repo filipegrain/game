@@ -23,7 +23,7 @@ Preconditions:
 
 - **Wave and upkeep.** Run `node $CDG wait "game.scene.getScene('GameScene').waves.wave>=1" 20000`. `state` shows `wave:1`, `nextWaveIn: null`, gold up by `CONFIG.waves.waveGoldBase` and `allies` 12 (creeps spawn with the wave).
 - **Enemies.** Run `node $CDG wait "game.scene.getScene('GameScene').enemies.length>0" 10000`. Then `node $CDG shot waves-picks/wave1.png`.
-- **Clear and level-up offer.** Run `node $CDG wait "game.scene.getScene('GameScene').picks.choices" 90000`. `stats.wavesCleared` is 1 and `hero.xp` reflects the wave's XP minus the level cost. Then `node $CDG shot waves-picks/offer.png` shows three cards over the paused game.
+- **Clear and level-up offer.** Run `node $CDG wait "game.scene.getScene('GameScene').picks.choices" 90000`. `stats.wavesCleared` is 1 and `hero.level` is 2 (each cleared wave is one level; there is no XP). Then `node $CDG shot waves-picks/offer.png` shows three cards over the paused game.
 - **Pick.** Run `node $CDG click 442 271` (first card). `eval` shows `picks.choices: null` and `hero.itemLevels` containing the first offered key at level 1.
 - **Proof.** Capture `state`, the screenshots and `logs` (must be `[]`).
 

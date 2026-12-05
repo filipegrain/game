@@ -148,7 +148,7 @@ const STATE_JS = `(() => {
   const gs = game.scene.getScene('GameScene'), h = gs.hero, k = gs.keep, w = gs.waves;
   const r = (v) => Math.round(v * 10) / 10;
   Object.assign(out, {
-    hero: { key: gs.heroKey, alive: h.alive, x: r(h.x), y: r(h.y), hp: r(h.hp), maxHp: h.maxHp, level: h.level, xp: h.xp, xpToNext: gs.leveling.xpToNext(),
+    hero: { key: gs.heroKey, alive: h.alive, x: r(h.x), y: r(h.y), hp: r(h.hp), maxHp: h.maxHp, level: h.level, skillTiers: h.skillTiers,
             cooldowns: Object.fromEntries(Object.entries(h.cooldowns).map(([a, b]) => [a, r(b)])), aiming: h.aiming,
             order: h.order ? h.order.type || true : null, items: h.itemLevels },
     keep: { hp: r(k.hp), maxHp: k.maxHp, level: k.level, maxLevel: k.maxLevel },
@@ -157,7 +157,7 @@ const STATE_JS = `(() => {
     towers: gs.towers.filter(t => t.alive).map(t => ({ lane: t.lane, order: t.order, hp: r(t.hp) })), allies: gs.allies.filter(a => a.alive).length,
     buildings: gs.buildings.map(b => ({ type: b.type, level: b.level, tx: b.tx, ty: b.ty })),
     placing: gs.build.placing, selected: gs.build.selected ? (gs.build.selected === k ? 'keep' : gs.build.selected.type) : null,
-    picks: gs.picks.choices, paused: gs.paused, ended: gs.ended, stats: { ...gs.stats, time: r(gs.stats.time) },
+    picks: gs.picks.choices, ascension: gs.ascension.choices, paused: gs.paused, ended: gs.ended, stats: { ...gs.stats, time: r(gs.stats.time) },
     camera: { x: r(gs.cameras.main.scrollX), y: r(gs.cameras.main.scrollY) },
   });
   return out;

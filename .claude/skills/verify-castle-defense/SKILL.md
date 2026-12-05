@@ -39,7 +39,7 @@ All coordinates are **game coordinates**: the 1280×720 canvas space that `CONFI
 | Command | Use |
 | --- | --- |
 | `start <warrior\|mage\|archer> [id,id,id]` | Clicks the hero card in the top strip, the listed skills (default: the first three) and START on `MenuScene`, then waits for `GameScene` and `UIScene` |
-| `state` | Compact JSON with active scenes, hero (pos, hp, level, xp, cooldowns, aiming, order, items), keep, gold, wave/nextWaveIn, enemy/ally counts, lane towers, buildings, placing/selected, picks, paused/ended, stats, camera |
+| `state` | Compact JSON with active scenes, hero (pos, hp, level, skill tiers, cooldowns, aiming, order, items), keep, gold, wave/nextWaveIn, enemy/ally counts, lane towers, buildings, placing/selected, picks, ascension choices, paused/ended, stats, camera |
 | `key <Code> [--down\|--up] [--hold ms]` | A real key event by `KeyboardEvent.code`: `KeyQ`…`KeyR`, `KeyA`, `KeyS`, `KeyV`, `KeyU`, `KeyP`, `KeyM`, `Digit1`…`Digit4`, `Enter`, `Escape`, `Space` |
 | `move x y` / `click x y [left\|right]` | Mouse input at screen (HUD) coordinates |
 | `wmove wx wy` / `wclick wx wy [left\|right]` | The same at **world** coordinates, converted through the `GameScene` camera. Fails if the point is off screen. The camera is free: left-click the minimap or hold Space (follows the hero) to bring the point on screen first |

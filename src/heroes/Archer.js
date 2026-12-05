@@ -93,10 +93,10 @@ class ArcherKit extends HeroKit {
   // ---------------------------------------------------------------- Volley
   volley(def, x, y) {
     const h = this.hero, d = this.dirTo(x, y), base = Math.atan2(d.y, d.x), dmg = this.dmg(def);
-    const fan = (arc, count, pierce) => {
+    const fan = (arc, count) => {
       for (let i = 0; i < count; i++) {
         const a = count === 1 ? base : base + (i / (count - 1) - 0.5) * arc;
-        this.arrow(def, { x: Math.cos(a), y: Math.sin(a) }, def.speed, def.range, dmg, pierce ? { pierce } : {});
+        this.arrow(def, { x: Math.cos(a), y: Math.sin(a) }, def.speed, def.range, dmg, { pierce: def.pierce });
       }
     };
     if (def.ring) {   // tier III: a full ring of piercing arrows

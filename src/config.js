@@ -89,7 +89,7 @@ const CONFIG = {
     baseCount: 15,             // enemies in wave 1 (all spawns together)
     countPerWave: 5,           // + this many per wave after
     enemyMul: 1.3,             // flat multiplier on enemy hp and damage
-    scaling: 1.3,              // how fast waves ramp: e = (wave-1) * scaling
+    scaling: 1.1,              // how fast waves ramp: e = (wave-1) * scaling
     hpLinear: 0.12,            // hp mul = enemyMul * (1 + hpLinear*e) * hpExp^e
     hpExp: 1.115,
     dmgPerWave: 0.10,
@@ -128,21 +128,21 @@ const CONFIG = {
   bosses: {
     warlord: {
       name: 'Warlord', shape: 'hexagon', color: 0xc81e1e, radius: 32, hp: 1640, speed: 78, damage: 80, range: 34, rate: 0.7,
-      armor: 5, aggro: 240, gold: 240, xp: 630, boss: true, structureMul: 2,
+      armor: 5, aggro: 240, gold: 240, xp: 630, boss: true, structureMul: 1.2,
       hint: 'sidestep the slam — it enrages below 50% HP',
       slamEvery: 7, slamRadius: 150, slamDamage: 180, slamWindup: 1.1, slamStun: 0.6, slamKnock: 380,
       enrageAt: 0.5, enrageSpeed: 1.25, enrageDamage: 1.2, enrageSlamEvery: 5,
     },
     necromancer: {
       name: 'Necromancer', shape: 'circle', color: 0x7c3aed, radius: 26, hp: 1440, speed: 95, damage: 44, range: 280, rate: 0.8,
-      armor: 3, aggro: 320, gold: 225, xp: 600, boss: true, structureMul: 1.5,
+      armor: 3, aggro: 320, gold: 225, xp: 600, boss: true, structureMul: 1,
       hint: 'kill the skeletons or dive the caster',
       ranged: true, projSpeed: 480, projColor: 0xb18cff, projKind: 'ball', keepRange: 220, kiteMul: 0.85,
       summonEvery: 8, summonFirst: 4, summonCount: 2, summonCap: 6, summonColor: 0xcbb6f0, summonHpMul: 0.5,
     },
     stormcaller: {
       name: 'Stormcaller', shape: 'diamond', color: 0x38bdf8, radius: 26, hp: 1040, speed: 90, damage: 48, range: 300, rate: 0.8,
-      armor: 3, aggro: 320, gold: 210, xp: 570, boss: true, structureMul: 1.5,
+      armor: 3, aggro: 320, gold: 210, xp: 570, boss: true, structureMul: 1,
       hint: 'keep moving — the lightning circles telegraph for 1.1s',
       ranged: true, projSpeed: 520, projColor: 0x7ee8ff, projKind: 'bolt', keepRange: 240, kiteMul: 0.85,
       chainCount: 2, chainMul: 0.6, chainRange: 240,
@@ -151,14 +151,14 @@ const CONFIG = {
     },
     ravager: {
       name: 'Ravager', shape: 'triangle', color: 0xe0552b, radius: 28, hp: 1520, speed: 112, damage: 90, range: 32, rate: 0.8,
-      armor: 4, aggro: 260, gold: 225, xp: 600, boss: true, structureMul: 2,
+      armor: 4, aggro: 260, gold: 225, xp: 600, boss: true, structureMul: 1.2,
       hint: 'step off the charge line — punish the miss',
       chargeEvery: 8, chargeRange: 500, chargeSpeed: 1000, chargeWindup: 0.7, chargeDamage: 165, chargeKnock: 400, chargeExposed: 1,
       chargeHeroRange: 350, chargeWidth: 46, chargeSubstep: 16, chargeHitPad: 16,
     },
     siegebreaker: {
       name: 'Siegebreaker', shape: 'square', color: 0x6b7280, radius: 32, hp: 1760, speed: 65, damage: 110, range: 34, rate: 0.6,
-      armor: 7, aggro: 300, gold: 270, xp: 675, boss: true, structureMul: 3,
+      armor: 7, aggro: 300, gold: 270, xp: 675, boss: true, structureMul: 2,
       hint: 'intercept it or taunt it off your towers',
       structureBreaker: 520,
       mortarEvery: 6, mortarRange: 450, mortarRadius: 140, mortarWindup: 1.2, mortarStructurePct: 0.2, mortarUnitDamage: 60,
@@ -266,7 +266,7 @@ const CONFIG = {
                         { name: 'Warband', desc: 'The banner marches with you as an aura and stomps the ground every 2s.', aura: true, stompEvery: 2, stompRadius: 200, stompDamage: 70, stompStun: 0.3, stompKnock: 220 }] },
     },
     mage: {
-      blink:     { name: 'Blink', cast: 'aim', aim: 'dash', cd: 8, range: 300, radius: 120, damage: 60, slow: 0.5, slowTime: 2, move: true,
+      blink:     { name: 'Blink', cast: 'aim', aim: 'dash', cd: 7, range: 300, radius: 120, damage: 100, slow: 0.5, slowTime: 2, move: true,
                    icon: ['diamond', 0xc77dff], desc: 'Teleport a short distance. The spot you left bursts in a frost nova that hits and slows.',
                    up: [{ name: 'Frost Step', desc: 'The nova freezes for 0.8s and you may Blink again for free within 2s.', freeze: 0.8, freeRecast: 2 },
                         { name: 'Riftwalk', desc: 'Both ends detonate 50% larger and you are invulnerable for 0.5s after blinking.', radius: 180, bothEnds: true, invuln: 0.5 }] },
@@ -286,32 +286,32 @@ const CONFIG = {
                    icon: ['circle', 0x7cd63c], desc: 'Poison the ground for 5s: damage over time and a 30% slow.',
                    up: [{ name: 'Creeping Plague', desc: 'The pool crawls toward the nearest enemy and its slow lingers after leaving.', creep: 45, linger: 2 },
                         { name: 'Toxic Bloom', desc: 'Enemies that die inside burst into small pools; the pool erupts when it expires.', bloom: true, bloomRadius: 0.5, bloomTime: 2, erupt: 1.4, eruptSlowTime: 2 }] },
-      gravity:   { name: 'Gravity Well', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 20, range: 520, radius: 210, duration: 2.5, pull: 230, implodeRadius: 120, damage: 120,
+      gravity:   { name: 'Gravity Well', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 22, range: 520, radius: 170, duration: 2, pull: 230, implodeRadius: 120, damage: 120,
                    icon: ['hexagon', 0x6b4dca], desc: 'A singularity pulls enemies to its centre for 2.5s, then implodes.',
                    up: [{ name: 'Event Horizon', desc: 'Enemies at the centre are stunned and crushed while they are held.', holdStun: 0.8, crushDps: 45 },
                         { name: 'Supernova', desc: 'The implosion erupts twice and every kill throws a shockwave.', double: true, novaRadius: 130, novaStun: 0.3 }] },
-      flamewall: { name: 'Flame Wall', anim: 'spell2', cast: 'aim', aim: 'wall', cd: 14, range: 480, length: 280, width: 30, duration: 4, dps: 85, tick: 0.25,
-                   icon: ['square', 0xff7a2a], desc: 'Raise a wall of fire across the cursor for 4s. Enemies crossing it burn.',
+      flamewall: { name: 'Flame Wall', anim: 'spell2', cast: 'aim', aim: 'wall', cd: 14, range: 480, length: 300, width: 30, duration: 4, dps: 85, tick: 0.25, burnDps: 50, burnTime: 3,
+                   icon: ['square', 0xff7a2a], desc: 'Raise a wall of fire across the cursor for 4s. Enemies crossing it catch fire and burn for 3s.',
                    up: [{ name: 'Creeping Inferno', desc: 'The wall advances slowly, slowing enemies 40% inside it.', moveSpeed: 45, slow: 0.6 },
                         { name: 'Firestorm', desc: 'It leaves burning ground behind and ends in a fire nova.', scorchTime: 3, novaRadius: 170, novaKnock: 220 }] },
       orb:       { name: 'Arcane Orb', cast: 'aim', aim: 'line', cd: 9, range: 720, width: 26, speed: 360, damage: 80, burstRadius: 120, burstDamage: 130, burstKnock: 160,
                    icon: ['circle', 0xd8b4fe], desc: 'A slow orb pierces everything in a line, then bursts. Press the key again to burst it early.',
                    up: [{ name: 'Seeking Orb', desc: 'The orb homes on the nearest enemy and marks everything it passes; +25% burst radius.', seek: true, burstRadius: 150, vuln: 0.15, vulnTime: 2 },
                         { name: 'Trinity', desc: 'It splits into three orbs at the burst point, each flying out and bursting again.', split: 3, splitSpeed: 1.6, splitRange: 190, splitMul: 0.45 }] },
-      polymorph: { name: 'Polymorph', cast: 'aim', aim: 'circle', cd: 18, range: 480, radius: 95, duration: 2.5, bossDuration: 1, critterSpeed: 60, utility: true,
-                   icon: ['circle', 0xff9ad5], desc: 'Turn enemies in a small area into harmless critters for 2.5s (bosses 1s).',
-                   up: [{ name: 'Mass Polymorph', desc: 'Bigger area, critters take +30% damage, bosses are polymorphed longer.', radius: 145, bossDuration: 1.5, vuln: 0.3 },
-                        { name: 'Sheep Bomb', desc: 'Critters explode when it ends, and a critter kill spreads the polymorph.', bomb: true, bombRadius: 110, bombDamage: 90, bombStun: 0.4, spreadRange: 220 }] },
+      polymorph: { name: 'Polymorph', cast: 'aim', aim: 'circle', cd: 16, range: 480, radius: 110, duration: 2.5, bossDuration: 1, critterSpeed: 60, vuln: 0.3, utility: true,
+                   icon: ['circle', 0xff9ad5], desc: 'Turn enemies in an area into harmless critters for 2.5s (bosses 1s). Critters take 30% more damage.',
+                   up: [{ name: 'Mass Polymorph', desc: 'Bigger area, critters take +50% damage, bosses are polymorphed longer.', radius: 160, bossDuration: 1.5, vuln: 0.5 },
+                        { name: 'Sheep Bomb', desc: 'Critters explode when it ends, and a critter kill spreads the polymorph.', bomb: true, bombRadius: 120, bombDamage: 160, bombStun: 0.4, spreadRange: 220 }] },
     },
     archer: {
-      tumble:    { name: 'Tumble', cast: 'aim', aim: 'dash', cd: 6, range: 170, speed: 1100, critWindow: 3, move: true, utility: true,
-                   icon: ['triangle', 0x86efac], desc: 'Roll toward the cursor. Your next attack within 3s is a guaranteed critical hit.',
+      tumble:    { name: 'Tumble', cast: 'aim', aim: 'dash', cd: 5, range: 170, speed: 1100, critWindow: 3, critFan: 3, critFanArc: 0.5, critFanRange: 1, move: true, utility: true,
+                   icon: ['triangle', 0x86efac], desc: 'Roll toward the cursor. Your next attack within 3s fires three critting arrows.',
                    up: [{ name: 'Caltrops', desc: 'Leaves a 3s spike patch that slows and bleeds; the crit window is 4s.', critWindow: 4, caltropRadius: 90, caltropTime: 3, caltropSlow: 0.5, caltropDps: 30 },
-                        { name: 'Shadow Volley', desc: 'The guaranteed crit becomes a fan of five critting arrows.', critFan: 5, critFanArc: 1, critFanRange: 1.3 }] },
-      volley:    { name: 'Volley', cast: 'aim', aim: 'cone', cd: 7.5, range: 520, arc: 0.9, arrows: 11, speed: 1300, damage: 34, adMul: 0.8,
-                   icon: ['triangle', 0xfacc15], desc: 'Fire a fan of 11 arrows in a cone.',
+                        { name: 'Shadow Volley', desc: 'The crit becomes a wide fan of seven arrows that fly 30% farther.', critFan: 7, critFanArc: 1, critFanRange: 1.3 }] },
+      volley:    { name: 'Volley', cast: 'aim', aim: 'cone', cd: 7.5, range: 520, arc: 0.9, arrows: 11, speed: 1300, damage: 50, adMul: 1.1, pierce: 1,
+                   icon: ['triangle', 0xfacc15], desc: 'Fire a fan of 11 arrows in a cone; each passes through one enemy.',
                    up: [{ name: 'Triple Volley', desc: 'Fires three volleys in quick succession, each wider.', bursts: 3, burstDelay: 0.3, burstArc: 0.22 },
-                        { name: 'Storm Ring', desc: 'Arrows leave in a full circle and pierce two enemies.', ring: true, arrows: 24, pierce: 2 }] },
+                        { name: 'Storm Ring', desc: 'Arrows leave in a full circle and pierce three enemies.', ring: true, arrows: 24, pierce: 3 }] },
       pierce:    { name: 'Piercing Shot', cast: 'aim', aim: 'line', cd: 9, range: 950, width: 10, speed: 2400, damage: 90, adMul: 1.5, knock: 90,
                    icon: ['diamond', 0xe5e7eb], desc: 'A long-range arrow that hits every enemy in a line.',
                    up: [{ name: 'Rail Shot', desc: 'Twice as wide, heavier knockback, and enemies hit are marked for +15% damage.', width: 20, vuln: 0.15, vulnTime: 3 },
@@ -332,7 +332,7 @@ const CONFIG = {
                    icon: ['circle', 0xfde047], desc: '5s of double attack speed, and you can shoot while moving.',
                    up: [{ name: 'Suppressive Fire', desc: 'Your arrows slow, and Rapid Fire lasts 2s longer.', duration: 7, suppress: 0.7, suppressTime: 1 },
                         { name: 'Lead Storm', desc: 'Each attack fires at two more nearby enemies and you move 20% faster.', multi: 2, moveBoost: 0.2, multiRange: 340, multiSpeed: 1300, multiDist: 520, multiMul: 0.7 }] },
-      net:       { name: 'Net Shot', cast: 'aim', aim: 'line', cd: 9, range: 460, width: 14, speed: 1500, damage: 85, adMul: 1.2, root: 2.2, netRadius: 60, splashRoot: 0.6, recoil: 220, recoilSpeed: 1100, move: true,
+      net:       { name: 'Net Shot', cast: 'aim', aim: 'line', cd: 9, range: 460, width: 14, speed: 1500, damage: 110, adMul: 1.2, root: 2.2, netRadius: 90, splashRoot: 0.6, recoil: 220, recoilSpeed: 1100, move: true,
                    icon: ['hexagon', 0xd6d3d1], desc: 'Fire a net that roots the first enemy hit (and those next to it) and throws you backward.',
                    up: [{ name: 'Bola Shot', desc: 'The impact drags enemies toward the centre and roots them longer.', drag: 80, root: 2.5 },
                         { name: "Weaver's Web", desc: 'Leaves a web for 4s that roots anyone entering.', webTime: 4, webRadius: 120, webRoot: 1, webSlow: 0.5 }] },
@@ -401,7 +401,7 @@ const CONFIG = {
   // stats: per item level, summed by Hero.recalcStats and capped by itemCaps.
   // effect: per-item behaviour settings that do not scale with item level (read by the entity that implements it).
   items: {
-    sword:     { name: 'Iron Sword',         color: 0xc0c6d0, shape: 'triangle', stats: { damage: 15 } },
+    sword:     { name: 'Iron Sword',         color: 0xc0c6d0, shape: 'triangle', stats: { damage: 22 } },
     gloves:    { name: 'Swift Gloves',       color: 0xf2c14e, shape: 'circle',   stats: { attackSpeed: 0.25 } },
     stalker:   { name: 'Nightstalker Boots', color: 0x38bdf8, shape: 'square',   stats: { speed: 40, critChance: 0.12, critDamage: 0.25 } },
     aegis:     { name: 'Aegis Core',         color: 0x93c5fd, shape: 'hexagon',  stats: { armor: 8, hp: 180, shield: 0.08 },   effect: { recharge: 12 } },
@@ -417,7 +417,7 @@ const CONFIG = {
   itemOrder: ['sword', 'gloves', 'stalker', 'aegis', 'bloodstone', 'hourglass', 'fang', 'storm', 'thorns', 'spellblade', 'focus', 'frostfire'],
   itemPickCount: 3,
   itemPickOwnedWeight: 1,   // pick weight = 1 + item level x this (owned items show up more)
-  itemCaps: { cdr: 0.4, lifesteal: 0.5, thorns: 0.8, critChance: 0.6, shield: 0.36, killHeal: 0.1, spellblade: 3 },
+  itemCaps: { cdr: 0.4, lifesteal: 0.5, thorns: 0.8, critChance: 0.6, shield: 0.36, killHeal: 0.1, spellblade: 3, chain: 6 },
 
   // ---------------------------------------------------------------- FEEL
   feel: {
@@ -457,7 +457,8 @@ const CONFIG = {
       riposteThreat: 120, riposteMin: 2, riposteBossRange: 200,
       executeHp: 0.6,        // Execute targets below this HP fraction
       blinkThreat: 110,      // Blink away from threats this close...
-      tumbleThreat: 130,     // ...Tumble away from these
+      tumbleThreat: 130,     // ...Tumble away from these (and back from a focus within this Ã— attack range, for the crit)
+      tumbleSpace: 0.6,
       polyThreat: 160,       // Polymorph a pack this close to the hero
       netThreat: 160,        // Net Shot the nearest threat this close
       trapLead: 0.6,         // s of the lead enemy's movement to place a trap ahead of it
@@ -485,7 +486,7 @@ const CONFIG = {
     itemBuilds: {
       warrior: ['sword', 'aegis', 'bloodstone', 'gloves', 'stalker', 'fang', 'thorns', 'storm', 'hourglass', 'spellblade', 'focus', 'frostfire'],
       mage: ['focus', 'spellblade', 'gloves', 'hourglass', 'bloodstone', 'sword', 'storm', 'fang', 'aegis', 'frostfire', 'stalker', 'thorns'],
-      archer: ['gloves', 'sword', 'storm', 'frostfire', 'stalker', 'fang', 'bloodstone', 'hourglass', 'focus', 'aegis', 'spellblade', 'thorns'],
+      archer: ['storm', 'gloves', 'sword', 'frostfire', 'stalker', 'fang', 'bloodstone', 'hourglass', 'focus', 'aegis', 'spellblade', 'thorns'],
     },
 
     // Spending policies. The bot runs `opening` once, then repeats `loop`, saving up for each step.

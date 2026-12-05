@@ -82,13 +82,16 @@ class SimBot {
     if (own && fd > ownFd - B.focusStick) { focus = own; fd = ownFd; }
     // A boss already fighting the hero outranks regular enemies, so kiting bosses are not left alive off the lane.
     // A Sapper on a tower keeps priority unless the boss is on the hero and nothing regular is at the Keep.
-    let boss = null, bossD = Infinity;
+    let boss = null, bossD = Infinity, raider = null, raiderD = Infinity;
     for (const e of sc.enemies) {
-      if (!e.alive || !e.isBoss || e.target !== h) continue;
+      if (!e.alive || !e.isBoss) continue;
       const d = dist(h, e);
-      if (d <= B.bossFocusRange && d < bossD) { bossD = d; boss = e; }
+      if (e.target === h && d <= B.bossFocusRange && d < bossD) { bossD = d; boss = e; }
+      if (e.target && e.target.isStructure && d < raiderD) { raiderD = d; raider = e; }
     }
     if (boss && fd > B.bossKeepFd) { focus = boss; fd = p.flowDistAt(boss.x, boss.y); }
+    // A boss breaking towers or the Keep is the emergency: a player rotates to it from anywhere.
+    else if (raider) { focus = raider; fd = p.flowDistAt(raider.x, raider.y); }
     this.focus = focus;
 
     if (!focus) {
@@ -423,9 +426,12 @@ SimBot.SKILL_AI = {
     return t.length >= this.B.clusterMin ? this.cluster(t, h.x, h.y, def.range, h.skillRadius(def.radius)) : null;
   },
   // archer
-  tumble(def, near) {
-    const t = this.threatsWithin(this.B.tumbleThreat);
-    return t.length ? this.awayFrom(t, def.range) : null;
+  tumble(def, near) {   // away from threats; otherwise, like a player, roll back from the fight to arm the crit
+    const h = this.hero, t = this.threatsWithin(this.B.tumbleThreat);
+    if (t.length) return this.awayFrom(t, def.range);
+    if (this.retreating || h.kit.critT > 0) return null;
+    const f = this.focus;
+    return f && f.alive && f.edgeDist(h.x, h.y) <= h.def.range * this.B.tumbleSpace ? this.awayFrom([f], def.range) : null;
   },
   volley(def, near) { return this.lineAt(def, near, this.B.lineCluster); },
   pierce(def, near) { return this.lineAt(def, near); },
@@ -438,9 +444,9 @@ SimBot.SKILL_AI = {
   },
   mark(def, near) { return this.bigTarget(near, def.range); },
   rapid(def) { const h = this.hero; return this.near(h.def.range).length ? h : null; },
-  net(def, near) {
+  net(def, near) {   // the nearest threat, else a pack in front (the recoil keeps the archer at range)
     const t = this.threatsWithin(this.B.netThreat);
-    return t.length ? t[0] : null;
+    return t.length ? t[0] : this.retreating ? null : this.lineAt(def, near, this.B.lineCluster);
   },
   snipe(def, near) {
     const t = this.bigTarget(near, def.range);

@@ -333,12 +333,15 @@ class MageKit extends HeroKit {
   // ---------------------------------------------------------------- Flame Wall
   flamewall(def, x, y) {
     const h = this.hero, c = this.clampToRange(x, y, def.range), w = this.wallEnds(c, def);
-    const dmg = this.tickDmg(def), dir = this.dirTo(c.x, c.y);
-    this.zone(c.x, c.y, 0, h.skillDuration(def.duration), def.tick, () => {
+    const dmg = this.tickDmg(def), dir = this.dirTo(c.x, c.y), duration = h.skillDuration(def.duration);
+    const burns = this.flameBurns(def, duration);
+    this.zone(c.x, c.y, 0, duration, def.tick, () => {
       for (const e of this.scene.enemies) {
         if (!e.alive || segDist(e.x, e.y, w.ax, w.ay, w.bx, w.by) > def.width / 2 + e.radius) continue;
         this.hit(e, dmg, def, { color: '#ffb36b' });
-        if (e.alive && def.slow) e.applySlow(def.slow, 0.4);
+        if (!e.alive) continue;
+        burns.set(e, def.burnTime);   // crossing sets them alight
+        if (def.slow) e.applySlow(def.slow, 0.4);
       }
       const t = Math.random();
       Feel.burst(w.ax + (w.bx - w.ax) * t, w.ay + (w.by - w.ay) * t, 0xff7a2a, 2);
@@ -373,6 +376,26 @@ class MageKit extends HeroKit {
       },
     });
     Sfx.play('explode');
+  }
+
+  // Flame Wall's burn: everything that touched the wall keeps burning for def.burnTime s after it last did.
+  // Returns the map (enemy -> s left) the wall refreshes; the effect outlives the wall by one burn.
+  flameBurns(def, duration) {
+    const burns = new Map(), tick = this.tickDmg(def, def.burnDps);
+    let left = duration + def.burnTime, tickT = def.tick;
+    this.addEffect({ g: null, update: (dt) => {
+      left -= dt; tickT -= dt;
+      if (tickT <= 0) {
+        tickT += def.tick;
+        for (const [e, t] of burns) {
+          if (!e.alive || t <= 0) { burns.delete(e); continue; }
+          this.hit(e, tick, def, { color: '#ff9a4a', noNumber: Math.random() < 0.5 });
+          burns.set(e, t - def.tick);
+        }
+      }
+      return left > 0;
+    } });
+    return burns;
   }
 
   // ---------------------------------------------------------------- Arcane Orb

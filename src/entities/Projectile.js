@@ -23,9 +23,9 @@ class Projectile {
       this.sheet = sheet; this.animT = 0;
       this.gfx = scene.add.sprite(0, 0, SpriteBank.projKey(o.sprite), 0).setScale(CONFIG.view.projSprite.scale);
       if (o.crit) this.gfx.setTint(0xffd23f);
-      if (this.dir) this.gfx.setRotation(Math.atan2(this.dir.y, this.dir.x));
     } else this.gfx = scene.add.graphics();
     if (!this.sheet) this.drawShape(this.gfx);
+    if (this.dir) this.gfx.setRotation(Math.atan2(this.dir.y, this.dir.x));
     if (this.dir) { this.vx = this.dir.x * this.speed; this.vy = this.dir.y * this.speed; }
     this.lastTx = o.target ? o.target.x : o.tx;
     this.lastTy = o.target ? o.target.y : o.ty;

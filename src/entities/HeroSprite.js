@@ -23,50 +23,68 @@ const SpriteBank = {
   },
 
   heroKey(hero) { return 'hero_' + hero; },
-  projKey(name) { return 'proj_' + name; },
 
-  // Registers the sheets with a scene's texture manager (shared by all scenes) and makes them pixel-crisp.
-  install(scene) {
-    const tm = scene.textures;
-    const sheet = (key, s) => {
-      if (tm.exists(key) || !this.images[key] || !this.images[key].complete) return;
-      tm.addSpriteSheet(key, this.images[key], { frameWidth: s.frameW, frameHeight: s.frameH });
-      tm.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
-    };
-    for (const k in SPRITES.heroes) sheet(this.heroKey(k), SPRITES.heroes[k]);
-    for (const k in SPRITES.projectiles) sheet(this.projKey(k), SPRITES.projectiles[k]);
+  // CONFIG.view.heroSprite with the hero's own overrides (heroSprite.sheets[hero]) applied.
+  view(hero) { const V = CONFIG.view.heroSprite; return { ...V, ...V.sheets[hero] }; },
+
+  // [first, last] frame of `tag`, or undefined. A directional sheet (`dirs`: tags named `<tag>_<dir>`) takes
+  // facing index `dir` (0 = dirs[0]); every facing has the same frame count and timing.
+  range(hero, tag, dir = 0) {
+    const s = SPRITES.heroes[hero];
+    return s.tags[s.dirs ? tag + '_' + s.dirs[dir] : tag];
   },
 
-  // Phaser animations for the menu, which has no pause or sim: one per hero tag. Idle and walk are 100 ms a frame in
-  // every file, so a flat 10 fps matches the file's timing.
+  // Facing index of a directional sheet nearest to `angle` (radians, screen y down): dirs[k] faces k·360°/n from
+  // East (tools/sprite-dirs.mjs). 0 for a sheet without facings.
+  facing(hero, angle) {
+    const s = SPRITES.heroes[hero], n = s.dirs ? s.dirs.length : 0;
+    return n ? ((Math.round(angle / (2 * Math.PI / n)) % n) + n) % n : 0;
+  },
+  projKey(name) { return 'proj_' + name; },
+
+  // Registers the sheets with a scene's texture manager (shared by all scenes): pixel-crisp (nearest filtering),
+  // except hero sheets whose view sets `smooth` (linear filtering).
+  install(scene) {
+    const tm = scene.textures, F = Phaser.Textures.FilterMode;
+    const sheet = (key, s, smooth) => {
+      if (tm.exists(key) || !this.images[key] || !this.images[key].complete) return;
+      tm.addSpriteSheet(key, this.images[key], { frameWidth: s.frameW, frameHeight: s.frameH });
+      tm.get(key).setFilter(smooth ? F.LINEAR : F.NEAREST);
+    };
+    for (const k in SPRITES.heroes) sheet(this.heroKey(k), SPRITES.heroes[k], this.view(k).smooth);
+    for (const k in SPRITES.projectiles) sheet(this.projKey(k), SPRITES.projectiles[k], false);
+  },
+
+  // Phaser animations for the menu, which has no pause or sim: one per hero tag, facing the camera (south) on a
+  // directional sheet, at the tag's average frame time.
   menuAnimKey(hero, tag) { return this.heroKey(hero) + '_' + tag; },
   menuAnim(scene, hero, tag) {
     const key = this.menuAnimKey(hero, tag);
     if (!scene.anims.exists(key)) {
-      const s = SPRITES.heroes[hero], [a, b] = s.tags[tag];
+      const [a, b] = this.range(hero, tag, this.facing(hero, Math.PI / 2));
       const frames = [];
       for (let i = a; i <= b; i++) frames.push({ key: this.heroKey(hero), frame: i });
-      scene.anims.create({ key, frames, frameRate: 10, repeat: -1 });
+      scene.anims.create({ key, frames, frameRate: frames.length / this.tagLength(hero, tag), repeat: -1 });
     }
     return key;
   },
 
   // Total length of a tag in seconds.
   tagLength(hero, tag) {
-    const s = SPRITES.heroes[hero], [a, b] = s.tags[tag];
+    const s = SPRITES.heroes[hero], [a, b] = this.range(hero, tag);
     let ms = 0;
     for (let i = a; i <= b; i++) ms += s.durations[i];
     return ms / 1000;
   },
 
   // A basic attack's timing, shared by Hero (when the hit lands) and HeroSprite (how the frames play), so the hit,
-  // arrow or fireball comes out on the attack tag's impact frame (CONFIG.view.heroSprite.impactFrame). The tag is
+  // arrow or fireball comes out on the attack tag's impact frame (the hero view's `impactFrame`). The tag is
   // squeezed into attackFit of the interval; the frames before impact are squeezed further to fit `cap` s.
   // Reads only SPRITES data, so the sim (no HeroSprite) gets the same wind-up.
   attackTiming(hero, interval, cap) {
-    const s = SPRITES.heroes[hero], [a] = s.tags.attack, V = CONFIG.view.heroSprite;
+    const s = SPRITES.heroes[hero], [a] = this.range(hero, 'attack'), V = this.view(hero);
     let lead = 0;
-    for (let i = a; i < a + V.impactFrame[hero]; i++) lead += s.durations[i];
+    for (let i = a; i < a + V.impactFrame; i++) lead += s.durations[i];
     lead /= 1000;
     const nat = this.tagLength(hero, 'attack'), fit = interval * V.attackFit, k = Math.min(1, fit / nat);
     const windup = Math.min(lead * k, cap);
@@ -79,9 +97,10 @@ class HeroSprite {
     this.hero = hero;
     this.sheet = SPRITES.heroes[hero.heroKey];
     this.texture = SpriteBank.heroKey(hero.heroKey);
-    const V = CONFIG.view.heroSprite;
+    const V = this.view = SpriteBank.view(hero.heroKey);
     this.img = hero.scene.add.sprite(hero.x, hero.y, this.texture, 0).setOrigin(0.5, V.originY).setScale(V.scale);
     this.flip = false;
+    this.dir = 0;          // facing index into sheet.dirs (directional sheets turn instead of flipping)
     this.oneShot = null;   // { tag, t, len, after }: attack, cast, hit or death, played once over `len` s
     this.loopTag = 'idle'; this.loopT = 0;
     this.frame = 0;
@@ -89,7 +108,7 @@ class HeroSprite {
 
   // Plays `tag` once over `len` s (default: the file's timing). Death holds its last frame.
   play(tag, len) {
-    if (!this.sheet.tags[tag]) return;
+    if (!SpriteBank.range(this.hero.heroKey, tag)) return;
     const nat = SpriteBank.tagLength(this.hero.heroKey, tag);
     this.oneShot = { tag, t: 0, len: Math.max(0.05, len || nat), nat };
     this.apply();
@@ -109,14 +128,13 @@ class HeroSprite {
   playing(tag) { return !!this.oneShot && this.oneShot.tag === tag; }
 
   cast(def) {
-    const V = CONFIG.view.heroSprite;
-    this.play(def.anim || V.skillAnim[this.hero.heroKey]);
+    this.play(def.anim || this.view.skillAnim);
   }
 
   // A heavy hit: only when the hero isn't already attacking or casting.
   hurt() {
     if (this.oneShot) return;
-    this.play(this.sheet.tags.hit ? 'hit' : 'damage');
+    this.play(SpriteBank.range(this.hero.heroKey, 'hit') ? 'hit' : 'damage');
   }
 
   die() { this.play('death'); }
@@ -124,7 +142,7 @@ class HeroSprite {
 
   // Advances the frame clock. Hero.update calls it only while time runs for the hero (not while stunned or frozen).
   update(dt) {
-    const h = this.hero, o = this.oneShot, V = CONFIG.view.heroSprite;
+    const h = this.hero, o = this.oneShot, V = this.view;
     if (o) {
       o.t += dt;
       if (o.t >= o.len) {
@@ -142,7 +160,7 @@ class HeroSprite {
 
   // Frame index inside `tag` after `t` s; `scale` stretches the file's timings (one-shots squeezed to their length).
   frameAt(tag, t, scale, loop) {
-    const [a, b] = this.sheet.tags[tag], d = this.sheet.durations;
+    const [a, b] = SpriteBank.range(this.hero.heroKey, tag, this.dir), d = this.sheet.durations;
     let total = 0;
     for (let i = a; i <= b; i++) total += d[i] * scale;
     let ms = t * 1000;
@@ -161,10 +179,14 @@ class HeroSprite {
     if (f !== this.frame) { this.frame = f; this.img.setFrame(f); }
   }
 
-  // Position, depth and facing; called from Hero.syncGfx every frame.
+  // Position, depth and facing; called from Hero.syncGfx every frame. A directional sheet picks the nearest of its
+  // facings (same frame clock, so turning mid-animation keeps the pose); others flip left/right.
   sync() {
-    const h = this.hero, V = CONFIG.view.heroSprite, c = Math.cos(h.facing);
-    if (c > V.flipDeadZone) this.flip = false;
+    const h = this.hero, V = this.view, c = Math.cos(h.facing);
+    if (this.sheet.dirs) {
+      const d = SpriteBank.facing(h.heroKey, h.facing);
+      if (d !== this.dir) { this.dir = d; this.apply(); }
+    } else if (c > V.flipDeadZone) this.flip = false;
     else if (c < -V.flipDeadZone) this.flip = true;
     const k = h.airSwell;   // Leap Slam swells the body mid-air
     this.img.setPosition(h.x, h.y - h.airLift).setScale(V.scale * k).setDepth(CONFIG.depthY(h.y) + 0.0001).setFlipX(this.flip);

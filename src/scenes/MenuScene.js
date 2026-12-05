@@ -159,7 +159,7 @@ class MenuScene extends Phaser.Scene {
     g.fillStyle(d.color, 0.16); g.fillRect(x, y, 6, H);          // colour accent on the card edge
     L.add([r, g]);
     if (this.textures.exists(SpriteBank.heroKey(key))) {   // the hero's sprite: walking when selected, idle otherwise
-      const fy = y + H - 24, V = CONFIG.view.heroSprite;   // feet clear of the attack line at the card bottom
+      const fy = y + H - 24, V = SpriteBank.view(key);   // feet clear of the attack line at the card bottom
       g.fillStyle(0x000000, 0.35); g.fillEllipse(x + 44, fy, 40, 12);
       g.lineStyle(2, d.color, 0.9); g.strokeEllipse(x + 44, fy, 40, 12);
       const s = this.add.sprite(x + 44, fy, SpriteBank.heroKey(key), 0).setOrigin(0.5, V.originY).setScale(V.menuScale);

@@ -50,14 +50,20 @@ const CONFIG = {
       ringAlpha: 0.9,       // hero-colour ring at the feet
       hitPct: 0.05,         // a hit of at least this share of max HP plays the hurt animation
       corpseTime: 1.2,      // s the last death frame stays before fading out
-      skillAnim: { warrior: 'attack', mage: 'spell', archer: 'attack2' },   // a skill def's `anim` overrides
       menuScale: 3,
       leapLift: 40,         // px Leap Slam lifts the sprite off the ground at the top of the arc
       walkSpeed: 5,         // px/s above which the hero plays walk instead of idle
       attackFit: 0.95,      // the attack tag fills at most this share of the attack interval
-      impactFrame: { warrior: 3, mage: 6, archer: 8 },   // frame inside the attack tag where the hit / shot happens
       fadeTime: 0.4,        // s the corpse takes to fade after corpseTime
       ghostTime: 0.22,      // s a dash/speed-trail afterimage takes to fade
+      // Per hero (SpriteBank.view merges them over the shared values above). skillAnim: the cast tag (a skill def's
+      // `anim` overrides it); impactFrame: frame inside the attack tag where the hit / shot happens. The warrior is a
+      // 128px, 8-direction HD sheet, drawn smooth (linear filtering) instead of pixel-crisp.
+      sheets: {
+        warrior: { skillAnim: 'attack', impactFrame: 8, scale: 0.7, originY: 0.77, height: 40, menuScale: 0.8, smooth: true },
+        mage: { skillAnim: 'spell', impactFrame: 6 },
+        archer: { skillAnim: 'attack2', impactFrame: 8 },
+      },
     },
     frozenTint: 0x9fe9ff,   // icy tint on frozen units (shape and sprite)
     projSprite: { scale: 2 },   // hero basic-attack projectile sprites (16px cells)
@@ -174,7 +180,7 @@ const CONFIG = {
   //         'splash' = a fireball that explodes in splashRadius; 'arrow' = a fast arrow, plus `split` weaker ones
   //         (splitMul × damage) at the nearest other enemies within splitRange of the target.
   // windup: the most s (÷ attack speed) from starting an attack to the hit; the hit lands on the attack animation's
-  //         impact frame (view.heroSprite.impactFrame), sooner when the squeezed animation gets there first.
+  //         impact frame (view.heroSprite.sheets[hero].impactFrame), sooner when the squeezed animation gets there first.
   heroes: {
     warrior: {
       name: 'Warrior', tagline: 'Melee · tank · cleaves everything in front', color: 0x3b82f6, radius: 15,

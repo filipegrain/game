@@ -10,13 +10,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { encodePng, decodePng } from './png.mjs';
+import { DIRS } from './sprite-dirs.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'assets', 'sprites');
 const OUT = path.join(ROOT, 'src', 'sprites.js');
 
 // Hero sheets: every visible layer is flattened, frames laid out in one row.
-const HEROES = { warrior: 'MiniShieldMan.aseprite', mage: 'MiniArchMage.aseprite', archer: 'MiniArcher.aseprite' };
+const HEROES = { warrior: 'Knight.aseprite', mage: 'MiniArchMage.aseprite', archer: 'MiniArcher.aseprite' };
 // Projectiles: cells of the 16px grid in HumansProjectiles.png, [col, row]; frames play at `ms` each.
 const PROJECTILES = {
   arrow: { cells: [[0, 0]], ms: 100 },
@@ -117,66 +119,18 @@ function over(dst, t, r, g, b, a) {
   dst[t + 3] = Math.round(oa * 255);
 }
 
-// ------------------------------------------------------------------ PNG
-const CRC = new Int32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c; });
-function crc32(buf) { let c = -1; for (const v of buf) c = CRC[(c ^ v) & 0xff] ^ (c >>> 8); return (c ^ -1) >>> 0; }
-function chunk(type, data) {
-  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
-  const td = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td));
-  return Buffer.concat([len, td, crc]);
-}
-function encodePng(W, H, rgba) {
-  const raw = Buffer.alloc((W * 4 + 1) * H);
-  for (let y = 0; y < H; y++) rgba.copy(raw, y * (W * 4 + 1) + 1, y * W * 4, (y + 1) * W * 4);
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(H, 4); ihdr[8] = 8; ihdr[9] = 6;
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr),
-    chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
-}
-// 8-bit truecolour(+alpha), grey(+alpha) or palette PNGs, non-interlaced
-function decodePng(file) {
-  const b = fs.readFileSync(file);
-  let p = 8, W, H, bits, ct, interlace, plte = null, trns = null;
-  const idat = [];
-  while (p < b.length) {
-    const len = b.readUInt32BE(p), type = b.toString('ascii', p + 4, p + 8), d = b.subarray(p + 8, p + 8 + len);
-    if (type === 'IHDR') { W = d.readUInt32BE(0); H = d.readUInt32BE(4); bits = d[8]; ct = d[9]; interlace = d[12]; }
-    else if (type === 'PLTE') plte = d;
-    else if (type === 'tRNS') trns = d;
-    else if (type === 'IDAT') idat.push(d);
-    p += 12 + len;
-  }
-  if (bits !== 8 || interlace) throw new Error(file + ': only 8-bit non-interlaced PNGs are supported');
-  const ch = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[ct], stride = W * ch;
-  const raw = zlib.inflateSync(Buffer.concat(idat)), px = Buffer.alloc(stride * H);
-  for (let y = 0; y < H; y++) {
-    const f = raw[y * (stride + 1)], row = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
-    for (let x = 0; x < stride; x++) {
-      const a = x >= ch ? px[y * stride + x - ch] : 0, up = y ? px[(y - 1) * stride + x] : 0;
-      const c = x >= ch && y ? px[(y - 1) * stride + x - ch] : 0;
-      let v = row[x];
-      if (f === 1) v += a; else if (f === 2) v += up; else if (f === 3) v += (a + up) >> 1;
-      else if (f === 4) { const pp = a + up - c, pa = Math.abs(pp - a), pb = Math.abs(pp - up), pc = Math.abs(pp - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? up : c; }
-      px[y * stride + x] = v & 0xff;
-    }
-  }
-  const out = Buffer.alloc(W * H * 4);
-  for (let i = 0; i < W * H; i++) {
-    const s = i * ch, t = i * 4;
-    if (ct === 6) px.copy(out, t, s, s + 4);
-    else if (ct === 2) { px.copy(out, t, s, s + 3); out[t + 3] = 255; }
-    else if (ct === 0 || ct === 4) { out[t] = out[t + 1] = out[t + 2] = px[s]; out[t + 3] = ct === 4 ? px[s + 1] : 255; }
-    else { const k = px[s]; plte.copy(out, t, k * 3, k * 3 + 3); out[t + 3] = trns && k < trns.length ? trns[k] : 255; }
-  }
-  return { W, H, px: out };
-}
-
-// frames (W×H RGBA buffers) side by side in one row
-function strip(frames, W, H) {
-  const SW = W * frames.length, img = Buffer.alloc(SW * H * 4);
-  frames.forEach((f, i) => { for (let y = 0; y < H; y++) f.copy(img, (y * SW + i * W) * 4, y * W * 4, (y + 1) * W * 4); });
-  return encodePng(SW, H, img);
+// frames (W×H RGBA buffers) in rows, row-major like Phaser's sprite-sheet frame order, inside a MAX_TEX square:
+// 4096 px is the largest WebGL texture most GPUs (integrated and mobile included) accept
+const MAX_TEX = 4096;
+function strip(frames, W, H, name) {
+  const cols = Math.min(frames.length, Math.floor(MAX_TEX / W)), SW = W * cols, SH = H * Math.ceil(frames.length / cols);
+  if (SH > MAX_TEX) throw new Error(`${name}: ${frames.length} frames of ${W}×${H} need a ${SW}×${SH} texture, over ${MAX_TEX} px`);
+  const img = Buffer.alloc(SW * SH * 4);
+  frames.forEach((f, i) => {
+    const x = (i % cols) * W, y0 = Math.floor(i / cols) * H;
+    for (let y = 0; y < H; y++) f.copy(img, ((y0 + y) * SW + x) * 4, y * W * 4, (y + 1) * W * 4);
+  });
+  return encodePng(SW, SH, img);
 }
 const dataUri = (png) => 'data:image/png;base64,' + png.toString('base64');
 
@@ -184,7 +138,8 @@ const dataUri = (png) => 'data:image/png;base64,' + png.toString('base64');
 const SPRITES = { heroes: {}, projectiles: {} };
 for (const [key, file] of Object.entries(HEROES)) {
   const a = readAse(path.join(SRC, file));
-  SPRITES.heroes[key] = { frameW: a.W, frameH: a.H, frames: a.frames.length, tags: a.tags, durations: a.durations, src: dataUri(strip(a.frames, a.W, a.H)) };
+  const dirs = Object.keys(a.tags).some(t => t.endsWith('_' + DIRS[0])) ? DIRS : undefined;
+  SPRITES.heroes[key] = { frameW: a.W, frameH: a.H, frames: a.frames.length, tags: a.tags, durations: a.durations, dirs, src: dataUri(strip(a.frames, a.W, a.H, file)) };
   console.log(`${key}: ${file} ${a.frames.length} frames, layers ${a.layers.join(', ')}; tags ${Object.keys(a.tags).join(', ')}`);
 }
 const sheet = decodePng(path.join(SRC, PROJ_FILE));
@@ -194,7 +149,7 @@ for (const [key, p] of Object.entries(PROJECTILES)) {
     for (let y = 0; y < PROJ_CELL; y++) sheet.px.copy(f, y * PROJ_CELL * 4, ((cy * PROJ_CELL + y) * sheet.W + cx * PROJ_CELL) * 4, ((cy * PROJ_CELL + y) * sheet.W + (cx + 1) * PROJ_CELL) * 4);
     return f;
   });
-  SPRITES.projectiles[key] = { frameW: PROJ_CELL, frameH: PROJ_CELL, frames: frames.length, ms: p.ms, src: dataUri(strip(frames, PROJ_CELL, PROJ_CELL)) };
+  SPRITES.projectiles[key] = { frameW: PROJ_CELL, frameH: PROJ_CELL, frames: frames.length, ms: p.ms, src: dataUri(strip(frames, PROJ_CELL, PROJ_CELL, key)) };
   console.log(`${key}: ${PROJ_FILE} cells ${JSON.stringify(p.cells)}`);
 }
 fs.writeFileSync(OUT, '// GENERATED by tools/ase2sprites.mjs from assets/sprites/. Do not edit; rerun the tool.\n'

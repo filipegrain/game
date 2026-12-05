@@ -52,7 +52,7 @@ class Hero extends Unit {
   }
 
   // A sprite hero stands taller than the shape body: marks and numbers sit above its head.
-  get height() { return this.sprite ? CONFIG.view.heroSprite.height : super.height; }
+  get height() { return this.sprite ? this.sprite.view.height : super.height; }
 
   redraw(color) {
     const g = this.gfx;

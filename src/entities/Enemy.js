@@ -110,7 +110,8 @@ class Enemy extends Unit {
   moveAndAttack(dt) {
     const sp = this.speed * this.speedMul, d = this.def;
     this.retargetT -= dt;
-    if (this.retargetT <= 0 || !this.validTarget(this.target)) {
+    // a lost target re-picks at once; with none, wait for the timer (a target-less pick every tick dominated the sim)
+    if (this.retargetT <= 0 || (this.target && !this.validTarget(this.target))) {
       this.retargetT = 0.25 + Math.random() * 0.1;
       this.target = this.pickTarget();
     }

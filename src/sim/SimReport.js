@@ -209,6 +209,39 @@ const SimReport = {
     return flags.sort((a, b) => order[a.severity] - order[b.severity]);
   },
 
+  // ------------------------------------------------------------------ summary
+  // One line per build × strategy, for the terminal: waves cleared, how runs ended, what hit the Keep, who dealt damage.
+  summary(rep) {
+    const pad = (x, n) => String(x).padEnd(n);
+    const share = (o, n) => {
+      const tot = Object.values(o).reduce((a, b) => a + b, 0);
+      return Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${Math.round(v / tot * 100)}%`).join(', ') || '–';
+    };
+    const sources = (dmg) => {
+      const g = {};
+      for (const k in dmg) {
+        const grp = k.startsWith('hero:') ? 'hero' : k.startsWith('tower:') ? 'towers' : k === 'laneTower' ? 'lane towers' : k === 'keep' ? 'Keep' : k.startsWith('ally:') ? 'creeps' : 'other';
+        g[grp] = (g[grp] || 0) + dmg[k];
+      }
+      const skills = {};
+      for (const k in dmg) if (k.startsWith('hero:')) skills[k.slice(5)] = dmg[k];
+      return share(g, 4) + ` (hero: ${share(skills, 3)})`;
+    };
+    const ends = (c) => {
+      const n = {};
+      for (const r of rep.runs) if (r.hero + '/' + r.loadout === c.build && r.strategy === c.strategy) n[r.end] = (n[r.end] || 0) + 1;
+      return Object.entries(n).map(([k, v]) => (k === 'keep' ? 'Keep lost' : k) + ' ' + v).join(', ');
+    };
+    const L = [`Waves cleared (cap ${rep.settings.waveCap}): mean [min-max] · run ends · hero deaths per run · Keep damage by enemy · damage dealt by source`];
+    for (const c of rep.combos) {
+      const w = c.waves;
+      L.push(`${pad(this.heroName(c.build), 18)} ${pad(this.stratName(c.strategy), 10)} ${pad(`${w.mean} [${w.min}-${w.max}]`, 13)} ${pad(ends(c), 20)} `
+        + `${pad('deaths ' + c.heroDeaths, 11)} Keep hit by ${pad(share(Object.fromEntries(Object.entries(c.keepDamage).map(([k, v]) => [this.enemyName(k), v])), 2), 26)} ${sources(c.damage)}`);
+      if (c.errors) L.push(`  ${c.errors} run(s) crashed: ${c.errorText}`);
+    }
+    return L.join('\n');
+  },
+
   // ------------------------------------------------------------------ markdown
   markdown(rep) {
     const L = [], s = rep.settings, m = rep.meta, C = rep.combos;
@@ -217,7 +250,8 @@ const SimReport = {
     const get = (h, st) => C.find(c => c.build === h && c.strategy === st);
 
     L.push('# Balance simulation report', '');
-    L.push(`Generated ${rep.generated}. ${m.completed}/${m.planned} runs${m.cancelled ? ' (cancelled early)' : ''} in ${fmtT(m.realTime)} real time.`);
+    L.push(`Generated ${rep.generated}. ${m.completed}/${m.planned} runs in ${fmtT(m.realTime)} real time.`, '');
+    L.push('```', this.summary(rep), '```');
     L.push(`Heroes: ${s.heroes.map(h => this.heroName(h)).join(', ')} · Loadouts: ${s.heroes.map(h => h + ' ' + SimRunner.loadoutsOf(s, h).join('/')).join(', ')} · Strategies: ${s.strategies.map(x => this.stratName(x)).join(', ')} · Seeds: ${s.seeds} · Wave cap: ${s.waveCap}`, '');
     L.push('Waves are waves cleared; ± is the standard error over seeds (gaps under about ' + rep.noiseSe + '× that are seed luck). "+" marks a run that hit the wave cap. A bot plays the hero (see `CONFIG.sim.bot`), so absolute numbers reflect the bot, not a skilled player. Compare rows and columns rather than reading single values.', '');
 

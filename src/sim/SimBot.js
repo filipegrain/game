@@ -1,5 +1,8 @@
 // Balance simulation bot: plays the hero and spends gold following a strategy from CONFIG.sim.strategies.
 // Hero: defends against the enemy closest to the Keep (flow distance), retreats at low HP, casts skills by heuristic.
+// Like a player it is not pixel-perfect: aimed skills scatter around the intended point, and ranged heroes step back
+// from melee enemies between shots. Its dice are its own (seeded from the job), so the game's Math.random stream only
+// moves with what the bot does, not with how it decides.
 // Spending: runs the strategy's `opening` once, then repeats `loop`, saving up for each step.
 
 class SimBot {
@@ -18,6 +21,8 @@ class SimBot {
     this.leak = [0, 0, 0];   // Keep damage taken per origin lane
     this.keepOwed = 0;       // 'keep' steps skipped while the next Keep level was wave-locked, bought once it unlocks
     this.itemBuild = CONFIG.sim.itemBuilds[scene.heroKey];
+    this.ranged = this.hero.def.range > this.B.meleeRange;
+    this.rng = mulberry32((scene.simJob.seed ^ 0x5bd1e995) >>> 0);
   }
 
   onKeepDamage(lane, dmg) { if (lane != null) this.leak[lane] += dmg; }
@@ -64,14 +69,17 @@ class SimBot {
       return;
     }
 
-    // most threatening enemy: closest to the Keep along the flow field
-    const p = sc.pathing;
-    let focus = null, fd = Infinity;
+    // most threatening enemy: closest to the Keep along the flow field. Like a player, stay on the lane being cleared
+    // unless another lane's enemy is clearly closer to the Keep (no running back and forth between lanes).
+    const p = sc.pathing, lane = this.focus ? this.focus.lane : undefined;
+    let focus = null, fd = Infinity, own = null, ownFd = Infinity;
     for (const e of sc.enemies) {
       if (!e.alive) continue;
       const d = p.flowDistAt(e.x, e.y);
       if (d < fd) { fd = d; focus = e; }
+      if (e.lane === lane && d < ownFd) { ownFd = d; own = e; }
     }
+    if (own && fd > ownFd - B.focusStick) { focus = own; fd = ownFd; }
     // A boss already fighting the hero outranks regular enemies, so kiting bosses are not left alive off the lane.
     // A Sapper on a tower keeps priority unless the boss is on the hero and nothing regular is at the Keep.
     let boss = null, bossD = Infinity;
@@ -91,6 +99,8 @@ class SimBot {
       return;
     }
 
+    if (this.ranged && this.kite()) return;
+
     const t = h.autoTarget;
     const engaged = h.windupT > 0 || (h.order && h.order.type === 'attack' && h.order.target.alive) ||
       (t && t.alive && t.edgeDist(h.x, h.y) <= h.stats.acquireRange);
@@ -108,6 +118,20 @@ class SimBot {
   }
 
   post() { const k = this.scene.keep; return { x: k.rx + k.rw + 200, y: k.y + 110 }; }
+
+  // Ranged heroes stutter-step: while the next shot is still recharging, back off from melee enemies that are on the hero.
+  kite() {
+    const h = this.hero, B = this.B;
+    if (h.windupT > 0 || h.atkCd < B.kiteMinCd) return false;
+    const threats = [];
+    for (const e of this.scene.enemies) {
+      if (e.alive && !e.def.ranged && e.target === h && !e.stunned && e.edgeDist(h.x, h.y) - h.radius <= B.kiteThreat) threats.push(e);
+    }
+    if (!threats.length) return false;
+    const spot = this.awayFrom(threats, B.kiteStep);
+    h.commandMove(spot.x, spot.y);
+    return true;
+  }
 
   // ================================================================ skills
   near(range) {
@@ -141,9 +165,18 @@ class SimBot {
     for (const k of SKILL_KEYS) {
       if (!this.ready(k)) continue;
       const id = h.skillIds[k], rule = SimBot.SKILL_AI[id];
-      const at = rule && rule.call(this, h.skillDef(k), near);
-      if (at && h.tryCast(k, at.x, at.y)) return;   // one cast per check
+      const def = h.skillDef(k), at = rule && rule.call(this, def, near);
+      if (!at) continue;
+      const p = at === h || def.aim === 'target' ? at : this.scatter(at);   // clicking a unit is exact; skillshots are not
+      if (h.tryCast(k, p.x, p.y)) return;   // one cast per check
     }
+  }
+
+  // A player's aim: the intended point plus a normal error that grows with the cast distance.
+  scatter(at) {
+    const h = this.hero, sd = this.B.aimError * Math.hypot(at.x - h.x, at.y - h.y);
+    const r = sd * Math.sqrt(-2 * Math.log(1 - this.rng())), a = this.rng() * Math.PI * 2;
+    return { x: at.x + Math.cos(a) * r, y: at.y + Math.sin(a) * r };
   }
 
   // ---- rule helpers (return a cast point or null)
@@ -308,10 +341,11 @@ class SimBot {
     const lane = maxLeak > 0 ? this.leak.indexOf(maxLeak) : (this.laneRR++ % 3);
     const anchorDef = CONFIG.map.towers[lane][0];
     const anchor = isTower ? { x: anchorDef.x, y: anchorDef.y } : { x: CONFIG.map.keep.x + 2.5, y: CONFIG.map.keep.y + 2.5 };
-    const cands = [];
-    for (let ty = 0; ty < p.H; ty++) for (let tx = 0; tx < p.W; tx++) {
+    const cands = [], R = 14;
+    const x0 = Math.max(0, Math.floor(anchor.x - 1 - R)), x1 = Math.min(p.W - 1, Math.ceil(anchor.x - 1 + R));
+    for (let ty = Math.max(0, Math.floor(anchor.y - 1 - R)); ty <= Math.min(p.H - 1, Math.ceil(anchor.y - 1 + R)); ty++) for (let tx = x0; tx <= x1; tx++) {
       const d = Math.hypot(tx + 1 - anchor.x, ty + 1 - anchor.y);
-      if (d > 14) continue;
+      if (d > R) continue;
       const c = sc.build.check(type, tx, ty);
       if (!c.ok && !c.gold) continue;
       const cov = this.coverage(tx, ty, isTower ? def.range : 160);

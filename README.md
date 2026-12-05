@@ -60,18 +60,17 @@ Keys below are defaults; **CONTROLS** in the menu rebinds Attack-move, Stop, Bui
 
 ## Balance simulation
 
-The simulation runs headless. A bot plays each hero, skill loadout (`CONFIG.sim.loadouts`), strategy and seed in the real game at high speed.
-
-Run it from the command line in several Chrome windows at once:
+The simulation runs headless in Node (22+), no browser needed. A bot plays each hero, skill loadout (`CONFIG.sim.loadouts`), strategy and seed in the real game code at high speed, one worker thread per logical core.
 
 ```
-node .claude/skills/verify-castle-defense/scripts/cdg.mjs launch
-node tools/simpar.mjs                                  # full sweep, one window per two logical cores
-node tools/simpar.mjs 6 '{"heroes":["mage"],"seeds":5,"waveCap":20}'
-node .claude/skills/verify-castle-defense/scripts/cdg.mjs stop
+node tools/sim.mjs --quick                             # every hero and loadout, CONFIG.sim.quick strategies and seeds
+node tools/sim.mjs --hero mage --waves 30 --quick      # one hero
+node tools/sim.mjs                                     # full sweep: every hero, loadout and strategy, CONFIG.sim.defaultSeeds
+node tools/sim.mjs --hero archer --loadout siege --strategy turtle,economy --seeds 5
+node tools/sim.mjs --profile --hero warrior --loadout bruiser --strategy turtle --seeds 1   # where the time goes
 ```
 
-It writes a report to `.verify/artifacts/` as `.md` and `.json`. The Markdown report shows waves cleared per class, per hero loadout and strategy, boss fight times, plus automatic balance flags and the full tables: damage share by source, building damage per gold, skill usage, hero and Keep damage taken, economy, Keep HP over time, item timings and every run. The JSON holds the raw data for diffing two balance passes. Bot behavior, strategies and flag thresholds are in `CONFIG.sim`.
+It prints one line per build and strategy (waves cleared, how runs ended, hero deaths, what hit the Keep, damage by source) and writes the full report to `.verify/artifacts/` as `.md` and `.json`. The Markdown report shows waves cleared per class, per hero loadout and strategy, boss fight times, plus automatic balance flags and the full tables: damage share by source, building damage per gold, skill usage, hero and Keep damage taken, economy, Keep HP over time, item timings and every run. The JSON holds the raw data for diffing two balance passes. Bot behavior, strategies and flag thresholds are in `CONFIG.sim`.
 
 ## Development
 
@@ -83,9 +82,9 @@ src/
   config.js    tunable numbers
   main.js      Phaser boot
   scenes/      Menu, Game (simulation), UI (HUD), GameOver, MapEditor
-  sim/         balance simulation: runner, bot, recorder, report, storage, in-menu session
+  sim/         balance simulation: runner, bot, recorder, report
   entities/    Unit base, Hero, Enemy, Boss (five telegraphed types), Ally (lane creeps), Building, Tower (lane towers), Keep, Projectile
   heroes/      HeroKit base and the Warrior, Mage and Archer skill kits
   systems/     waves, pathing (flow fields), combat, economy, building, item picks, ascensions, leveling, game feel, keybinds
-tools/         balance simulation launchers (simpar.mjs, simprofile.mjs)
+tools/         sim.mjs (balance simulation CLI, Node stand-in for Phaser in tools/sim/), ase2sprites.mjs
 ```

@@ -427,13 +427,13 @@ const CONFIG = {
   score: { perWave: 150, perKill: 3, perLevel: 75, perSecond: 0.75, bestKey: 'cd_best_hard' },   // key name kept so best scores from the old Hard mode carry over
 
   // ---------------------------------------------------------------- BALANCE SIMULATION
-  // Bot sweeps: tools/simpar.mjs (headless windows).
+  // Bot sweeps: node tools/sim.mjs (headless, in Node worker threads).
   // A bot plays every selected hero × loadout × strategy × seed in the real GameScene.
   sim: {
     step: 1 / 30,            // fixed sim tick (s). Kept below the game's 0.05 clamp so Charge/skillshots don't tunnel.
-    frameBudgetMs: 40,       // real ms of sim steps per frame; longer frames spread Phaser's per-frame overhead over more steps
     defaultSeeds: 8,         // runs per hero × loadout × strategy; the report shows each mean's standard error as ±
     defaultWaveCap: 30,      // a run that clears this many waves ends as "cap"
+    quick: { strategies: ['turtle'], seeds: 3 },   // tools/sim.mjs --quick: every loadout, these strategies and seeds
     baseSeed: 1000,          // seed index i uses baseSeed + i (same seeds for every combination)
     stallTime: 3600,         // s a wave may stay alive before the run ends as "stalled". Boss waves with the Keep
                              // shield legitimately run long; the 21+ waves field two bosses and 45+ three.
@@ -464,6 +464,12 @@ const CONFIG = {
       bossKeepFd: 45,        // ...unless a regular enemy is already this close to the Keep
       telegraphDodge: 170,   // step this far out of a pending boss telegraph
       telegraphReorder: 40,  // only re-issue the dodge move when the target point moved this far
+      focusStick: 15,        // keep fighting on the current lane unless another lane's enemy is this much closer to the Keep (flow distance)
+      aimError: 0.06,        // aimed skills land off the intended point by a normal error of this × the cast distance
+      meleeRange: 200,       // heroes with a longer basic-attack range kite:
+      kiteThreat: 110,       // ...a melee enemy targeting the hero this close (edge to edge) makes it step back...
+      kiteStep: 80,          // ...this far (toward the Keep)...
+      kiteMinCd: 0.3,        // ...only while the next shot is at least this many s away
     },
 
     // Skill loadouts the bot plays (every job runs once per loadout). Skill ids from CONFIG.skills[hero], Q/W/E in order.

@@ -6,227 +6,227 @@ const SPRITES = {
    "frameH": 128,
    "frames": 840,
    "tags": {
-    "idle_E": [
+    "idle_W": [
      0,
      14
     ],
-    "idle_SE": [
+    "idle_NW": [
      15,
      29
     ],
-    "idle_S": [
+    "idle_N": [
      30,
      44
     ],
-    "idle_SW": [
+    "idle_NE": [
      45,
      59
     ],
-    "idle_W": [
+    "idle_E": [
      60,
      74
     ],
-    "idle_NW": [
+    "idle_SE": [
      75,
      89
     ],
-    "idle_N": [
+    "idle_S": [
      90,
      104
     ],
-    "idle_NE": [
+    "idle_SW": [
      105,
      119
     ],
-    "walk_E": [
+    "walk_W": [
      120,
      134
     ],
-    "walk_SE": [
+    "walk_NW": [
      135,
      149
     ],
-    "walk_S": [
+    "walk_N": [
      150,
      164
     ],
-    "walk_SW": [
+    "walk_NE": [
      165,
      179
     ],
-    "walk_W": [
+    "walk_E": [
      180,
      194
     ],
-    "walk_NW": [
+    "walk_SE": [
      195,
      209
     ],
-    "walk_N": [
+    "walk_S": [
      210,
      224
     ],
-    "walk_NE": [
+    "walk_SW": [
      225,
      239
     ],
-    "jump_E": [
+    "jump_W": [
      240,
      254
     ],
-    "jump_SE": [
+    "jump_NW": [
      255,
      269
     ],
-    "jump_S": [
+    "jump_N": [
      270,
      284
     ],
-    "jump_SW": [
+    "jump_NE": [
      285,
      299
     ],
-    "jump_W": [
+    "jump_E": [
      300,
      314
     ],
-    "jump_NW": [
+    "jump_SE": [
      315,
      329
     ],
-    "jump_N": [
+    "jump_S": [
      330,
      344
     ],
-    "jump_NE": [
+    "jump_SW": [
      345,
      359
     ],
-    "attack_E": [
+    "attack_W": [
      360,
      374
     ],
-    "attack_SE": [
+    "attack_NW": [
      375,
      389
     ],
-    "attack_S": [
+    "attack_N": [
      390,
      404
     ],
-    "attack_SW": [
+    "attack_NE": [
      405,
      419
     ],
-    "attack_W": [
+    "attack_E": [
      420,
      434
     ],
-    "attack_NW": [
+    "attack_SE": [
      435,
      449
     ],
-    "attack_N": [
+    "attack_S": [
      450,
      464
     ],
-    "attack_NE": [
+    "attack_SW": [
      465,
      479
     ],
-    "block_E": [
+    "block_W": [
      480,
      494
     ],
-    "block_SE": [
+    "block_NW": [
      495,
      509
     ],
-    "block_S": [
+    "block_N": [
      510,
      524
     ],
-    "block_SW": [
+    "block_NE": [
      525,
      539
     ],
-    "block_W": [
+    "block_E": [
      540,
      554
     ],
-    "block_NW": [
+    "block_SE": [
      555,
      569
     ],
-    "block_N": [
+    "block_S": [
      570,
      584
     ],
-    "block_NE": [
+    "block_SW": [
      585,
      599
     ],
-    "hit_E": [
+    "hit_W": [
      600,
      614
     ],
-    "hit_SE": [
+    "hit_NW": [
      615,
      629
     ],
-    "hit_S": [
+    "hit_N": [
      630,
      644
     ],
-    "hit_SW": [
+    "hit_NE": [
      645,
      659
     ],
-    "hit_W": [
+    "hit_E": [
      660,
      674
     ],
-    "hit_NW": [
+    "hit_SE": [
      675,
      689
     ],
-    "hit_N": [
+    "hit_S": [
      690,
      704
     ],
-    "hit_NE": [
+    "hit_SW": [
      705,
      719
     ],
-    "death_E": [
+    "death_W": [
      720,
      734
     ],
-    "death_SE": [
+    "death_NW": [
      735,
      749
     ],
-    "death_S": [
+    "death_N": [
      750,
      764
     ],
-    "death_SW": [
+    "death_NE": [
      765,
      779
     ],
-    "death_W": [
+    "death_E": [
      780,
      794
     ],
-    "death_NW": [
+    "death_SE": [
      795,
      809
     ],
-    "death_N": [
+    "death_S": [
      810,
      824
     ],
-    "death_NE": [
+    "death_SW": [
      825,
      839
     ]

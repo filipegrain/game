@@ -13,7 +13,7 @@ import { decodePng } from './png.mjs';
 import { DIRS } from './sprite-dirs.mjs';   // file order of the facings
 
 const CELL = 128, COLS = 15;
-const ROW_DIRS = ['W', 'NW', 'N', 'NE', 'E', 'SE', 'S', 'SW'];   // the pack's rows, top to bottom
+const ROW_DIRS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];   // the pack's rows, top to bottom (the way each row faces)
 // game tag -> pack file and ms per frame
 const TAGS = {
   idle: { file: 'Idle', ms: 66 },

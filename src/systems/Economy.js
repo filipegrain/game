@@ -35,13 +35,14 @@ class Economy {
     this.totalEarned += amount;
     if (x != null) Feel.floatText(x, y, '+' + amount + 'g', '#ffd23f', 13, 700);
     this.scene.events.emit('goldChanged', amount, source || (x != null ? 'payout' : 'add'));
+    if (this.scene.matchStats) this.scene.matchStats.goldIn(source, amount);
     if (source === 'tick' && this.scene.recorder) this.scene.recorder.goldEarned('tick', amount);
     else if (source === 'skip' && this.scene.recorder) this.scene.recorder.goldEarned('skip', amount);
   }
 
   canAfford(cost) { return this.gold >= cost; }
 
-  spend(cost) {
+  spend(cost, kind) {
     if (this.gold < cost) {
       Sfx.play('error');
       this.scene.events.emit('notice', 'Not enough gold');
@@ -49,6 +50,7 @@ class Economy {
     }
     this.gold -= cost;
     this.scene.events.emit('goldChanged', -cost);
+    if (this.scene.matchStats) this.scene.matchStats.goldOut(kind, cost);
     return true;
   }
 }

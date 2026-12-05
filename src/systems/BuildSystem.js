@@ -83,7 +83,7 @@ class BuildSystem {
       return false;
     }
     const plan = this.plan(this.placing);
-    if (!this.scene.economy.spend(plan.cost)) return false;
+    if (!this.scene.economy.spend(plan.cost, 'build')) return false;
     const b = new Building(this.scene, this.placing, tx, ty);
     for (let lv = 1; lv < plan.level; lv++) b.upgrade();   // level the purchase before it joins the grid
     this.scene.addBuilding(b);
@@ -106,7 +106,7 @@ class BuildSystem {
     if (b === this.keep) { this.scene.upgradeKeep(); return true; }
     const cost = b.upgradeCost();
     if (cost == null) { Sfx.play('error'); this.scene.events.emit('notice', 'Max level'); return false; }
-    if (!this.scene.economy.spend(cost)) return false;
+    if (!this.scene.economy.spend(cost, 'upgrade')) return false;
     b.upgrade();
     Sfx.play('build');
     this.scene.events.emit('selectionChanged');
@@ -116,7 +116,7 @@ class BuildSystem {
   sellSelected() {
     const b = this.selected;
     if (!b || !b.alive || b === this.keep) return;
-    this.scene.economy.add(b.sellValue(), b.x, b.y - 10);
+    this.scene.economy.add(b.sellValue(), b.x, b.y - 10, 'sell');
     Sfx.play('gold');
     this.scene.removeBuilding(b);
     this.select(null);

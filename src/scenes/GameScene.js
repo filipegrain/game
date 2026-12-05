@@ -47,6 +47,7 @@ class GameScene extends Phaser.Scene {
     this.ascension = new Ascension(this, this.hero);
     this.build = new BuildSystem(this);
     this.waves = new WaveManager(this);
+    this.matchStats = new MatchStats(this);
 
     this.hpG = this.add.graphics().setDepth(50);
     this.indG = this.add.graphics().setDepth(45);
@@ -395,7 +396,7 @@ class GameScene extends Phaser.Scene {
   upgradeKeep() {
     const k = this.keep;
     if (!k.canUpgrade) { Sfx.play('error'); this.events.emit('notice', 'Next Keep level unlocks at wave ' + k.unlockWave); return; }
-    if (!this.economy.spend(k.next.cost)) return;
+    if (!this.economy.spend(k.next.cost, 'keep')) return;
     k.upgrade();
     this.events.emit('keepUpgraded', k.level);
     this.events.emit('selectionChanged');
@@ -523,7 +524,7 @@ class GameScene extends Phaser.Scene {
   onEnemyKilled(e, killer) {
     this.stats.kills++;
     if (killer === this.hero) this.hero.kills++;
-    this.economy.add(e.gold, e.x, headY(e) - 4);
+    this.economy.add(e.gold, e.x, headY(e) - 4, 'bounty');
     if (this.recorder) this.recorder.goldEarned('bounty', e.gold);
   }
 
@@ -547,7 +548,7 @@ class GameScene extends Phaser.Scene {
     if (newBest) { try { localStorage.setItem(key, String(score)); } catch (e) { /* ignore */ } best = score; }
     const data = {
       hero: this.heroKey, skills: this.loadout, waves: s.wavesCleared, reached: this.waves.wave,
-      time: s.time, kills: s.kills, level: this.hero.level, score, best, newBest,
+      time: s.time, kills: s.kills, level: this.hero.level, score, best, newBest, stats: this.matchStats.finish(score),
     };
     this.cameras.main.flash(400, 255, 80, 60);
     this.time.delayedCall(1800, () => {

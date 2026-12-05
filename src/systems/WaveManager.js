@@ -177,6 +177,7 @@ class WaveManager {
     }
     const gold = W.waveGoldBase + W.waveGoldPerWave * (wave - 1);
     sc.economy.add(gold + mineGold);
+    if (sc.matchStats) { sc.matchStats.goldIn('wave', gold); sc.matchStats.goldIn('mines', mineGold); }
     if (sc.recorder) { sc.recorder.goldEarned('wave', gold); sc.recorder.goldEarned('mines', mineGold); }
   }
 

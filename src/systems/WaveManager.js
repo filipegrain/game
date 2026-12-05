@@ -18,6 +18,7 @@ class WaveManager {
     this.wave = 0;                               // last wave started
     this.nextIn = CONFIG.waves.firstDelay;       // s until the next wave, or null while a wave is on
     this.waveXp = 0;                             // XP of the current wave's spawned enemies, paid on clear
+    this.waveT = 0;                              // s the current wave has been running (enrage)
     this.queues = CONFIG.map.spawns.map(() => ({ items: [], t: 0 }));   // per spawn: pending { type, at }
     this.bossBag = [];                           // undrawn boss types (fresh per run)
     this.lastBossTypes = [];                     // types of the most recently planned boss wave
@@ -89,10 +90,23 @@ class WaveManager {
     return { n, list, bossList, count: regular + count, mods: this.mods(n) };
   }
 
+  // Enemy damage multiplier: 1 until a wave has run enrage.after s, then +enrage.perSec per s (no endless stalemates).
+  get enrageMul() {
+    const E = CONFIG.waves.enrage;
+    return this.nextIn == null && this.waveT > E.after ? 1 + E.perSec * (this.waveT - E.after) : 1;
+  }
+
   update(dt) {
     if (this.nextIn != null) {
       this.nextIn -= dt;
       if (this.nextIn <= 0) { this.nextIn = null; this.startWave(); }
+    } else if (this.wave > 0) {
+      const was = this.waveT;
+      this.waveT += dt;
+      if (was <= CONFIG.waves.enrage.after && this.waveT > CONFIG.waves.enrage.after) {
+        this.scene.events.emit('notice', 'The wave is enraged! Its enemies hit harder every second.');
+        Sfx.play('boss');
+      }
     }
 
     this.queues.forEach((q, lane) => {
@@ -116,6 +130,7 @@ class WaveManager {
     const W = CONFIG.waves, sc = this.scene, plan = this.next;
     const keepCap = sc.keep.maxLevel;   // before the wave counter moves
     this.wave = plan.n;
+    this.waveT = 0;
     this.curMods = plan.mods;
     this.waveXp = 0;
 

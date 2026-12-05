@@ -19,6 +19,7 @@ const Combat = {
     const src = opts.source;
     if (target.isHero) { amount = target.kit.onIncoming(amount, opts); if (amount <= 0) return 0; }   // War Cry, Riposte
     if (target.vulnMul) amount *= target.vulnMul;   // War Banner, Hunter's Mark
+    if (src && src.team === 'enemy' && this.scene.waves) amount *= this.scene.waves.enrageMul;   // a wave that drags on
     const armor = target.getArmor ? target.getArmor() : (target.armor || 0);
     let dmg = amount * this.armorMul(armor);
     if (target.isStructure && opts.structureMul) dmg *= opts.structureMul;

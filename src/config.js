@@ -84,12 +84,13 @@ const CONFIG = {
   waves: {
     firstDelay: 10,
     clearDelay: 20,            // s between a cleared wave and the next one
+    enrage: { after: 150, perSec: 0.02 },   // a wave still alive after 150 s hits harder: +2% enemy damage per s past it
     skipGoldMul: 2,            // manual skip pays this × the seconds left on the interval
     earlyHp: { mul: 0.5, holdWaves: 2, fadeToWave: 10 },   // waves 1-2 have +50% HP, fading linearly to +0% at wave 10
     baseCount: 15,             // enemies in wave 1 (all spawns together)
     countPerWave: 5,           // + this many per wave after
     enemyMul: 1.3,             // flat multiplier on enemy hp and damage
-    scaling: 1.05,             // how fast waves ramp: e = (wave-1) * scaling
+    scaling: 1.02,             // how fast waves ramp: e = (wave-1) * scaling
     hpLinear: 0.12,            // hp mul = enemyMul * (1 + hpLinear*e) * hpExp^e
     hpExp: 1.115,
     lateFrom: 30,              // past this wave enemy hp also grows Ã— lateHpExp per wave: the endgame steepens
@@ -101,7 +102,7 @@ const CONFIG = {
     bossReplaces: 10,          // regular enemies removed from the wave per boss
     bossTiers: [{ from: 5, count: 1 }, { from: 25, count: 2 }, { from: 45, count: 3 }],   // bosses per boss wave
     bossStagger: 35,           // s between the bosses of one wave (each in its own lane)
-    bossHpExp: 0.65,           // boss HP uses mods.hp^this instead of mods.hp: flatter than regular enemies
+    bossHpExp: 0.7,            // boss HP uses mods.hp^this instead of mods.hp: flatter than regular enemies
     unlocks: { grunt: 1, runner: 2, brute: 3, archer: 4, sapper: 6, shaman: 8 },
     weights: { grunt: 10, runner: 5, brute: 3, archer: 4, sapper: 2, shaman: 1.5 },
     spawnInterval: 0.35,       // seconds between spawns at one spawn point
@@ -129,21 +130,21 @@ const CONFIG = {
   // Bosses keep the normal control package: stun ×0.4, knockback ÷6, Polymorph 1s, normal slow/taunt.
   bosses: {
     warlord: {
-      name: 'Warlord', shape: 'hexagon', color: 0xc81e1e, radius: 32, hp: 1640, speed: 78, damage: 80, range: 34, rate: 0.7,
+      name: 'Warlord', shape: 'hexagon', color: 0xc81e1e, radius: 32, hp: 2500, speed: 78, damage: 80, range: 34, rate: 0.7,
       armor: 5, aggro: 240, gold: 240, xp: 630, boss: true, structureMul: 1.2,
       hint: 'sidestep the slam — it enrages below 50% HP',
       slamEvery: 7, slamRadius: 150, slamDamage: 180, slamWindup: 1.1, slamStun: 0.6, slamKnock: 380,
       enrageAt: 0.5, enrageSpeed: 1.25, enrageDamage: 1.2, enrageSlamEvery: 5,
     },
     necromancer: {
-      name: 'Necromancer', shape: 'circle', color: 0x7c3aed, radius: 26, hp: 1440, speed: 95, damage: 44, range: 280, rate: 0.8,
+      name: 'Necromancer', shape: 'circle', color: 0x7c3aed, radius: 26, hp: 1500, speed: 95, damage: 44, range: 280, rate: 0.8,
       armor: 3, aggro: 320, gold: 225, xp: 600, boss: true, structureMul: 1,
       hint: 'kill the skeletons or dive the caster',
       ranged: true, projSpeed: 480, projColor: 0xb18cff, projKind: 'ball', keepRange: 220, kiteMul: 0.85,
       summonEvery: 8, summonFirst: 4, summonCount: 2, summonCap: 6, summonColor: 0xcbb6f0, summonHpMul: 0.5,
     },
     stormcaller: {
-      name: 'Stormcaller', shape: 'diamond', color: 0x38bdf8, radius: 26, hp: 1040, speed: 90, damage: 48, range: 300, rate: 0.8,
+      name: 'Stormcaller', shape: 'diamond', color: 0x38bdf8, radius: 26, hp: 1200, speed: 90, damage: 48, range: 300, rate: 0.8,
       armor: 3, aggro: 320, gold: 210, xp: 570, boss: true, structureMul: 1,
       hint: 'keep moving — the lightning circles telegraph for 1.1s',
       ranged: true, projSpeed: 520, projColor: 0x7ee8ff, projKind: 'bolt', keepRange: 240, kiteMul: 0.85,
@@ -152,14 +153,14 @@ const CONFIG = {
       stormFallbackR: 90, stormFallbackVar: 80,
     },
     ravager: {
-      name: 'Ravager', shape: 'triangle', color: 0xe0552b, radius: 28, hp: 1520, speed: 112, damage: 90, range: 32, rate: 0.8,
+      name: 'Ravager', shape: 'triangle', color: 0xe0552b, radius: 28, hp: 2600, speed: 112, damage: 90, range: 32, rate: 0.8,
       armor: 4, aggro: 260, gold: 225, xp: 600, boss: true, structureMul: 1.2,
       hint: 'step off the charge line — punish the miss',
       chargeEvery: 8, chargeRange: 500, chargeSpeed: 1000, chargeWindup: 0.7, chargeDamage: 165, chargeKnock: 400, chargeExposed: 1,
       chargeHeroRange: 350, chargeWidth: 46, chargeSubstep: 16, chargeHitPad: 16,
     },
     siegebreaker: {
-      name: 'Siegebreaker', shape: 'square', color: 0x6b7280, radius: 32, hp: 1760, speed: 65, damage: 110, range: 34, rate: 0.6,
+      name: 'Siegebreaker', shape: 'square', color: 0x6b7280, radius: 32, hp: 2900, speed: 65, damage: 110, range: 34, rate: 0.6,
       armor: 7, aggro: 300, gold: 270, xp: 675, boss: true, structureMul: 2,
       hint: 'intercept it or taunt it off your towers',
       structureBreaker: 520,
@@ -282,7 +283,7 @@ const CONFIG = {
                    icon: ['circle', 0xff5030], desc: 'One meteor, telegraphed for 1s. Huge area damage, and the ground burns for 3s.',
                    up: [{ name: 'Meteor Shower', desc: 'Three meteors land in sequence around the target.', shower: 3, showerDelay: 0.3, showerMul: 0.7, showerRadius: 0.75 },
                         { name: 'Extinction', desc: 'The crater erupts twice more, scorching survivors for +25% damage taken.', eruptions: 2, eruptionDelay: 0.9, scorch: 0.25, scorchTime: 3 }] },
-      lightning: { name: 'Chain Lightning', cast: 'aim', aim: 'target', cd: 7, range: 560, damage: 95, jumps: 6, jumpRange: 230, falloff: 0.85,
+      lightning: { name: 'Chain Lightning', cast: 'aim', aim: 'target', cd: 6, range: 560, damage: 130, jumps: 6, jumpRange: 230, falloff: 0.9,
                    icon: ['triangle', 0x7ee8ff], desc: 'A bolt that jumps between up to 7 enemies, a little weaker with each jump.',
                    up: [{ name: 'Forked Storm', desc: 'Three more jumps at longer range; struck enemies are slowed.', jumps: 9, jumpRange: 320, slow: 0.7, slowTime: 1 },
                         { name: 'Eye of the Storm', desc: 'A storm cloud lingers over the last target, striking nearby enemies for 3s.', cloudTime: 3, cloudRange: 220, cloudEvery: 0.4, cloudMul: 0.35 }] },

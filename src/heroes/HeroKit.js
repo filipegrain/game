@@ -168,7 +168,7 @@ class HeroKit {
     }
     const c = this.clampToRange(mx, my, def.range), dir = this.dirTo(mx, my);
     if (def.aim === 'circle') {
-      const r = h.skillRadius(def.radius);
+      const r = h.skillRadius(def.radius) * (1 + (def.grow || 0));   // Skyfall's bigger rain
       g.fillStyle(col, 0.16); g.fillCircle(c.x, c.y, r);
       g.lineStyle(2, col, 0.85); g.strokeCircle(c.x, c.y, r);
     } else if (def.aim === 'dash') {

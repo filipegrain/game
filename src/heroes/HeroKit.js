@@ -137,7 +137,7 @@ class HeroKit {
       if (hooks.step) hooks.step(z, dt);
       z.left -= dt;
       z.tickT -= dt;
-      if (z.tickT <= 0) { z.tickT += tick; onTick(z); }
+      while (z.tickT <= 0) { z.tickT += tick; onTick(z); }   // a frame longer than `tick` (Gravity Well's 1/30 s) owes several
       z.g.clear();
       draw(z.g, z, Math.max(0, Math.min(1, z.left / 0.4)));
       if (z.left > 0) return true;

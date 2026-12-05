@@ -1,6 +1,6 @@
-// Balance simulation orchestrator: runs hero × loadout × strategy × seed jobs through the real GameScene
-// (driven by SimBot) and returns SimRecorder results. Driven by tools/simpar.mjs.
-// While it runs: Math.random is seeded per run, Feel effects and sound are off, best scores are not written.
+// Balance simulation orchestrator: runs one hero × loadout × strategy × seed job through the real GameScene (driven
+// by SimBot) and returns its SimRecorder result. Runs in plain Node (tools/sim/realm.mjs stands in for Phaser),
+// driven by tools/sim.mjs. While it runs: Math.random is seeded per run, Feel effects and sound are off.
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -14,17 +14,9 @@ function mulberry32(seed) {
 }
 
 const SimRunner = {
-  active: false,      // a sim session is open: Feel and sound off, best scores not written
-  results: [],        // runs finished by start()
-  current: null,      // GameScene of the run in progress
-  launchScene: null,  // scene the next run launches from (the menu, then the last run's GameScene)
-  pending: null,      // resolves runJob's promise
-  origRandom: null,
-  cancelled: false,
-
   // settings: { heroes: [], loadouts?: { hero: [names] }, strategies: [], seeds, waveCap }
   // Loadouts default to every one in CONFIG.sim.loadouts[hero].
-  // Throws on an unknown hero, loadout or strategy: a bad name would crash GameScene.create, and that run would never end.
+  // Throws on an unknown hero, loadout or strategy: a bad name would crash GameScene.create.
   jobsFor(settings) {
     const unknown = (kind, name) => { throw new Error(`SimRunner: unknown ${kind} '${name}'`); };
     for (const s of settings.strategies) if (!CONFIG.sim.strategies[s]) unknown('strategy', s);
@@ -45,72 +37,39 @@ const SimRunner = {
     return (settings.loadouts && settings.loadouts[hero]) || Object.keys(CONFIG.sim.loadouts[hero]);
   },
 
-  // Whole sweep in this window (tools/simprofile.mjs, simbench.sh): poll `active`, `results` fills as runs end.
-  start(fromScene, settings) {
-    const jobs = this.jobsFor(settings);
-    if (!jobs.length) return false;
-    this.open(fromScene);
-    this.results = [];
-    (async () => {
-      try {
-        for (const job of jobs) {
-          const r = await this.runJob(job);
-          if (!r) break;
-          this.results.push(r);
-        }
-      } finally { this.close(); }   // pollers wait on `active`: always clear it
-    })();
-    return true;
-  },
-
-  open(fromScene) {
-    Object.assign(this, {
-      active: true, launchScene: fromScene, current: null, pending: null, cancelled: false,
-    });
+  // One run, start to end, in fixed ticks. A game exception ends the run as 'error' instead of the whole sweep.
+  run(job) {
     Feel.enabled = false;
     Sfx.suppressed = true;
-  },
-
-  // One run in a fresh GameScene; resolves with its SimRecorder result (null if cancelled).
-  // tools/simpar.mjs feeds each window one job at a time from a shared queue.
-  runJob(job) {
-    return new Promise((resolve) => {
-      this.pending = resolve;
-      const data = { hero: job.hero, skills: CONFIG.sim.loadouts[job.hero][job.loadout], sim: job };
-      this.launchScene.scene.start('GameScene', data);
-    });
+    const scene = new GameScene();
+    scene.init({ hero: job.hero, skills: CONFIG.sim.loadouts[job.hero][job.loadout], sim: job });
+    scene.create();
+    const dt = CONFIG.sim.step;
+    try {
+      while (!scene.ended) {
+        scene.bot.update(dt);
+        scene.step(dt);
+        if (!scene.ended) this.checkRunEnd(scene);
+      }
+    } catch (err) {
+      scene.recorder.error = String(err && err.stack || err).split('\n').slice(0, 3).join(' | ');
+      this.endRun(scene, 'error');
+    }
+    scene.events.emit('shutdown');
+    return scene.simResult;
   },
 
   // GameScene.create (first thing): deterministic dice for this run.
-  beginRun(scene) {
-    if (!this.origRandom) this.origRandom = Math.random;
-    Math.random = mulberry32(scene.simJob.seed);
-    this.current = scene;
-  },
+  beginRun(scene) { Math.random = mulberry32(scene.simJob.seed); },
 
   checkRunEnd(scene) {
-    if (this.cancelled) this.endRun(scene, 'cancelled');
-    else if (scene.stats.wavesCleared >= scene.simJob.waveCap) this.endRun(scene, 'cap');
+    if (scene.stats.wavesCleared >= scene.simJob.waveCap) this.endRun(scene, 'cap');
     else if (scene.waves.nextIn == null && scene.stats.time - scene.recorder.waveStartT > CONFIG.sim.stallTime) this.endRun(scene, 'stalled');
   },
 
+  // The result is taken the moment the run ends (mid-tick when the Keep falls), not after the rest of that tick.
   endRun(scene, reason) {
     scene.ended = true;
-    this.launchScene = scene;
-    this.current = null;
-    const resolve = this.pending;
-    this.pending = null;
-    if (resolve) resolve(this.cancelled ? null : scene.recorder.result(reason));
-  },
-
-  // Stop at the next sim tick; `results` keeps the runs that finished.
-  cancel() { if (this.active) this.cancelled = true; },
-
-  close() {
-    if (this.origRandom) { Math.random = this.origRandom; this.origRandom = null; }
-    Feel.enabled = true;
-    Sfx.suppressed = false;
-    this.active = false;
-    this.launchScene.scene.start('MenuScene');
+    scene.simResult = scene.recorder.result(reason);
   },
 };

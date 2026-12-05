@@ -559,7 +559,6 @@ class GameScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- loop
   update(time, delta) {
-    if (this.simJob) { this.simUpdate(); return; }
     const realDt = Math.min(delta / 1000, 0.05);
     this.updateCamera(realDt);
     this.pings = this.pings.filter(p => (p.t -= realDt) > 0);
@@ -568,24 +567,6 @@ class GameScene extends Phaser.Scene {
     if (this.hitstop > 0) { this.hitstop -= realDt; this.drawOverlays(); return; }
     this.step(realDt);
     this.drawOverlays();
-  }
-
-  // Balance simulation: as many fixed steps as fit in the frame budget. Hitstop and pause don't apply.
-  simUpdate() {
-    const S = CONFIG.sim, t0 = performance.now();
-    try {
-      while (!this.ended && performance.now() - t0 < S.frameBudgetMs) {
-        this.bot.update(S.step);
-        this.step(S.step);
-        this.recorder.update(S.step);
-        if (!this.ended) SimRunner.checkRunEnd(this);
-      }
-    } catch (err) {
-      // a game exception ends this run (reported as 'error') instead of freezing the whole simulation
-      console.error('[sim] run crashed', this.simJob, err);
-      this.recorder.error = String(err && err.stack || err).split('\n').slice(0, 3).join(' | ');
-      if (!this.ended) SimRunner.endRun(this, 'error');
-    }
   }
 
   // One simulation tick.

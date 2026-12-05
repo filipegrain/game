@@ -40,8 +40,6 @@ class SimRecorder {
 
   wave() { return this.scene.waves ? this.scene.waves.wave : 0; }
 
-  update(dt) { }
-
   // Category of the player-side source of a hit on an enemy.
   category(opts) {
     const src = opts.source;

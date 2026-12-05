@@ -523,7 +523,7 @@ class UIScene extends Phaser.Scene {
       lines = [
         'HP ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '  (+' + Math.round(u.maxHp * CONFIG.tower.regenPct) + '/s)   Armor ' + u.armor,
         'DMG ' + Math.round(u.damage) + '   Range ' + u.range + '   Rate ' + CONFIG.tower.rate.toFixed(2) + '/s',
-        'Its fall exposes the Keep',
+        this.gs.towers.filter(t => t.alive).length > 1 ? 'Shields the Keep with the other towers' : 'Its fall exposes the Keep',
       ];
     } else if (u.team === 'enemy') {
       title = u.def.name + lane;

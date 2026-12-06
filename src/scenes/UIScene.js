@@ -257,7 +257,7 @@ class UIScene extends Phaser.Scene {
     const asc = tier
       ? '\nAscended ' + TIER_ROMAN[tier] + ' — ' + def.tierName + '\n' + def.desc
       : '\nAscends at levels ' + Array.from({ length: max }, (_, i) => hc.ascensionEvery * (i + 1)).join(', ') +
-        ' (' + max + ' tiers per skill)';
+      ' (' + max + ' tiers per skill)';
     return (tier >= max ? def.tierName : base.name) + '  [' + k + ']\n' + base.desc + asc + '\n' + how +
       '\nCooldown ' + h.skillCooldown(k).toFixed(1) + 's' +
       (lv > 0 ? '\nLevel bonus: +' + Math.round(sc.damage * lv * 100) + '% power, +' + Math.round(sc.radius * lv * 100) + '% area, +' + Math.round(sc.duration * lv * 100) + '% duration' : '');
@@ -278,7 +278,7 @@ class UIScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ minimap
   createMinimap() {
-    const X = 8, W = 136, H = Math.round(W * CONFIG.MAP_H / CONFIG.MAP_W), Y = PANEL_BOTTOM - H - 4;
+    const X = 8, W = 204, H = Math.round(W * CONFIG.MAP_H / CONFIG.MAP_W), Y = PANEL_BOTTOM - H - 4;
     this.mm = { X, Y, W, H, s: W / CONFIG.WORLD_W };
     this.region(X - 4, Y - 4, W + 8, H + 8);
     const bg = this.add.graphics().setDepth(UI_DEPTH.panel);
@@ -364,7 +364,7 @@ class UIScene extends Phaser.Scene {
   keepTip() {
     const k = this.gs.keep, cur = k.def, n = k.next, K = CONFIG.keep;
     const lines = ['Creeps +' + Math.round(K.creepScaling * 100) + '% and lane towers +' + Math.round(K.towerScaling * 100) + '% HP and damage',
-      'Keep +' + (n.hp - cur.hp) + ' max HP (repaired to full)'];
+    'Keep +' + (n.hp - cur.hp) + ' max HP (repaired to full)'];
     if (n.attack) lines.push(cur.attack ? 'Keep arrows ' + cur.attack.damage + ' → ' + n.attack.damage + (n.attack.shots > cur.attack.shots ? ', ' + n.attack.shots + ' shots' : '')
       : 'Keep shoots arrows (' + n.attack.damage + ' damage)');
     if (n.repair) lines.push(cur.repair ? 'Repair ' + cur.repair + ' → ' + n.repair + ' HP/s' : 'Repairs nearby structures ' + n.repair + ' HP/s');
@@ -382,10 +382,12 @@ class UIScene extends Phaser.Scene {
       const x = X + (i % 2) * (S + GAP), y = Y + Math.floor(i / 2) * (S + GAP);
       const b = this.button(x, y, S, S, '', () => {
         if (this.gs.build.placing === type) this.gs.build.cancel(); else this.gs.build.startPlacing(type);
-      }, { clickDisabled: true, tip: () => {
-        return def.name + ' — ' + this.buildCostLabel(type) + '  [' + def.key + ']\n' +
-          def.desc;
-      } });
+      }, {
+        clickDisabled: true, tip: () => {
+          return def.name + ' — ' + this.buildCostLabel(type) + '  [' + def.key + ']\n' +
+            def.desc;
+        }
+      });
       b.costT = this.text(x + S / 2, y + S - 3, def.cost + 'g', 8, '#ffd23f', { fontStyle: 'bold' }).setOrigin(0.5, 1).setDepth(UI_DEPTH.content + 3);
       b.keyT = this.text(x + 3, y + 2, def.key, 8, '#9ca3af', { fontStyle: 'bold' }).setDepth(UI_DEPTH.content + 3);
       b.x = x; b.y = y; b.S = S;
@@ -459,7 +461,7 @@ class UIScene extends Phaser.Scene {
     if (cost == null) return 'Max level';
     const gain = s.type === 'mine'
       ? '+' + (s.def.income[s.level] - s.def.income[s.level - 1]) + ' gold per wave, +' +
-        (CONFIG.economy.mineTick[s.level] - CONFIG.economy.mineTick[s.level - 1]).toFixed(1) + ' gold/s'
+      (CONFIG.economy.mineTick[s.level] - CONFIG.economy.mineTick[s.level - 1]).toFixed(1) + ' gold/s'
       : '+damage, +range, +fire rate, repairs to full HP';
     return 'Upgrade ' + s.def.name + ' to level ' + (s.level + 1) + ' — ' + cost + 'g\n' + gain;
   }
@@ -743,7 +745,7 @@ class UIScene extends Phaser.Scene {
     const wiki = this.button(bx(5), by, bw, bh, 'WIKI', () => this.openWiki(), { size: 11, depth, tip: () => 'Heroes, skills, items, enemies, bosses and buildings' });
     const quit = this.button(bx(6), by, bw, bh, 'QUIT', () => leave('MenuScene'), { size: 11, depth, color: 0x5a2a2a, hover: 0x7a3a3a });
     this.pauseLayer.add([keys.bg, keys.txt, restart.bg, restart.txt, resume.bg, resume.txt, this.muteBtn.bg, this.muteBtn.txt,
-      this.shakeBtn.bg, this.shakeBtn.txt, wiki.bg, wiki.txt, quit.bg, quit.txt]);
+    this.shakeBtn.bg, this.shakeBtn.txt, wiki.bg, wiki.txt, quit.bg, quit.txt]);
     this.region(0, 0, 1280, 720, () => this.gs.paused);
     this.refreshToggles();
   }

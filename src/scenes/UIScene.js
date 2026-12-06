@@ -69,8 +69,10 @@ class UIScene extends Phaser.Scene {
         this.banner('WAVE ' + n, plan.count + ' enemies on all lanes', '#ffffff');
       }
     });
-    on('waveCleared', (n, gold) => this.banner('WAVE ' + n + ' CLEARED', '+1 LEVEL   ·   +' + gold + 'g   ·   ' +
-      (Settings.data.autoSkip ? 'auto-skip on' : 'next wave in ' + CONFIG.waves.clearDelay + 's'), '#7cf29a'));
+    on('waveCleared', (n, gold) => n >= CONFIG.waves.finalWave
+      ? this.banner('VICTORY', 'the final wave is cleared', '#ffd23f')
+      : this.banner('WAVE ' + n + ' CLEARED', '+1 LEVEL   ·   +' + gold + 'g   ·   ' +
+        (Settings.data.autoSkip ? 'auto-skip on' : 'next wave in ' + CONFIG.waves.clearDelay + 's'), '#7cf29a'));
     on('levelUp', () => Feel.popScale(this.portraitLevel, 1.6, 150));
     on('goldChanged', (amt, source) => { if (amt > 0 && source !== 'tick') Feel.popScale(this.goldText, 1.25, 80); });
     on('keepHit', () => {
@@ -858,8 +860,10 @@ class UIScene extends Phaser.Scene {
     const rate = gs.economy.rate;
     this.setText(this.rateText, 'rate', '+' + (Number.isInteger(rate) ? rate : rate.toFixed(1)) + '/s');
     this.setText(this.waveText, 'wave', 'Wave ' + wv.wave);
+    const finalNext = wv.next && wv.next.n === CONFIG.waves.finalWave;
     this.setText(this.nextText, 'next', wv.nextIn != null
-      ? 'Wave ' + wv.next.n + ' in ' + Math.max(0, Math.ceil(wv.nextIn)) + 's' + (wv.next.bossList.length ? '  BOSS' + (wv.next.bossList.length > 1 ? ' ×' + wv.next.bossList.length : '') : '')
+      ? (finalNext ? 'Final wave' : 'Wave ' + wv.next.n) + ' in ' + Math.max(0, Math.ceil(wv.nextIn)) + 's'
+        + (finalNext ? '  FINAL BOSS' : wv.next.bossList.length ? '  BOSS' + (wv.next.bossList.length > 1 ? ' ×' + wv.next.bossList.length : '') : '')
       : 'Clear!');
     this.skipBtn.setVisible(wv.nextIn != null && !gs.modalOpen());
     this.setText(this.skipBtn.txt, 'skiplbl', 'SKIP +' + wv.skipGold() + 'g');

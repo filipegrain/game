@@ -128,14 +128,13 @@ const CONFIG = {
     scaling: 1.02,             // how fast waves ramp: e = (wave-1) * scaling
     hpLinear: 0.12,            // hp mul = enemyMul * (1 + hpLinear*e) * hpExp^e
     hpExp: 1.115,
-    lateFrom: 30,              // past this wave enemy hp also grows Ã— lateHpExp per wave: the endgame steepens
-    lateHpExp: 1.08,
     dmgPerWave: 0.10,
     speedPerWave: 0.012,
     speedCap: 1.35,
     bossEvery: 5,              // every Nth wave is a boss wave
     bossReplaces: 30,          // regular enemies removed from the wave per boss
-    bossTiers: [{ from: 5, count: 1 }, { from: 25, count: 2 }, { from: 45, count: 3 }],   // bosses per boss wave
+    bossTiers: [{ from: 5, count: 1 }, { from: 25, count: 2 }],   // bosses per boss wave
+    finalWave: 30,             // clearing this wave wins the run; it brings the final boss (a `final` def in CONFIG.bosses) instead of the bag's
     bossStagger: 35,           // s between the bosses of one wave (each in its own lane)
     bossHpExp: 0.7,            // boss HP uses mods.hp^this instead of mods.hp: flatter than regular enemies
     unlocks: { grunt: 1, runner: 2, brute: 3, archer: 4, sapper: 6, shaman: 8 },
@@ -166,8 +165,12 @@ const CONFIG = {
 
   // ---------------------------------------------------------------- BOSSES
   // Five boss types drawn from a bag (see WaveManager): one per boss wave until the bag is empty, then reshuffled.
-  // A boss spawns first in its lane and replaces CONFIG.waves.bossReplaces regular enemies. All telegraphed
-  // mechanics run from Boss.update(dt) (no Phaser timers or tweens), so pause, hitstop and stun freeze them.
+  // A `final` boss never enters the bag: it comes alone on CONFIG.waves.finalWave.
+  // A boss spawns first in its lane and replaces CONFIG.waves.bossReplaces regular enemies. `mechanics` lists the
+  // telegraphed skills it runs (Boss.MECHANICS: slam, enrage, summon, storm, charge, mortar), each reading its own
+  // fields below; `chainCount` turns its attack into a chain bolt. A `multicast` boss keeps casting during its other
+  // casts and its charge. All of it runs from Boss.update(dt) (no Phaser timers or tweens), so pause, hitstop and stun
+  // freeze it. With N players (GameScene.players) every boss has N× HP and damage.
   // Bosses keep the normal control package: stun ×0.4, knockback ÷6, Polymorph 1s, normal slow/taunt.
   bosses: {
     warlord: {
@@ -175,6 +178,7 @@ const CONFIG = {
       name: 'Warlord', shape: 'hexagon', color: 0xc81e1e, radius: 32, hp: 2500, speed: 78, damage: 80, range: 34, rate: 0.7,
       armor: 5, aggro: 240, gold: 240, boss: true, structureMul: 1.2,
       hint: 'sidestep the slam — it enrages below 50% HP',
+      mechanics: ['slam', 'enrage'],
       slamEvery: 7, slamRadius: 150, slamDamage: 180, slamWindup: 1.1, slamStun: 0.6, slamKnock: 380,
       enrageAt: 0.5, enrageSpeed: 1.25, enrageDamage: 1.2, enrageSlamEvery: 5,
     },
@@ -183,14 +187,16 @@ const CONFIG = {
       name: 'Necromancer', shape: 'circle', color: 0x7c3aed, radius: 26, hp: 1500, speed: 95, damage: 44, range: 280, rate: 0.8,
       armor: 3, aggro: 320, gold: 225, boss: true, structureMul: 1,
       hint: 'kill the skeletons or dive the caster',
+      mechanics: ['summon'],
       ranged: true, projSpeed: 480, projColor: 0xb18cff, projKind: 'ball', keepRange: 220, kiteMul: 0.85,
-      summonEvery: 8, summonFirst: 4, summonCount: 2, summonCap: 6, summonColor: 0xcbb6f0, summonHpMul: 0.5,
+      summonEvery: 8, summonFirst: 4, summonCount: 10, summonCap: 20, summonColor: 0xcbb6f0, summonHpMul: 0.5,
     },
     stormcaller: {
       desc: 'Kites at range; bolts chain between targets and telegraphed lightning circles slow.',
       name: 'Stormcaller', shape: 'diamond', color: 0x38bdf8, radius: 26, hp: 1200, speed: 90, damage: 48, range: 300, rate: 0.8,
       armor: 3, aggro: 320, gold: 210, boss: true, structureMul: 1,
       hint: 'keep moving — the lightning circles telegraph for 1.1s',
+      mechanics: ['storm'],
       ranged: true, projSpeed: 520, projColor: 0x7ee8ff, projKind: 'bolt', keepRange: 240, kiteMul: 0.85,
       chainCount: 2, chainMul: 0.6, chainRange: 240,
       stormEvery: 9, stormRange: 1200, stormCount: 3, stormRadius: 120, stormDamage: 165, stormWindup: 1.1, stormSlow: 0.55, stormSlowTime: 2,
@@ -201,6 +207,7 @@ const CONFIG = {
       name: 'Ravager', shape: 'triangle', color: 0xe0552b, radius: 28, hp: 2600, speed: 112, damage: 90, range: 32, rate: 0.8,
       armor: 4, aggro: 260, gold: 225, boss: true, structureMul: 1.2,
       hint: 'step off the charge line — punish the miss',
+      mechanics: ['charge'],
       chargeEvery: 8, chargeRange: 500, chargeSpeed: 1000, chargeWindup: 0.7, chargeDamage: 165, chargeKnock: 400, chargeExposed: 1,
       chargeHeroRange: 350, chargeWidth: 46, chargeSubstep: 16, chargeHitPad: 16,
     },
@@ -209,10 +216,32 @@ const CONFIG = {
       name: 'Siegebreaker', shape: 'square', color: 0x6b7280, radius: 32, hp: 2900, speed: 65, damage: 110, range: 34, rate: 0.6,
       armor: 7, aggro: 300, gold: 270, boss: true, structureMul: 2,
       hint: 'intercept it or taunt it off your towers',
+      mechanics: ['mortar'],
       structureBreaker: 520,
       mortarEvery: 6, mortarRange: 450, mortarRadius: 140, mortarWindup: 1.2, mortarStructurePct: 0.2, mortarUnitDamage: 60,
     },
+    tyrant: {
+      desc: 'The final boss, alone on the last wave. Slams, chain bolts, lightning, charges, mortar shells and skeletons, several at once. Enrages at half HP.',
+      name: 'Ashen Tyrant', shape: 'hexagon', color: 0x3a1010, radius: 46, hp: 5000, speed: 72, damage: 130, range: 40, rate: 0.5,
+      armor: 8, aggro: 320, gold: 600, boss: true, final: true, structureMul: 1,
+      hint: 'every boss at once — watch the ground and never stand still',
+      mechanics: ['slam', 'enrage', 'summon', 'storm', 'charge', 'mortar'], multicast: true,
+      spriteScale: 1.35,      // draws its world sheet larger than the other bosses'
+      projSpeed: 600, projColor: 0xff7a3c, projKind: 'bolt', chainCount: 2, chainMul: 0.6, chainRange: 240,
+      slamEvery: 9, slamRadius: 190, slamDamage: 160, slamWindup: 1.2, slamStun: 0.6, slamKnock: 420,
+      enrageAt: 0.5, enrageSpeed: 1.2, enrageDamage: 1.25, enrageSlamEvery: 6,
+      summonEvery: 14, summonFirst: 8, summonCount: 6, summonCap: 12, summonColor: 0x8a6a5a, summonHpMul: 0.5,
+      stormEvery: 11, stormRange: 1200, stormCount: 3, stormRadius: 120, stormDamage: 120, stormWindup: 1.2, stormSlow: 0.55, stormSlowTime: 2,
+      stormFallbackR: 90, stormFallbackVar: 80,
+      chargeEvery: 10, chargeRange: 520, chargeSpeed: 1000, chargeWindup: 0.8, chargeDamage: 150, chargeKnock: 420, chargeExposed: 1.2,
+      chargeHeroRange: 380, chargeWidth: 64, chargeSubstep: 16, chargeHitPad: 18,
+      mortarEvery: 9, mortarRange: 450, mortarRadius: 150, mortarWindup: 1.3, mortarStructurePct: 0.06, mortarUnitDamage: 80,
+    },
   },
+
+  // ---------------------------------------------------------------- CO-OP
+  // N players (1..maxPlayers, GameScene.players): N× regular enemies per wave and creeps per lane, N× boss HP and damage.
+  coop: { maxPlayers: 3 },
 
   // ---------------------------------------------------------------- HEROES
   // perLevel: flat hp / hpRegen / damage per level; attackSpeed and speed are fractions of the base per level
@@ -543,7 +572,7 @@ const CONFIG = {
     quick: { strategies: ['turtle'], seeds: 3 },   // tools/sim.mjs --quick: every loadout, these strategies and seeds
     baseSeed: 1000,          // seed index i uses baseSeed + i (same seeds for every combination)
     stallTime: 3600,         // s a wave may stay alive before the run ends as "stalled". Boss waves with the Keep
-    // shield legitimately run long; the 21+ waves field two bosses and 45+ three.
+    // shield legitimately run long; from wave 25 they field two bosses, and wave 30 the final boss.
 
     bot: {
       thinkEvery: 0.25,      // s between movement decisions

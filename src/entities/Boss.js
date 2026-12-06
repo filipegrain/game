@@ -1,6 +1,7 @@
-// Boss units: five types with telegraphed mechanics (CONFIG.bosses). Every cast ticks in update(dt), so pause,
-// hitstop and a stun freeze it exactly like the rest of the simulation; Polymorph clears casts and a charge.
-// Bosses die into the normal Enemy death path, and take their summons and telegraph graphics with them.
+// Boss units: each def in CONFIG.bosses lists its telegraphed `mechanics`, run through Boss.MECHANICS. Every cast
+// ticks in update(dt), so pause, hitstop and a stun freeze it exactly like the rest of the simulation; Polymorph
+// clears casts and a charge. Bosses die into the normal Enemy death path, and take their summons and telegraph
+// graphics with them.
 
 // A rotated filled beam (charge telegraph) from (x, y) along `a` for `len` px.
 function drawBeam(g, x, y, a, len, width, color, alpha) {
@@ -28,10 +29,12 @@ function drawCircleTelegraph(g, x, y, r, prog, color) {
 
 class Boss extends Enemy {
   constructor(scene, type, x, y, mods) {
-    const d = CONFIG.bosses[type];
+    const d = CONFIG.bosses[type], n = scene.players;
     // Boss HP scales flatter than regular enemy HP (CONFIG.waves.bossHpExp), so late waves stay killable.
-    const bossMods = Object.assign({}, mods, { hp: Math.pow(mods.hp, CONFIG.waves.bossHpExp) });
+    // N players: N× HP and damage.
+    const bossMods = Object.assign({}, mods, { hp: Math.pow(mods.hp, CONFIG.waves.bossHpExp) * n, dmg: mods.dmg * n });
     super(scene, type, x, y, bossMods, d);
+    if (this.body && d.spriteScale) { this.body.img.setScale(this.body.scale * d.spriteScale); this.body.height *= d.spriteScale; }
     this.casts = [];
     this.castG = null;
     this.charge = null;
@@ -73,15 +76,17 @@ class Boss extends Enemy {
       this.clearCasts(); this.charge = null;
       this.wander(dt); this.syncGfx(); return;
     }
-    if (this.charge) { this.updateCharge(dt); this.syncGfx(); return; }
+    // A multicast boss keeps its casts and mechanics running through a charge and through locked windups.
+    const multi = this.def.multicast;
+    if (this.charge && !multi) { this.updateCharge(dt); this.syncGfx(); return; }
 
     this.updateCasts(dt);
     if (!this.alive) return;
+    if (multi) { this.updateMechanics(dt); if (!this.alive) return; }
     if (this.charge) { this.updateCharge(dt); this.syncGfx(); return; }
     if (this.casts.some(c => c.lock)) { this.vx = 0; this.vy = 0; this.syncGfx(); return; }
 
-    this.updateMechanics(dt);
-    if (!this.alive) return;
+    if (!multi) { this.updateMechanics(dt); if (!this.alive) return; }
     this.trackProgress(dt);
     this.moveAndAttack(dt);
     this.syncGfx();
@@ -151,19 +156,17 @@ class Boss extends Enemy {
 
   // ---------------------------------------------------------------- mechanics
   updateMechanics(dt) {
-    switch (this.type) {
-      case 'warlord': this.updateWarlord(dt); break;
-      case 'necromancer': this.updateNecromancer(dt); break;
-      case 'stormcaller': this.updateStormcaller(dt); break;
-      case 'ravager': this.updateRavager(dt); break;
-      case 'siegebreaker': this.updateSiegebreaker(dt); break;
-    }
+    for (const m of this.def.mechanics) this[Boss.MECHANICS[m]](dt);
   }
 
-  // Warlord: telegraphed slam; at ≤50% HP it enrages once (+speed, +damage, faster slams).
-  updateWarlord(dt) {
+  // Enrage: once at ≤ enrageAt of max HP (+speed, +damage, faster slams).
+  tickEnrage() {
+    if (!this.enraged && this.hp <= this.maxHp * this.def.enrageAt) this.enrage();
+  }
+
+  // Slam: a telegraphed circle around the boss that stuns and knocks back; waits for a target in reach.
+  tickSlam(dt) {
     const d = this.def;
-    if (!this.enraged && this.hp <= this.maxHp * d.enrageAt) this.enrage();
     this.slamT -= dt;
     if (this.slamT > 0) return;
     const targets = Combat.playerUnitsInRadius(this.x, this.y, d.slamRadius * 0.9);
@@ -208,8 +211,9 @@ class Boss extends Enemy {
     c.danger = { kind: 'circle', x: cx, y: cy, r: d.slamRadius };
   }
 
-  // Necromancer: summons 2 skeletons every 8 s (first at 4 s, cap 6). They pay no bounty, killed or not, and die with it.
-  updateNecromancer(dt) {
+  // Summon: summonCount skeletons every summonEvery s (first at summonFirst, at most summonCap alive). They pay no
+  // bounty, killed or not, and die with the boss.
+  tickSummon(dt) {
     this.summonT -= dt;
     if (this.summonT > 0) return;
     this.summonT = this.def.summonEvery;
@@ -237,8 +241,8 @@ class Boss extends Enemy {
     Sfx.play('cry');
   }
 
-  // Stormcaller: chain-bolt auto-attack; 3 telegraphed lightning circles every 9 s.
-  updateStormcaller(dt) {
+  // Storm: stormCount telegraphed lightning circles on player units every stormEvery s.
+  tickStorm(dt) {
     const d = this.def;
     this.stormT -= dt;
     if (this.stormT > 0) return;
@@ -308,10 +312,11 @@ class Boss extends Enemy {
     });
   }
 
-  // Ravager: line charge every 8 s. Stops at the first structure, cannot cross blocking terrain; a charge that
-  // hits no player unit leaves it exposed for 1 s.
-  updateRavager(dt) {
+  // Charge: a telegraphed line charge every chargeEvery s. Stops at the first structure, cannot cross blocking
+  // terrain; a charge that hits nothing leaves it exposed. Never starts while another is winding up or running.
+  tickCharge(dt) {
     const d = this.def;
+    if (this.charge || this.casts.some(c => c.charge)) return;
     this.chargeT -= dt;
     if (this.chargeT > 0) return;
     const h = this.scene.hero;
@@ -333,6 +338,7 @@ class Boss extends Enemy {
       this.charge = { dx: Math.cos(a), dy: Math.sin(a), traveled: 0, hit: new Set(), hitAny: false };
       Sfx.play('dash');
     }, true);
+    c.charge = true;
     c.danger = { kind: 'line', x: ox, y: oy, a, len: d.chargeRange, w: d.chargeWidth / 2 };
   }
 
@@ -384,8 +390,8 @@ class Boss extends Enemy {
     }
   }
 
-  // Siegebreaker: mortar every 6 s at a structure within 450 px (never the shielded Keep).
-  updateSiegebreaker(dt) {
+  // Mortar: a shell every mortarEvery s at the nearest structure within mortarRange (never the shielded Keep).
+  tickMortar(dt) {
     this.mortarT -= dt;
     if (this.mortarT > 0) return;
     const target = this.mortarTarget();
@@ -445,3 +451,8 @@ class Boss extends Enemy {
     super.destroy();
   }
 }
+
+// Mechanic name (CONFIG.bosses[type].mechanics) → the Boss method that ticks it.
+Boss.MECHANICS = {
+  slam: 'tickSlam', enrage: 'tickEnrage', summon: 'tickSummon', storm: 'tickStorm', charge: 'tickCharge', mortar: 'tickMortar',
+};

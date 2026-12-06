@@ -18,9 +18,9 @@ class GameOverScene extends Phaser.Scene {
 
   create() {
     const d = this.data_, s = d.stats, t = MatchStats.totals(s), hd = CONFIG.heroes[d.hero];
-    this.cameras.main.setBackgroundColor('#140b0b');
+    this.cameras.main.setBackgroundColor(d.won ? '#0b140d' : '#140b0b');
     this.g = this.add.graphics();
-    this.add.text(640, 30, 'THE KEEP HAS FALLEN', { fontFamily: FONT, fontSize: '36px', color: '#ff5050', fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5);
+    this.add.text(640, 30, d.won ? 'VICTORY' : 'THE KEEP HAS FALLEN', { fontFamily: FONT, fontSize: '36px', color: d.won ? GO.gold : '#ff5050', fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5);
 
     // summary strip
     const strip = [
@@ -52,9 +52,10 @@ class GameOverScene extends Phaser.Scene {
       this.add.text(x + 100, 680, label, { fontFamily: FONT, fontSize: '20px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
       r.on('pointerdown', () => { Sfx.play('click'); fn(); });
     };
-    mk(420, 'Retry', 0x7a2a2a, () => this.scene.start('GameScene', { hero: d.hero, skills: d.skills }));
+    const retry = () => this.scene.start('GameScene', { hero: d.hero, skills: d.skills, players: d.players });
+    mk(420, 'Retry', 0x7a2a2a, retry);
     mk(660, 'Menu', 0x1f2937, () => this.scene.start('MenuScene', { hero: d.hero }));
-    this.input.keyboard.on('keydown-ENTER', () => this.scene.start('GameScene', { hero: d.hero, skills: d.skills }));
+    this.input.keyboard.on('keydown-ENTER', retry);
   }
 
   // ---------------------------------------------------------------- layout helpers

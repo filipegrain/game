@@ -225,7 +225,7 @@ class WikiScene extends Phaser.Scene {
       entries: CONFIG.itemOrder.map(k => WikiScene.itemEntry(k)) });
     tabs.push({ label: 'ENEMIES', caption: 'Regular enemies. Their HP, damage and speed grow every wave.',
       entries: Object.keys(CONFIG.enemies).map(k => WikiScene.enemyEntry(k)) });
-    tabs.push({ label: 'BOSSES', caption: `A boss wave every ${W.bossEvery} waves; each boss leads its own lane.`,
+    tabs.push({ label: 'BOSSES', caption: `A boss wave every ${W.bossEvery} waves; each boss leads its own lane. Wave ${W.finalWave}, the last, brings the final boss alone.`,
       entries: Object.keys(CONFIG.bosses).map(k => WikiScene.bossEntry(k)) });
     tabs.push({ label: 'ALLIES', caption: 'Your side of the lanes: the Keep, the lane towers and the creeps that march with every wave.',
       entries: [WikiScene.keepEntry(), WikiScene.towerEntry(), ...Object.keys(CONFIG.allies).filter(k => CONFIG.allies[k] && CONFIG.allies[k].name).map(k => WikiScene.allyEntry(k))] });

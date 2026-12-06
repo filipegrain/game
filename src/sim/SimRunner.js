@@ -14,7 +14,7 @@ function mulberry32(seed) {
 }
 
 const SimRunner = {
-  // settings: { heroes: [], loadouts?: { hero: [names] }, strategies: [], seeds, waveCap }
+  // settings: { heroes: [], loadouts?: { hero: [names] }, strategies: [], seeds, waveCap, players }
   // Loadouts default to every one in CONFIG.sim.loadouts[hero].
   // Throws on an unknown hero, loadout or strategy: a bad name would crash GameScene.create.
   jobsFor(settings) {
@@ -29,7 +29,7 @@ const SimRunner = {
       for (const loadout of SimRunner.loadoutsOf(settings, hero))
         for (const strategy of settings.strategies)
           for (let i = 0; i < settings.seeds; i++)
-            jobs.push({ hero, loadout, strategy, seed: CONFIG.sim.baseSeed + i, waveCap: settings.waveCap });
+            jobs.push({ hero, loadout, strategy, seed: CONFIG.sim.baseSeed + i, waveCap: settings.waveCap, players: settings.players || 1 });
     return jobs;
   },
 
@@ -42,7 +42,7 @@ const SimRunner = {
     Feel.enabled = false;
     Sfx.suppressed = true;
     const scene = new GameScene();
-    scene.init({ hero: job.hero, skills: CONFIG.sim.loadouts[job.hero][job.loadout], sim: job });
+    scene.init({ hero: job.hero, skills: CONFIG.sim.loadouts[job.hero][job.loadout], sim: job, players: job.players });
     scene.create();
     const dt = CONFIG.sim.step;
     try {

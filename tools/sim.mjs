@@ -7,7 +7,9 @@
 //   --loadout x,y     loadout names from CONFIG.sim.loadouts (default: every loadout of each hero)
 //   --strategy s,t    strategies from CONFIG.sim.strategies (default: all; --quick: CONFIG.sim.quick.strategies)
 //   --seeds N         runs per combination (default: CONFIG.sim.defaultSeeds; --quick: CONFIG.sim.quick.seeds)
-//   --waves N         wave cap: a run that clears this many waves ends as "cap" (default: CONFIG.sim.defaultWaveCap)
+//   --waves N         wave cap: a run that clears this many waves ends as "cap" (default: CONFIG.sim.defaultWaveCap);
+//                     clearing CONFIG.waves.finalWave ends it as "won"
+//   --players N       co-op scaling (GameScene.players): N× regular enemies, creeps, boss HP and damage (default 1)
 //   --quick           the CONFIG.sim.quick preset, for a fast check after a change
 //   --workers N       worker threads (default: one per logical core)
 //   --profile         run serially on this thread under the V8 profiler; print the top self-time functions
@@ -26,6 +28,7 @@ const { values: a } = parseArgs({
   options: {
     hero: { type: 'string' }, loadout: { type: 'string' }, strategy: { type: 'string' }, seeds: { type: 'string' },
     waves: { type: 'string' }, quick: { type: 'boolean' }, workers: { type: 'string' }, profile: { type: 'boolean' },
+    players: { type: 'string' },
   },
 });
 const list = (s) => s.split(',').map(x => x.trim()).filter(Boolean);
@@ -38,6 +41,7 @@ const settings = {
   strategies: a.strategy ? list(a.strategy) : preset.strategies || Object.keys(S.strategies),
   seeds: Number(a.seeds || preset.seeds || S.defaultSeeds),
   waveCap: Number(a.waves || S.defaultWaveCap),
+  players: Number(a.players || 1),
 };
 if (a.loadout) {
   const want = list(a.loadout);

@@ -7,11 +7,13 @@
 // Starting a wave tops up the creeps in every lane from the Keep (survivors walk back there to group up when a
 // wave is cleared, and each lane marches out together); clearing it pays the wave's gold (plus the
 // Gold Mines' per-wave payout, see payout). Mines also tick gold every second in
-// Economy.update, so this lump stays on top of that. Endless; enemy count and stats grow per wave.
+// Economy.update, so this lump stays on top of that. Enemy count and stats grow per wave; clearing `finalWave` wins
+// the run (GameScene.victory). With N players (scene.players) waves carry N× regular enemies and lanes N× creeps.
 //
 // Boss waves every `bossEvery` waves: a boss spawns first in a random lane and replaces `bossReplaces` regular
 // enemies each. With several bosses, each after the first spawns `bossStagger` s after the one before. Boss types are
 // drawn from a bag without replacement; when it empties it is reshuffled, putting the previous boss wave's types last so the next wave avoids repeating them where possible.
+// The final wave brings the `final` boss alone instead; it never enters the bag.
 
 class WaveManager {
   constructor(scene) {
@@ -31,25 +33,32 @@ class WaveManager {
     const W = CONFIG.waves, e = (n - 1) * W.scaling, E = W.earlyHp;
     const t = Math.max(0, Math.min(1, (E.fadeToWave - n) / (E.fadeToWave - E.holdWaves)));
     return {
-      hp: (1 + E.mul * t) * W.enemyMul * (1 + W.hpLinear * e) * Math.pow(W.hpExp, e) * Math.pow(W.lateHpExp, Math.max(0, n - W.lateFrom)),
+      hp: (1 + E.mul * t) * W.enemyMul * (1 + W.hpLinear * e) * Math.pow(W.hpExp, e),
       dmg: W.enemyMul * (1 + W.dmgPerWave * e),
       speed: Math.min(W.speedCap, 1 + W.speedPerWave * e),
       gold: 1 + W.goldPerWaveScaling * (n - 1),
     };
   }
 
-  // Bosses on this wave: 0 on regular waves, else the last bossTiers entry whose `from` wave has been reached.
+  // Boss types the bag draws from: every boss but the final one.
+  static bagTypes() { return Object.keys(CONFIG.bosses).filter(t => !CONFIG.bosses[t].final); }
+
+  // The boss that comes alone on the final wave.
+  static finalBoss() { return Object.keys(CONFIG.bosses).find(t => CONFIG.bosses[t].final); }
+
+  // Bag bosses on this wave: 0 on regular waves and the final one, else the last bossTiers entry whose `from` wave
+  // has been reached.
   bossCount(n) {
-    if (n % CONFIG.waves.bossEvery !== 0) return 0;
+    if (n % CONFIG.waves.bossEvery !== 0 || n === CONFIG.waves.finalWave) return 0;
     let count = 0;
     for (const tier of CONFIG.waves.bossTiers) if (n >= tier.from) count = tier.count;
-    return Math.min(count, CONFIG.map.spawns.length, Object.keys(CONFIG.bosses).length);
+    return Math.min(count, CONFIG.map.spawns.length, WaveManager.bagTypes().length);
   }
 
   // Refill the bag: allowed types first (shuffled), then the avoided ones, so the first draws skip the previous
   // boss wave's types where possible.
   refillBossBag(exclude = []) {
-    const order = Object.keys(CONFIG.bosses);
+    const order = WaveManager.bagTypes();
     const avoid = new Set([...exclude, ...this.lastBossTypes]);
     const pool = order.filter(t => !avoid.has(t));
     const rest = order.filter(t => avoid.has(t));
@@ -78,7 +87,8 @@ class WaveManager {
       const lanes = Phaser.Utils.Array.Shuffle(CONFIG.map.spawns.map((_, i) => i));
       for (let i = 0; i < count; i++) bossList.push({ type: types[i], lane: lanes[i] });
     }
-    const regular = Math.max(0, W.baseCount + W.countPerWave * (n - 1) - count * W.bossReplaces);
+    if (n === W.finalWave) bossList.push({ type: WaveManager.finalBoss(), lane: Phaser.Math.Between(0, CONFIG.map.spawns.length - 1) });
+    const regular = Math.max(0, W.baseCount + W.countPerWave * (n - 1) - bossList.length * W.bossReplaces) * this.scene.players;
     const pool = Object.keys(W.weights).filter(t => n >= W.unlocks[t]);
     const totalW = pool.reduce((s, t) => s + W.weights[t], 0);
     const list = [];
@@ -87,7 +97,7 @@ class WaveManager {
       for (const t of pool) { r -= W.weights[t]; if (r <= 0) { pick = t; break; } }
       list.push(pick);
     }
-    return { n, list, bossList, count: regular + count, mods: this.mods(n) };
+    return { n, list, bossList, count: regular + bossList.length, mods: this.mods(n) };
   }
 
   // Enemy damage multiplier: 1 until a wave has run enrage.after s, then +enrage.perSec per s (no endless stalemates).
@@ -158,17 +168,18 @@ class WaveManager {
     sc.events.emit('waveStart', this.wave, plan);
     for (let l = 0; l < this.queues.length; l++) sc.ping(this.spawnPoint(l).x, this.spawnPoint(l).y, 0xff4040);
     for (const b of plan.bossList) sc.ping(this.spawnPoint(b.lane).x, this.spawnPoint(b.lane).y, 0xff2020);
-    this.next = this.planWave(this.wave + 1);
+    this.next = this.wave < W.finalWave ? this.planWave(this.wave + 1) : null;
   }
 
   clearWave() {
-    const sc = this.scene;
-    this.nextIn = CONFIG.waves.clearDelay;
+    const sc = this.scene, final = this.wave >= CONFIG.waves.finalWave;
     sc.stats.wavesCleared = this.wave;
     this.gatherLeft = null;
     this.recallLanes();   // survivors walk back to the Keep to meet the next wave's creeps
     const gold = this.payout(this.wave);
     sc.events.emit('waveCleared', this.wave, gold);
+    if (final) { sc.victory(); return; }
+    this.nextIn = CONFIG.waves.clearDelay;
     sc.leveling.levelUp();
   }
 
@@ -205,11 +216,11 @@ class WaveManager {
 
   // Tops every lane up to `count` creeps (survivors count, wherever they went), 1 archer per `archerEvery`.
   // They spawn at the lane's rally point just outside the Keep; the count grows every `perLaneEvery` waves, up to
-  // `perLaneMax`. Lanes get creeps even after their towers fall. Survivors walked back there when the last wave was
+  // `perLaneMax`, all × players. Lanes get creeps even after their towers fall. Survivors walked back there when the last wave was
   // cleared (recallLanes); the lane holds until everyone has gathered (or `regroupWait` s pass), then marches together.
   spawnCreeps(wave) {
     const sc = this.scene, A = CONFIG.allies, level = sc.keep.level;
-    const count = Math.min(A.perLaneMax, A.perLane + Math.floor((wave - 1) / A.perLaneEvery));
+    const count = Math.min(A.perLaneMax, A.perLane + Math.floor((wave - 1) / A.perLaneEvery)) * sc.players;
     const want = { archer: Math.max(1, Math.floor(count / A.archerEvery)) };
     want.soldier = count - want.archer;
     this.gatherLeft = CONFIG.map.towers.map((_, l) => {

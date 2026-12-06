@@ -7,6 +7,8 @@ class GameScene extends Phaser.Scene {
     this.heroKey = data.hero || 'warrior';
     this.loadout = Hero.loadout(this.heroKey, data.skills);   // skill ids in SKILL_KEYS order (Q/W/E regular, R ultimate)
     this.simJob = data.sim || null;     // balance simulation run (see SimRunner)
+    // Players in the run (co-op scaling: N× regular enemies, creeps, boss HP and damage).
+    this.players = Phaser.Math.Clamp(Math.round(data.players || 1), 1, CONFIG.coop.maxPlayers);
   }
 
   create() {
@@ -457,10 +459,15 @@ class GameScene extends Phaser.Scene {
 
   later(delay, fn) { this.timers.push({ t: delay, fn }); }
 
-  gameOver() {
+  gameOver() { this.endGame(false); }
+
+  // The final wave is cleared (WaveManager.clearWave).
+  victory() { this.endGame(true); }
+
+  endGame(won) {
     if (this.ended) return;
     this.ended = true;
-    if (this.simJob) { SimRunner.endRun(this, 'keep'); return; }
+    if (this.simJob) { SimRunner.endRun(this, won ? 'won' : 'keep'); return; }
     const s = this.stats, sc = CONFIG.score;
     const score = Math.round(s.wavesCleared * sc.perWave + s.kills * sc.perKill + this.hero.level * sc.perLevel + s.time * sc.perSecond);
     const key = sc.bestKey;
@@ -469,10 +476,11 @@ class GameScene extends Phaser.Scene {
     const newBest = score > best;
     if (newBest) { try { localStorage.setItem(key, String(score)); } catch (e) { /* ignore */ } best = score; }
     const data = {
-      hero: this.heroKey, skills: this.loadout, waves: s.wavesCleared, reached: this.waves.wave,
+      hero: this.heroKey, skills: this.loadout, players: this.players, won, waves: s.wavesCleared, reached: this.waves.wave,
       time: s.time, kills: s.kills, level: this.hero.level, score, best, newBest, stats: this.matchStats.finish(score),
     };
-    this.cameras.main.flash(400, 255, 80, 60);
+    if (won) this.cameras.main.flash(400, 255, 220, 120);
+    else this.cameras.main.flash(400, 255, 80, 60);
     this.time.delayedCall(1800, () => {
       this.scene.stop('UIScene');
       this.scene.start('GameOverScene', data);

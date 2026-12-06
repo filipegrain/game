@@ -491,6 +491,71 @@ const warlord = {
   },
 };
 
+// Ashen Tyrant (final boss): the other bosses in one body. Obsidian plate split by molten seams, a crown of great
+// curved horns over a slit helm, a tattered cape, a cleaver-hammer carried on the shoulder and swung two-handed, and an
+// ember orb floating over the free hand (with a halo of ember runes behind the head) for its spells.
+const TY = { plate: hex('#433e47'), obsidian: hex('#26222a'), ember: hex('#ff7a1f'), hot: hex('#ffc25a'), cape: hex('#2b1514'), horn: hex('#57493e'), skin: hex('#5d5853') };
+const tyRest = rest({ shoulders: [[0.3, 1.36, 0], [-0.3, 1.36, 0]], hips: [[0.12, 0.88, 0], [-0.12, 0.88, 0]], feet: [[0.18, 0.07, 0.06], [-0.18, 0.07, -0.06]], headPivot: [0, 1.44, 0.03] });
+const tyrant = {
+  rest: tyRest, k: 2.3, view: { bound: 1.1 * 2.3, top: 2.6 * 2.3 },
+  idle: { chest: { pitch: 0.08 }, pelvis: { off: [0, -0.03, 0] }, handR: [-0.32, 1.2, 0.18], handL: [0.4, 1.0, 0.3], x: { wdir: [-0.1, 0.75, -0.65], orb: 0.085 } },
+  wind: { chest: { pitch: -0.05, yaw: 0.35 }, head: { pitch: -0.1 }, pelvis: { off: [0, -0.06, 0] }, ...stance, handR: [-0.25, 1.55, -0.1], handL: [-0.1, 1.5, 0.0], x: { wdir: [-0.45, 0.6, -0.66] } },
+  strike: { chest: { pitch: 0.5, yaw: -0.25 }, head: { pitch: -0.25 }, pelvis: { off: [0, -0.12, 0.04] }, ...stance, handR: [-0.05, 1.02, 0.38], handL: [0.06, 1.05, 0.33], x: { wdir: [0.05, -0.8, 0.6] } },
+  build(sk, G, x) {
+    // charcoal plate in bands, every band edge a molten seam
+    const plate = (q) => (q[1] * 8 + 0.3 * Math.sin(q[0] * 20 + q[2] * 14)) % 1 < 0.07 ? { rgb: TY.ember, glow: true } : { rgb: TY.plate, spec: 0.45 };
+    legs(sk, G, { r: [0.11, 0.088, 0.072], pants: plate, boot: flat(TY.obsidian, 0.5), bootFrom: 0.45, bootR: [0.09, 0.082], toe: 0.17 });
+    arms(sk, G, { r: [0.092, 0.078, 0.066], sleeve: plate, cuff: 1, skin: flat(TY.skin), glove: flat(TY.obsidian, 0.5), hand: 0.068 });
+    for (const s of [sk.L, sk.R]) {
+      const sx = Math.sign(s.sh[0]);
+      G.root.push({ f: ellipsoid(add(s.sh, [0.02 * sx, 0.07, 0]), [0.18, 0.12, 0.17]), color: (q) => Math.abs(q[1] - s.sh[1] - 0.07) < 0.012 ? { rgb: TY.ember, glow: true } : { rgb: TY.obsidian, spec: 0.6 } });
+      for (const [dz, h] of [[0.07, 0.34], [-0.07, 0.26]]) G.root.push({ f: roundCone(add(s.sh, [0.05 * sx, 0.14, dz]), add(s.sh, [0.14 * sx, 0.14 + h, dz - 0.03]), 0.035, 0.003), color: flat(TY.horn) });
+    }
+    G.pelvis.push({ f: roundCone([0, 1.0, 0], [0, 0.58, 0.0], 0.21, 0.28), color: (q) => Math.abs(q[0]) < 0.07 && q[2] > 0 ? { rgb: TY.ember, glow: Math.abs(q[0]) < 0.015 } : { rgb: TY.obsidian, spec: 0.3 } });
+    G.chest.push({ f: ellipsoid([0, 1.2, 0.02], [0.3, 0.24, 0.19]), color: (q) => {
+      const [x0, y, z] = q, r = Math.hypot(x0, (y - 1.2) * 1.1);
+      if (z > 0.1 && r < 0.055) return { rgb: TY.hot, glow: true };                                    // the molten heart
+      if (z > 0.1 && r < 0.16 && Math.abs(Math.sin(Math.atan2(y - 1.2, x0) * 3)) < 0.18) return { rgb: TY.ember, glow: true };   // cracks out of it
+      return { rgb: TY.plate, spec: 0.5 };
+    } });
+    // tattered cape: a long sheet down the back, its hem torn into strips
+    G.chest.push({ f: (px, py, pz) => Math.max(ellipsoid([0, 0.8, -0.24], [0.38, 0.72, 0.06])(px, py, pz), 0.12 + 0.22 * hash(Math.floor(px * 14), 3) - py, py - 1.4), color: (q) => {
+      if (q[2] < -0.27) {   // a burning sigil on the back: a ring around a triangle
+        const u = q[0], v = q[1] - 0.95, r = Math.hypot(u, v), a = Math.atan2(v, u);
+        if (Math.abs(r - 0.2) < 0.016 || Math.abs(r * Math.cos(((a + Math.PI / 2) % (2 * Math.PI / 3) + 2 * Math.PI / 3) % (2 * Math.PI / 3) - Math.PI / 3) - 0.09) < 0.013 && r < 0.19) return { rgb: TY.ember, glow: true };
+        return { rgb: tint(TY.cape, 0.75) };
+      }
+      return { rgb: TY.cape };
+    } });
+    // helm: a closed obsidian dome with a burning eye slit, a jagged crown and two great horns sweeping out and up
+    const hc = [0, 1.53, 0.05];
+    G.head.push({ f: smin(0.04, sphere(hc, 0.13), ellipsoid([0, 1.46, 0.1], [0.1, 0.07, 0.08])), color: (q) => {
+      const dy = q[1] - 1.535;
+      if (q[2] > 0.12 && Math.abs(dy) < 0.014 && Math.abs(q[0]) < 0.085) return { rgb: TY.hot, glow: true };
+      return { rgb: TY.obsidian, spec: 0.6 };
+    } });
+    for (let i = 0; i < 7; i++) {
+      const a = (i - 3) * 0.45, b = [Math.sin(a) * 0.12, 1.62, 0.05 + Math.cos(a) * 0.12], h = i === 3 ? 0.16 : 0.1;
+      G.head.push({ f: roundCone(b, add(b, [Math.sin(a) * 0.03, h, Math.cos(a) * 0.02]), 0.022, 0.003), color: i === 3 ? glow(TY.ember) : flat(TY.horn) });
+    }
+    G.head.push({ f: mirror(chain([[0.11, 1.6, 0.03], [0.3, 1.66, -0.02], [0.48, 1.82, -0.06], [0.5, 2.05, 0.0], [0.4, 2.2, 0.1]], [0.065, 0.052, 0.038, 0.022, 0.005])), color: (q) => ({ rgb: q[1] > 2.08 ? TY.ember : TY.horn, glow: q[1] > 2.08 }) });
+    if (!x.dead) {
+      // halo of ember runes behind the crown, and the orb over the free hand
+      for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.55; G.chest.push({ f: sphere([Math.sin(a) * 0.42, 1.68 + Math.cos(a) * 0.42, -0.3], 0.05), color: glow(TY.ember) }); }
+      if (x.orb) G.root.push({ f: sphere(add(sk.L.hand, [0.02, 0.17, 0.03]), x.orb), color: (q) => ({ rgb: Math.hypot(...sub(q, add(sk.L.hand, [0.02, 0.17, 0.03]))) < x.orb * 0.97 ? TY.hot : TY.ember, glow: true }) });
+    }
+    // the cleaver-hammer: a long haft, a broad cleaver on one side of its head (molten edge) and a block hammer on the other
+    const g = sk.R.hand, d = norm(x.wdir), side = norm(cross(d, [1, 0, 0.001])), end = add(g, mul(d, 0.9)), L = frame(end, d, side);
+    G.root.push({ f: capsule(add(g, mul(d, -0.35)), add(end, mul(d, 0.2)), 0.04), color: (q) => ({ rgb: Math.floor(dot(sub(q, g), d) * 14) % 2 ? TY.obsidian : TY.horn }) });
+    G.root.push({ f: slab(L, (u, v) => Math.max(box2(u, v, 0, -0.35, 0.28, 0.33), circ2(u, v, 0, -0.04, 0.68)), (u, v) => 0.035 - 0.03 * Math.max(0, -v - 0.3)), color: (q) => {
+      const [u, v] = L(...q);
+      return circ2(u, v, 0, -0.04, 0.68) > -0.07 ? { rgb: TY.ember, glow: true } : { rgb: tint(TY.plate, 1.3), spec: 0.6 };
+    } });
+    G.root.push({ f: (px, py, pz) => { const [u, v, w] = L(px, py, pz); return box([0, 0.12, 0], [0.12, 0.1, 0.1], 0.02)(u, v, w); }, color: flat(TY.obsidian, 0.6) });
+    G.root.push({ f: roundCone(add(end, mul(d, 0.18)), add(end, mul(d, 0.36)), 0.05, 0.004), color: flat(TY.horn) });
+  },
+};
+
 // name -> spec. Keys match CONFIG.enemies / CONFIG.bosses / CONFIG.allies (allies are prefixed `ally_`); `golem` is the
 // Stone Golem summon (CONFIG.skills.mage.golem).
 export const UNITS = {
@@ -502,6 +567,7 @@ export const UNITS = {
   siegebreaker: ogre({ k: 2.25, skin: hex('#6c7062'), metal: hex('#6b7280'), cloth: hex('#3d4250'), weapon: 'hammer', armored: true }),
   ally_soldier: soldier, ally_archer: allyArcher,
   golem: golem(),
+  tyrant,
 };
 
 // a posed unit model, scaled to its size

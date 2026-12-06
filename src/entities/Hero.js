@@ -192,14 +192,10 @@ class Hero extends Unit {
   }
 
   // ------------------------------------------------------------ skills
-  // Key press: 'aim' skills wait for a left-click, 'instant' fire now. A skill still out may be recast (Arcane Orb).
+  // Key press: 'aim' skills wait for a left-click, 'instant' fire now.
   pressSkill(key, x, y) {
     if (!this.alive) return;
     const def = this.skillDef(key);
-    if (this.kit.recast(key, x, y)) {
-      if (this.aiming === key) this.aiming = null;
-      return;
-    }
     if (this.aiming === key) { this.aiming = null; return; }
     if (this.cooldowns[key] > 0) { Sfx.play('error'); this.scene.events.emit('skillDenied', key); return; }
     if (def.cast === 'instant') { this.aiming = null; this.tryCast(key, x, y); return; }
@@ -440,8 +436,7 @@ class Hero extends Unit {
     this.windupT = 0; this.windupTarget = null;
     if (this.sprite && !this.sprite.playing('attack')) this.sprite.attack(this.attackTiming(), true);   // Rapid Fire's moving shots
     const hc = CONFIG.heroCommon, d = this.def;
-    const fan = this.kit.guaranteedCrit();   // Tumble: a forced crit, fired as a fan of arrows
-    const crit = !!fan || Math.random() < hc.critChance + this.stats.critChance;
+    const crit = Math.random() < hc.critChance + this.stats.critChance;
     const empowered = this.spellbladeT > 0 && this.stats.spellblade > 0;
     if (empowered) { this.spellbladeT = 0; Feel.ring(this.x, this.y, 55, 0xc084fc, { from: 8, duration: 260, width: 3 }); }
     const dmg = this.stats.damage * (crit ? hc.critMult + this.stats.critDamage : 1) * (empowered ? 1 + this.stats.spellblade : 1);
@@ -482,12 +477,7 @@ class Hero extends Unit {
         color: crit ? 0xffd23f : 0xfef3c7, kind: 'arrow', sprite: 'arrow', crit,
         onHit: (p, tgt) => { if (tgt) { hit(tgt); this.chainFrom(tgt, dmg); } },
       };
-      if (fan && fan.arrows > 1) {
-        for (let i = 0; i < fan.arrows; i++) {
-          const a = this.facing + (i / (fan.arrows - 1) - 0.5) * fan.arc;
-          shoot(Object.assign({ dir: { x: Math.cos(a), y: Math.sin(a) }, maxDist: d.range * fan.rangeMul, hitTeam: 'enemy' }, opts));
-        }
-      } else shoot(opts);
+      shoot(opts);
       if (d.split) {   // split shot: a weaker arrow at each of the nearest other enemies around the target
         const near = Combat.enemiesByDistance(t.x, t.y, d.splitRange, new Set([t])).slice(0, d.split);
         for (const e of near) {

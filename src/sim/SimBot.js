@@ -192,7 +192,7 @@ class SimBot {
     const c = this.cluster(near, h.x, h.y, def.range, r * 0.8);
     return c.count >= min || c.boss ? c : null;
   }
-  lineAt(def, near, min = this.B.lineMin) {
+  lineAt(def, near, min = this.B.lineCluster) {
     min = this.mopUp(min);
     const h = this.hero, c = this.cluster(near, h.x, h.y, def.range * 0.8, 90);
     if (c.count >= min || c.boss) return c;
@@ -372,7 +372,7 @@ SimBot.SKILL_AI = {
     if (this.retreating) return this.threatsWithin(this.B.retreatDashThreat).length ? this.home() : null;
     const d = f && f.alive ? Math.hypot(f.x - h.x, f.y - h.y) : Infinity;
     if (d > this.B.chargeMinDist && d <= def.range + 40) return f;
-    return this.lineAt(def, near, this.B.lineCluster);
+    return this.lineAt(def, near);
   },
   leap(def, near) { return this.retreating ? null : this.areaAt(def, near); },
   whirlwind(def) {   // aimed at the focus so the first swing (and tier II's front/back) faces the fight
@@ -388,31 +388,12 @@ SimBot.SKILL_AI = {
     const h = this.hero, n = this.selfCount(h.skillRadius(def.radius));
     return n >= this.B.clusterMin + 1 || (n && h.hp < h.maxHp * this.B.warcryHp) ? h : null;
   },
-  hook(def, near) {
-    const h = this.hero, f = this.focus;
-    return !this.retreating && f && f.alive && Math.hypot(f.x - h.x, f.y - h.y) <= def.range * 0.9 && Math.hypot(f.x - h.x, f.y - h.y) > this.B.hookMinDist ? f : null;
-  },
-  fissure(def, near) { return this.lineAt(def, near, this.B.lineCluster); },
   riposte() {
     const B = this.B;
     return this.threatsWithin(B.riposteThreat).length >= B.riposteMin || this.near(B.riposteBossRange).some(e => e.isBoss) ? this.hero : null;
   },
-  execute(def, near) {
-    const h = this.hero;
-    let best = null;
-    for (const e of near) {
-      if (e.edgeDist(h.x, h.y) > def.range) continue;
-      const v = (1 - e.hp / e.maxHp) * e.maxHp;
-      if (e.hp / e.maxHp < this.B.executeHp && (!best || v > best.v)) best = { x: e.x, y: e.y, v };
-    }
-    return best;
-  },
   banner(def, near) { return this.areaAt(def, near, this.B.clusterMin + 1); },
   // mage
-  blink(def, near) {
-    const t = this.threatsWithin(this.B.blinkThreat);
-    return t.length ? this.awayFrom(t, def.range) : null;
-  },
   freeze(def, near) { return this.areaAt(def, near); },
   meteor(def, near) { return this.areaAt(def, near, this.B.clusterMin + 1); },
   lightning(def, near) {
@@ -422,8 +403,6 @@ SimBot.SKILL_AI = {
   },
   pool(def, near) { return this.areaAt(def, near); },
   gravity(def, near) { return this.areaAt(def, near, this.B.clusterMin + 1); },
-  flamewall(def, near) { return this.areaAt({ range: def.range, radius: def.length / 2 }, near); },
-  orb(def, near) { return this.lineAt(def, near, this.B.lineCluster); },
   polymorph(def, near) {
     const h = this.hero, boss = near.find(e => e.isBoss && Math.hypot(e.x - h.x, e.y - h.y) <= def.range);
     if (boss) return boss;
@@ -431,15 +410,7 @@ SimBot.SKILL_AI = {
     return t.length >= this.B.clusterMin ? this.cluster(t, h.x, h.y, def.range, h.skillRadius(def.radius)) : null;
   },
   // archer
-  tumble(def, near) {   // away from threats; otherwise, like a player, roll back from the fight to arm the crit
-    const h = this.hero, t = this.threatsWithin(this.B.tumbleThreat);
-    if (t.length) return this.awayFrom(t, def.range);
-    if (this.retreating || h.kit.critT > 0) return null;
-    const f = this.focus;
-    return f && f.alive && f.edgeDist(h.x, h.y) <= h.def.range * this.B.tumbleSpace ? this.awayFrom([f], def.range) : null;
-  },
-  volley(def, near) { return this.lineAt(def, near, this.B.lineCluster); },
-  pierce(def, near) { return this.lineAt(def, near); },
+  volley(def, near) { return this.lineAt(def, near); },
   rain(def, near) { return this.areaAt(def, near); },
   trap(def, near) {
     const h = this.hero, f = this.focus;
@@ -451,10 +422,6 @@ SimBot.SKILL_AI = {
   rapid(def) { const h = this.hero; return this.near(h.def.range).length ? h : null; },
   net(def, near) {   // the nearest threat, else a pack in front (the recoil keeps the archer at range)
     const t = this.threatsWithin(this.B.netThreat);
-    return t.length ? t[0] : this.retreating ? null : this.lineAt(def, near, this.B.lineCluster);
-  },
-  snipe(def, near) {
-    const t = this.bigTarget(near, def.range);
-    return t && (t.isBoss || t.maxHp >= this.B.snipeMinHp) ? t : null;
+    return t.length ? t[0] : this.retreating ? null : this.lineAt(def, near);
   },
 };

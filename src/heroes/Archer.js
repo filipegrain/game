@@ -1,10 +1,8 @@
-// Archer skills: Tumble, Volley, Piercing Shot, Arrow Rain, Explosive Trap, Hunter's Mark, Rapid Fire, Net Shot, Snipe.
+// Archer skills: Volley, Arrow Rain, Explosive Trap, Hunter's Mark, Rapid Fire, Net Shot.
 
 class ArcherKit extends HeroKit {
   constructor(hero) {
     super(hero);
-    this.critT = 0;      // Tumble: next attack crits while > 0
-    this.critFan = null; // Tumble tier III: { arrows, arc, rangeMul } that crit becomes
     this.rapidT = 0;     // Rapid Fire
     this.rapidDef = null;
     this.traps = [];
@@ -15,13 +13,6 @@ class ArcherKit extends HeroKit {
 
   get moveShoot() { return this.rapidT > 0; }
   get moveMul() { return this.rapidT > 0 && this.rapidDef && this.rapidDef.moveBoost ? 1 + this.rapidDef.moveBoost : 1; }
-
-  // The next attack is a guaranteed crit; with Tumble tier III it is a fan of arrows instead of one shot.
-  guaranteedCrit() {
-    if (this.critT <= 0) return null;
-    this.critT = 0;
-    return this.critFan || { arrows: 1, arc: 0, rangeMul: 1 };
-  }
 
   onBasicHit(e) {
     if (this.rapidT > 0 && this.rapidDef.suppress && e.alive) e.applySlow(this.rapidDef.suppress, this.rapidDef.suppressTime);
@@ -47,7 +38,6 @@ class ArcherKit extends HeroKit {
   skillLabel(k) {
     const id = this.hero.skillIds[k];
     if (id === 'trap') return this.traps.length + ' / ' + this.S.trap.max;
-    if (id === 'tumble' && this.critT > 0) return 'CRIT READY';
     if (id === 'rapid' && this.rapidT > 0) return 'RAPID ' + Math.ceil(this.rapidT);
     return '';
   }
@@ -59,36 +49,6 @@ class ArcherKit extends HeroKit {
       color: opts.color || 0xfacc15, kind: 'arrow', radius: def.width ? def.width / 2 : 5,
       onHit: (p, e) => this.hit(e, dmg, def),
     }, opts));
-  }
-
-  // ---------------------------------------------------------------- Tumble
-  tumble(def, x, y) {
-    const dir = this.dirTo(x, y), h = this.hero;
-    this.dash(dir, def.range, def.speed, { color: 0x86efac, onEnd: () => {
-      this.critT = def.critWindow;   // armed together with the fan: update() drops the fan while critT is 0
-      this.critFan = def.critFan ? { arrows: def.critFan, arc: def.critFanArc, rangeMul: def.critFanRange } : null;
-      h.applyAtkSpeed(def.atkSpeed, h.skillDuration(def.atkSpeedTime), 'tumble');
-      if (def.caltropTime) this.caltrops(def, h.x, h.y);   // tier II: spikes at the landing spot
-    } });
-    Sfx.play('dash');
-  }
-
-  caltrops(def, x, y) {
-    const h = this.hero, r = h.skillRadius(def.caltropRadius), dot = h.skillDamage(def.caltropDps) * 0.5;
-    this.zone(x, y, r, h.skillDuration(def.caltropTime), 0.5, (z) => {
-      for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) {
-        this.hit(e, dot, def, { color: '#86efac' });
-        if (e.alive) e.applySlow(def.caltropSlow, 0.7);
-      }
-    }, (g, z, fade) => {
-      g.fillStyle(0x14532d, 0.3 * fade); g.fillCircle(z.x, z.y, z.r);
-      g.lineStyle(2, 0x86efac, 0.6 * fade); g.strokeCircle(z.x, z.y, z.r);
-      for (let i = 0; i < 8; i++) {
-        const a = i / 8 * Math.PI * 2 + 0.3, rr = z.r * 0.7;
-        g.lineStyle(2, 0xd1fae5, 0.7 * fade);
-        g.lineBetween(z.x + Math.cos(a) * rr, z.y + Math.sin(a) * rr, z.x + Math.cos(a) * (rr + 8), z.y + Math.sin(a) * (rr + 8));
-      }
-    }, 5);
   }
 
   // ---------------------------------------------------------------- Volley
@@ -119,29 +79,6 @@ class ArcherKit extends HeroKit {
     }
     h.facing = base;
     Sfx.play('arrow'); Sfx.play('swoosh');
-  }
-
-  // ---------------------------------------------------------------- Piercing Shot
-  pierce(def, x, y) {
-    const h = this.hero, dir = this.dirTo(x, y), dmg = this.dmg(def);
-    const hitOne = (p, e) => {
-      this.hit(e, dmg, def, { knock: { x: dir.x, y: dir.y, force: def.knock } });
-      if (e.alive && def.vuln) e.applyVuln(def.vuln, def.vulnTime);   // tier II: rail shot marks
-      Feel.burst(e.x, e.y, 0xffffff, 4);
-    };
-    let returned = false;
-    const opts = { pierce: 9999, color: 0xffffff, onHit: hitOne };
-    if (def.boomerang) opts.onExpire = (p, px, py) => {   // tier III: it comes back
-      if (returned) return;
-      returned = true;
-      this.arrow(def, { x: -dir.x, y: -dir.y }, def.speed, def.range, dmg * def.returnMul,
-        { x: px, y: py, pierce: 9999, color: 0xfff3c7, onHit: (pp, e) => { this.hit(e, dmg * def.returnMul, def, {}); Feel.burst(e.x, e.y, 0xfff3c7, 4); } });
-      Sfx.play('shoot');
-    };
-    this.arrow(def, dir, def.speed, def.range, dmg, opts);
-    h.facing = Math.atan2(dir.y, dir.x);
-    Feel.shake(0.004, 80);
-    Sfx.play('shoot');
   }
 
   // ---------------------------------------------------------------- Arrow Rain
@@ -382,65 +319,8 @@ class ArcherKit extends HeroKit {
     }, 5);
   }
 
-  // ---------------------------------------------------------------- Snipe
-  snipe(def, x, y, key) {
-    const h = this.hero, t = this.pickTarget(x, y, def.range);
-    if (!t) return false;
-    let left = def.channel;
-    const g = this.scene.add.graphics().setDepth(34);
-    this.channel = {
-      g,
-      update: (dt) => {
-        g.clear();
-        if (!t.alive || h.stunned) { g.destroy(); return true; }
-        left -= dt;
-        h.facing = Math.atan2(t.y - h.y, t.x - h.x);
-        h.syncGfx();
-        const k = 1 - left / def.channel;
-        g.lineStyle(1 + 2 * k, 0xff3030, 0.3 + 0.6 * k); g.lineBetween(h.x, bodyY(h), t.x, bodyY(t));
-        g.lineStyle(2, 0xff3030, 0.9); g.strokeCircle(t.x, t.y, t.radius + 22 * (1 - k) + 4);
-        if (left > 0) return false;
-        g.destroy();
-        const dmg = this.dmg(def);
-        const execute = def.execHp && t.hp / t.maxHp < def.execHp;   // tier III: deadeye
-        const knock = { x: Math.cos(h.facing), y: Math.sin(h.facing), force: def.knock };
-        const crit = { crit: true, knock };
-        if (def.pierce) {   // tier II: through the target and everything behind it
-          const ex = h.x + Math.cos(h.facing) * def.range, ey = h.y + Math.sin(h.facing) * def.range;
-          for (const e of this.scene.enemies) {
-            if (!e.alive || segDist(e.x, e.y, h.x, h.y, ex, ey) > def.width / 2 + e.radius) continue;
-            if (execute && e === t) this.lethal(e, def, crit);
-            else this.hit(e, dmg, def, crit);
-            Feel.burst(e.x, e.y, 0xffffff, 8);
-          }
-        } else if (execute) {
-          this.lethal(t, def, crit);
-        } else {
-          this.hit(t, dmg, def, { crit: true, knock: { x: t.x - h.x, y: t.y - h.y, force: def.knock } });
-        }
-        if (!t.alive && def.execHp) {   // deadeye kill resets Snipe
-          h.resetCooldown(key);
-          Feel.floatText(h.x, headY(h) - 26, 'DEADEYE', '#ffffff', 16, 800);
-        }
-        const tr = this.scene.add.graphics().setDepth(34);
-        tr.lineStyle(4, 0xffffff, 1); tr.lineBetween(h.x, bodyY(h), t.x, bodyY(t));
-        let f = 0.25;
-        this.addEffect({ g: tr, update: (d) => { f -= d; tr.setAlpha(Math.max(0, f / 0.25)); return f > 0; } });
-        Feel.burst(t.x, t.y, 0xffffff, 14);
-        Feel.shake(0.01, 160);
-        Feel.hitstop(CONFIG.feel.hitstop.ult);
-        Sfx.play('cannon');
-        return true;
-      },
-    };
-    h.vx = 0; h.vy = 0;
-    Sfx.play('ready');
-  }
-
   update(dt) {
     super.update(dt);
-    if (this.critT > 0) this.critT -= dt;
-    if (this.critT <= 0) this.critFan = null;
     if (this.rapidT > 0) this.rapidT -= dt;
     if (this.rapidT <= 0) this.rapidDef = null;
   }

@@ -1,6 +1,6 @@
 # Castle Defense
 
-A top-down 2D castle defense prototype built with Phaser 4. You control a hero (Warrior, Mage or Archer) MOBA-style, with three skills you pick from nine, build towers, upgrade your Keep, pick items as you level up, and hold off endless waves that come down three lanes across a river. Allied creeps march out of your lane towers, and the run ends when the Keep falls.
+A top-down 2D castle defense prototype built with Phaser 4. You control a hero (Warrior, Mage or Archer) MOBA-style, with three skills you pick from six, build towers, upgrade your Keep, pick items as you level up, and hold off endless waves that come down three lanes across a river. Allied creeps march out of your lane towers, and the run ends when the Keep falls.
 
 Heroes, enemies, buildings and terrain are rendered sprites (the hero sheets come from `assets/sprites/`, everything else is raymarched from SDF models by the tools in `tools/`). They are embedded as base64 in `src/sprites.js` and `src/world-sprites.js`, so the game still runs from a local file. All sounds are synthesized; there are no audio assets.
 
@@ -27,7 +27,7 @@ Keys below are defaults; **CONTROLS** in the menu rebinds Attack-move, Stop, Bui
 | Right-click | Move (hold to keep following the cursor) / attack a clicked enemy |
 | A + left-click | Attack-move |
 | S | Stop |
-| Q / W / E | Your three skills, in the order you picked them. Aimed skills: press the key, then left-click (right-click / Esc / same key cancels). Instant skills fire on the key toward the cursor. Arcane Orb: press again to burst it |
+| Q / W / E | Your three skills, in the order you picked them. Aimed skills: press the key, then left-click (right-click / Esc / same key cancels). Instant skills fire on the key toward the cursor. |
 
 **Camera**
 | Input | Action |

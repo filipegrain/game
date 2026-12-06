@@ -1,6 +1,6 @@
 # Hero movement and skills
 
-The player moves the hero with right-click and casts Q/W/E. Each hero has nine active skills (`CONFIG.skills[hero]`); the player picks three on the menu and they bind to Q/W/E in pick order (`hero.skillIds`). Aim skills need a key, then a left-click. Instant skills fire on the key toward the cursor. Each cast starts its cooldown, which shows on the skill bar. A `target` skill (Execute, Chain Lightning, Hunter's Mark, Snipe) with no enemy within 90 px of the click is refused and starts no cooldown.
+The player moves the hero with right-click and casts Q/W/E. Each hero has six active skills (`CONFIG.skills[hero]`); the player picks three on the menu and they bind to Q/W/E in pick order (`hero.skillIds`). Aim skills need a key, then a left-click. Instant skills fire on the key toward the cursor. Each cast starts its cooldown, which shows on the skill bar. A `target` skill (Chain Lightning, Hunter's Mark) with no enemy within 90 px of the click is refused and starts no cooldown.
 
 ## Sub-features
 
@@ -8,7 +8,6 @@ The player moves the hero with right-click and casts Q/W/E. Each hero has nine a
 - `aim-cast` covers the aim skills: key, then left-click, then cooldown.
 - `aim-cancel` cancels an aim with right-click or Escape, which starts no cooldown and gives no move order.
 - `instant-cast` covers the instant skills (Whirlwind, War Cry, Riposte, Rapid Fire), which fire on the key press.
-- `recast` covers Arcane Orb: pressing its key while the orb flies bursts it early.
 - `cooldown-deny` shows that pressing a skill on cooldown does nothing.
 
 ## How to get to it (user POV)
@@ -20,7 +19,7 @@ The player moves the hero with right-click and casts Q/W/E. Each hero has nine a
 
 Preconditions:
 
-- `node $CDG start <hero> <id,id,id>` with the loadout under test (for example `start mage freeze,gravity,orb`). Skills cast at enemies need enemies on screen: walk the hero up a lane (hold `Space` to follow it and right-click ahead) until a wave meets it. Early waves die to the lane towers before they reach the Keep.
+- `node $CDG start <hero> <id,id,id>` with the loadout under test (for example `start mage freeze,gravity,pool`). Skills cast at enemies need enemies on screen: walk the hero up a lane (hold `Space` to follow it and right-click ahead) until a wave meets it. Early waves die to the lane towers before they reach the Keep.
 
 - **Move.** Run `node $CDG wclick <x> <y> right` a few hundred px from the hero. `hero.order` shows `{type:"move"}` and the hero arrives within about a second.
 - **Aim.** Run `node $CDG key KeyQ`. `state` shows `hero.aiming: "Q"`. Run `node $CDG shot hero-skills/aim-Q.png` to capture the indicator.
@@ -33,6 +32,5 @@ Preconditions:
 ## Gotchas
 
 - `wclick` fails when the point is off screen. Keep targets within about 600 px horizontally of the hero, and clamp near the world edges.
-- Skills cast while a dash, leap or channel is in progress (`kit.busy`) are buffered, not dropped. Wait for it to end before asserting a second cast.
-- An Execute that kills its target resets its own cooldown to 0. Check `stats.kills` before reading that as a refused cast.
+- Skills cast while a dash or leap is in progress (`kit.busy`) are buffered, not dropped. Wait for it to end before asserting a second cast.
 - The skill-bar icon positions follow `HERO_PANEL` in `UIScene.js` (Q/W/E at x ≈ 662|742|822, y ≈ 668).

@@ -4,7 +4,6 @@
 //
 // Building blocks:
 //   motion  - one hero movement at a time ({ update(dt) → true when done }); blocks other actions (busy)
-//   channel - a timed cast in progress (Snipe; { update(dt) → true when done, g? }); also busy
 //   effects - lingering things in the world ({ update(dt) → false when done, g? }): zones, traps, shockwaves
 
 class HeroKit {
@@ -13,25 +12,20 @@ class HeroKit {
     this.scene = hero.scene;
     this.S = CONFIG.skills[hero.heroKey];
     this.motion = null;
-    this.channel = null;
     this.effects = [];
   }
 
-  get busy() { return !!this.motion || !!this.channel; }
+  get busy() { return !!this.motion; }
   get moveMul() { return 1; }          // hero move speed multiplier (Whirlwind)
   get moveShoot() { return false; }    // hero may attack while walking (Rapid Fire)
-  guaranteedCrit() { return null; }    // this attack is a forced crit, fired as this arrow fan (Tumble tier III)
   onBasicHit(e) {}                     // a basic attack landed (Rapid Fire's suppressing arrows)
   onAttack(t, dmg) {}                  // a basic attack fired (Rapid Fire's multishot)
   onIncoming(amount) { return amount; }   // damage about to hit the hero (War Cry, Riposte); 0 = blocked
-  recast(key, x, y) { return false; }  // pressing a key whose skill is still out (Arcane Orb, free Blink)
   skillLabel() { return ''; }
   drawEmblem(g) {}                     // mark drawn on the hero's body
 
   cancel() {
     this.motion = null;
-    if (this.channel && this.channel.g) this.channel.g.destroy();
-    this.channel = null;
     this.hero.invulnerable = false;
     this.hero.setAir();
   }
@@ -55,11 +49,6 @@ class HeroKit {
 
   hit(e, amount, def, opts = {}) {
     return Combat.dealDamage(e, amount, Object.assign({ source: this.hero, skill: def.id }, opts));
-  }
-
-  // Hits that must kill outright (execute effects); the overkill number is hidden by default.
-  lethal(e, def, opts = {}) {
-    return this.hit(e, e.hp + 999999, def, Object.assign({ noNumber: true }, opts));
   }
 
   // Damages every enemy in a circle and applies common riders. `knock` is a force pushing each enemy away from the
@@ -149,7 +138,6 @@ class HeroKit {
 
   update(dt) {
     if (this.motion && this.motion.update(dt)) this.motion = null;
-    if (this.channel && this.channel.update(dt)) this.channel = null;
     if (this.effects.length) {
       const pending = this.effects;   // effects spawned while this list runs are kept for the next frame
       this.effects = [];
@@ -163,7 +151,7 @@ class HeroKit {
   // ---------------------------------------------------------------- aim indicator (from def.aim)
   drawIndicator(g, key, mx, my) {
     const h = this.hero, def = h.skillDef(key), col = def.icon[1];
-    if (def.aim === 'dash' || def.aim === 'circle' || def.aim === 'wall' || def.aim === 'target') {
+    if (def.aim === 'dash' || def.aim === 'circle' || def.aim === 'target') {
       g.lineStyle(1.5, 0xffffff, 0.3); g.strokeCircle(h.x, h.y, def.range);
     }
     const c = this.clampToRange(mx, my, def.range), dir = this.dirTo(mx, my);
@@ -182,22 +170,10 @@ class HeroKit {
       const a = Math.atan2(dir.y, dir.x);
       g.fillStyle(col, 0.14); g.beginPath(); g.slice(h.x, h.y, def.range, a - def.arc / 2, a + def.arc / 2, false); g.fillPath();
       g.lineStyle(1.5, col, 0.7); g.beginPath(); g.slice(h.x, h.y, def.range, a - def.arc / 2, a + def.arc / 2, false); g.strokePath();
-    } else if (def.aim === 'wall') {
-      const w = this.wallEnds(c, def);
-      g.lineStyle(def.width, col, 0.3); g.lineBetween(w.ax, w.ay, w.bx, w.by);
-      g.lineStyle(2, col, 0.9); g.lineBetween(w.ax, w.ay, w.bx, w.by);
     } else if (def.aim === 'target') {
       const t = this.pickTarget(mx, my, def.range);
       if (t) { g.lineStyle(3, col, 0.95); g.strokeCircle(t.x, t.y, t.radius + 7); g.lineStyle(1, col, 0.5); g.lineBetween(h.x, h.y, t.x, t.y); }
       else { g.lineStyle(1.5, 0xef4444, 0.7); g.strokeCircle(mx, my, 14); }
     }
-  }
-
-  // Wall segment centred on c, perpendicular to the hero → c direction.
-  wallEnds(c, def) {
-    const h = this.hero, half = h.skillRadius(def.length) / 2;
-    const d = Math.hypot(c.x - h.x, c.y - h.y);
-    const nx = d < 1 ? Math.cos(h.facing) : (c.x - h.x) / d, ny = d < 1 ? Math.sin(h.facing) : (c.y - h.y) / d;
-    return { ax: c.x - ny * half, ay: c.y + nx * half, bx: c.x + ny * half, by: c.y - nx * half };
   }
 }

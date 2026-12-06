@@ -256,10 +256,10 @@ const CONFIG = {
     totalCdrCap: 0.6,        // level cdr + item cdr combined
   },
 
-  // Nine active skills per hero; the player takes heroCommon.skillPicks of them before the run (Q/W/E in pick order).
+  // Six active skills per hero; the player takes heroCommon.skillPicks of them before the run (Q/W/E in pick order).
   // cast: 'aim' = key then left-click at the cursor, 'instant' = fires on key press (toward the cursor).
   // aim: indicator while aiming: 'circle' (range + radius), 'line' (range + width), 'cone' (range + arc),
-  //      'wall' (range + length), 'target' (an enemy near the cursor within range), 'dash' (range).
+  //      'target' (an enemy near the cursor within range), 'dash' (range).
   // Damage = skillDamage(damage) + adMul × attack damage. radius scales with skillScaling.radius, durations with .duration.
   // icon: [shape, colour] for the HUD and the skill card. move: a movement skill.
   // utility: deals little or no damage of its own (the sim report doesn't flag its low damage share).
@@ -284,34 +284,16 @@ const CONFIG = {
                    icon: ['diamond', 0xff6040], desc: 'Taunt every enemy nearby for 3s and take 50% less damage meanwhile.',
                    up: [{ name: 'Battle Fury', desc: 'Guard lasts 5s at 60% less damage and gives you +25% attack speed.', guardTime: 5, reduction: 0.6, atkSpeed: 0.25 },
                         { name: 'Iron Will', desc: 'Guard lasts 7s at 70% less damage and gives you +50% attack speed.', guardTime: 7, reduction: 0.7, atkSpeed: 0.5 }] },
-      hook:      { name: 'Chain Hook', cast: 'aim', aim: 'line', cd: 9, range: 420, width: 12, speed: 1300, damage: 50, adMul: 1, stun: 0.6, pullStun: 0.25, bossSlow: 0.5, bossSlowTime: 2,
-                   pullSpeed: 1400, pullTime: 0.5, utility: true,
-                   icon: ['triangle', 0xc0c6d0], desc: 'Throw a chain. The first enemy hit is dragged to you and stunned (bosses are only slowed).',
-                   up: [{ name: 'Twin Hook', desc: 'Throws two chains in a fan; pulled enemies collide for impact damage.', hooks: 2, spread: 0.16, collide: 90, collideRadius: 80 },
-                        { name: "Butcher's Toll", desc: 'Hooks up to three enemies; their arrival slams the ground, stunning everything nearby.', hooks: 3, spread: 0.18, slamRadius: 130, slamStun: 0.8, slamKnock: 260 }] },
-      fissure:   { name: 'Fissure', cast: 'aim', aim: 'line', cd: 11, range: 460, width: 42, speed: 900, damage: 55, adMul: 0.8, slow: 0.5, slowTime: 2, knock: 60, fade: 1.2,
-                   icon: ['square', 0x9a6b3f], desc: 'A shockwave runs along the ground, hitting and slowing everything it crosses.',
-                   up: [{ name: 'Rending Fissure', desc: 'Leaves a ruptured trench for 3s that slows 50% and burns.', width: 55, trenchTime: 3, trenchSlow: 0.5, trenchDps: 45 },
-                        { name: 'Earthshatter', desc: 'When the wave finishes, the whole length erupts again and knocks enemies up.', erupt: true, eruptStun: 0.7, eruptMul: 1.2, eruptKnockMul: 2 }] },
       riposte:   { name: 'Riposte', anim: 'block', cast: 'instant', cd: 15, duration: 1.5, range: 190, arc: 2.1, damage: 40, adMul: 1, reflect: 2, knock: 220,
                    icon: ['diamond', 0xe8d9a0], desc: 'Block all damage for 1.5s, then release a cone blast: base damage plus twice what you blocked.',
                    up: [{ name: 'Perfect Parry', desc: 'Stores 3x the damage blocked and the blast stuns for 0.8s.', reflect: 3, blastStun: 0.8 },
                         { name: 'Unbreakable Riposte', desc: 'The blast becomes a full circle, heals 40% of what you stored and half cooldown if nothing was blocked.', arc: 6.283, healStored: 0.4, cdHalf: true }] },
-      execute:   { name: 'Execute', cast: 'aim', aim: 'target', cd: 8, range: 260, speed: 1500, damage: 40, adMul: 2, missingMul: 3, overshoot: 60, knock: 120,
-                   contactSlack: 0.5,   // px: the dash strikes within this gap; an exact 0 can be missed by a sub-ulp gap that never closes, locking the hero mid-dash
-                   icon: ['triangle', 0xd02020], desc: 'Leap at an enemy for one huge strike, up to 4x stronger at low HP. A kill resets the cooldown.',
-                   up: [{ name: 'Guillotine', desc: 'The strike cleaves around the target with the missing-HP bonus; survivors are stunned 0.5s.', cleaveRadius: 70, blastStun: 0.5 },
-                        { name: "Death's Verdict", desc: 'Targets below 30% HP are executed outright; a kill triggers a blood nova and a burst of speed.', execHp: 0.3, novaRadius: 130, novaSlow: 0.7, novaSlowTime: 1.5, haste: 0.3, hasteTime: 2 }] },
       banner:    { name: 'War Banner', anim: 'block', cast: 'aim', aim: 'circle', cd: 25, range: 400, radius: 190, duration: 8, atkSpeed: 0.4, vuln: 0.25, utility: true,
                    icon: ['square', 0xffd23f], desc: 'Plant a banner for 8s: you and your creeps inside attack 40% faster, enemies inside take 25% more damage.',
                    up: [{ name: 'Standard of Conquest', desc: 'Enemies inside are slowed 35%, allies heal 2% max HP per second and +25% radius.', radius: 240, slow: 0.65, allyHeal: 0.02 },
                         { name: 'Warband', desc: 'The banner marches with you as an aura and stomps the ground every 2s.', aura: true, stompEvery: 2, stompRadius: 200, stompDamage: 70, stompStun: 0.3, stompKnock: 220 }] },
     },
     mage: {
-      blink:     { name: 'Blink', cast: 'aim', aim: 'dash', cd: 7, range: 300, radius: 120, damage: 100, slow: 0.5, slowTime: 2, move: true,
-                   icon: ['diamond', 0xc77dff], desc: 'Teleport a short distance. The spot you left bursts in a frost nova that hits and slows.',
-                   up: [{ name: 'Frost Step', desc: 'The nova freezes for 0.8s and you may Blink again for free within 2s.', freeze: 0.8, freeRecast: 2 },
-                        { name: 'Riftwalk', desc: 'Both ends detonate 50% larger and you are invulnerable for 0.5s after blinking.', radius: 180, bothEnds: true, invuln: 0.5 }] },
       freeze:    { name: 'Deep Freeze', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 15, range: 500, radius: 130, damage: 25, freeze: 1.2,
                    icon: ['hexagon', 0x5ee0ff], desc: 'Freeze enemies in an area, rooting them in place.',
                    up: [{ name: 'Permafrost', desc: 'Leaves a frozen field for 2.5s that slows 60% and burns anyone entering.', fieldTime: 2.5, fieldTick: 0.5, fieldSlow: 0.4, fieldDps: 25 },
@@ -332,32 +314,16 @@ const CONFIG = {
                    icon: ['hexagon', 0x6b4dca], desc: 'A singularity pulls enemies to its centre for 2s, then implodes.',
                    up: [{ name: 'Event Horizon', desc: 'Enemies at the centre are stunned and crushed while they are held.', holdStun: 0.8, crushDps: 30 },
                         { name: 'Supernova', desc: 'The implosion erupts twice and every kill throws a shockwave.', double: true, novaRadius: 130, novaStun: 0.3 }] },
-      flamewall: { name: 'Flame Wall', anim: 'spell2', cast: 'aim', aim: 'wall', cd: 14, range: 480, length: 300, width: 30, duration: 4, dps: 85, tick: 0.25, burnDps: 50, burnTime: 3,
-                   icon: ['square', 0xff7a2a], desc: 'Raise a wall of fire across the cursor for 4s. Enemies crossing it catch fire and burn for 3s.',
-                   up: [{ name: 'Creeping Inferno', desc: 'The wall advances slowly, slowing enemies 40% inside it.', moveSpeed: 45, slow: 0.6 },
-                        { name: 'Firestorm', desc: 'It leaves burning ground behind and ends in a fire nova.', scorchTime: 3, novaRadius: 170, novaKnock: 220 }] },
-      orb:       { name: 'Arcane Orb', cast: 'aim', aim: 'line', cd: 9, range: 720, width: 26, speed: 360, damage: 80, burstRadius: 120, burstDamage: 130, burstKnock: 160,
-                   icon: ['circle', 0xd8b4fe], desc: 'A slow orb pierces everything in a line, then bursts. Press the key again to burst it early.',
-                   up: [{ name: 'Seeking Orb', desc: 'The orb homes on the nearest enemy and marks everything it passes; +25% burst radius.', seek: true, burstRadius: 150, vuln: 0.15, vulnTime: 2 },
-                        { name: 'Trinity', desc: 'It splits into three orbs at the burst point, each flying out and bursting again.', split: 3, splitSpeed: 1.6, splitRange: 190, splitMul: 0.45 }] },
       polymorph: { name: 'Polymorph', cast: 'aim', aim: 'circle', cd: 16, range: 480, radius: 110, duration: 2.5, bossDuration: 1, critterSpeed: 60, vuln: 0.3, utility: true,
                    icon: ['circle', 0xff9ad5], desc: 'Turn enemies in an area into harmless critters for 2.5s (bosses 1s). Critters take 30% more damage.',
                    up: [{ name: 'Mass Polymorph', desc: 'Bigger area, critters take +50% damage, bosses are polymorphed longer.', radius: 160, bossDuration: 1.5, vuln: 0.5 },
                         { name: 'Sheep Bomb', desc: 'Critters explode when it ends, and a critter kill spreads the polymorph.', bomb: true, bombRadius: 120, bombDamage: 160, bombStun: 0.4, spreadRange: 220 }] },
     },
     archer: {
-      tumble:    { name: 'Tumble', cast: 'aim', aim: 'dash', cd: 5, range: 170, speed: 1100, critWindow: 3, critFan: 3, critFanArc: 0.5, critFanRange: 1, atkSpeed: 0.5, atkSpeedTime: 3, move: true, utility: true,
-                   icon: ['triangle', 0x86efac], desc: 'Roll toward the cursor: +50% attack speed for 3s, and your next attack fires three critting arrows.',
-                   up: [{ name: 'Caltrops', desc: 'Leaves a 3s spike patch that slows and bleeds; the crit window is 4s.', critWindow: 4, caltropRadius: 90, caltropTime: 3, caltropSlow: 0.5, caltropDps: 30 },
-                        { name: 'Shadow Volley', desc: 'The crit becomes a wide fan of seven arrows that fly 30% farther.', critFan: 7, critFanArc: 1, critFanRange: 1.3 }] },
       volley:    { name: 'Volley', cast: 'aim', aim: 'cone', cd: 5.5, range: 520, arc: 0.9, arrows: 13, speed: 1300, damage: 60, adMul: 1.3, pierce: 2,
                    icon: ['triangle', 0xfacc15], desc: 'Fire a fan of 13 arrows in a cone; each passes through two enemies.',
                    up: [{ name: 'Triple Volley', desc: 'Fires three volleys in quick succession, each wider.', bursts: 3, burstDelay: 0.3, burstArc: 0.22 },
                         { name: 'Storm Ring', desc: 'Arrows leave in a full circle and pierce four enemies.', ring: true, arrows: 24, pierce: 4 }] },
-      pierce:    { name: 'Piercing Shot', cast: 'aim', aim: 'line', cd: 9, range: 950, width: 10, speed: 2400, damage: 90, adMul: 1.5, knock: 90,
-                   icon: ['diamond', 0xe5e7eb], desc: 'A long-range arrow that hits every enemy in a line.',
-                   up: [{ name: 'Rail Shot', desc: 'Twice as wide, heavier knockback, and enemies hit are marked for +15% damage.', width: 20, vuln: 0.15, vulnTime: 3 },
-                        { name: 'Boomerang Shot', desc: 'The arrow comes back along its path, hitting everything again for +50%.', boomerang: true, returnMul: 1.5 }] },
       rain:      { name: 'Arrow Rain', cast: 'aim', aim: 'circle', cd: 12, range: 560, radius: 140, duration: 3, dps: 55, tick: 0.25, slow: 0.6,
                    icon: ['hexagon', 0xa3e635], desc: 'Arrows rain on an area for 3s, hitting and slowing everything inside.',
                    up: [{ name: 'Twin Rain', desc: 'A second, smaller rain chases the nearest enemy.', twin: true, twinRadius: 0.6, twinChase: 420, twinSpeed: 130, twinMul: 0.7 },
@@ -378,10 +344,6 @@ const CONFIG = {
                    icon: ['hexagon', 0xd6d3d1], desc: 'Fire a net that roots the first enemy hit (and those next to it), leaving them 30% more vulnerable, and throws you backward.',
                    up: [{ name: 'Bola Shot', desc: 'The impact drags enemies toward the centre and roots them longer.', drag: 80, root: 2.5 },
                         { name: "Weaver's Web", desc: 'Leaves a web for 4s that roots anyone entering.', webTime: 4, webRadius: 120, webRoot: 1, webSlow: 0.5 }] },
-      snipe:     { name: 'Snipe', cast: 'aim', aim: 'target', cd: 16, range: 1400, channel: 0.9, damage: 260, adMul: 6, knock: 200,
-                   icon: ['triangle', 0xffffff], desc: 'Aim for 0.9s, then a massive shot at one enemy from very far away.',
-                   up: [{ name: 'Piercing Snipe', desc: 'The shot passes through the target and everything behind it; 0.75s aim.', channel: 0.75, pierce: true, width: 26 },
-                        { name: 'Deadeye', desc: 'Executes targets below 35% HP and a kill resets Snipe.', execHp: 0.35 }] },
     },
   },
 
@@ -484,21 +446,14 @@ const CONFIG = {
       resumeHp: 0.65,        // ...and return to the fight above this one
       clusterMin: 3,         // area skills wait for this many enemies (or a boss)
       scanRange: 900,        // skill rules consider hostiles within this many px
-      lineMin: 2,            // line skills wait for this many enemies in a lane (or a boss, or the focus in range)
-      lineCluster: 3,        // ...this many for the wide line skills (Charge, Fissure, Arcane Orb, Volley)
+      lineCluster: 3,        // line skills wait for this many enemies in a lane (or a boss, or the focus in range)
       chargeMinDist: 120,    // Charge at the focus enemy when it is farther than this
       retreatDashThreat: 140,  // while retreating, dash home when a threat is this close
-      hookMinDist: 90,       // Chain Hook only pulls enemies farther than this
       warcryHp: 0.6,         // War Cry with any enemy near once below this HP fraction
       riposteThreat: 120, riposteMin: 2, riposteBossRange: 200,
-      executeHp: 0.6,        // Execute targets below this HP fraction
-      blinkThreat: 110,      // Blink away from threats this close...
-      tumbleThreat: 130,     // ...Tumble away from these (and back from a focus within this Ã— attack range, for the crit)
-      tumbleSpace: 0.6,
       polyThreat: 160,       // Polymorph a pack this close to the hero
       netThreat: 160,        // Net Shot the nearest threat this close
       trapLead: 0.6,         // s of the lead enemy's movement to place a trap ahead of it
-      snipeMinHp: 150,       // Snipe only bosses or enemies with this much max HP
       bossFocusRange: 650,   // fight a boss that is already targeting the hero within this range...
       bossKeepFd: 45,        // ...unless a regular enemy is already this close to the Keep
       telegraphDodge: 170,   // step this far out of a pending boss telegraph
@@ -513,9 +468,9 @@ const CONFIG = {
 
     // Skill loadouts the bot plays (every job runs once per loadout). Skill ids from CONFIG.skills[hero], Q/W/E in order.
     loadouts: {
-      warrior: { bruiser: ['charge', 'whirlwind', 'execute'], control: ['hook', 'warcry', 'fissure'], leader: ['leap', 'banner', 'riposte'] },
-      mage: { burst: ['meteor', 'lightning', 'orb'], control: ['freeze', 'gravity', 'pool'], zone: ['blink', 'flamewall', 'polymorph'] },
-      archer: { hunter: ['mark', 'snipe', 'rapid'], skirmish: ['tumble', 'volley', 'net'], siege: ['pierce', 'rain', 'trap'] },
+      warrior: { bruiser: ['charge', 'whirlwind', 'warcry'], leader: ['leap', 'banner', 'riposte'] },
+      mage: { burst: ['meteor', 'lightning', 'polymorph'], control: ['freeze', 'gravity', 'pool'] },
+      archer: { hunter: ['mark', 'rapid', 'volley'], siege: ['rain', 'trap', 'net'] },
     },
 
     // Item pick priority per hero: on level-up the bot takes the first offered item in this list (else the first offered).

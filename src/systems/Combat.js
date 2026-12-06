@@ -80,8 +80,8 @@ const Combat = {
 
   playerUnitsInRadius(x, y, r) {
     const out = [];
-    const h = this.scene.hero;
-    if (h && h.alive && !h.invulnerable) {
+    for (const h of this.scene.heroes) {
+      if (!h.alive || h.invulnerable) continue;
       const rr = r + h.radius;
       if ((h.x - x) ** 2 + (h.y - y) ** 2 <= rr * rr) out.push(h);
     }

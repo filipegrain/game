@@ -1,4 +1,5 @@
-// Grid placement, selection, upgrade / sell.
+// Grid placement, selection, upgrade / sell: the local player's build tool (scene.me pays and owns what it places).
+// Bots build through their own SimBot.resolve with the same plan().
 
 class BuildSystem {
   constructor(scene) {
@@ -9,17 +10,14 @@ class BuildSystem {
 
   get keep() { return this.scene.keep; }
 
-  // MAX build: pay for the highest level the current gold covers. The player's setting, or the sim strategy's flag
-  // (sims never read the saved toggle, same as AUTO).
-  get maxBuild() {
-    const job = this.scene.simJob;
-    return job ? !!CONFIG.sim.strategies[job.strategy].maxBuild : !!Settings.data.maxBuild;
-  }
+  // MAX build: pay for the highest level the player's gold covers. A bot follows its strategy's flag (so sims never
+  // read the saved toggle, same as AUTO), a human the HUD's MAX toggle.
+  static maxBuild(player) { return player.bot ? !!player.bot.strat.maxBuild : !!Settings.data.maxBuild; }
 
-  // What placing this type would cost right now: the level the MAX toggle buys (level 1 when it is off).
-  plan(type) {
-    const base = Building.costFor(type, 1), gold = this.scene.economy.gold;
-    if (!this.maxBuild) return { level: 1, cost: base };
+  // What placing this type would cost the player right now: the level MAX buys (level 1 when it is off).
+  plan(type, player = this.scene.me) {
+    const base = Building.costFor(type, 1), gold = player.economy.gold;
+    if (!BuildSystem.maxBuild(player)) return { level: 1, cost: base };
     let best = { level: 1, cost: base };
     for (let lv = 2; lv <= Building.maxLevel(); lv++) {
       const cost = Building.costFor(type, lv);
@@ -47,7 +45,7 @@ class BuildSystem {
     const cx = tx + fp / 2, cy = ty + fp / 2;
     if (this.scene.towers.some(t => t.alive && Math.abs(t.x / T - cx) < fp && Math.abs(t.y / T - cy) < fp)) return { ok: false, reason: 'Occupied' };
     if (m.spawns.some(s => Math.hypot(s.x - cx, s.y - cy) < m.spawnClear)) return { ok: false, reason: 'Too close to an enemy spawn' };
-    if (!this.scene.economy.canAfford(this.plan(type).cost)) return { ok: false, reason: 'Not enough gold', gold: true };
+    if (!this.scene.me.economy.canAfford(this.plan(type).cost)) return { ok: false, reason: 'Not enough gold', gold: true };
     return { ok: true };
   }
 
@@ -62,7 +60,7 @@ class BuildSystem {
   startPlacing(type) {
     this.placing = type;
     this.scene.setBuildSelection(null);
-    this.scene.hero.aiming = null;
+    this.scene.me.hero.aiming = null;
     this.scene.events.emit('buildModeChanged');
   }
 
@@ -82,9 +80,9 @@ class BuildSystem {
       Sfx.play('error'); this.scene.events.emit('notice', c.reason);
       return false;
     }
-    const plan = this.plan(this.placing);
-    if (!this.scene.economy.spend(plan.cost, 'build')) return false;
-    const b = new Building(this.scene, this.placing, tx, ty);
+    const plan = this.plan(this.placing), me = this.scene.me;
+    if (!me.economy.spend(plan.cost, 'build')) return false;
+    const b = new Building(this.scene, this.placing, tx, ty, me);
     for (let lv = 1; lv < plan.level; lv++) b.upgrade();   // level the purchase before it joins the grid
     this.scene.addBuilding(b);
     Sfx.play('build');
@@ -101,12 +99,13 @@ class BuildSystem {
   }
 
   // Upgrade one building (or the Keep) without selecting it: the top-bar chip calls this. Notices on refusal.
+  // Any player's building: the local player pays, the owner keeps it.
   upgradeBuilding(b) {
     if (!b || !b.alive) return false;
     if (b === this.keep) { this.scene.upgradeKeep(); return true; }
     const cost = b.upgradeCost();
     if (cost == null) { Sfx.play('error'); this.scene.events.emit('notice', 'Max level'); return false; }
-    if (!this.scene.economy.spend(cost, 'upgrade')) return false;
+    if (!this.scene.me.economy.spend(cost, 'upgrade')) return false;
     b.upgrade();
     Sfx.play('build');
     this.scene.events.emit('selectionChanged');
@@ -116,7 +115,8 @@ class BuildSystem {
   sellSelected() {
     const b = this.selected;
     if (!b || !b.alive || b === this.keep) return;
-    this.scene.economy.add(b.sellValue(), b.x, b.y - 10, 'sell');
+    if (b.owner !== this.scene.me) { Sfx.play('error'); this.scene.events.emit('notice', "A teammate's building: only its owner can sell it"); return; }
+    b.owner.economy.add(b.sellValue(), b.x, b.y - 10, 'sell');
     Sfx.play('gold');
     this.scene.removeBuilding(b);
     this.select(null);

@@ -3,13 +3,17 @@
 class GameScene extends Phaser.Scene {
   constructor() { super('GameScene'); }
 
+  // data.party: [{ hero, skills, bot }] (Player), at most CONFIG.coop.maxPlayers; the first entry is the local player.
+  // Without one, the menu's data.hero / data.skills make a party of one.
   init(data) {
-    this.heroKey = data.hero || 'warrior';
-    this.loadout = Hero.loadout(this.heroKey, data.skills);   // skill ids in SKILL_KEYS order (Q/W/E regular, R ultimate)
     this.simJob = data.sim || null;     // balance simulation run (see SimRunner)
-    // Players in the run (co-op scaling: N× regular enemies, creeps, boss HP and damage).
-    this.players = Phaser.Math.Clamp(Math.round(data.players || 1), 1, CONFIG.coop.maxPlayers);
+    const party = data.party || [{ hero: data.hero || 'warrior', skills: data.skills }];
+    this.party = party.slice(0, CONFIG.coop.maxPlayers);
   }
+
+  // More than one player: nothing pauses (level-up choices are made while the game runs) and wave intervals can't be
+  // skipped. Co-op scaling (N× regular enemies, creeps, boss HP and damage) reads players.length.
+  get coop() { return this.players.length > 1; }
 
   create() {
     if (this.simJob) SimRunner.beginRun(this);   // seeds Math.random before anything rolls dice
@@ -43,11 +47,9 @@ class GameScene extends Phaser.Scene {
     this.keep = new Keep(this);
     CONFIG.map.towers.forEach((lane, li) => lane.forEach((def, i) => this.towers.push(new Tower(this, li, i, def))));
     this.refreshKeepShield();   // the Keep cannot be lost while a lane tower stands
-    this.hero = new Hero(this, this.heroKey, this.loadout, this.keep.front.x, this.keep.front.y);
-    this.economy = new Economy(this, CONFIG.startGold);
-    this.leveling = new Leveling(this, this.hero);
-    this.picks = new ItemPicks(this, this.hero);
-    this.ascension = new Ascension(this, this.hero);
+    this.players = this.party.map((entry, i) => new Player(this, i, entry, this.keep.front.x, this.keep.front.y));
+    this.me = this.players[0];                        // the local player: input, camera, HUD, build tool
+    this.heroes = this.players.map(p => p.hero);      // every hero, for anything that targets or counts heroes
     this.build = new BuildSystem(this);
     this.waves = new WaveManager(this);
     this.matchStats = new MatchStats(this);
@@ -67,20 +69,22 @@ class GameScene extends Phaser.Scene {
     cam.setBackgroundColor('#1b2a1a');
     this.camTarget = { x: 0, y: 0 };
     this.jumpCameraTo(this.keep.x + 300, this.keep.y);
-    // Respawn snaps the view back to the hero (lock state unchanged). scene.events outlives a scene restart,
+    // Respawn snaps the view back to the local hero (lock state unchanged). scene.events outlives a scene restart,
     // so drop the listener on shutdown.
-    this.onHeroRespawn = () => this.jumpCameraTo(this.hero.x, this.hero.y);
+    this.onHeroRespawn = (h) => { if (h === this.me.hero) this.jumpCameraTo(h.x, h.y); };
     this.events.on('heroRespawn', this.onHeroRespawn);
     this.events.once('shutdown', () => this.events.off('heroRespawn', this.onHeroRespawn));
 
     if (this.simJob) {
-      // the bot drives the hero; no HUD, no player input
+      // a bot drives every hero; no HUD, no player input. Bot i rolls its own dice from the job's seed.
       this.ui = { isOverUI: () => false, toggleBuildPanel() { }, pauseKey() { } };
       this.recorder = new SimRecorder(this);
-      this.bot = new SimBot(this, this.simJob.strategy);
+      for (const p of this.players) p.bot = new SimBot(this, p, this.simJob.strategy, this.simJob.seed + p.id * 0x10000);
       this.cameras.main.setVisible(false);
       return;
     }
+    // ?players=N dev teammates (LoadingScene): bot-driven heroes beside the local player
+    for (const p of this.players) if (this.party[p.id].bot) p.bot = new SimBot(this, p, CONFIG.coop.botStrategy, p.id);
 
     this.setupInput();
 
@@ -141,7 +145,7 @@ class GameScene extends Phaser.Scene {
       }
       if (this.paused || this.modalOpen()) return;
       if (pointer.rightButtonDown()) {
-        if (this.hero.aiming) { this.hero.aiming = null; return; }   // cancel aim only, no move order
+        if (this.me.hero.aiming) { this.me.hero.aiming = null; return; }   // cancel aim only, no move order
         if (this.build.placing) { this.build.cancel(); return; }
         if (this.cursorMode) { this.setCursorMode(null); return; }
         this.rightClickAt(wx, wy);
@@ -150,10 +154,10 @@ class GameScene extends Phaser.Scene {
         return;
       }
       if (pointer.leftButtonDown()) {
-        if (this.hero.aiming) { this.hero.confirmAim(wx, wy); return; }
+        if (this.me.hero.aiming) { this.me.hero.confirmAim(wx, wy); return; }
         if (this.build.placing) { this.build.tryPlaceAt(wx, wy); return; }
         if (this.cursorMode === 'attack') {
-          const dest = this.hero.commandAttackMove(wx, wy);
+          const dest = this.me.hero.commandAttackMove(wx, wy);
           if (dest) Feel.clickRing(dest.x, dest.y, 0xff4040);
           this.setCursorMode(null);
           return;
@@ -189,7 +193,7 @@ class GameScene extends Phaser.Scene {
   enemyAt(wx, wy) { return this.unitAt(wx, wy, true); }
 
   rightClickAt(wx, wy) {
-    const h = this.hero;
+    const h = this.me.hero;
     if (!h.alive) return;
     const e = this.enemyAt(wx, wy);
     if (e) {
@@ -205,7 +209,7 @@ class GameScene extends Phaser.Scene {
   // Closest unit body under the cursor (feet to raised top). Units are not all one class (Tower is not a Unit),
   // but each has the same pickDist rule. `enemiesOnly` is the right-click attack pick.
   unitAt(wx, wy, enemiesOnly) {
-    const lists = enemiesOnly ? [this.enemies] : [this.enemies, this.allies, [this.hero], this.towers];
+    const lists = enemiesOnly ? [this.enemies] : [this.enemies, this.allies, this.heroes, this.towers];
     let best = null, bestD = Infinity;
     for (const list of lists) for (const u of list) {
       if (!u || !u.alive) continue;
@@ -240,7 +244,7 @@ class GameScene extends Phaser.Scene {
   }
 
   setCursorMode(mode) {
-    if (mode) this.hero.aiming = null;
+    if (mode) this.me.hero.aiming = null;
     this.cursorMode = mode;
     this.input.setDefaultCursor(mode ? 'crosshair' : 'default');
     this.events.emit('cursorMode', mode);
@@ -254,7 +258,7 @@ class GameScene extends Phaser.Scene {
     const code = e.code;
     const mod = e.ctrlKey || e.shiftKey;
     if (code === 'Escape') {
-      if (this.hero.aiming) this.hero.aiming = null;
+      if (this.me.hero.aiming) this.me.hero.aiming = null;
       else if (this.build.placing) this.build.cancel();
       else if (this.cursorMode) this.setCursorMode(null);
       else if (this.build.selected || this.inspectTarget) this.build.select(null);
@@ -276,13 +280,13 @@ class GameScene extends Phaser.Scene {
     if (SKILL_KEYS.includes(skillKey)) {
       if (e.repeat) return;
       const w = this.pointerWorld();
-      this.hero.pressSkill(skillKey, w.x, w.y);
-      if (this.hero.aiming) { this.build.cancel(); if (this.cursorMode) this.setCursorMode(null); }
+      this.me.hero.pressSkill(skillKey, w.x, w.y);
+      if (this.me.hero.aiming) { this.build.cancel(); if (this.cursorMode) this.setCursorMode(null); }
       return;
     }
     switch (action) {
-      case 'attackMove': if (this.hero.alive) this.setCursorMode('attack'); break;
-      case 'stop': this.hero.commandStop(); this.setCursorMode(null); break;
+      case 'attackMove': if (this.me.hero.alive) this.setCursorMode('attack'); break;
+      case 'stop': this.me.hero.commandStop(); this.setCursorMode(null); break;
       case 'build': if (!e.repeat) this.ui.toggleBuildPanel(); break;
       case 'upgradeKeep': if (!e.repeat) this.upgradeKeep(); break;
     }
@@ -296,7 +300,9 @@ class GameScene extends Phaser.Scene {
     }
   }
 
+  // Single player only: in co-op the pause key and button do nothing.
   togglePause(force) {
+    if (this.coop) return;
     this.paused = force != null ? force : !this.paused;
     this.tweens.timeScale = this.paused ? 0 : 1;
     this.events.emit('pauseChanged', this.paused);
@@ -305,7 +311,7 @@ class GameScene extends Phaser.Scene {
   upgradeKeep() {
     const k = this.keep;
     if (!k.canUpgrade) { Sfx.play('error'); this.events.emit('notice', 'Next Keep level unlocks at wave ' + k.unlockWave); return; }
-    if (!this.economy.spend(k.next.cost, 'keep')) return;
+    if (!this.me.economy.spend(k.next.cost, 'keep')) return;
     k.upgrade();
     this.events.emit('keepUpgraded', k.level);
     this.events.emit('selectionChanged');
@@ -326,9 +332,9 @@ class GameScene extends Phaser.Scene {
   // A world point in screen (HUD) coordinates.
   toScreen(wx, wy) { const v = this.view(); return { x: (wx - v.x) * this.zoom, y: (wy - v.y) * this.zoom }; }
 
-  // Centre the camera target on the hero (or the Keep while the hero is dead).
+  // Centre the camera target on the local hero (or the Keep while it is dead).
   jumpToHero() {
-    const h = this.hero, k = this.keep;
+    const h = this.me.hero, k = this.keep;
     const fx = h.alive ? h.x : k.x, fy = h.alive ? h.y : k.y;
     this.camTarget.x = fx - this.viewW / 2;
     this.camTarget.y = fy - this.viewH / 2;
@@ -442,20 +448,21 @@ class GameScene extends Phaser.Scene {
     this.events.emit('buildingsChanged');
   }
 
+  // Every wallet gets the full bounty, whoever made the kill.
   onEnemyKilled(e, killer) {
     this.stats.kills++;
-    if (killer === this.hero) this.hero.kills++;
+    if (killer && killer.isHero) killer.kills++;
     this.bountyAcc += e.gold;
     const gold = Math.floor(this.bountyAcc);
     this.bountyAcc -= gold;
-    this.economy.add(gold, e.x, headY(e) - 4, 'bounty');
-    if (this.recorder) this.recorder.goldEarned('bounty', gold);
+    for (const p of this.players) p.economy.add(gold, e.x, headY(e) - 4, 'bounty');
   }
 
   ping(x, y, color) { this.pings.push({ x, y, color, t: 2.5 }); }
 
-  // A level-up step (an ascension, then the item pick) is open: the world is frozen until it is resolved.
-  modalOpen() { return !!(this.picks.choices || this.ascension.choices); }
+  // Single player: a level-up step (an ascension, then the item pick) is open and the world is frozen until it is
+  // resolved. In co-op every player chooses while the game runs, so nothing is modal.
+  modalOpen() { return !this.coop && !!(this.me.picks.choices || this.me.ascension.choices); }
 
   later(delay, fn) { this.timers.push({ t: delay, fn }); }
 
@@ -469,15 +476,16 @@ class GameScene extends Phaser.Scene {
     this.ended = true;
     if (this.simJob) { SimRunner.endRun(this, won ? 'won' : 'keep'); return; }
     const s = this.stats, sc = CONFIG.score;
-    const score = Math.round(s.wavesCleared * sc.perWave + s.kills * sc.perKill + this.hero.level * sc.perLevel + s.time * sc.perSecond);
+    const me = this.me;   // every hero levels on the same wave clears, so the local hero's level is the team's
+    const score = Math.round(s.wavesCleared * sc.perWave + s.kills * sc.perKill + me.hero.level * sc.perLevel + s.time * sc.perSecond);
     const key = sc.bestKey;
     let best = 0;
     try { best = parseInt(localStorage.getItem(key) || '0', 10) || 0; } catch (e) { /* ignore */ }
     const newBest = score > best;
     if (newBest) { try { localStorage.setItem(key, String(score)); } catch (e) { /* ignore */ } best = score; }
     const data = {
-      hero: this.heroKey, skills: this.loadout, players: this.players, won, waves: s.wavesCleared, reached: this.waves.wave,
-      time: s.time, kills: s.kills, level: this.hero.level, score, best, newBest, stats: this.matchStats.finish(score),
+      hero: me.heroKey, skills: me.loadout, party: this.players.map(p => p.entry), won, waves: s.wavesCleared, reached: this.waves.wave,
+      time: s.time, kills: s.kills, level: me.hero.level, score, best, newBest, stats: this.matchStats.finish(score),
     };
     if (won) this.cameras.main.flash(400, 255, 220, 120);
     else this.cameras.main.flash(400, 255, 80, 60);
@@ -506,8 +514,9 @@ class GameScene extends Phaser.Scene {
 
   // One simulation tick.
   step(dt) {
+    for (const p of this.players) if (p.bot) p.bot.update(dt);   // bots decide first, like a player's input
     this.stats.time += dt;
-    this.economy.update(dt);   // passive + Gold Mine tick (frozen by pause/hitstop/modal like everything else)
+    for (const p of this.players) p.economy.update(dt);   // passive + Gold Mine tick (frozen by pause/hitstop/modal like everything else)
 
     // timers
     if (this.timers.length) {
@@ -516,24 +525,25 @@ class GameScene extends Phaser.Scene {
       due.forEach(t => t.fn());
     }
 
-    // AUTO: the top bar's toggle starts each intermission immediately (same gold as pressing SKIP). Never in a sim
-    // job — the bot skips on its own, so runs stay independent of the player's saved toggle.
+    // AUTO: the top bar's toggle starts each intermission immediately (same gold as pressing SKIP; never in co-op,
+    // see WaveManager.skip). Never in a sim job — the bot skips on its own, so runs stay independent of the player's
+    // saved toggle.
     if (!this.simJob && Settings.data.autoSkip && this.waves.wave > 0) this.waves.skip();
 
     this.waves.update(dt);
 
     // hold right-click: keep following the cursor
-    const ptr = this.input.activePointer;
-    if (this.rightHeld && ptr.rightButtonDown() && this.hero.alive && !this.ui.isOverUI(ptr.x, ptr.y)) {
+    const ptr = this.input.activePointer, me = this.me.hero;
+    if (this.rightHeld && ptr.rightButtonDown() && me.alive && !this.ui.isOverUI(ptr.x, ptr.y)) {
       this.followT -= dt;
       if (this.followT <= 0) {
         this.followT = 0.07;
         const w = this.pointerWorld();
-        if (!this.hero.order || this.hero.order.type === 'move') this.hero.commandMove(w.x, w.y);
+        if (!me.order || me.order.type === 'move') me.commandMove(w.x, w.y);
       }
     } else this.rightHeld = false;
 
-    this.hero.update(dt);
+    for (const h of this.heroes) h.update(dt);
     this.updateCorpses(dt);
     for (const e of this.enemies) e.update(dt);
     for (const a of this.allies) a.update(dt);
@@ -582,9 +592,9 @@ class GameScene extends Phaser.Scene {
     }
     for (const s of this.towers) if (s.alive && vis(s.x, s.y)) bar(s.x, headY(s) - 10, 56, 5, s.hp / s.maxHp, 0x4ade80);
     for (const s of this.buildings) if (s.alive && s.hp < s.maxHp && vis(s.x, s.y)) bar(s.x, headY(s) - 6, 44, 4, s.hp / s.maxHp, 0x4ade80);
-    const h = this.hero;
-    if (h.alive) {
-      bar(h.x, headY(h) - 12, 44, 5, h.hp / h.maxHp, 0x22c55e);
+    for (const h of this.heroes) {
+      if (!h.alive || !vis(h.x, h.y)) continue;
+      bar(h.x, headY(h) - 12, 44, 5, h.hp / h.maxHp, h === this.me.hero ? 0x22c55e : 0x38bdf8);   // teammates: blue
       if (h.status.armorT > 0) { g.lineStyle(3, 0xffb347, 0.7); g.strokeCircle(h.x, h.y, h.radius + 5); }
       if (h.shieldHp > 0) { g.lineStyle(2, 0x93c5fd, 0.85); g.strokeCircle(h.x, h.y, h.radius + 8); }
       if (h.wardHp > 0) {   // Runic Ward: fades over its last second
@@ -596,7 +606,7 @@ class GameScene extends Phaser.Scene {
     // indicators
     const ig = this.indG;
     ig.clear();
-    const w = this.pointerWorld();
+    const w = this.pointerWorld(), h = this.me.hero;
     if (h.alive) {
       if (h.aiming) h.kit.drawIndicator(ig, h.aiming, w.x, w.y);
       // move destination

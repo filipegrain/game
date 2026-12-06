@@ -15,13 +15,14 @@ class LoadingScene extends Phaser.Scene {
   constructor() { super('LoadingScene'); }
 
   init(data) {
-    this.startData = { hero: data.hero, skills: Hero.loadout(data.hero, data.skills) };
+    const me = { hero: data.hero, skills: Hero.loadout(data.hero, data.skills) };
+    this.startData = { party: [me, ...LoadingScene.devTeammates(me)] };
     this.elapsed = 0;
     this.frames = 0;
   }
 
   create() {
-    const { hero, skills } = this.startData, d = CONFIG.heroes[hero], W = CONFIG.VIEW_W;
+    const { hero, skills } = this.startData.party[0], d = CONFIG.heroes[hero], W = CONFIG.VIEW_W;
     this.cameras.main.setBackgroundColor('#0f1a12');
     const g = this.add.graphics();
     g.fillStyle(0x0b1119, 0.45); g.fillRect(0, 90, W, 440);   // band behind the hero and skills
@@ -55,6 +56,12 @@ class LoadingScene extends Phaser.Scene {
     this.status = this.add.text(W / 2, 556, 'RAISING THE WALLS', { fontFamily: FONT, fontSize: '12px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(0.5);
     const tip = LOADING_TIPS[Math.floor(Math.random() * LOADING_TIPS.length)];
     this.add.text(W / 2, 622, 'TIP  ·  ' + tip, { fontFamily: FONT, fontSize: '13px', color: '#ffd23f' }).setOrigin(0.5);
+  }
+
+  // Dev: index.html?players=N (up to CONFIG.coop.maxPlayers) adds N-1 bot teammates with the same hero and skills.
+  static devTeammates(me) {
+    const n = Math.min(CONFIG.coop.maxPlayers, Number(new URLSearchParams(location.search).get('players')) || 1);
+    return Array.from({ length: n - 1 }, () => ({ ...me, bot: true }));
   }
 
   update(time, delta) {

@@ -1,0 +1,40 @@
+// One player of the run (GameScene.players; scene.me is the one this client controls): a hero, a wallet and the
+// hero's level-up choices. Built from a party entry { hero, skills, bot }; `bot` puts a SimBot on the hero (every
+// player of a sim run, and the ?players=N dev teammates in the browser).
+
+class Player {
+  constructor(scene, id, entry, x, y) {
+    this.scene = scene;
+    this.id = id;
+    this.heroKey = entry.hero;
+    this.loadout = Hero.loadout(entry.hero, entry.skills);   // skill ids in SKILL_KEYS order (Q/W/E regular, R ultimate)
+    this.hero = new Hero(scene, this.heroKey, this.loadout, x, y);
+    this.economy = new Economy(scene, this, CONFIG.startGold);
+    this.picks = new ItemPicks(scene, this);
+    this.ascension = new Ascension(scene, this);
+    this.bot = null;   // SimBot, set by GameScene once the world exists
+  }
+
+  // The party entry that rebuilds this player (GameOverScene's retry).
+  get entry() { return { hero: this.heroKey, skills: this.loadout, bot: !!this.bot }; }
+
+  // One level per cleared wave (WaveManager.clearWave), no max: a full heal, an ascension point every
+  // ascensionEvery levels, then an item pick.
+  levelUp() {
+    const h = this.hero, sc = this.scene;
+    h.level++;
+    h.recalcStats();
+    if (h.alive) {
+      h.hp = h.maxHp;
+      Feel.ring(h.x, h.y, 120, 0xffd23f, { from: 10, duration: 600, width: 6, fill: true });
+      Feel.ring(h.x, h.y, 70, 0xffffff, { from: 10, duration: 400, width: 3 });
+      Feel.burst(h.x, h.y, 0xffd23f, 24);
+      Feel.floatText(h.x, h.y - 40, 'LEVEL ' + h.level, '#ffd23f', 22, 1200);
+      Feel.popScale(h.gfx, 1.5, 140);
+    }
+    if (this === sc.me) Sfx.play('levelup');
+    sc.events.emit('levelUp', h.level, this);
+    if (h.level % CONFIG.heroCommon.ascensionEvery === 0) this.ascension.grant();
+    this.picks.grant();
+  }
+}

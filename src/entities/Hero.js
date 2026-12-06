@@ -1,4 +1,5 @@
-// The player-controlled hero: MOBA-style movement, auto-attacks, skills, items, levels.
+// A player's hero (Player.hero): MOBA-style movement, auto-attacks, skills, items, levels. Its events carry the hero
+// (or its Player), so the HUD reacts only to the local player's.
 
 const SKILL_KEYS = ['Q', 'W', 'E', 'R'];   // Q/W/E: the regular picks (CONFIG.heroCommon.skillPicks) in order; R: the ultimate
 const REGULAR_KEYS = SKILL_KEYS.slice(0, -1);
@@ -161,7 +162,7 @@ class Hero extends Unit {
   // Cooldown over: clears it and tells the HUD the skill is ready (kills and refunds reset skills early).
   resetCooldown(key) {
     this.cooldowns[key] = 0;
-    this.scene.events.emit('skillReady', key);
+    this.scene.events.emit('skillReady', key, this);
   }
 
   // ------------------------------------------------------------ orders
@@ -219,7 +220,7 @@ class Hero extends Unit {
     if (!this.alive) return;
     const def = this.skillDef(key);
     if (this.aiming === key) { this.aiming = null; return; }
-    if (this.cooldowns[key] > 0) { Sfx.play('error'); this.scene.events.emit('skillDenied', key); return; }
+    if (this.cooldowns[key] > 0) { this.scene.events.emit('skillDenied', key, this); return; }
     if (def.cast === 'instant') { this.aiming = null; this.tryCast(key, x, y); return; }
     this.aiming = key;
   }
@@ -236,14 +237,14 @@ class Hero extends Unit {
     if (!this.alive) return false;
     const def = this.skillDef(key);
     const ui = this.scene.events;
-    if (this.cooldowns[key] > 0) { if (!fromBuffer) { Sfx.play('error'); ui.emit('skillDenied', key); } return false; }
+    if (this.cooldowns[key] > 0) { if (!fromBuffer) ui.emit('skillDenied', key, this); return false; }
     if (this.stunned || this.kit.busy) {
       if (!fromBuffer) this.buffered = { key, x, y, t: CONFIG.heroCommon.skillBufferTime };
       return false;
     }
     this.cancelWindup();
     if (this.kit.cast(key, x, y) === false) {   // e.g. no target near the cursor: no cooldown
-      if (!fromBuffer) { Sfx.play('error'); ui.emit('skillDenied', key); }
+      if (!fromBuffer) ui.emit('skillDenied', key, this);
       return false;
     }
     const cd = this.skillCooldown(key);
@@ -251,7 +252,7 @@ class Hero extends Unit {
     if (this.stats.spellblade > 0) this.spellbladeT = CONFIG.items.spellblade.effect.window;
     if (this.stats.ward > 0) this.raiseWard();
     if (this.sprite) this.sprite.cast(def);
-    ui.emit('skillCast', key);
+    ui.emit('skillCast', key, this);
     return true;
   }
 
@@ -594,8 +595,9 @@ class Hero extends Unit {
     Feel.burst(this.x, this.y, this.color, 30);
     Feel.shake(0.008, 250);
     Sfx.play('heroDeath');
-    this.scene.events.emit('heroDied');
-    this.scene.events.emit('notice', 'Hero down! Respawning in ' + Math.ceil(this.respawnT) + 's');
+    this.scene.events.emit('heroDied', this);
+    const who = this === this.scene.me.hero ? 'Hero' : 'Teammate ' + this.def.name;
+    this.scene.events.emit('notice', who + ' down! Respawning in ' + Math.ceil(this.respawnT) + 's');
   }
 
   respawn() {
@@ -609,6 +611,6 @@ class Hero extends Unit {
     if (this.sprite) this.sprite.reset();
     this.syncGfx();
     Feel.ring(this.x, this.y, 80, 0xffffff, { duration: 400 });
-    this.scene.events.emit('heroRespawn');
+    this.scene.events.emit('heroRespawn', this);
   }
 }

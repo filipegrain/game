@@ -1,14 +1,15 @@
 // Waves, their creep top-up and their gold payout (see CONFIG.waves).
 // Waves: wave 1 after firstDelay; a wave is cleared once every enemy of it has spawned and died, and the next one
-// starts clearDelay s later. That interval can be skipped for gold (skipGoldMul × seconds left); the top bar's AUTO
-// toggle skips every one of them (GameScene.step drives that, so WaveManager stays free of player settings).
+// starts clearDelay s later. In single player that interval can be skipped for gold (skipGoldMul × seconds left); the
+// top bar's AUTO toggle skips every one of them (GameScene.step drives that, so WaveManager stays free of player
+// settings). In co-op it can't be skipped.
 // Waves 1-2 start with extra HP (earlyHp) fading out by wave 10.
-// Clearing a wave levels the hero up once, whoever killed its enemies.
+// Clearing a wave levels every hero up once, whoever killed its enemies.
 // Starting a wave tops up the creeps in every lane from the Keep (survivors walk back there to group up when a
-// wave is cleared, and each lane marches out together); clearing it pays the wave's gold (plus the
-// Gold Mines' per-wave payout, see payout). Mines also tick gold every second in
+// wave is cleared, and each lane marches out together); clearing it pays the wave's gold to every player (plus each
+// Gold Mine's per-wave payout to its owner, see payout). Mines also tick gold every second in
 // Economy.update, so this lump stays on top of that. Enemy count and stats grow per wave; clearing `finalWave` wins
-// the run (GameScene.victory). With N players (scene.players) waves carry N× regular enemies and lanes N× creeps.
+// the run (GameScene.victory). With N players (scene.players.length) waves carry N× regular enemies and lanes N× creeps.
 //
 // Boss waves every `bossEvery` waves: a boss spawns first in a random lane and replaces `bossReplaces` regular
 // enemies each. With several bosses, each after the first spawns `bossStagger` s after the one before. Boss types are
@@ -88,7 +89,7 @@ class WaveManager {
       for (let i = 0; i < count; i++) bossList.push({ type: types[i], lane: lanes[i] });
     }
     if (n === W.finalWave) bossList.push({ type: WaveManager.finalBoss(), lane: Phaser.Math.Between(0, CONFIG.map.spawns.length - 1) });
-    const regular = Math.max(0, W.baseCount + W.countPerWave * (n - 1) - bossList.length * W.bossReplaces) * this.scene.players;
+    const regular = Math.max(0, W.baseCount + W.countPerWave * (n - 1) - bossList.length * W.bossReplaces) * this.scene.players.length;
     const pool = Object.keys(W.weights).filter(t => n >= W.unlocks[t]);
     const totalW = pool.reduce((s, t) => s + W.weights[t], 0);
     const list = [];
@@ -180,16 +181,17 @@ class WaveManager {
     sc.events.emit('waveCleared', this.wave, gold);
     if (final) { sc.victory(); return; }
     this.nextIn = CONFIG.waves.clearDelay;
-    sc.leveling.levelUp();
+    for (const p of sc.players) p.levelUp();
   }
 
   // Start the next wave now, paying skipGoldMul × the seconds left on the interval. Returns false when no interval
-  // is pending (a wave is already on) or a level-up modal owns the screen.
+  // is pending (a wave is already on), a level-up modal owns the screen, or in co-op (nobody skips for the others).
   skip() {
-    if (this.nextIn == null || this.scene.modalOpen()) return false;
+    const sc = this.scene;
+    if (this.nextIn == null || sc.coop || sc.modalOpen()) return false;
     const gold = this.skipGold();
     this.nextIn = null;
-    if (gold > 0) this.scene.economy.add(gold, null, null, 'skip');
+    for (const p of sc.players) p.economy.add(gold, null, null, 'skip');
     this.startWave();
     return true;
   }
@@ -197,21 +199,21 @@ class WaveManager {
   // What skipping right now pays: the top bar's SKIP button shows this same number.
   skipGold() { return this.nextIn == null ? 0 : Math.floor(Math.max(0, this.nextIn) * CONFIG.waves.skipGoldMul); }
 
-  // The reward for clearing a wave: wave gold plus each living Gold Mine's per-wave income. Only ever runs from
-  // clearWave, never on a timer. Returns the total paid.
+  // The reward for clearing a wave: the wave gold to every player, and each living Gold Mine's per-wave income to its
+  // owner. Only ever runs from clearWave, never on a timer. Returns what the local player was paid.
   payout(wave) {
-    const W = CONFIG.waves, sc = this.scene;
-    let mineGold = 0;
+    const W = CONFIG.waves, sc = this.scene, mines = new Map();   // owner → mine gold
     for (const b of sc.buildings) if (b.alive && b.type === 'mine') {
       const g = b.def.income[b.level - 1];
-      mineGold += g;
+      mines.set(b.owner, (mines.get(b.owner) || 0) + g);
       Feel.floatText(b.x, b.y - 16, '+' + g + 'g', '#ffd23f', 14, 1000);
     }
     const gold = W.waveGoldBase + W.waveGoldPerWave * (wave - 1);
-    sc.economy.add(gold + mineGold);
-    if (sc.matchStats) { sc.matchStats.goldIn('wave', gold); sc.matchStats.goldIn('mines', mineGold); }
-    if (sc.recorder) { sc.recorder.goldEarned('wave', gold); sc.recorder.goldEarned('mines', mineGold); }
-    return gold + mineGold;
+    for (const p of sc.players) {
+      p.economy.add(gold, null, null, 'wave');
+      p.economy.add(mines.get(p) || 0, null, null, 'mines');
+    }
+    return gold + (mines.get(sc.me) || 0);
   }
 
   // Tops every lane up to `count` creeps (survivors count, wherever they went), 1 archer per `archerEvery`.
@@ -220,7 +222,7 @@ class WaveManager {
   // cleared (recallLanes); the lane holds until everyone has gathered (or `regroupWait` s pass), then marches together.
   spawnCreeps(wave) {
     const sc = this.scene, A = CONFIG.allies, level = sc.keep.level;
-    const count = Math.min(A.perLaneMax, A.perLane + Math.floor((wave - 1) / A.perLaneEvery)) * sc.players;
+    const count = Math.min(A.perLaneMax, A.perLane + Math.floor((wave - 1) / A.perLaneEvery)) * sc.players.length;
     const want = { archer: Math.max(1, Math.floor(count / A.archerEvery)) };
     want.soldier = count - want.archer;
     this.gatherLeft = CONFIG.map.towers.map((_, l) => {

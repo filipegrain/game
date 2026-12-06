@@ -2,12 +2,13 @@
 // whose `heroes` list names it, or that have none), leaving out
 // items whose capped stats (CONFIG.itemCaps) are all at their cap already. Picking an owned item levels it up. Owned
 // items are weighted up by level. The offer can be re-rolled for gold (CONFIG.itemReroll), dearer each time in a run.
-// GameScene pauses while a pick is open.
+// Per player (Player.picks). In single player GameScene pauses while a pick is open; in co-op the game runs on.
 
 class ItemPicks {
-  constructor(scene, hero) {
+  constructor(scene, player) {
     this.scene = scene;
-    this.hero = hero;
+    this.player = player;
+    this.hero = player.hero;
     this.pending = 0;      // level-ups not yet picked
     this.choices = null;   // item keys on offer, or null
     this.rerolls = 0;      // re-rolls bought this run
@@ -32,11 +33,11 @@ class ItemPicks {
 
   // A fresh offer for gold (the player's button; the sim bot never re-rolls).
   reroll() {
-    if (!this.choices || !this.scene.economy.spend(this.rerollCost(), 'reroll')) return false;
+    if (!this.choices || !this.player.economy.spend(this.rerollCost(), 'reroll')) return false;
     this.rerolls++;
     this.choices = this.roll();
     Sfx.play('buy');
-    this.scene.events.emit('itemChoices', this.choices);
+    this.scene.events.emit('itemChoices', this.choices, this.player);
     return true;
   }
 
@@ -58,13 +59,13 @@ class ItemPicks {
   }
 
   offer() {
-    if (this.scene.ascension.choices) return;   // ascension comes first in the same pause
+    if (this.player.ascension.choices) return;   // ascension comes first in the same pause
     const out = this.roll();
     if (!out.length) { this.pending = 0; return; }   // every item is maxed: nothing left to offer
     this.choices = out;
-    if (this.scene.bot) { this.pick(this.scene.bot.chooseItem(out)); return; }
+    if (this.player.bot) { this.pick(this.player.bot.chooseItem(out)); return; }
     Sfx.play('ready');
-    this.scene.events.emit('itemChoices', out);
+    this.scene.events.emit('itemChoices', out, this.player);
   }
 
   pick(key) {
@@ -73,14 +74,14 @@ class ItemPicks {
     h.itemLevels[key] = this.level(key) + 1;
     h.recalcStats();
     if (this.scene.recorder) this.scene.recorder.spent('items', 0, 'item', key, h.itemLevels[key]);
-    Sfx.play('buy');
+    if (this.player === this.scene.me) Sfx.play('buy');
     if (h.alive) {
       Feel.burst(h.x, h.y, item.color, 10);
       Feel.floatText(h.x, h.y - 30, item.name + ' Lv ' + h.itemLevels[key], '#ffd23f', 14, 900);
     }
     this.choices = null;
     this.pending--;
-    this.scene.events.emit('inventoryChanged');
+    this.scene.events.emit('inventoryChanged', this.player);
     if (this.pending > 0) this.offer();
     return true;
   }

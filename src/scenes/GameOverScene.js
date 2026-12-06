@@ -52,7 +52,7 @@ class GameOverScene extends Phaser.Scene {
       this.add.text(x + 100, 680, label, { fontFamily: FONT, fontSize: '20px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
       r.on('pointerdown', () => { Sfx.play('click'); fn(); });
     };
-    const retry = () => this.scene.start('GameScene', { hero: d.hero, skills: d.skills, players: d.players });
+    const retry = () => this.scene.start('GameScene', { party: d.party });
     mk(420, 'Retry', 0x7a2a2a, retry);
     mk(660, 'Menu', 0x1f2937, () => this.scene.start('MenuScene', { hero: d.hero }));
     this.input.keyboard.on('keydown-ENTER', retry);
@@ -144,6 +144,7 @@ class GameOverScene extends Phaser.Scene {
     const all = t.hero + t.team;
     this.head(p, 'DAMAGE DEALT  (share)');
     const rows = [[hd.name, t.hero, hd.color], ['Lane towers', s.dmg.laneTowers, 0x93c5fd], ['Creeps', s.dmg.creeps, 0x86efac]];
+    if (s.dmg.teammates) rows.splice(1, 0, ['Teammates', s.dmg.teammates, 0x38bdf8]);
     for (const type in s.dmg.buildings) rows.push([CONFIG.buildings[type] ? CONFIG.buildings[type].name : type, s.dmg.buildings[type], CONFIG.buildings[type] && CONFIG.buildings[type].core || GO.team]);
     rows.push(['Keep', s.dmg.keep, 0xffe08a]);
     for (const [label, v, c] of rows) this.row(p, label, fmtN(v), pct(v, all), { bar: all > 0 ? v / all : 0, barColor: c });

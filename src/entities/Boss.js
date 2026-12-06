@@ -29,7 +29,7 @@ function drawCircleTelegraph(g, x, y, r, prog, color) {
 
 class Boss extends Enemy {
   constructor(scene, type, x, y, mods) {
-    const d = CONFIG.bosses[type], n = scene.players;
+    const d = CONFIG.bosses[type], n = scene.players.length;
     // Boss HP scales flatter than regular enemy HP (CONFIG.waves.bossHpExp), so late waves stay killable.
     // N players: N× HP and damage.
     const bossMods = Object.assign({}, mods, { hp: Math.pow(mods.hp, CONFIG.waves.bossHpExp) * n, dmg: mods.dmg * n });
@@ -253,7 +253,7 @@ class Boss extends Enemy {
 
   stormPoints(d) {
     const sc = this.scene, pts = [];
-    if (sc.hero.alive) pts.push({ x: sc.hero.x, y: sc.hero.y });
+    for (const h of sc.heroes) if (h.alive && pts.length < d.stormCount) pts.push({ x: h.x, y: h.y });
     for (const a of sc.allies) if (a.alive && pts.length < d.stormCount) pts.push({ x: a.x, y: a.y });
     const base = pts[0] || { x: this.x, y: this.y };
     for (let i = 0; pts.length < d.stormCount && i < 12; i++) {
@@ -319,9 +319,11 @@ class Boss extends Enemy {
     if (this.charge || this.casts.some(c => c.charge)) return;
     this.chargeT -= dt;
     if (this.chargeT > 0) return;
-    const h = this.scene.hero;
-    let aim = null;
-    if (h.alive && Math.hypot(h.x - this.x, h.y - this.y) <= d.chargeHeroRange) aim = h;
+    let aim = null, best = d.chargeHeroRange;   // the nearest hero in charge range, else the current target
+    for (const h of this.scene.heroes) {
+      const dist = Math.hypot(h.x - this.x, h.y - this.y);
+      if (h.alive && dist <= best) { best = dist; aim = h; }
+    }
     if (!aim && this.validTarget(this.target)) aim = this.target;
     if (!aim) { this.chargeT = 0.5; return; }
     this.chargeT = d.chargeEvery;

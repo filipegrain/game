@@ -1,16 +1,17 @@
-// End-of-run statistics for the game-over screen (scene.matchStats, also built in sim runs).
-// Hooks: Combat.dealDamage → onDamage, Economy.add/spend and WaveManager.payout → goldIn/goldOut; the rest comes
+// End-of-run statistics for the game-over screen (scene.matchStats, also built in sim runs), seen by the local
+// player (scene.me): "hero" is its hero, its gold and deaths; teammates' heroes count as team damage (`teammates`).
+// Hooks: Combat.dealDamage → onDamage, the local player's Economy.add/spend → goldIn/goldOut; the rest comes
 // from scene events. Everything accumulates into `this.d`, a plain JSON-safe object; finish() adds the end-of-run
 // totals. Damage is HP actually removed (overkill and shields excluded), the same number SimRecorder reports.
 //
 // finish() → {
 //   heroKey, skills: [id], time, wave, wavesCleared, level, kills, unspent, score,
-//   dmg: { attack, skills: {id: dmg}, other, laneTowers, creeps, buildings: {type: dmg}, keep },   dealt to enemies
+//   dmg: { attack, skills: {id: dmg}, other, laneTowers, creeps, buildings: {type: dmg}, keep, teammates },   dealt to enemies
 //   crits: {n, dmg}, best: {dmg, src: 'attack' | skill id | 'other'}, casts: {id: n},
 //   taken: { hero, keep, towers, buildings, creeps }, takenBy: {enemy type: dmg to the hero},
 //   deaths, deadTime, towersLost, towersTotal, buildingsLost,
 //   goldIn: { passive, mines, bounty, wave, skip, sell }, goldOut: { build, upgrade, keep, reroll },
-//   killsBy: { hero, laneTowers, creeps, buildings, keep, other },
+//   killsBy: { hero, laneTowers, creeps, buildings, keep, teammates, other },
 //   bosses: [{type, wave, secs}]   secs = first damage to death, null if it was still alive,
 //   waves: [{wave, secs, hero, team, gold, deaths}]   per wave started: hero/team damage dealt, gold earned,
 //   items: {key: level}, ascensions: {skill id: tier},
@@ -20,12 +21,12 @@ class MatchStats {
   constructor(scene) {
     this.scene = scene;
     this.d = {
-      dmg: { attack: 0, skills: {}, other: 0, laneTowers: 0, creeps: 0, buildings: {}, keep: 0 },
+      dmg: { attack: 0, skills: {}, other: 0, laneTowers: 0, creeps: 0, buildings: {}, keep: 0, teammates: 0 },
       crits: { n: 0, dmg: 0 }, best: { dmg: 0, src: null }, casts: {},
       taken: { hero: 0, keep: 0, towers: 0, buildings: 0, creeps: 0 }, takenBy: {},
       deaths: 0, deadTime: 0, towersLost: 0, buildingsLost: 0,
       goldIn: { passive: 0, mines: 0, bounty: 0, wave: 0, skip: 0, sell: 0 }, goldOut: { build: 0, upgrade: 0, keep: 0, reroll: 0 },
-      killsBy: { hero: 0, laneTowers: 0, creeps: 0, buildings: 0, keep: 0, other: 0 },
+      killsBy: { hero: 0, laneTowers: 0, creeps: 0, buildings: 0, keep: 0, teammates: 0, other: 0 },
       bosses: [], waves: [],
     };
     this.bossT = new Map();   // boss → time of its first damage
@@ -33,9 +34,10 @@ class MatchStats {
     // scene.events outlives a scene restart: unsubscribe on shutdown
     const ev = scene.events, subs = [], on = (n, f) => { ev.on(n, f); subs.push([n, f]); };
     ev.once('shutdown', () => subs.forEach(([n, f]) => ev.off(n, f)));
-    on('skillCast', (k) => { const id = scene.hero.skillIds[k]; this.d.casts[id] = (this.d.casts[id] || 0) + 1; });
-    on('heroDied', () => { this.d.deaths++; this.diedAt = this.now(); if (this.cur) this.cur.deaths++; });
-    on('heroRespawn', () => this.closeDeath());
+    const mine = (h) => h === scene.me.hero;
+    on('skillCast', (k, h) => { if (mine(h)) { const id = h.skillIds[k]; this.d.casts[id] = (this.d.casts[id] || 0) + 1; } });
+    on('heroDied', (h) => { if (mine(h)) { this.d.deaths++; this.diedAt = this.now(); if (this.cur) this.cur.deaths++; } });
+    on('heroRespawn', (h) => { if (mine(h)) this.closeDeath(); });
     on('towerLost', () => { this.d.towersLost++; });
     on('buildingLost', () => { this.d.buildingsLost++; });
     on('waveStart', (n) => { this.cur = { wave: n, t0: this.now(), hero: 0, team: 0, gold: 0, deaths: 0 }; this.d.waves.push(this.cur); });
@@ -49,10 +51,11 @@ class MatchStats {
     this.diedAt = null;
   }
 
-  // Which player-side bucket dealt a hit to an enemy: 'attack' | 'skill' | 'other' (hero), or a team source.
-  static sourceOf(opts, keep) {
+  // Which player-side bucket dealt a hit to an enemy: 'attack' | 'skill' | 'other' (the local hero), or a team source.
+  static sourceOf(opts, keep, me) {
     const s = opts.source;
     if (!s) return 'other';
+    if (s.isHero && s !== me) return 'teammates';
     if (s.isHero) return opts.skill ? 'skill' : opts.isAttack && !opts.thorns ? 'attack' : 'other';
     if (s === keep) return 'keep';
     if (s.isBuilding) return 'buildings';
@@ -65,17 +68,17 @@ class MatchStats {
   onDamage(target, dmg, opts, killed) {
     const d = this.d, sc = this.scene;
     if (target.team !== 'enemy') {
-      if (target.isHero) {
+      if (target === sc.me.hero) {
         d.taken.hero += dmg;
         const t = opts.source && opts.source.type || 'unknown';
         d.takenBy[t] = (d.takenBy[t] || 0) + dmg;
       } else if (target === sc.keep) d.taken.keep += dmg;
       else if (target.isTower) d.taken.towers += dmg;
       else if (target.isBuilding) d.taken.buildings += dmg;
-      else d.taken.creeps += dmg;
+      else if (!target.isHero) d.taken.creeps += dmg;
       return;
     }
-    const src = MatchStats.sourceOf(opts, sc.keep), hero = !!(opts.source && opts.source.isHero);
+    const src = MatchStats.sourceOf(opts, sc.keep, sc.me.hero), hero = !!opts.source && opts.source === sc.me.hero;
     if (src === 'skill') d.dmg.skills[opts.skill] = (d.dmg.skills[opts.skill] || 0) + dmg;
     else if (src === 'buildings') d.dmg.buildings[opts.source.type] = (d.dmg.buildings[opts.source.type] || 0) + dmg;
     else d.dmg[src] += dmg;
@@ -99,7 +102,7 @@ class MatchStats {
   goldIn(source, amount) {
     const g = this.d.goldIn;
     if (source === 'tick') {   // one stream in Economy: split it by the passive share of the current rate
-      const rate = this.scene.economy.rate, passive = amount * Math.min(1, CONFIG.economy.passive / rate);
+      const rate = this.scene.me.economy.rate, passive = amount * Math.min(1, CONFIG.economy.passive / rate);
       g.passive += passive; g.mines += amount - passive;
     } else if (source in g) g[source] += amount;
     else return;
@@ -111,7 +114,7 @@ class MatchStats {
 
   // The finished run (see the shape at the top). Safe to call more than once.
   finish(score) {
-    const sc = this.scene, h = sc.hero, d = this.d, r = (o) => { for (const k in o) if (typeof o[k] === 'number') o[k] = Math.round(o[k]); return o; };
+    const sc = this.scene, me = sc.me, h = me.hero, d = this.d, r = (o) => { for (const k in o) if (typeof o[k] === 'number') o[k] = Math.round(o[k]); return o; };
     this.closeDeath();
     if (this.cur) { this.cur.secs = Math.round(this.now() - this.cur.t0); }
     const out = JSON.parse(JSON.stringify(d));
@@ -120,9 +123,9 @@ class MatchStats {
     r(out.dmg); r(out.dmg.skills); r(out.dmg.buildings); r(out.taken); r(out.takenBy); r(out.goldIn); r(out.crits);
     out.deadTime = Math.round(out.deadTime); out.best.dmg = Math.round(out.best.dmg);
     return Object.assign(out, {
-      heroKey: sc.heroKey, skills: SKILL_KEYS.map(k => h.skillIds[k]), time: Math.round(this.now()),
+      heroKey: me.heroKey, skills: SKILL_KEYS.map(k => h.skillIds[k]), time: Math.round(this.now()),
       wave: sc.waves.wave, wavesCleared: sc.stats.wavesCleared, level: h.level, kills: sc.stats.kills,
-      unspent: sc.economy.gold, score: score || 0, towersTotal: sc.towers.length,
+      unspent: me.economy.gold, score: score || 0, towersTotal: sc.towers.length,
       items: Object.assign({}, h.itemLevels), ascensions: Object.fromEntries(SKILL_KEYS.map(k => [h.skillIds[k], h.skillTiers[k] || 0])),
     });
   }
@@ -133,7 +136,7 @@ class MatchStats {
     const spell = sum(s.dmg.skills), hero = s.dmg.attack + spell + s.dmg.other;
     const alive = Math.max(1, s.time - s.deadTime);
     return {
-      spell, hero, team: s.dmg.laneTowers + s.dmg.creeps + sum(s.dmg.buildings) + s.dmg.keep,
+      spell, hero, team: s.dmg.laneTowers + s.dmg.creeps + sum(s.dmg.buildings) + s.dmg.keep + (s.dmg.teammates || 0),
       dps: hero / alive, goldIn: sum(s.goldIn), goldOut: sum(s.goldOut),
     };
   }

@@ -9,7 +9,8 @@
 //   --seeds N         runs per combination (default: CONFIG.sim.defaultSeeds; --quick: CONFIG.sim.quick.seeds)
 //   --waves N         wave cap: a run that clears this many waves ends as "cap" (default: CONFIG.sim.defaultWaveCap);
 //                     clearing CONFIG.waves.finalWave ends it as "won"
-//   --players N       co-op scaling (GameScene.players): N× regular enemies, creeps, boss HP and damage (default 1)
+//   --players N       co-op: N heroes in one game (1..CONFIG.coop.maxPlayers, default 1), each playing the job's hero and
+//                     loadout with its own SimBot and wallet. Waves scale with N; nobody skips wave intervals
 //   --quick           the CONFIG.sim.quick preset, for a fast check after a change
 //   --workers N       worker threads (default: one per logical core)
 //   --profile         run serially on this thread under the V8 profiler; print the top self-time functions

@@ -45,7 +45,7 @@ function run(mutant) {
   const scene = { buildings: [], towers: [] };
   const chain = new Proxy(function () {}, { get: () => chain, apply: () => chain });
   scene.add = chain;
-  scene.economy = { canAfford: () => true };        // gold never limits the domain
+  scene.me = { economy: { gold: 0, canAfford: () => true } };   // the local player: gold never limits the domain
   scene.pathing = new Pathing(scene);
   scene.keep = new Keep(scene);
   CONFIG.map.towers.forEach((lane, li) => lane.forEach((def, i) => scene.towers.push(new Tower(scene, li, i, def))));

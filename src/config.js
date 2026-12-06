@@ -170,7 +170,7 @@ const CONFIG = {
   // telegraphed skills it runs (Boss.MECHANICS: slam, enrage, summon, storm, charge, mortar), each reading its own
   // fields below; `chainCount` turns its attack into a chain bolt. A `multicast` boss keeps casting during its other
   // casts and its charge. All of it runs from Boss.update(dt) (no Phaser timers or tweens), so pause, hitstop and stun
-  // freeze it. With N players (GameScene.players) every boss has N× HP and damage.
+  // freeze it. With N players (GameScene.players.length) every boss has N× HP and damage.
   // Bosses keep the normal control package: stun ×0.4, knockback ÷6, Polymorph 1s, normal slow/taunt.
   bosses: {
     warlord: {
@@ -240,8 +240,9 @@ const CONFIG = {
   },
 
   // ---------------------------------------------------------------- CO-OP
-  // N players (1..maxPlayers, GameScene.players): N× regular enemies per wave and creeps per lane, N× boss HP and damage.
-  coop: { maxPlayers: 3 },
+  // N players (1..maxPlayers, GameScene.players.length): N× regular enemies per wave and creeps per lane, N× boss HP and
+  // damage. botStrategy: how the ?players=N dev teammates spend their gold (a CONFIG.sim.strategies key).
+  coop: { maxPlayers: 3, botStrategy: 'turtle' },
 
   // ---------------------------------------------------------------- HEROES
   // perLevel: flat hp / hpRegen / damage per level; attackSpeed and speed are fractions of the base per level

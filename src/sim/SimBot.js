@@ -1,14 +1,16 @@
-// Balance simulation bot: plays the hero and spends gold following a strategy from CONFIG.sim.strategies.
+// Balance simulation bot: plays one player's hero and spends that player's gold following a strategy from
+// CONFIG.sim.strategies. Every player of a sim run has one; in the browser the ?players=N dev teammates do.
 // Hero: defends against the enemy closest to the Keep (flow distance), retreats at low HP, casts skills by heuristic.
 // Like a player it is not pixel-perfect: aimed skills scatter around the intended point, and ranged heroes step back
-// from melee enemies between shots. Its dice are its own (seeded from the job), so the game's Math.random stream only
+// from melee enemies between shots. Its dice are its own (seeded by the caller), so the game's Math.random stream only
 // moves with what the bot does, not with how it decides.
 // Spending: runs the strategy's `opening` once, then repeats `loop`, saving up for each step.
 
 class SimBot {
-  constructor(scene, strategyKey) {
+  constructor(scene, player, strategyKey, seed) {
     this.scene = scene;
-    this.hero = scene.hero;
+    this.player = player;
+    this.hero = player.hero;
     this.strat = CONFIG.sim.strategies[strategyKey];
     this.B = CONFIG.sim.bot;
     this.idle = this.strat.hero === 'idle';
@@ -20,9 +22,9 @@ class SimBot {
     this.laneRR = 0;
     this.leak = [0, 0, 0];   // Keep damage taken per origin lane
     this.keepOwed = 0;       // 'keep' steps skipped while the next Keep level was wave-locked, bought once it unlocks
-    this.itemBuild = CONFIG.sim.itemBuilds[scene.heroKey];
+    this.itemBuild = CONFIG.sim.itemBuilds[player.heroKey];
     this.ranged = this.hero.def.range > this.B.meleeRange;
-    this.rng = mulberry32((scene.simJob.seed ^ 0x5bd1e995) >>> 0);
+    this.rng = mulberry32((seed ^ 0x5bd1e995) >>> 0);
   }
 
   onKeepDamage(lane, dmg) { if (lane != null) this.leak[lane] += dmg; }
@@ -31,7 +33,8 @@ class SimBot {
     this.spendT -= dt;
     if (this.spendT <= 0) { this.spendT = 0.5; this.spend(); }
     const h = this.hero;
-    // Skip every interval after wave 1 (same gold the top bar pays) so runs are not 20 s of waiting per wave.
+    // Skip every interval after wave 1 (same gold the top bar pays) so runs are not 20 s of waiting per wave. In
+    // co-op WaveManager.skip refuses, so co-op runs wait out each interval like the players do.
     if (CONFIG.sim.bot.skipsIntervals && this.scene.waves.wave >= 1) this.scene.waves.skip();
     if (!h.alive) return;
     this.thinkT -= dt;
@@ -252,7 +255,7 @@ class SimBot {
     const k = this.scene.keep;
     if (this.keepOwed && k.canUpgrade) {
       const act = this.resolve('keep');
-      if (this.scene.economy.gold < act.cost) return;
+      if (this.player.economy.gold < act.cost) return;
       act.run();
       this.keepOwed--;
     }
@@ -261,16 +264,15 @@ class SimBot {
       if (step === 'keep' && !k.canUpgrade) { this.keepOwed++; this.advance(); continue; }
       const act = this.resolve(step);
       if (!act) { this.advance(); continue; }           // impossible: skip
-      if (this.scene.economy.gold < act.cost) return;   // save up
+      if (this.player.economy.gold < act.cost) return;   // save up
       act.run();
       this.advance();
     }
   }
 
   pay(cat, cost, kind, key, level) {
-    this.scene.economy.gold -= cost;
-    this.scene.events.emit('goldChanged', -cost);
-    this.scene.recorder.spent(cat, cost, kind, key, level);
+    this.player.economy.spend(cost, kind);
+    if (this.scene.recorder) this.scene.recorder.spent(cat, cost, kind, key, level);
   }
 
   resolve(step) {
@@ -288,18 +290,18 @@ class SimBot {
     // towers: upgrade before building new; mines: build new before upgrading.
     // The spot is picked only when buying (the scan is expensive); no spot left → upgrade instead, or skip.
     if (isTower && up) return { cost: up.upgradeCost(), run: doUpgrade };
-    const plan = sc.build.plan(step);   // a MAX strategy pays for the highest level the gold covers
+    const plan = sc.build.plan(step, this.player);   // a MAX strategy pays for the highest level the gold covers
     return {
       cost: plan.cost,
       run: () => {
         const spot = this.pickSpot(step);
         if (spot) {
           this.pay(step, plan.cost, 'build', step, plan.level);
-          const b = new Building(sc, step, spot.tx, spot.ty);
+          const b = new Building(sc, step, spot.tx, spot.ty, this.player);
           for (let lv = 1; lv < plan.level; lv++) b.upgrade();
           sc.addBuilding(b);
         }
-        else if (up && sc.economy.gold >= up.upgradeCost()) doUpgrade();
+        else if (up && this.player.economy.gold >= up.upgradeCost()) doUpgrade();
       },
     };
   }

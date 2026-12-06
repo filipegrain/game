@@ -28,7 +28,7 @@ You need Node 22+. There are no npm packages and no browser. The script loads th
 | P4 | Buildings piling up on the route never wall a spawn off | An adversarial builder places up to 400 buildings, each on the current enemy route of some spawn (`checkPlace` then `occupyBuilding`, as the game does). After each one, every spawn must still reach the Keep |
 
 **Scope and assumptions.**
-- Gold is treated as unlimited (`economy.canAfford → true`), which is a superset of real states.
+- Gold is treated as unlimited (`me.economy.canAfford → true`), which is a superset of real states.
 - P4 is one deterministic build order: the strongest attempt to wall off a route, not every order. Soundness of the route rule for *any* order follows from `checkPlace` running `wouldDisconnect` against the current occupancy before every placement, which P4 exercises.
 
 **Not covered.**

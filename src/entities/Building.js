@@ -1,8 +1,10 @@
-// Grid buildings: towers and gold mines. They block movement; enemies attack the ones in their way.
+// Grid buildings: towers and gold mines. They block movement; enemies attack the ones in their way. `owner` is the
+// Player who placed it: a Gold Mine pays only its owner, and only the owner can sell it.
 
 class Building {
-  constructor(scene, type, tx, ty) {
+  constructor(scene, type, tx, ty, owner) {
     this.scene = scene;
+    this.owner = owner;
     this.type = type;
     this.def = CONFIG.buildings[type];
     this.tx = tx; this.ty = ty;

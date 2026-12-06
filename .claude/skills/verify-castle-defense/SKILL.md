@@ -39,12 +39,12 @@ All coordinates are **game coordinates**: the 1280×720 canvas space that `CONFI
 | Command | Use |
 | --- | --- |
 | `start <warrior\|mage\|archer> [id,id,id,ult]` | Clicks the hero card in the left column, the listed skills and ultimate (default: the first three regular skills and the first ultimate) and START on `MenuScene`, then waits through `LoadingScene` for `GameScene` and `UIScene` |
-| `state` | Compact JSON with active scenes, hero (pos, hp, level, skill tiers, cooldowns, aiming, order, items), keep, gold, wave/nextWaveIn, enemy/ally counts, lane towers, buildings, placing/selected, picks, ascension choices, paused/ended, stats, camera |
+| `state` | Compact JSON with active scenes, the local hero (pos, hp, level, skill tiers, cooldowns, aiming, order, items), keep, its gold, wave/nextWaveIn, enemy/ally counts, lane towers, buildings, placing/selected, teammates (`?players=N` bots: hero, pos, hp, level, gold, order), picks, ascension choices, paused/ended, stats, camera |
 | `key <Code> [--down\|--up] [--hold ms]` | A real key event by `KeyboardEvent.code`: `KeyQ`…`KeyR`, `KeyA`, `KeyS`, `KeyV`, `KeyU`, `KeyP`, `KeyM`, `Digit1`…`Digit4`, `Enter`, `Escape`, `Space` |
 | `move x y` / `click x y [left\|right]` | Mouse input at screen (HUD) coordinates |
 | `wmove wx wy` / `wclick wx wy [left\|right]` | The same at **world** coordinates, converted through the `GameScene` camera. Fails if the point is off screen. The camera is free: left-click the minimap or hold Space (follows the hero) to bring the point on screen first |
 | `wait '<js>' [ms]` | Polls a page expression until it's truthy (default 10 s). Use it instead of sleeping |
-| `eval '<js>'` | Reads state and finds targets. Inside it, `gs = game.scene.getScene('GameScene')` gives you `hero`, `keep`, `economy`, `waves`, `build`, `picks`, `enemies` and the rest |
+| `eval '<js>'` | Reads state and finds targets. Inside it, `gs = game.scene.getScene('GameScene')` gives you `me` (the local Player: `me.hero`, `me.economy`, `me.picks`, `me.ascension`), `players`, `heroes`, `keep`, `waves`, `build`, `enemies` and the rest |
 | `shot <file.png>` | Screenshot. Relative paths go under `.verify/artifacts/` |
 | `logs [--clear]` | Console errors and warnings plus uncaught exceptions since launch |
 
@@ -55,6 +55,8 @@ Key HUD positions in game coordinates, from `MenuScene` and `UIScene`:
 Skill input follows `CONFIG.skills[hero][id].cast` for the skill bound to the key (`hero.skillIds`):
 - `aim`: press the key with the mouse anywhere, then left-click (`wclick`) the target.
 - `instant`: hover the target with `wmove`, then press the key.
+
+Co-op: serve `index.html?players=2` (or 3) to add bot teammates. Navigate there from the menu (`eval "setTimeout(() => location.href = location.origin + '/?players=2', 50)"`, then `wait` for `MenuScene`): leaving a running game raises the `beforeunload` prompt, which blocks headless Chrome.
 
 The feature recipes live in [`features/README.md`](features/README.md). Read the index, then the matching feature file.
 

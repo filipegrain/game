@@ -36,7 +36,7 @@ class Enemy extends Unit {
     return true;
   }
 
-  // Nearest of: hero, creeps and lane towers within aggro; buildings next to us; the Keep in range.
+  // Nearest of: heroes, creeps and lane towers within aggro; buildings next to us; the Keep in range.
   // Structure breakers (Sapper, Siegebreaker) skip units and go for any tower or building within their breaker range.
   pickTarget() {
     const s = this.status, sc = this.scene;
@@ -57,7 +57,7 @@ class Enemy extends Unit {
       for (const t of sc.towers) consider(t, d.structureBreaker);
       for (const b of sc.buildings) consider(b, d.structureBreaker);
     } else {
-      consider(sc.hero, d.aggro);
+      for (const h of sc.heroes) consider(h, d.aggro);
       for (const a of sc.allies) consider(a, d.aggro);
       for (const t of sc.towers) consider(t, d.aggro);
       for (const b of sc.buildings) consider(b, near);

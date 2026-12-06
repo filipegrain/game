@@ -145,19 +145,20 @@ const STATE_JS = `(() => {
   const active = game.scene.getScenes(true).map(s => s.scene.key);
   const out = { active };
   if (!game.scene.isActive('GameScene')) return out;
-  const gs = game.scene.getScene('GameScene'), h = gs.hero, k = gs.keep, w = gs.waves;
+  const gs = game.scene.getScene('GameScene'), me = gs.me, h = me.hero, k = gs.keep, w = gs.waves;
   const r = (v) => Math.round(v * 10) / 10;
   Object.assign(out, {
-    hero: { key: gs.heroKey, alive: h.alive, x: r(h.x), y: r(h.y), hp: r(h.hp), maxHp: h.maxHp, level: h.level, skillTiers: h.skillTiers,
+    hero: { key: me.heroKey, alive: h.alive, x: r(h.x), y: r(h.y), hp: r(h.hp), maxHp: h.maxHp, level: h.level, skillTiers: h.skillTiers,
             cooldowns: Object.fromEntries(Object.entries(h.cooldowns).map(([a, b]) => [a, r(b)])), aiming: h.aiming,
             order: h.order ? h.order.type || true : null, items: h.itemLevels },
     keep: { hp: r(k.hp), maxHp: k.maxHp, level: k.level, maxLevel: k.maxLevel },
-    gold: gs.economy.gold, wave: w.wave, nextWaveIn: w.nextIn == null ? null : r(w.nextIn),
+    gold: me.economy.gold, wave: w.wave, nextWaveIn: w.nextIn == null ? null : r(w.nextIn),
     enemies: gs.enemies.filter(e => e.alive).length,
     towers: gs.towers.filter(t => t.alive).map(t => ({ lane: t.lane, order: t.order, hp: r(t.hp) })), allies: gs.allies.filter(a => a.alive).length,
     buildings: gs.buildings.map(b => ({ type: b.type, level: b.level, tx: b.tx, ty: b.ty })),
     placing: gs.build.placing, selected: gs.build.selected ? (gs.build.selected === k ? 'keep' : gs.build.selected.type) : null,
-    picks: gs.picks.choices, ascension: gs.ascension.choices, paused: gs.paused, ended: gs.ended, stats: { ...gs.stats, time: r(gs.stats.time) },
+    teammates: gs.players.slice(1).map(p => ({ key: p.heroKey, bot: !!p.bot, alive: p.hero.alive, x: r(p.hero.x), y: r(p.hero.y), hp: r(p.hero.hp), level: p.hero.level, gold: p.economy.gold, order: p.hero.order ? p.hero.order.type || true : null })),
+    picks: me.picks.choices, ascension: me.ascension.choices, paused: gs.paused, ended: gs.ended, stats: { ...gs.stats, time: r(gs.stats.time) },
     camera: (() => { const v = gs.view(); return { x: r(v.x), y: r(v.y), w: r(v.w), h: r(v.h), zoom: gs.zoom }; })(),
   });
   return out;
@@ -324,7 +325,7 @@ async function main() {
           if (Date.now() - t0 > 10000) die('GameScene did not start');
           await sleep(100);
         }
-        console.log(JSON.stringify(await evaluate(c, `(() => { const gs = game.scene.getScene('GameScene'); return { hero: gs.heroKey, gold: gs.economy.gold }; })()`)));
+        console.log(JSON.stringify(await evaluate(c, `(() => { const gs = game.scene.getScene('GameScene'); return { hero: gs.me.heroKey, gold: gs.me.economy.gold, players: gs.players.length }; })()`)));
         break;
       }
       case 'key': {

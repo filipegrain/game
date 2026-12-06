@@ -1,5 +1,5 @@
-// Balance simulation orchestrator: runs one hero × loadout × strategy × seed job through the real GameScene (driven
-// by SimBot) and returns its SimRecorder result. Runs in plain Node (tools/sim/realm.mjs stands in for Phaser),
+// Balance simulation orchestrator: runs one hero × loadout × strategy × seed job through the real GameScene (each of
+// the job's `players` heroes plays that hero and loadout, driven by its own SimBot) and returns its SimRecorder result. Runs in plain Node (tools/sim/realm.mjs stands in for Phaser),
 // driven by tools/sim.mjs. While it runs: Math.random is seeded per run, Feel effects and sound are off.
 
 function mulberry32(seed) {
@@ -42,13 +42,13 @@ const SimRunner = {
     Feel.enabled = false;
     Sfx.suppressed = true;
     const scene = new GameScene();
-    scene.init({ hero: job.hero, skills: CONFIG.sim.loadouts[job.hero][job.loadout], sim: job, players: job.players });
+    const entry = { hero: job.hero, skills: CONFIG.sim.loadouts[job.hero][job.loadout] };
+    scene.init({ party: Array.from({ length: job.players }, () => entry), sim: job });
     scene.create();
     const dt = CONFIG.sim.step;
     try {
       while (!scene.ended) {
-        scene.bot.update(dt);
-        scene.step(dt);
+        scene.step(dt);   // the bots play first thing in each step
         if (!scene.ended) this.checkRunEnd(scene);
       }
     } catch (err) {

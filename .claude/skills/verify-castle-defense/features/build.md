@@ -23,12 +23,12 @@ Preconditions:
 
 - `node $CDG start warrior normal` (300 gold; every building type is available from the start).
 
-- **Find a valid tile.** Run `node $CDG eval "(() => { const gs = game.scene.getScene('GameScene'), h = gs.hero, out = []; for (let ty = 0; ty < CONFIG.MAP_H; ty++) for (let tx = 0; tx < CONFIG.MAP_W; tx++) if (gs.build.check('arrow', tx, ty).ok) out.push({ tx, ty, wx: CONFIG.px(tx) + 16, wy: CONFIG.px(ty) + 16, d: Math.hypot(CONFIG.px(tx) - h.x, CONFIG.px(ty) - h.y) }); out.sort((a, b) => a.d - b.d); return out.slice(0, 3); })()"`. At commit 4a5cb6e the nearest one was tile (5,26), world (176,848).
+- **Find a valid tile.** Run `node $CDG eval "(() => { const gs = game.scene.getScene('GameScene'), h = gs.me.hero, out = []; for (let ty = 0; ty < CONFIG.MAP_H; ty++) for (let tx = 0; tx < CONFIG.MAP_W; tx++) if (gs.build.check('arrow', tx, ty).ok) out.push({ tx, ty, wx: CONFIG.px(tx) + 16, wy: CONFIG.px(ty) + 16, d: Math.hypot(CONFIG.px(tx) - h.x, CONFIG.px(ty) - h.y) }); out.sort((a, b) => a.d - b.d); return out.slice(0, 3); })()"`. At commit 4a5cb6e the nearest one was tile (5,26), world (176,848).
 - **Open and pick.** Run `node $CDG key KeyV` then `node $CDG key Digit1`. `state.placing` is `"arrow"`.
 - **Ghost.** Find a grass tile on screen near the Keep with `eval` (`gs.build.check('arrow', tx, ty).ok`), `wmove` to its centre, then `node $CDG shot build/ghost.png`. A green footprint shows with the range circle.
 - **Place.** Run `node $CDG wclick 176 848`. `state.buildings` contains `{type:"arrow", level:1, tx:5, ty:26}` and `gold` dropped by `CONFIG.buildings.arrow.cost` (300 → 200).
 - **MAX build.** With the panel still open (200 gold left) click the MAX button at (1170, 138). Read `gs.build.maxBuild` (true) and `gs.build.plan('arrow')` (200 gold covers level 2, so `{level:2, cost:180}`). Find another valid tile with `gs.build.check`, since (5,26) is now occupied, and `wclick` it: the new building's `level` is 2 and gold drops by 180 (200 → 20). Click MAX again and `plan('arrow')` is `{level:1, cost:100}`. Quit to the menu (pause → QUIT) and reload the page: MAX is still on, because a mid-run reload is blocked by the game's unload guard.
-- **MAX level 3.** Setup: grant gold with `eval` (`gs.economy.gold = 400`), then `gs.build.plan('arrow')` reaches `{level:3, cost:300}`. Setup must be disclosed in the report.
+- **MAX level 3.** Setup: grant gold with `eval` (`gs.me.economy.gold = 400`), then `gs.build.plan('arrow')` reaches `{level:3, cost:300}`. Setup must be disclosed in the report.
 - **Invalid.** While still placing, `wclick` a tree or rock tile found with `eval` (`gs.pathing.tileType(tx, ty) === TILE_T.TREE`). No building is added, gold is unchanged, and a notice shows "Build on grass or dirt".
 - **Other types.** Run `node $CDG key Digit2`. `placing` becomes `cannon` (no Keep gate).
 - **Cancel.** Run `node $CDG key Escape`. `state.placing` is null.

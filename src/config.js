@@ -20,6 +20,7 @@ const CONFIG = {
     heroW: 620,         // hero panel width...
     heroH: 56,          // ...and height (the playfield ends at its top edge)
     chipLift: 22,       // world px a building's upgrade chip floats above its head (headY)
+    loadingTime: 1.0,   // s the loading screen's bar takes to fill before GameScene starts
   },
 
   // 2.5D view (rendering only): every x,y stays a ground-plane point. Things that stand on the ground draw a shadow
@@ -51,7 +52,8 @@ const CONFIG = {
       ringAlpha: 0.9,       // hero-colour ring at the feet
       hitPct: 0.05,         // a hit of at least this share of max HP plays the hurt animation
       corpseTime: 1.2,      // s the last death frame stays before fading out
-      menuScale: 0.8,
+      menuScale: 2.1,       // hero portraits on the menu's hero cards
+      loadingScale: 4,      // the picked hero on the loading screen
       leapLift: 40,         // px Leap Slam lifts the sprite off the ground at the top of the arc
       walkSpeed: 5,         // px/s above which the hero plays walk instead of idle
       attackFit: 0.95,      // the attack tag fills at most this share of the attack interval
@@ -510,11 +512,12 @@ const CONFIG = {
 // Each skill def knows its own id (damage tags, the sim report)
 for (const hero in CONFIG.skills) for (const id in CONFIG.skills[hero]) CONFIG.skills[hero][id].id = id;
 
-// Apply the global walking pace (CONFIG.moveSpeedScale) to every walking speed
+// Apply the global walking pace (CONFIG.moveSpeedScale) to every walking speed: each unit def in the unit tables
+// and each item's flat speed stat, so a new enemy, creep or speed item is covered without being listed here.
 for (const def of [
   ...Object.values(CONFIG.enemies), ...Object.values(CONFIG.bosses), ...Object.values(CONFIG.heroes),
-  CONFIG.allies.soldier, CONFIG.allies.archer, CONFIG.items.stalker.stats,
-]) def.speed *= CONFIG.moveSpeedScale;
+  ...Object.values(CONFIG.allies), ...Object.values(CONFIG.items).map(it => it.stats),
+]) if (def && typeof def === 'object' && typeof def.speed === 'number') def.speed *= CONFIG.moveSpeedScale;
 CONFIG.skills.mage.polymorph.critterSpeed *= CONFIG.moveSpeedScale;
 
 // Convenience tile → pixel helpers

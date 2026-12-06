@@ -1,8 +1,6 @@
 // Between the menu and the run: the chosen hero, its three picked skills and a tip while a progress bar
-// fills. The bar takes at least LOADING_MIN_TIME s, then GameScene starts with the menu's data; its create()
+// fills. The bar takes CONFIG.ui.loadingTime s, then GameScene starts with the menu's data; its create()
 // (terrain painting, flow fields) runs synchronously on the next frame with the full bar still on screen.
-
-const LOADING_MIN_TIME = 1.0;   // s the bar takes to fill
 
 const LOADING_TIPS = [
   'While any lane tower stands, the Keep cannot be damaged.',
@@ -17,13 +15,13 @@ class LoadingScene extends Phaser.Scene {
   constructor() { super('LoadingScene'); }
 
   init(data) {
-    this.data0 = { hero: data.hero, skills: data.skills.slice() };
+    this.startData = { hero: data.hero, skills: data.skills.slice() };
     this.elapsed = 0;
     this.frames = 0;
   }
 
   create() {
-    const { hero, skills } = this.data0, d = CONFIG.heroes[hero], W = CONFIG.VIEW_W;
+    const { hero, skills } = this.startData, d = CONFIG.heroes[hero], W = CONFIG.VIEW_W;
     this.cameras.main.setBackgroundColor('#0f1a12');
     const g = this.add.graphics();
     g.fillStyle(0x0b1119, 0.45); g.fillRect(0, 90, W, 440);   // band behind the hero and skills
@@ -31,12 +29,7 @@ class LoadingScene extends Phaser.Scene {
 
     // Hero on its ring, left of centre.
     const hx = 360, fy = 448;
-    g.fillStyle(0x000000, 0.4); g.fillEllipse(hx, fy, 180, 44);
-    g.lineStyle(3, d.color, 0.9); g.strokeEllipse(hx, fy, 180, 44);
-    if (this.textures.exists(SpriteBank.heroKey(hero))) {
-      this.add.sprite(hx, fy, SpriteBank.heroKey(hero), 0).setOrigin(0.5, SpriteBank.view(hero).originY).setScale(4)
-        .play(SpriteBank.menuAnim(this, hero, 'idle'));
-    }
+    addHeroOnRing(this, g, hero, hx, fy, 180, SpriteBank.view(hero).loadingScale);
 
     // Name, then the picked skills with their keys.
     const tx = 600;
@@ -67,11 +60,11 @@ class LoadingScene extends Phaser.Scene {
   update(time, delta) {
     this.frames++;
     this.elapsed += delta / 1000;
-    const p = Math.min(1, this.elapsed / LOADING_MIN_TIME), b = this.bar;
+    const p = Math.min(1, this.elapsed / CONFIG.ui.loadingTime), b = this.bar;
     this.barFill.clear();
     this.barFill.fillStyle(0xffd23f, 1); this.barFill.fillRect(b.x + 2, b.y + 2, (b.w - 4) * p, b.h - 4);
     if (p < 1 || this.frames < 2) return;
     if (this.status.text !== 'READY') { this.status.setText('READY'); return; }   // one frame showing the full bar before the freeze
-    this.scene.start('GameScene', this.data0);
+    this.scene.start('GameScene', this.startData);
   }
 }

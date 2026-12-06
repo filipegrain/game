@@ -15,7 +15,6 @@ const TIER_STYLE = [{ label: 'II', color: '#ffd23f' }, { label: 'III', color: '#
 const MENU = {
   side: 28, gap: 18, captionY: 20, top: 38, bottom: 622, footerY: 670,
   heroW: 380, heroGap: 10,
-  heroScale: 2.1,          // hero portrait scale (the game draws heroes at CONFIG.view.heroSprite.scale)
   rowGap: 8, colGap: 12,
   heroH(n) { return (this.bottom - this.top - this.heroGap * (n - 1)) / n; },
   heroCardY(i, n) { return this.top + i * (this.heroH(n) + this.heroGap); },
@@ -27,6 +26,17 @@ const MENU = {
   cardX(i, n) { return this.gridX() + (i % this.cols(n)) * (this.cardW(n) + this.colGap); },
   cardY(i, n) { return this.top + Math.floor(i / this.cols(n)) * (this.cardH(n) + this.rowGap); },
 };
+
+// A hero standing on a ring in its colour (menu cards, loading screen): the shadow and ring go into `g`, the
+// idle sprite (feet at x, fy) is returned, or null when the hero has no sheet.
+function addHeroOnRing(scene, g, hero, x, fy, ringW, scale) {
+  const color = CONFIG.heroes[hero].color, ringH = ringW / 4;
+  g.fillStyle(0x000000, 0.4); g.fillEllipse(x, fy, ringW, ringH);
+  g.lineStyle(Math.max(2, Math.round(ringW / 60)), color, 0.9); g.strokeEllipse(x, fy, ringW, ringH);
+  if (!scene.textures.exists(SpriteBank.heroKey(hero))) return null;
+  return scene.add.sprite(x, fy, SpriteBank.heroKey(hero), 0).setOrigin(0.5, SpriteBank.view(hero).originY).setScale(scale)
+    .play(SpriteBank.menuAnim(scene, hero, 'idle'));
+}
 
 class MenuScene extends Phaser.Scene {
   constructor() { super('MenuScene'); }
@@ -177,14 +187,10 @@ class MenuScene extends Phaser.Scene {
     L.add([r, g, glow]);
     const cx = px + pw / 2 - 6, fy = y + H - 42;   // left of centre: the sheet's baked shadow falls to the lower right
     const ring = this.add.graphics();
-    ring.fillStyle(0x000000, 0.4); ring.fillEllipse(cx, fy, 96, 24);
-    ring.lineStyle(2, d.color, 0.9); ring.strokeEllipse(cx, fy, 96, 24);
     L.add(ring);
-    if (this.textures.exists(SpriteBank.heroKey(key))) {
-      const s = this.add.sprite(cx, fy, SpriteBank.heroKey(key), 0).setOrigin(0.5, SpriteBank.view(key).originY).setScale(MENU.heroScale);
-      s.play(SpriteBank.menuAnim(this, key, 'idle'));
-      L.add(s);
-    } else {
+    const s = addHeroOnRing(this, ring, key, cx, fy, 96, SpriteBank.view(key).menuScale);
+    if (s) L.add(s);
+    else {
       ring.fillStyle(d.color, 1); ring.fillCircle(cx, y + H / 2, 40);
       ring.lineStyle(3, 0xffffff, 1); ring.strokeCircle(cx, y + H / 2, 40);
     }

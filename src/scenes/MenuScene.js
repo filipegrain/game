@@ -39,6 +39,19 @@ function addHeroOnRing(scene, g, hero, x, fy, ringW, scale) {
     .play(SpriteBank.menuAnim(scene, hero, 'idle'));
 }
 
+// A full-screen scene's text button (menu, wiki), added to `layer`: lights up on hover, clicks with a sound.
+// `set(on)` greys it out; a greyed button ignores clicks.
+function menuButton(scene, layer, x, y, w, h, label, fn, color = 0x1f2937, stroke = 0x4b5563, size = 15) {
+  const r = scene.add.rectangle(x, y, w, h, color).setOrigin(0).setStrokeStyle(2, stroke).setInteractive({ useHandCursor: true });
+  const t = scene.add.text(x + w / 2, y + h / 2, label, { fontFamily: FONT, fontSize: size + 'px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
+  const over = Phaser.Display.Color.ValueToColor(color).lighten(12).color;
+  r.on('pointerover', () => r.setFillStyle(over));
+  r.on('pointerout', () => r.setFillStyle(color));
+  r.on('pointerdown', () => { Sfx.resume(); if (r.alpha < 1) return; Sfx.play('click'); fn(); });
+  if (layer) layer.add([r, t]);
+  return { r, t, set(on) { r.setAlpha(on ? 1 : 0.35); t.setAlpha(on ? 1 : 0.35); } };
+}
+
 class MenuScene extends Phaser.Scene {
   constructor() { super('MenuScene'); }
 
@@ -78,14 +91,7 @@ class MenuScene extends Phaser.Scene {
     return r;
   }
 
-  btn(layer, x, y, w, h, label, fn, color = 0x1f2937, stroke = 0x4b5563, size = 15) {
-    const r = this.add.rectangle(x, y, w, h, color).setOrigin(0).setStrokeStyle(2, stroke).setInteractive({ useHandCursor: true });
-    const t = this.add.text(x + w / 2, y + h / 2, label, { fontFamily: FONT, fontSize: size + 'px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
-    this.hoverFill(r, color, Phaser.Display.Color.ValueToColor(color).lighten(12).color);
-    r.on('pointerdown', () => { Sfx.resume(); Sfx.play('click'); fn(); });
-    layer.add([r, t]);
-    return { r, t };
-  }
+  btn(layer, x, y, w, h, label, fn, color, stroke, size) { return menuButton(this, layer, x, y, w, h, label, fn, color, stroke, size); }
 
   // ---------------------------------------------------------------- hero + skill select
   buildMenu() {
@@ -115,13 +121,14 @@ class MenuScene extends Phaser.Scene {
       { fontFamily: FONT, fontSize: '11px', color: '#6b7280' }).setOrigin(1, 0.5));
 
     // Equal buttons along the bottom.
-    const bw = 150, bh = 36, gap = 10, y = 652;
-    const x0 = (CONFIG.VIEW_W - (bw * 4 + gap * 3)) / 2;
+    const bw = 150, bh = 36, gap = 10, y = 652, count = 5;
+    const x0 = (CONFIG.VIEW_W - (bw * count + gap * (count - 1))) / 2;
     const bx = (i) => x0 + i * (bw + gap);
     this.btn(L, bx(0), y, bw, bh, 'MAP EDITOR', () => this.scene.start('MapEditorScene'), 0x1f2937, 0x4b5563, 13);
     this.btn(L, bx(1), y, bw, bh, 'CONTROLS', () => this.openControls(), 0x1f2937, 0x4b5563, 13);
-    this.btn(L, bx(2), y, bw, bh, 'RANDOM SKILLS', () => this.randomizeSkills(), 0x3a2f0a, 0xffd23f, 13);
-    this.startBtn = this.btn(L, bx(3), y, bw, bh, 'START', () => this.startGame(), 0x7a2a2a, 0xff6060, 13);
+    this.btn(L, bx(2), y, bw, bh, 'WIKI', () => this.scene.start('WikiScene', { from: 'menu' }), 0x1f2937, 0x4b5563, 13);
+    this.btn(L, bx(3), y, bw, bh, 'RANDOM SKILLS', () => this.randomizeSkills(), 0x3a2f0a, 0xffd23f, 13);
+    this.startBtn = this.btn(L, bx(4), y, bw, bh, 'START', () => this.startGame(), 0x7a2a2a, 0xff6060, 13);
 
     this.skillGrid = this.add.container(0, 0);
     L.add(this.skillGrid);

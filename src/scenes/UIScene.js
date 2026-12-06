@@ -17,6 +17,8 @@ const STAT_FMT = {
   frostfire: (v, it) => 'every ' + it.effect.every + 'th attack: ' + v + ' area damage, ' + PCT(1 - it.effect.slow) + ' slow for ' + it.effect.slowTime + 's',
   skillDamage: v => '+' + PCT(v) + ' skill damage',
 };
+// The STAT_FMT stats written as a percentage of a fraction (their caps in CONFIG.itemCaps are fractions too).
+const PCT_STATS = new Set(['attackSpeed', 'cdr', 'lifesteal', 'thorns', 'critChance', 'critDamage', 'shield', 'killHeal', 'spellblade', 'skillDamage']);
 const ITEM_GRID = 16;   // owned-item icons shown in the item pick panel (2 rows of 8)
 const HERO_ITEM_SLOTS = 8;   // owned-item icons in the hero panel (one row)
 const TIER_ROMAN = ['I', 'II', 'III', 'IV'];   // ascension tiers by level
@@ -724,7 +726,7 @@ class UIScene extends Phaser.Scene {
       title: 'PAUSED',
       footer: 'Esc cancels a pending bind, otherwise resumes. Bindings are saved for this browser.',
     });
-    const bw = 112, bh = 34, gap = 8, bx = (i) => 640 - (bw * 6 + gap * 5) / 2 + i * (bw + gap), by = 522;
+    const count = 7, bw = 100, bh = 34, gap = 8, bx = (i) => 640 - (bw * count + gap * (count - 1)) / 2 + i * (bw + gap), by = 522;
     const depth = UI_DEPTH.window + 21;
     const leave = (scene, data) => {
       this.gs.ended = true;
@@ -738,9 +740,10 @@ class UIScene extends Phaser.Scene {
     const resume = this.button(bx(2), by, bw, bh, 'RESUME', () => this.gs.togglePause(false), { size: 12, depth, color: 0x7a2a2a, hover: 0x963a3a, stroke: 0xff6060 });
     this.muteBtn = this.button(bx(3), by, bw, bh, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Sound on/off (' + Keybinds.label('mute') + ')' });
     this.shakeBtn = this.button(bx(4), by, bw, bh, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Screen shake on/off' });
-    const quit = this.button(bx(5), by, bw, bh, 'QUIT', () => leave('MenuScene'), { size: 11, depth, color: 0x5a2a2a, hover: 0x7a3a3a });
+    const wiki = this.button(bx(5), by, bw, bh, 'WIKI', () => this.openWiki(), { size: 11, depth, tip: () => 'Heroes, skills, items, enemies, bosses and buildings' });
+    const quit = this.button(bx(6), by, bw, bh, 'QUIT', () => leave('MenuScene'), { size: 11, depth, color: 0x5a2a2a, hover: 0x7a3a3a });
     this.pauseLayer.add([keys.bg, keys.txt, restart.bg, restart.txt, resume.bg, resume.txt, this.muteBtn.bg, this.muteBtn.txt,
-      this.shakeBtn.bg, this.shakeBtn.txt, quit.bg, quit.txt]);
+      this.shakeBtn.bg, this.shakeBtn.txt, wiki.bg, wiki.txt, quit.bg, quit.txt]);
     this.region(0, 0, 1280, 720, () => this.gs.paused);
     this.refreshToggles();
   }
@@ -750,11 +753,21 @@ class UIScene extends Phaser.Scene {
   // purpose, so nothing reaches the sim while paused.
   pauseKey(e) {
     if (!this.gs.paused) return;
+    if (this.wikiOpen()) { this.scene.get('WikiScene').key(e); return; }   // the wiki over the pause screen takes every key
     if (this.controlsUI && this.controlsUI.key(e)) return;
     const action = Keybinds.actionFor(e.code);
     if (e.code === 'Escape' || action === 'pause') this.gs.togglePause(false);
     else if (action === 'mute') { Settings.toggle('mute'); this.refreshToggles(); }
   }
+
+  // The wiki opens over the paused game and closes back to the pause screen.
+  openWiki() {
+    this.hideTip();
+    this.scene.launch('WikiScene', { from: 'pause' });
+    this.scene.bringToTop('WikiScene');
+  }
+
+  wikiOpen() { return this.scene.isActive('WikiScene'); }
 
   notice(msg, dur = 2200) {
     this.noticeText.setText(msg).setAlpha(1);

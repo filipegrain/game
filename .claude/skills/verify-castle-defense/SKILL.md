@@ -49,7 +49,7 @@ All coordinates are **game coordinates**: the 1280×720 canvas space that `CONFI
 | `logs [--clear]` | Console errors and warnings plus uncaught exceptions since launch |
 
 Key HUD positions in game coordinates, from `MenuScene` and `UIScene`:
-- Menu: hero tabs along the top of the left panel at (89|218|347, 61), the selected hero large below them, skill cards on a 2×3 grid right of it with centres (630|1049, 133|330|527) for 6 skills (`MENU.cardX/cardY` in `MenuScene.js`), START at (880, 670). START opens `LoadingScene` for about a second before `GameScene`.
+- Menu: hero tabs along the top of the left panel at (89|218|347, 61), the selected hero large below them, skill cards on a 2×3 grid right of it with centres (630|1049, 133|330|527) for 6 skills (`MENU.cardX/cardY` in `MenuScene.js`), WIKI at (640, 670), START at (960, 670). START opens `LoadingScene` for about a second before `GameScene`.
 - In game: pause (1254,16), minimap bottom-left (8..184, ~616..712; left-click moves the camera), BUILD (1240,78), KEEP upgrade (1240,143), skill icons Q/W/E at (662|742|822, 668), build cards at (1146|1194, 54|102) in `BUILD_TYPES` order with the MAX toggle at (1170,138), and item pick cards centred at (442|639|836, 271).
 
 Skill input follows `CONFIG.skills[hero][id].cast` for the skill bound to the key (`hero.skillIds`):

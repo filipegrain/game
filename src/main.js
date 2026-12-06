@@ -11,5 +11,5 @@ SpriteBank.preload().then(() => { game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   render: { antialias: true, roundPixels: true },   // Phaser 4 defaults roundPixels to false; keep the v3 look
   disableContextMenu: true,
-  scene: [MenuScene, LoadingScene, GameScene, UIScene, GameOverScene, MapEditorScene],
+  scene: [MenuScene, LoadingScene, GameScene, UIScene, GameOverScene, WikiScene, MapEditorScene],
 }); });

@@ -153,12 +153,12 @@ const CONFIG = {
 
   // ---------------------------------------------------------------- ENEMIES
   enemies: {
-    grunt:  { name: 'Grunt',  shape: 'circle',   color: 0xd94040, radius: 11, hp: 35,   speed: 138, damage: 3,  range: 22,  rate: 1.0, armor: 0, aggro: 160, gold: 2/3 },
-    runner: { name: 'Runner', shape: 'triangle', color: 0xff5a5a, radius: 9,  hp: 20,   speed: 233, damage: 2,  range: 20,  rate: 1.4, armor: 0, aggro: 140, gold: 1/3 },
-    brute:  { name: 'Brute',  shape: 'square',   color: 0x8b1a1a, radius: 16, hp: 140,  speed: 87,  damage: 9,  range: 24,  rate: 0.7, armor: 6, aggro: 150, gold: 5/3 },
-    archer: { name: 'Archer', shape: 'diamond',  color: 0xe0505a, radius: 10, hp: 28,   speed: 126, damage: 3,  range: 220, rate: 0.8, armor: 0, aggro: 240, gold: 2/3, ranged: true, projSpeed: 520 },
-    sapper: { name: 'Sapper', shape: 'square',   color: 0xe0802a, radius: 11, hp: 48,   speed: 129, damage: 4,  range: 24,  rate: 1.0, armor: 2, aggro: 120, gold: 1,   structureMul: 4, structureBreaker: 520 },   // ignores hero/creeps, rushes structures within this range (else the Keep)
-    shaman: { name: 'Shaman', shape: 'circle',   color: 0x9b4dca, radius: 12, hp: 60,   speed: 105, damage: 3,  range: 180, rate: 0.7, armor: 1, aggro: 200, gold: 4/3, ranged: true, projSpeed: 420,
+    grunt:  { desc: 'Basic melee foot soldier. Comes in numbers.', name: 'Grunt',  shape: 'circle',   color: 0xd94040, radius: 11, hp: 35,   speed: 138, damage: 3,  range: 22,  rate: 1.0, armor: 0, aggro: 160, gold: 2/3 },
+    runner: { desc: 'Fast and fragile: the first to reach the lanes.', name: 'Runner', shape: 'triangle', color: 0xff5a5a, radius: 9,  hp: 20,   speed: 233, damage: 2,  range: 20,  rate: 1.4, armor: 0, aggro: 140, gold: 1/3 },
+    brute:  { desc: 'Slow, armored bruiser that hits hard.', name: 'Brute',  shape: 'square',   color: 0x8b1a1a, radius: 16, hp: 140,  speed: 87,  damage: 9,  range: 24,  rate: 0.7, armor: 6, aggro: 150, gold: 5/3 },
+    archer: { desc: 'Shoots from range behind the front line.', name: 'Archer', shape: 'diamond',  color: 0xe0505a, radius: 10, hp: 28,   speed: 126, damage: 3,  range: 220, rate: 0.8, armor: 0, aggro: 240, gold: 2/3, ranged: true, projSpeed: 520 },
+    sapper: { desc: 'Ignores heroes and creeps, rushes towers and buildings and deals extra damage to them.', name: 'Sapper', shape: 'square',   color: 0xe0802a, radius: 11, hp: 48,   speed: 129, damage: 4,  range: 24,  rate: 1.0, armor: 2, aggro: 120, gold: 1,   structureMul: 4, structureBreaker: 520 },   // ignores hero/creeps, rushes structures within this range (else the Keep)
+    shaman: { desc: 'Ranged caster that heals and hastes the enemies around it.', name: 'Shaman', shape: 'circle',   color: 0x9b4dca, radius: 12, hp: 60,   speed: 105, damage: 3,  range: 180, rate: 0.7, armor: 1, aggro: 200, gold: 4/3, ranged: true, projSpeed: 420,
               healEvery: 2.5, healRadius: 170, healPct: 0.08, hasteMul: 1.25, hasteTime: 3 },
   },
 
@@ -169,6 +169,7 @@ const CONFIG = {
   // Bosses keep the normal control package: stun ×0.4, knockback ÷6, Polymorph 1s, normal slow/taunt.
   bosses: {
     warlord: {
+      desc: 'Telegraphed ground slam that stuns and knocks back. Enrages at half HP: faster, harder hits, more slams.',
       name: 'Warlord', shape: 'hexagon', color: 0xc81e1e, radius: 32, hp: 2500, speed: 78, damage: 80, range: 34, rate: 0.7,
       armor: 5, aggro: 240, gold: 240, boss: true, structureMul: 1.2,
       hint: 'sidestep the slam — it enrages below 50% HP',
@@ -176,6 +177,7 @@ const CONFIG = {
       enrageAt: 0.5, enrageSpeed: 1.25, enrageDamage: 1.2, enrageSlamEvery: 5,
     },
     necromancer: {
+      desc: 'Kites at range and raises skeletons, which die with it and pay no bounty.',
       name: 'Necromancer', shape: 'circle', color: 0x7c3aed, radius: 26, hp: 1500, speed: 95, damage: 44, range: 280, rate: 0.8,
       armor: 3, aggro: 320, gold: 225, boss: true, structureMul: 1,
       hint: 'kill the skeletons or dive the caster',
@@ -183,6 +185,7 @@ const CONFIG = {
       summonEvery: 8, summonFirst: 4, summonCount: 2, summonCap: 6, summonColor: 0xcbb6f0, summonHpMul: 0.5,
     },
     stormcaller: {
+      desc: 'Kites at range; bolts chain between targets and telegraphed lightning circles slow.',
       name: 'Stormcaller', shape: 'diamond', color: 0x38bdf8, radius: 26, hp: 1200, speed: 90, damage: 48, range: 300, rate: 0.8,
       armor: 3, aggro: 320, gold: 210, boss: true, structureMul: 1,
       hint: 'keep moving — the lightning circles telegraph for 1.1s',
@@ -192,6 +195,7 @@ const CONFIG = {
       stormFallbackR: 90, stormFallbackVar: 80,
     },
     ravager: {
+      desc: 'Charges in a line, knocking aside everything it hits. Left exposed after a miss.',
       name: 'Ravager', shape: 'triangle', color: 0xe0552b, radius: 28, hp: 2600, speed: 112, damage: 90, range: 32, rate: 0.8,
       armor: 4, aggro: 260, gold: 225, boss: true, structureMul: 1.2,
       hint: 'step off the charge line — punish the miss',
@@ -199,6 +203,7 @@ const CONFIG = {
       chargeHeroRange: 350, chargeWidth: 46, chargeSubstep: 16, chargeHitPad: 16,
     },
     siegebreaker: {
+      desc: 'Goes for towers and buildings; its mortar shells structures for a share of their max HP.',
       name: 'Siegebreaker', shape: 'square', color: 0x6b7280, radius: 32, hp: 2900, speed: 65, damage: 110, range: 34, rate: 0.6,
       armor: 7, aggro: 300, gold: 270, boss: true, structureMul: 2,
       hint: 'intercept it or taunt it off your towers',
@@ -354,6 +359,7 @@ const CONFIG = {
   // reached (missed ones pile up) and costs `cost.base × cost.growth^(level-2)`. Every level adds flat creep, lane tower
   // and Keep stats; arrows start at `attack.from`, repair at `repair.from`, both growing per level.
   keep: {
+    desc: 'Your castle: game over when it falls, but it is shielded while any lane tower stands. Buy levels to strengthen creeps, towers and the Keep.',
     hp: 1600, hpPerLevel: 400,
     unlockEvery: 5,                  // waves per new level: level 2 at wave 5, level 3 at wave 10, ...
     cost: { base: 400, growth: 1.4 },
@@ -365,6 +371,7 @@ const CONFIG = {
     repairRadius: 1200,  // a repairing Keep also repairs structures this close (px), same HP/s
   },
   tower: {               // allied lane tower (fixed on the map; destroyed for good)
+    desc: 'Allied lane tower, fixed on the map and destroyed for good. While any stands, the Keep is shielded.',
     hp: 1400, armor: 6, range: 390, damage: 30, rate: 1.0, projSpeed: 750,
     regenPct: 0.02,      // allied lane towers: max HP per second, always on
   },
@@ -379,8 +386,8 @@ const CONFIG = {
     regroupWait: 10,     // ...or this many s after the wave starts, whichever comes first
     regroupNear: 160,    // px from its rally slot where a creep leaves the Keep's flow field and walks straight to it
     regroupArrive: 4,    // px from its rally slot that counts as arrived
-    soldier: { name: 'Soldier', shape: 'circle',  color: 0x4a8fe0, radius: 10, hp: 160, damage: 11, range: 22,  rate: 1.0, armor: 3, speed: 110, aggro: 230 },
-    archer:  { name: 'Archer',  shape: 'diamond', color: 0x6fb6ff, radius: 9,  hp: 90,  damage: 10, range: 210, rate: 0.9, armor: 1, speed: 110, aggro: 260, ranged: true, projSpeed: 600 },
+    soldier: { desc: 'Melee lane creep. Spawns at the Keep each wave and marches down its lane.', name: 'Soldier', shape: 'circle',  color: 0x4a8fe0, radius: 10, hp: 160, damage: 11, range: 22,  rate: 1.0, armor: 3, speed: 110, aggro: 230 },
+    archer:  { desc: 'Ranged lane creep: one per few soldiers in a lane.', name: 'Archer',  shape: 'diamond', color: 0x6fb6ff, radius: 9,  hp: 90,  damage: 10, range: 210, rate: 0.9, armor: 1, speed: 110, aggro: 260, ranged: true, projSpeed: 600 },
   },
 
   // ---------------------------------------------------------------- BUILDINGS

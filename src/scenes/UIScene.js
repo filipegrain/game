@@ -1,6 +1,7 @@
 // HUD overlay: top bar, hero panel, minimap, build panel, level-up item picks, tooltips, notices. It shows the local
 // player (gs.me): its gold, hero and level-up choices; per-player events carry their Player or hero and the HUD
-// ignores the other players'. In co-op the pause, SKIP and AUTO buttons are hidden (nothing pauses, nobody skips).
+// ignores the other players'. In co-op nothing pauses and nobody skips: SKIP and AUTO are hidden, the pause button and
+// key open the same overlay as a MENU over the running game, and the level-up picks dock at the left side (DOCK).
 
 const FONT = 'Arial, Helvetica, sans-serif';
 const UI_DEPTH = { panel: 10, content: 20, window: 50, tooltip: 100 };
@@ -33,6 +34,7 @@ const HERO_PANEL = {                            // bottom bar, from CONFIG.ui (t
   h: CONFIG.ui.heroH,
 };
 const TOP_BAR = CONFIG.ui.topBar;
+const DOCK = { x: 8, y: TOP_BAR + 40, w: 268, row: 54, gap: 4 };   // co-op level-up picks: a column at the left edge
 
 class UIScene extends Phaser.Scene {
   constructor() { super('UIScene'); }
@@ -49,6 +51,7 @@ class UIScene extends Phaser.Scene {
     this.lastKeepPing = 0;
     this.cache = {};
     this.chips = new Map();
+    this.menuOpen = false;   // co-op only: the pause overlay open as a menu while the game runs
     this.input.mouse.disableContextMenu();
 
     this.createTopBar();
@@ -94,6 +97,7 @@ class UIScene extends Phaser.Scene {
     on('keepUpgraded', () => this.refreshBuildPanel());
     on('settingsChanged', () => this.refreshToggles());
     this.events.once('shutdown', () => {
+      if (this.menuOpen) this.togglePauseMenu(false);   // a co-op run that ends with the menu open
       for (const [n, f] of this.listeners) this.gs.events.off(n, f, this);
       this.listeners = [];
     });
@@ -183,8 +187,11 @@ class UIScene extends Phaser.Scene {
       Settings.toggle('autoSkip');
       this.refreshToggles();
     }, { size: 9, color: AUTO_OFF, tip: () => 'Auto-skip: start each next wave immediately for the same gold' });
-    this.pauseBtn = this.button(1242, 2, 32, 20, 'II', () => this.gs.togglePause(), { size: 10, tip: () => 'Pause (' + Keybinds.label('pause') + ' / Esc)' });
-    if (this.gs.coop) for (const b of [this.skipBtn, this.autoBtn, this.pauseBtn]) b.setVisible(false);
+    const pauseTip = () => this.gs.coop ? 'Menu, the game keeps running (' + Keybinds.label('pause') + ')' : 'Pause (' + Keybinds.label('pause') + ' / Esc)';
+    this.pauseBtn = this.gs.coop
+      ? this.button(1222, 2, 52, 20, 'MENU', () => this.togglePauseMenu(), { size: 10, tip: pauseTip })
+      : this.button(1242, 2, 32, 20, 'II', () => this.togglePauseMenu(), { size: 10, tip: pauseTip });
+    if (this.gs.coop) for (const b of [this.skipBtn, this.autoBtn]) b.setVisible(false);
   }
 
   // Sound and screen-shake live in the pause overlay; AUTO lives in the top bar.
@@ -575,9 +582,11 @@ class UIScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ level-up item picks
-  // Shown while GameScene offers choices (the game is paused until one is picked). No close button. Cards are laid out
-  // for CONFIG.itemPickCount; RE-ROLL beside the owned grid buys a fresh offer (ItemPicks.reroll).
+  // Shown while GameScene offers choices (in single player the game is paused until one is picked). No close button.
+  // Cards are laid out for CONFIG.itemPickCount; RE-ROLL beside the owned grid buys a fresh offer (ItemPicks.reroll).
+  // Both layouts build the same card fields, so refreshPicks fills either.
   createPicks() {
+    if (this.gs.coop) { this.createDockedPicks(); return; }
     const n = CONFIG.itemPickCount, cw = 188, gap = 9, W = Math.max(620, 36 + n * cw + (n - 1) * gap), H = 470;
     const X = Math.round((CONFIG.VIEW_W - W) / 2), Y = 70;
     this.region(X, Y, W, H, () => !!this.me.picks.choices);
@@ -597,7 +606,7 @@ class UIScene extends Phaser.Scene {
     for (let i = 0; i < n; i++) {
       const cx = cardsX + i * (cw + gap), cy = Y + 56, ch = 290;
       const r = this.add.rectangle(cx, cy, cw, ch, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
-      const card = { r, cx, cy, cw, key: null };
+      const card = { r, key: null, sep: '\n', icon: { x: cx + cw / 2, y: cy + 40, r: 22 } };
       r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.me.picks.pick(card.key); } });
       r.on('pointerover', () => r.setStrokeStyle(2, 0xffd23f));
       r.on('pointerout', () => r.setStrokeStyle(2, 0x3a4252));
@@ -632,6 +641,55 @@ class UIScene extends Phaser.Scene {
     c.setVisible(false);
   }
 
+  // Co-op: a compact column at the left edge while the game runs on: one row per item (icon, name, level, next-level
+  // stats; hover for what it gives now), RE-ROLL under them. The hero panel already shows what is owned.
+  createDockedPicks() {
+    const n = CONFIG.itemPickCount, { x: X, y: Y, w: W, row, gap } = DOCK, H = 30 + n * (row + gap) + 32;
+    this.region(X, Y, W, H, () => !!this.me.picks.choices);
+    const c = this.add.container(0, 0).setDepth(UI_DEPTH.window);
+    this.picksC = c;
+    const bg = this.add.graphics();
+    bg.fillStyle(0x0f131a, 0.92); bg.fillRoundedRect(X, Y, W, H, 8);
+    bg.lineStyle(2, 0xffd23f, 0.8); bg.strokeRoundedRect(X, Y, W, H, 8);
+    this.picksTitle = this.add.text(X + 10, Y + 8, '', { fontFamily: FONT, fontSize: '13px', color: '#ffd23f', fontStyle: 'bold' });
+    this.picksMore = this.add.text(X + W - 10, Y + 10, '', { fontFamily: FONT, fontSize: '10px', color: '#9ca3af' }).setOrigin(1, 0);
+    c.add([bg, this.picksTitle, this.picksMore]);
+    this.pickIconG = this.add.graphics();
+    this.pickCards = [];
+    this.pickInv = [];
+    for (let i = 0; i < n; i++) {
+      const cx = X + 6, cy = Y + 30 + i * (row + gap), cw = W - 12;
+      const r = this.add.rectangle(cx, cy, cw, row, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
+      const card = { r, key: null, sep: '  ·  ', icon: { x: cx + 22, y: cy + row / 2, r: 13 } };
+      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.me.picks.pick(card.key); } });
+      r.on('pointerover', () => { r.setStrokeStyle(2, 0xffd23f); if (card.key) this.showTip(() => card.key && this.pickTip(card.key)); });
+      r.on('pointerout', () => { r.setStrokeStyle(2, 0x3a4252); this.hideTip(); });
+      card.name = this.add.text(cx + 44, cy + 6, '', { fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold' });
+      card.lv = this.add.text(cx + cw - 8, cy + 7, '', { fontFamily: FONT, fontSize: '11px', color: '#7cf29a', fontStyle: 'bold' }).setOrigin(1, 0);
+      card.stats = this.add.text(cx + 44, cy + 24, '', { fontFamily: FONT, fontSize: '10px', color: '#e5e7eb', wordWrap: { width: cw - 52 }, maxLines: 2 });
+      c.add([r, card.name, card.lv, card.stats]);
+      this.pickCards.push(card);
+    }
+    c.add(this.pickIconG);
+    const ry = Y + H - 30, rr = this.add.rectangle(X + 6, ry, W - 12, 24, 0x2a3140).setOrigin(0).setStrokeStyle(2, 0xffd23f).setInteractive({ useHandCursor: true });
+    rr.on('pointerdown', (p) => { if (p.leftButtonDown()) { Sfx.resume(); this.hideTip(); this.me.picks.reroll(); } });
+    rr.on('pointerover', () => { if (this.rerollOk) rr.setFillStyle(0x3a4560); });
+    rr.on('pointerout', () => rr.setFillStyle(0x2a3140));
+    const rt = this.add.text(X + 16, ry + 12, 'RE-ROLL', { fontFamily: FONT, fontSize: '12px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0, 0.5);
+    const rc = this.add.text(X + W - 16, ry + 12, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(1, 0.5);
+    c.add([rr, rt, rc]);
+    this.reroll = { r: rr, t: rt, cost: rc };
+    this.rerollOk = null;
+    c.setVisible(false);
+  }
+
+  // A docked pick row's tooltip: the next level's stats and, for an owned item, what it gives now.
+  pickTip(key) {
+    const lv = this.me.picks.level(key);
+    return CONFIG.items[key].name + (lv ? '  Lv ' + lv + ' → ' + (lv + 1) : '  NEW') + '\n' + this.statLines(key, lv + 1).join('\n') +
+      (lv ? '\nNow:\n' + this.statLines(key, lv).join('\n') : '');
+  }
+
   // The RE-ROLL button follows the gold while the offer is open.
   updatePicks() {
     if (!this.me.picks.choices) return;
@@ -648,21 +706,21 @@ class UIScene extends Phaser.Scene {
     const picks = this.me.picks, choices = picks.choices;
     this.picksC.setVisible(!!choices);
     if (!choices) { this.hideTip(); return; }
-    this.picksTitle.setText('LEVEL ' + (this.hero.level - picks.pending + 1) + ' — choose an item');
+    this.picksTitle.setText('LEVEL ' + (this.hero.level - picks.pending + 1) + ' — ' + (this.gs.coop ? 'pick an item' : 'choose an item'));
     this.picksMore.setText(picks.pending > 1 ? (picks.pending - 1) + ' more after this' : '');
     const g = this.pickIconG;
     g.clear();
     this.pickCards.forEach((card, i) => {
       const key = choices[i];
       card.key = key || null;
-      [card.r, card.name, card.lv, card.stats, card.now].forEach(o => o.setVisible(!!key));
+      [card.r, card.name, card.lv, card.stats, card.now].forEach(o => o && o.setVisible(!!key));
       if (!key) return;
       const it = CONFIG.items[key], lv = picks.level(key);
       card.name.setText(it.name);
       card.lv.setText(lv ? 'Lv ' + lv + '  →  ' + (lv + 1) : 'NEW');
-      card.stats.setText(this.statLines(key, lv + 1).join('\n'));
-      card.now.setText(lv ? 'Now:\n' + this.statLines(key, lv).join('\n') : '');
-      this.drawItemIcon(g, card.cx + card.cw / 2, card.cy + 40, it, 22);
+      card.stats.setText(this.statLines(key, lv + 1).join(card.sep));
+      if (card.now) card.now.setText(lv ? 'Now:\n' + this.statLines(key, lv).join('\n') : '');
+      this.drawItemIcon(g, card.icon.x, card.icon.y, it, card.icon.r);
     });
     const owned = this.ownedItems();
     this.pickInv.forEach((slot, i) => {
@@ -683,8 +741,10 @@ class UIScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ ascension picks
-  // A full-screen step inside the same level-up pause, shown before the item pick. No close button.
+  // A full-screen step inside the same level-up pause, shown before the item pick. No close button. In co-op it docks
+  // at the left edge like the item picks (createDockedAscension); both layouts build the same card fields.
   createAscension() {
+    if (this.gs.coop) { this.createDockedAscension(); return; }
     const n = SKILL_KEYS.length, W = 18 * 2 + n * 200 + (n - 1) * 8, X = (CONFIG.VIEW_W - W) / 2, Y = 70, H = 460;
     this.region(X, Y, W, H, () => !!this.me.ascension.choices);
     const c = this.add.container(0, 0).setDepth(UI_DEPTH.window);
@@ -705,7 +765,7 @@ class UIScene extends Phaser.Scene {
     for (let i = 0; i < n; i++) {
       const cx = X + 18 + i * 208, cy = Y + 80, cw = 200, ch = 340;
       const r = this.add.rectangle(cx, cy, cw, ch, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
-      const card = { r, cx, cy, cw, ch, key: null };
+      const card = { r, key: null, icon: { x: cx + cw / 2, y: cy + 36, r: 17 } };
       r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.me.ascension.pick(card.key); } });
       r.on('pointerover', () => { if (card.key) r.setStrokeStyle(2, 0xc084fc); });
       r.on('pointerout', () => r.setStrokeStyle(2, 0x3a4252));
@@ -722,27 +782,66 @@ class UIScene extends Phaser.Scene {
     c.setVisible(false);
   }
 
+  // Co-op: one row per skill (key, icon, name, tier step, upgrade name; hover for its description).
+  createDockedAscension() {
+    const n = SKILL_KEYS.length, { x: X, y: Y, w: W, row, gap } = DOCK, H = 30 + n * (row + gap) + 2;
+    this.region(X, Y, W, H, () => !!this.me.ascension.choices);
+    const c = this.add.container(0, 0).setDepth(UI_DEPTH.window);
+    this.ascC = c;
+    const bg = this.add.graphics();
+    bg.fillStyle(0x0f131a, 0.92); bg.fillRoundedRect(X, Y, W, H, 8);
+    bg.lineStyle(2, 0xc084fc, 0.85); bg.strokeRoundedRect(X, Y, W, H, 8);
+    this.ascTitle = this.add.text(X + 10, Y + 8, '', { fontFamily: FONT, fontSize: '13px', color: '#c084fc', fontStyle: 'bold' });
+    this.ascMore = this.add.text(X + W - 10, Y + 10, '', { fontFamily: FONT, fontSize: '10px', color: '#9ca3af' }).setOrigin(1, 0);
+    c.add([bg, this.ascTitle, this.ascMore]);
+    this.ascIconG = this.add.graphics();
+    this.ascCards = [];
+    for (let i = 0; i < n; i++) {
+      const cx = X + 6, cy = Y + 30 + i * (row + gap), cw = W - 12;
+      const r = this.add.rectangle(cx, cy, cw, row, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
+      const card = { r, key: null, icon: { x: cx + 32, y: cy + row / 2, r: 12 } };
+      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.me.ascension.pick(card.key); } });
+      r.on('pointerover', () => { if (!card.key) return; r.setStrokeStyle(2, 0xc084fc); this.showTip(() => card.key && this.ascTip(card.key)); });
+      r.on('pointerout', () => { r.setStrokeStyle(2, 0x3a4252); this.hideTip(); });
+      card.keyT = this.add.text(cx + 8, cy + 6, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', fontStyle: 'bold' });
+      card.name = this.add.text(cx + 52, cy + 6, '', { fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold' });
+      card.tier = this.add.text(cx + cw - 8, cy + 7, '', { fontFamily: FONT, fontSize: '11px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(1, 0);
+      card.up = this.add.text(cx + 52, cy + 28, '', { fontFamily: FONT, fontSize: '12px', color: '#c084fc', fontStyle: 'bold' });
+      c.add([r, card.keyT, card.name, card.tier, card.up]);
+      this.ascCards.push(card);
+    }
+    c.add(this.ascIconG);
+    c.setVisible(false);
+  }
+
+  // A docked ascension row's tooltip: the upgrade's description and the skill's current tier.
+  ascTip(key) {
+    const asc = this.me.ascension, base = this.hero.skillDefs[key], up = asc.next(key), tier = asc.tier(key);
+    return base.name + '  →  ' + up.name + '\n' + up.desc + '\n' + (tier === 0 ? 'Base skill' : 'Current: ' + base.up[tier - 1].name);
+  }
+
   refreshAscension() {
     const asc = this.me.ascension, choices = asc.choices;
     this.ascC.setVisible(!!choices);
     if (!choices) { this.hideTip(); return; }
-    this.ascTitle.setText('LEVEL ' + this.hero.level + ' — ASCEND A SKILL');
+    this.ascTitle.setText('LEVEL ' + this.hero.level + ' — ' + (this.gs.coop ? 'ascend a skill' : 'ASCEND A SKILL'));
     this.ascMore.setText(asc.pending > 1 ? (asc.pending - 1) + ' more after this' : '');
     const g = this.ascIconG;
     g.clear();
     this.ascCards.forEach((card, i) => {
       const key = choices[i];
       card.key = key || null;
-      [card.r, card.keyT, card.name, card.tier, card.up, card.desc, card.now].forEach(o => o.setVisible(!!key));
+      [card.r, card.keyT, card.name, card.tier, card.up, card.desc, card.now].forEach(o => o && o.setVisible(!!key));
       if (!key) return;
-      const base = this.hero.skillDefs[key], up = asc.next(key), tier = asc.tier(key);
-      card.keyT.setText(key + (base.ult ? ' ULTIMATE' : '') + '  ·  UPGRADE ' + (tier + 1) + ' OF ' + CONFIG.heroCommon.ascensionMax);
+      const base = this.hero.skillDefs[key], up = asc.next(key), tier = asc.tier(key), dock = !card.desc;
+      card.keyT.setText(dock ? key : key + (base.ult ? ' ULTIMATE' : '') + '  ·  UPGRADE ' + (tier + 1) + ' OF ' + CONFIG.heroCommon.ascensionMax);
+      if (dock) card.keyT.setColor(base.ult ? ULT_STYLE.css : '#ffffff');
       card.name.setText(base.name);
-      card.tier.setText('TIER ' + TIER_ROMAN[tier] + '  →  TIER ' + TIER_ROMAN[tier + 1]);
+      card.tier.setText(dock ? TIER_ROMAN[tier] + ' → ' + TIER_ROMAN[tier + 1] : 'TIER ' + TIER_ROMAN[tier] + '  →  TIER ' + TIER_ROMAN[tier + 1]);
       card.up.setText(up.name);
-      card.desc.setText(up.desc);
-      card.now.setText(tier === 0 ? 'Base skill' : 'Current: ' + base.up[tier - 1].name);
-      drawSkillIcon(g, base, card.cx + card.cw / 2, card.cy + 36, 17);
+      if (card.desc) card.desc.setText(up.desc);
+      if (card.now) card.now.setText(tier === 0 ? 'Base skill' : 'Current: ' + base.up[tier - 1].name);
+      drawSkillIcon(g, base, card.icon.x, card.icon.y, card.icon.r);
     });
   }
 
@@ -758,10 +857,15 @@ class UIScene extends Phaser.Scene {
     this.vigG = this.add.graphics().setDepth(UI_DEPTH.panel - 2);
 
     this.pauseLayer = this.add.container(0, 0).setDepth(UI_DEPTH.window + 20).setVisible(false);
-    const dim = this.add.rectangle(0, 0, 1280, 720, 0x000000, 0.72).setOrigin(0).setInteractive();
+    const coop = this.gs.coop;
+    const dim = this.add.rectangle(0, 0, 1280, 720, 0x000000, coop ? 0.6 : 0.72).setOrigin(0).setInteractive();
     this.pauseLayer.add(dim);
-    // The pause screen is the menu's CONTROLS screen, with the run's own actions along the bottom.
-    this.controlsUI = new ControlsUI(this, this.pauseLayer, {
+    // The pause screen is the menu's CONTROLS screen, with the run's own actions along the bottom. In co-op it is a
+    // menu over the running game (nothing pauses there).
+    this.controlsUI = new ControlsUI(this, this.pauseLayer, coop ? {
+      title: 'MENU — the game keeps running',
+      footer: 'Esc cancels a pending bind, otherwise closes the menu. Bindings are saved for this browser.',
+    } : {
       title: 'PAUSED',
       footer: 'Esc cancels a pending bind, otherwise resumes. Bindings are saved for this browser.',
     });
@@ -769,37 +873,50 @@ class UIScene extends Phaser.Scene {
     const depth = UI_DEPTH.window + 21;
     const leave = (scene, data) => {
       this.gs.ended = true;
-      this.gs.togglePause(false);
+      this.togglePauseMenu(false);
       this.scene.stop('GameScene');
       this.scene.start(scene, data);
     };
     const keys = this.button(bx(0), by, bw, bh, 'DEFAULT KEYS', () => this.controlsUI.reset(), { size: 10, depth, tip: () => 'Restore the default keys' });
     const restart = this.button(bx(1), by, bw, bh, 'RESTART', () => leave('LoadingScene', { hero: this.me.heroKey, skills: this.me.loadout.slice() }),
       { size: 11, depth, tip: () => 'Start this run over with the same hero and skills' });
-    const resume = this.button(bx(2), by, bw, bh, 'RESUME', () => this.gs.togglePause(false), { size: 12, depth, color: 0x7a2a2a, hover: 0x963a3a, stroke: 0xff6060 });
+    const resume = this.button(bx(2), by, bw, bh, coop ? 'CLOSE' : 'RESUME', () => this.togglePauseMenu(false), { size: 12, depth, color: 0x7a2a2a, hover: 0x963a3a, stroke: 0xff6060 });
     this.muteBtn = this.button(bx(3), by, bw, bh, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Sound on/off (' + Keybinds.label('mute') + ')' });
     this.shakeBtn = this.button(bx(4), by, bw, bh, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Screen shake on/off' });
     const wiki = this.button(bx(5), by, bw, bh, 'WIKI', () => this.openWiki(), { size: 11, depth, tip: () => 'Heroes, skills, items, enemies, bosses and buildings' });
     const quit = this.button(bx(6), by, bw, bh, 'QUIT', () => leave('MenuScene'), { size: 11, depth, color: 0x5a2a2a, hover: 0x7a3a3a });
     this.pauseLayer.add([keys.bg, keys.txt, restart.bg, restart.txt, resume.bg, resume.txt, this.muteBtn.bg, this.muteBtn.txt,
     this.shakeBtn.bg, this.shakeBtn.txt, wiki.bg, wiki.txt, quit.bg, quit.txt]);
-    this.region(0, 0, 1280, 720, () => this.gs.paused);
+    this.region(0, 0, 1280, 720, () => this.overlayOpen());
     this.refreshToggles();
   }
 
-  // The pause screen owns every key while the game is frozen (GameScene.onKeyDown forwards here): a pending bind
-  // captures first, then Esc / the pause key resumes and the mute key toggles sound. The rest is swallowed on
-  // purpose, so nothing reaches the sim while paused.
+  overlayOpen() { return this.gs.paused || this.menuOpen; }
+
+  // The pause button and key: single player pauses the game (GameScene.togglePause shows the overlay through
+  // pauseChanged); co-op opens the same overlay as a menu and the game runs on. While it is open
+  // GameScene.onKeyDown forwards every key to pauseKey, as it does while paused, so none reaches the hero.
+  togglePauseMenu(force) {
+    if (!this.gs.coop) { this.gs.togglePause(force); return; }
+    this.menuOpen = force != null ? force : !this.menuOpen;
+    if (!this.menuOpen) this.controlsUI.cancel();
+    this.hideTip();
+    this.pauseLayer.setVisible(this.menuOpen);
+  }
+
+  // The pause screen owns every key while it is open (GameScene.onKeyDown forwards here while paused or while the
+  // co-op menu is open): a pending bind captures first, then Esc / the pause key closes it and the mute key toggles sound. The rest
+  // is swallowed on purpose, so nothing reaches the game.
   pauseKey(e) {
-    if (!this.gs.paused) return;
+    if (!this.overlayOpen()) return;
     if (this.wikiOpen()) { this.scene.get('WikiScene').key(e); return; }   // the wiki over the pause screen takes every key
     if (this.controlsUI && this.controlsUI.key(e)) return;
     const action = Keybinds.actionFor(e.code);
-    if (e.code === 'Escape' || action === 'pause') this.gs.togglePause(false);
+    if (e.code === 'Escape' || action === 'pause') this.togglePauseMenu(false);
     else if (action === 'mute') { Settings.toggle('mute'); this.refreshToggles(); }
   }
 
-  // The wiki opens over the paused game and closes back to the pause screen.
+  // The wiki opens over the paused game (the running one in co-op) and closes back to the pause screen.
   openWiki() {
     this.hideTip();
     this.scene.launch('WikiScene', { from: 'pause' });
@@ -860,7 +977,8 @@ class UIScene extends Phaser.Scene {
     const gs = this.gs, h = this.hero, wv = gs.waves;
     if (!gs.sys.isActive() && !gs.ended) return;
     // A world tooltip left open under the pause overlay would sit above its dim (tooltip depth > pause layer).
-    if (gs.paused !== this.cache.paused) { this.cache.paused = gs.paused; if (gs.paused) this.hideTip(); }
+    const covered = this.overlayOpen();
+    if (covered !== this.cache.paused) { this.cache.paused = covered; if (covered) this.hideTip(); }
 
     // top bar
     this.setText(this.goldText, 'gold', String(this.me.economy.gold));
@@ -972,7 +1090,7 @@ class UIScene extends Phaser.Scene {
 
   syncUpgradeChips() {
     const gs = this.gs;
-    const world = !gs.paused && !gs.modalOpen() && !gs.ended && !gs.build.placing && !this.hero.aiming;
+    const world = !this.overlayOpen() && !gs.modalOpen() && !gs.ended && !gs.build.placing && !this.hero.aiming;
     const seen = new Set();
     for (const b of gs.buildings) {
       if (!b.alive) continue;

@@ -39,7 +39,7 @@ class Economy {
     this.totalEarned += amount;
     if (x != null && mine) Feel.floatText(x, y, '+' + amount + 'g', '#ffd23f', 13, 700);
     sc.events.emit('goldChanged', amount, source, this.player);
-    if (sc.matchStats && mine) sc.matchStats.goldIn(source, amount);
+    this.player.matchStats.goldIn(source, amount);
     if (sc.recorder) sc.recorder.goldEarned(source, amount, this.player);
   }
 
@@ -53,7 +53,7 @@ class Economy {
     }
     this.gold -= cost;
     sc.events.emit('goldChanged', -cost, kind, this.player);
-    if (sc.matchStats && mine) sc.matchStats.goldOut(kind, cost);
+    this.player.matchStats.goldOut(kind, cost);
     return true;
   }
 }

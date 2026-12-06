@@ -242,7 +242,8 @@ const CONFIG = {
   // ---------------------------------------------------------------- CO-OP
   // N players (1..maxPlayers, GameScene.players.length): N× regular enemies per wave and creeps per lane, N× boss HP and
   // damage. botStrategy: how the ?players=N dev teammates spend their gold (a CONFIG.sim.strategies key).
-  coop: { maxPlayers: 3, botStrategy: 'turtle' },
+  // spots: each player's spawn and respawn point by player id, px from the Keep's front (player 0 stands on it).
+  coop: { maxPlayers: 3, botStrategy: 'turtle', spots: [{ x: 0, y: 0 }, { x: -80, y: 0 }, { x: 80, y: 0 }] },
 
   // ---------------------------------------------------------------- HEROES
   // perLevel: flat hp / hpRegen / damage per level; attackSpeed and speed are fractions of the base per level

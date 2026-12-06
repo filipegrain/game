@@ -12,6 +12,7 @@
 class Projectile {
   constructor(scene, o) {
     this.scene = scene;
+    this.id = scene.newId();   // stable for the whole run: the online protocol names things by it
     Object.assign(this, { pierce: 0, radius: 4, kind: 'ball', color: 0xffffff, launchHeight: CONFIG.view.projLift }, o);
     this.alive = true;
     this.traveled = 0;

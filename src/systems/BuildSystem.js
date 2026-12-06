@@ -1,5 +1,7 @@
-// Grid placement, selection, upgrade / sell: the local player's build tool (scene.me pays and owns what it places).
-// Bots build through their own SimBot.resolve with the same plan().
+// Grid placement, selection, upgrade / sell. `placing`, `selected` and the ghost are the local player's build tool;
+// place / upgradeBuilding / sellBuilding take the acting Player (it pays, owns what it places, and only an owner
+// sells), so the browser input and the online server (server/room.mjs) share them. Bots build through their own
+// SimBot.resolve with the same plan().
 
 class BuildSystem {
   constructor(scene) {
@@ -28,7 +30,8 @@ class BuildSystem {
   }
 
   // Placement rules that don't depend on the route (cheap: the ghost and build grid call this every frame).
-  check(type, tx, ty) {
+  // `cost`: what the player would pay (default: the plan's).
+  check(type, tx, ty, player = this.scene.me, cost = this.plan(type, player).cost) {
     const p = this.scene.pathing, m = CONFIG.map, def = CONFIG.buildings[type], k = m.keep, T = CONFIG.TILE;
     const fp = CONFIG.buildings.footprint;
     let oob = false, occupied = false, terrain = false, nearKeep = false;
@@ -45,13 +48,13 @@ class BuildSystem {
     const cx = tx + fp / 2, cy = ty + fp / 2;
     if (this.scene.towers.some(t => t.alive && Math.abs(t.x / T - cx) < fp && Math.abs(t.y / T - cy) < fp)) return { ok: false, reason: 'Occupied' };
     if (m.spawns.some(s => Math.hypot(s.x - cx, s.y - cy) < m.spawnClear)) return { ok: false, reason: 'Too close to an enemy spawn' };
-    if (!this.scene.me.economy.canAfford(this.plan(type).cost)) return { ok: false, reason: 'Not enough gold', gold: true };
+    if (!player.economy.canAfford(cost)) return { ok: false, reason: 'Not enough gold', gold: true };
     return { ok: true };
   }
 
   // check + the route rule: enemies must still reach the Keep from every spawn.
-  checkPlace(type, tx, ty) {
-    const c = this.check(type, tx, ty);
+  checkPlace(type, tx, ty, player, cost) {
+    const c = this.check(type, tx, ty, player, cost);
     if (!c.ok) return c;
     if (this.scene.pathing.wouldDisconnect(tx, ty, CONFIG.buildings.footprint)) return { ok: false, reason: 'Would block every path to the Keep' };
     return c;
@@ -71,23 +74,22 @@ class BuildSystem {
     return had;
   }
 
-  tryPlaceAt(wx, wy) {
-    if (!this.placing) return false;
-    const p = this.scene.pathing;
-    const tx = p.tileOf(wx), ty = p.tileOf(wy);
-    const c = this.checkPlace(this.placing, tx, ty);
+  // The player buys a `type` building with its top-left footprint tile at (tx, ty), at `level` (default: what
+  // plan() buys). Returns the Building, or null with a notice.
+  place(type, tx, ty, player, level = this.plan(type, player).level) {
+    const cost = Building.costFor(type, level);
+    const c = this.checkPlace(type, tx, ty, player, cost);
     if (!c.ok) {
       Sfx.play('error'); this.scene.events.emit('notice', c.reason);
-      return false;
+      return null;
     }
-    const plan = this.plan(this.placing), me = this.scene.me;
-    if (!me.economy.spend(plan.cost, 'build')) return false;
-    const b = new Building(this.scene, this.placing, tx, ty, me);
-    for (let lv = 1; lv < plan.level; lv++) b.upgrade();   // level the purchase before it joins the grid
+    if (!player.economy.spend(cost, 'build')) return null;
+    const b = new Building(this.scene, type, tx, ty, player);
+    for (let lv = 1; lv < level; lv++) b.upgrade();   // level the purchase before it joins the grid
     this.scene.addBuilding(b);
     Sfx.play('build');
     Feel.burst(b.x, b.y, 0xbbbbbb, 8);
-    return true;
+    return b;
   }
 
   select(obj) {
@@ -99,13 +101,13 @@ class BuildSystem {
   }
 
   // Upgrade one building (or the Keep) without selecting it: the top-bar chip calls this. Notices on refusal.
-  // Any player's building: the local player pays, the owner keeps it.
-  upgradeBuilding(b) {
+  // Any player's building: the player pays, the owner keeps it.
+  upgradeBuilding(b, player = this.scene.me) {
     if (!b || !b.alive) return false;
-    if (b === this.keep) { this.scene.upgradeKeep(); return true; }
+    if (b === this.keep) return this.scene.upgradeKeep(player);
     const cost = b.upgradeCost();
     if (cost == null) { Sfx.play('error'); this.scene.events.emit('notice', 'Max level'); return false; }
-    if (!this.scene.me.economy.spend(cost, 'upgrade')) return false;
+    if (!player.economy.spend(cost, 'upgrade')) return false;
     b.upgrade();
     Sfx.play('build');
     this.scene.events.emit('selectionChanged');
@@ -113,13 +115,17 @@ class BuildSystem {
   }
 
   sellSelected() {
-    const b = this.selected;
-    if (!b || !b.alive || b === this.keep) return;
-    if (b.owner !== this.scene.me) { Sfx.play('error'); this.scene.events.emit('notice', "A teammate's building: only its owner can sell it"); return; }
-    b.owner.economy.add(b.sellValue(), b.x, b.y - 10, 'sell');
+    if (this.sellBuilding(this.selected)) this.select(null);
+  }
+
+  // Only the owner sells (for half of what was invested).
+  sellBuilding(b, player = this.scene.me) {
+    if (!b || !b.alive || b === this.keep) return false;
+    if (b.owner !== player) { Sfx.play('error'); this.scene.events.emit('notice', "A teammate's building: only its owner can sell it"); return false; }
+    player.economy.add(b.sellValue(), b.x, b.y - 10, 'sell');
     Sfx.play('gold');
     this.scene.removeBuilding(b);
-    this.select(null);
+    return true;
   }
 
   drawGhost(g, wx, wy) {

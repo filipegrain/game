@@ -89,10 +89,10 @@ define('localStorage', {
 });
 
 // Every script index.html loads from src/, in its order, except the boot file. Top-level const/class bindings are not
-// globalThis properties, so the ones the tools call are copied onto it.
-export function loadGame(repo) {
+// globalThis properties, so the ones the tools call (plus any `names` the caller asks for) are copied onto it.
+export function loadGame(repo, names = []) {
   const html = fs.readFileSync(path.join(repo, 'index.html'), 'utf8');
   const files = [...html.matchAll(/<script src="(src\/[^"]+)"/g)].map(m => m[1]).filter(f => f !== 'src/main.js');
   for (const f of files) vm.runInThisContext(fs.readFileSync(path.join(repo, f), 'utf8'), { filename: path.join(repo, f) });
-  vm.runInThisContext('Object.assign(globalThis, { CONFIG, SimRunner, SimReport })');
+  vm.runInThisContext(`Object.assign(globalThis, { ${['CONFIG', 'SimRunner', 'SimReport', ...names].join(', ')} })`);
 }

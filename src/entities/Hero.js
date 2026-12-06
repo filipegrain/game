@@ -63,6 +63,7 @@ class Hero extends Unit {
     this.buffered = null;
     this.aiming = null;      // skill key waiting for a left-click
     this.respawnT = 0;
+    this.spot = { x: 0, y: 0 };   // respawn point, px from the Keep's front (Player sets CONFIG.coop.spots[id])
     this.trailT = 0;
     this.invulnerable = false;
     this.recalcStats();
@@ -70,7 +71,7 @@ class Hero extends Unit {
     this.kit = new (HERO_KITS[heroKey]())(this);
     this.airLift = 0; this.airSwell = 1;   // Leap Slam's arc (setAir)
     // the animated body; never in the balance sim (nothing is drawn there, and frames must not affect the run)
-    this.sprite = scene.simJob || !scene.textures.exists(SpriteBank.heroKey(heroKey)) ? null : new HeroSprite(this);
+    this.sprite = scene.simJob || scene.server || !scene.textures.exists(SpriteBank.heroKey(heroKey)) ? null : new HeroSprite(this);
     this.redraw();
   }
 
@@ -601,8 +602,8 @@ class Hero extends Unit {
   }
 
   respawn() {
-    const k = this.scene.keep;
-    this.x = k.front.x; this.y = k.front.y;
+    const f = this.scene.keep.front;
+    this.x = f.x + this.spot.x; this.y = f.y + this.spot.y;
     this.alive = true;
     this.hp = this.maxHp;
     this.status.stunT = 0; this.status.slowT = 0;

@@ -5,8 +5,11 @@ class GameScene extends Phaser.Scene {
 
   // data.party: [{ hero, skills, bot }] (Player), at most CONFIG.coop.maxPlayers; the first entry is the local player.
   // Without one, the menu's data.hero / data.skills make a party of one.
+  // data.server: an online room (server/room.mjs) runs it with no screen and no input; its players act through
+  // the same Player-taking methods the browser input calls (see server/room.mjs COMMANDS).
   init(data) {
     this.simJob = data.sim || null;     // balance simulation run (see SimRunner)
+    this.server = !!data.server;
     const party = data.party || [{ hero: data.hero || 'warrior', skills: data.skills }];
     this.party = party.slice(0, CONFIG.coop.maxPlayers);
   }
@@ -17,6 +20,7 @@ class GameScene extends Phaser.Scene {
 
   create() {
     if (this.simJob) SimRunner.beginRun(this);   // seeds Math.random before anything rolls dice
+    this.idSeq = 0;                // newId: every unit, structure and projectile gets the next one
     Feel.init(this);
     Combat.init(this);
     this.hitstop = 0;
@@ -50,9 +54,9 @@ class GameScene extends Phaser.Scene {
     this.players = this.party.map((entry, i) => new Player(this, i, entry, this.keep.front.x, this.keep.front.y));
     this.me = this.players[0];                        // the local player: input, camera, HUD, build tool
     this.heroes = this.players.map(p => p.hero);      // every hero, for anything that targets or counts heroes
+    for (const p of this.players) p.matchStats = new MatchStats(this, p);   // each player's game-over numbers
     this.build = new BuildSystem(this);
     this.waves = new WaveManager(this);
-    this.matchStats = new MatchStats(this);
 
     this.hpG = this.add.graphics().setDepth(50);
     this.indG = this.add.graphics().setDepth(45);
@@ -75,12 +79,14 @@ class GameScene extends Phaser.Scene {
     this.events.on('heroRespawn', this.onHeroRespawn);
     this.events.once('shutdown', () => this.events.off('heroRespawn', this.onHeroRespawn));
 
-    if (this.simJob) {
-      // a bot drives every hero; no HUD, no player input. Bot i rolls its own dice from the job's seed.
+    if (this.simJob || this.server) {
+      // no HUD, no local input. In the sim a bot drives every hero (bot i rolls its own dice from the job's seed).
       this.ui = { isOverUI: () => false, toggleBuildPanel() { }, pauseKey() { } };
-      this.recorder = new SimRecorder(this);
-      for (const p of this.players) p.bot = new SimBot(this, p, this.simJob.strategy, this.simJob.seed + p.id * 0x10000);
       this.cameras.main.setVisible(false);
+      if (this.simJob) {
+        this.recorder = new SimRecorder(this);
+        for (const p of this.players) p.bot = new SimBot(this, p, this.simJob.strategy, this.simJob.seed + p.id * 0x10000);
+      }
       return;
     }
     // ?players=N dev teammates (LoadingScene): bot-driven heroes beside the local player
@@ -103,7 +109,7 @@ class GameScene extends Phaser.Scene {
   // The painted ground with its trees and rocks (Terrain). The sim draws nothing: its camera is invisible.
   drawMap() {
     this.gridG = this.add.graphics().setDepth(1).setVisible(false);
-    if (!this.simJob) Terrain.paint(this);
+    if (!this.simJob && !this.server) Terrain.paint(this);
   }
 
   drawBuildGrid() {
@@ -155,7 +161,7 @@ class GameScene extends Phaser.Scene {
       }
       if (pointer.leftButtonDown()) {
         if (this.me.hero.aiming) { this.me.hero.confirmAim(wx, wy); return; }
-        if (this.build.placing) { this.build.tryPlaceAt(wx, wy); return; }
+        if (this.build.placing) { this.build.place(this.build.placing, this.pathing.tileOf(wx), this.pathing.tileOf(wy), this.me); return; }
         if (this.cursorMode === 'attack') {
           const dest = this.me.hero.commandAttackMove(wx, wy);
           if (dest) Feel.clickRing(dest.x, dest.y, 0xff4040);
@@ -253,8 +259,8 @@ class GameScene extends Phaser.Scene {
   onKeyDown(e) {
     Sfx.resume();
     if (this.ended) return;
-    // Paused: the pause overlay owns the keyboard (rebinds, Esc/pause resumes, mute).
-    if (this.paused) { if (this.ui.pauseKey) this.ui.pauseKey(e); return; }
+    // Paused, or the co-op menu open: the overlay owns the keyboard (rebinds, Esc/pause closes it, mute).
+    if (this.paused || this.ui.menuOpen) { if (this.ui.pauseKey) this.ui.pauseKey(e); return; }
     const code = e.code;
     const mod = e.ctrlKey || e.shiftKey;
     if (code === 'Escape') {
@@ -288,7 +294,7 @@ class GameScene extends Phaser.Scene {
       case 'attackMove': if (this.me.hero.alive) this.setCursorMode('attack'); break;
       case 'stop': this.me.hero.commandStop(); this.setCursorMode(null); break;
       case 'build': if (!e.repeat) this.ui.toggleBuildPanel(); break;
-      case 'upgradeKeep': if (!e.repeat) this.upgradeKeep(); break;
+      case 'upgradeKeep': if (!e.repeat) this.upgradeKeep(this.me); break;
     }
     switch (code) {
       case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': {
@@ -302,19 +308,21 @@ class GameScene extends Phaser.Scene {
 
   // Single player only: in co-op the pause key and button do nothing.
   togglePause(force) {
-    if (this.coop) return;
+    if (this.coop) { this.ui.togglePauseMenu(force); return; }   // co-op: the same overlay as a menu, the game runs on
     this.paused = force != null ? force : !this.paused;
     this.tweens.timeScale = this.paused ? 0 : 1;
     this.events.emit('pauseChanged', this.paused);
   }
 
-  upgradeKeep() {
+  // The player pays; the Keep is everyone's.
+  upgradeKeep(player = this.me) {
     const k = this.keep;
-    if (!k.canUpgrade) { Sfx.play('error'); this.events.emit('notice', 'Next Keep level unlocks at wave ' + k.unlockWave); return; }
-    if (!this.me.economy.spend(k.next.cost, 'keep')) return;
+    if (!k.canUpgrade) { Sfx.play('error'); this.events.emit('notice', 'Next Keep level unlocks at wave ' + k.unlockWave); return false; }
+    if (!player.economy.spend(k.next.cost, 'keep')) return false;
     k.upgrade();
     this.events.emit('keepUpgraded', k.level);
     this.events.emit('selectionChanged');
+    return true;
   }
 
   // ---------------------------------------------------------------- camera
@@ -466,6 +474,8 @@ class GameScene extends Phaser.Scene {
 
   later(delay, fn) { this.timers.push({ t: delay, fn }); }
 
+  newId() { return ++this.idSeq; }
+
   gameOver() { this.endGame(false); }
 
   // The final wave is cleared (WaveManager.clearWave).
@@ -475,24 +485,29 @@ class GameScene extends Phaser.Scene {
     if (this.ended) return;
     this.ended = true;
     if (this.simJob) { SimRunner.endRun(this, won ? 'won' : 'keep'); return; }
-    const s = this.stats, sc = CONFIG.score;
-    const me = this.me;   // every hero levels on the same wave clears, so the local hero's level is the team's
-    const score = Math.round(s.wavesCleared * sc.perWave + s.kills * sc.perKill + me.hero.level * sc.perLevel + s.time * sc.perSecond);
-    const key = sc.bestKey;
+    if (this.server) { this.events.emit('gameEnded', won); return; }   // the room sends each player its endData
+    const data = this.endData(this.me, won), key = CONFIG.score.bestKey;
     let best = 0;
     try { best = parseInt(localStorage.getItem(key) || '0', 10) || 0; } catch (e) { /* ignore */ }
-    const newBest = score > best;
-    if (newBest) { try { localStorage.setItem(key, String(score)); } catch (e) { /* ignore */ } best = score; }
-    const data = {
-      hero: me.heroKey, skills: me.loadout, party: this.players.map(p => p.entry), won, waves: s.wavesCleared, reached: this.waves.wave,
-      time: s.time, kills: s.kills, level: me.hero.level, score, best, newBest, stats: this.matchStats.finish(score),
-    };
+    const newBest = data.score > best;
+    if (newBest) { try { localStorage.setItem(key, String(data.score)); } catch (e) { /* ignore */ } best = data.score; }
+    Object.assign(data, { best, newBest });
     if (won) this.cameras.main.flash(400, 255, 220, 120);
     else this.cameras.main.flash(400, 255, 80, 60);
     this.time.delayedCall(1800, () => {
       this.scene.stop('UIScene');
       this.scene.start('GameOverScene', data);
     });
+  }
+
+  // What GameOverScene shows one player (best / newBest are the browser's to add from its own history).
+  endData(player, won) {
+    const s = this.stats, sc = CONFIG.score, h = player.hero;   // every hero levels on the same wave clears
+    const score = Math.round(s.wavesCleared * sc.perWave + s.kills * sc.perKill + h.level * sc.perLevel + s.time * sc.perSecond);
+    return {
+      hero: player.heroKey, skills: player.loadout, party: this.players.map(p => p.entry), won, waves: s.wavesCleared, reached: this.waves.wave,
+      time: s.time, kills: s.kills, level: h.level, score, stats: player.matchStats.finish(score),
+    };
   }
 
   // ---------------------------------------------------------------- loop

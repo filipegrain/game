@@ -356,7 +356,7 @@ class SimBot {
     for (let ty = Math.max(0, Math.floor(anchor.y - 1 - R)); ty <= Math.min(p.H - 1, Math.ceil(anchor.y - 1 + R)); ty++) for (let tx = x0; tx <= x1; tx++) {
       const d = Math.hypot(tx + 1 - anchor.x, ty + 1 - anchor.y);
       if (d > R) continue;
-      const c = sc.build.check(type, tx, ty);
+      const c = sc.build.check(type, tx, ty, this.player);
       if (!c.ok && !c.gold) continue;
       const cov = this.coverage(tx, ty, isTower ? def.range : 160);
       cands.push({ tx, ty, score: isTower ? cov - d * 0.5 : -cov - d * 0.3 });

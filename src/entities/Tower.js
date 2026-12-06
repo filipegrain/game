@@ -4,6 +4,7 @@
 class Tower {
   constructor(scene, lane, order, def) {
     this.scene = scene;
+    this.id = scene.newId();   // stable for the whole run: the online protocol names things by it
     this.lane = lane;
     this.order = order;          // 0 = closest to the Keep
     this.x = CONFIG.px(def.x); this.y = CONFIG.px(def.y);

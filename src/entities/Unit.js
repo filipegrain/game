@@ -3,6 +3,7 @@
 class Unit {
   constructor(scene, x, y, o) {
     this.scene = scene;
+    this.id = scene.newId();   // stable for the whole run: the online protocol names things by it
     this.x = x; this.y = y;
     this.vx = 0; this.vy = 0;
     this.kvx = 0; this.kvy = 0;

@@ -4,6 +4,7 @@
 class Keep {
   constructor(scene) {
     this.scene = scene;
+    this.id = scene.newId();   // stable for the whole run: the online protocol names things by it
     const k = CONFIG.map.keep, T = CONFIG.TILE;
     this.rx = k.x * T; this.ry = k.y * T; this.rw = k.w * T; this.rh = k.h * T;
     this.x = this.rx + this.rw / 2; this.y = this.ry + this.rh / 2;

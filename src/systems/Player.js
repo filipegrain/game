@@ -8,11 +8,14 @@ class Player {
     this.id = id;
     this.heroKey = entry.hero;
     this.loadout = Hero.loadout(entry.hero, entry.skills);   // skill ids in SKILL_KEYS order (Q/W/E regular, R ultimate)
-    this.hero = new Hero(scene, this.heroKey, this.loadout, x, y);
+    const spot = CONFIG.coop.spots[id];   // its own spot beside the Keep, at creation and on respawn
+    this.hero = new Hero(scene, this.heroKey, this.loadout, x + spot.x, y + spot.y);
+    this.hero.spot = spot;
     this.economy = new Economy(scene, this, CONFIG.startGold);
     this.picks = new ItemPicks(scene, this);
     this.ascension = new Ascension(scene, this);
-    this.bot = null;   // SimBot, set by GameScene once the world exists
+    this.bot = null;          // SimBot, set by GameScene once the world exists
+    this.matchStats = null;   // MatchStats, set by GameScene once the players exist
   }
 
   // The party entry that rebuilds this player (GameOverScene's retry).

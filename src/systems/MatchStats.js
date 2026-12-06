@@ -1,6 +1,6 @@
-// End-of-run statistics for the game-over screen (scene.matchStats, also built in sim runs), seen by the local
-// player (scene.me): "hero" is its hero, its gold and deaths; teammates' heroes count as team damage (`teammates`).
-// Hooks: Combat.dealDamage → onDamage, the local player's Economy.add/spend → goldIn/goldOut; the rest comes
+// End-of-run statistics for the game-over screen, one per player (player.matchStats, also built in sim runs), seen
+// by that player: "hero" is its hero, its gold and deaths; teammates' heroes count as team damage (`teammates`).
+// Hooks: Combat.dealDamage → onDamage, the player's Economy.add/spend → goldIn/goldOut; the rest comes
 // from scene events. Everything accumulates into `this.d`, a plain JSON-safe object; finish() adds the end-of-run
 // totals. Damage is HP actually removed (overkill and shields excluded), the same number SimRecorder reports.
 //
@@ -18,8 +18,9 @@
 // }
 
 class MatchStats {
-  constructor(scene) {
+  constructor(scene, player) {
     this.scene = scene;
+    this.player = player;
     this.d = {
       dmg: { attack: 0, skills: {}, other: 0, laneTowers: 0, creeps: 0, buildings: {}, keep: 0, teammates: 0 },
       crits: { n: 0, dmg: 0 }, best: { dmg: 0, src: null }, casts: {},
@@ -34,7 +35,7 @@ class MatchStats {
     // scene.events outlives a scene restart: unsubscribe on shutdown
     const ev = scene.events, subs = [], on = (n, f) => { ev.on(n, f); subs.push([n, f]); };
     ev.once('shutdown', () => subs.forEach(([n, f]) => ev.off(n, f)));
-    const mine = (h) => h === scene.me.hero;
+    const mine = (h) => h === player.hero;
     on('skillCast', (k, h) => { if (mine(h)) { const id = h.skillIds[k]; this.d.casts[id] = (this.d.casts[id] || 0) + 1; } });
     on('heroDied', (h) => { if (mine(h)) { this.d.deaths++; this.diedAt = this.now(); if (this.cur) this.cur.deaths++; } });
     on('heroRespawn', (h) => { if (mine(h)) this.closeDeath(); });
@@ -68,7 +69,7 @@ class MatchStats {
   onDamage(target, dmg, opts, killed) {
     const d = this.d, sc = this.scene;
     if (target.team !== 'enemy') {
-      if (target === sc.me.hero) {
+      if (target === this.player.hero) {
         d.taken.hero += dmg;
         const t = opts.source && opts.source.type || 'unknown';
         d.takenBy[t] = (d.takenBy[t] || 0) + dmg;
@@ -78,7 +79,7 @@ class MatchStats {
       else if (!target.isHero) d.taken.creeps += dmg;
       return;
     }
-    const src = MatchStats.sourceOf(opts, sc.keep, sc.me.hero), hero = !!opts.source && opts.source === sc.me.hero;
+    const me = this.player.hero, src = MatchStats.sourceOf(opts, sc.keep, me), hero = !!opts.source && opts.source === me;
     if (src === 'skill') d.dmg.skills[opts.skill] = (d.dmg.skills[opts.skill] || 0) + dmg;
     else if (src === 'buildings') d.dmg.buildings[opts.source.type] = (d.dmg.buildings[opts.source.type] || 0) + dmg;
     else d.dmg[src] += dmg;
@@ -102,7 +103,7 @@ class MatchStats {
   goldIn(source, amount) {
     const g = this.d.goldIn;
     if (source === 'tick') {   // one stream in Economy: split it by the passive share of the current rate
-      const rate = this.scene.me.economy.rate, passive = amount * Math.min(1, CONFIG.economy.passive / rate);
+      const rate = this.player.economy.rate, passive = amount * Math.min(1, CONFIG.economy.passive / rate);
       g.passive += passive; g.mines += amount - passive;
     } else if (source in g) g[source] += amount;
     else return;
@@ -114,7 +115,7 @@ class MatchStats {
 
   // The finished run (see the shape at the top). Safe to call more than once.
   finish(score) {
-    const sc = this.scene, me = sc.me, h = me.hero, d = this.d, r = (o) => { for (const k in o) if (typeof o[k] === 'number') o[k] = Math.round(o[k]); return o; };
+    const sc = this.scene, me = this.player, h = me.hero, d = this.d, r = (o) => { for (const k in o) if (typeof o[k] === 'number') o[k] = Math.round(o[k]); return o; };
     this.closeDeath();
     if (this.cur) { this.cur.secs = Math.round(this.now() - this.cur.t0); }
     const out = JSON.parse(JSON.stringify(d));

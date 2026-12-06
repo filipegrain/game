@@ -4,6 +4,7 @@
 class Building {
   constructor(scene, type, tx, ty, owner) {
     this.scene = scene;
+    this.id = scene.newId();   // stable for the whole run: the online protocol names things by it
     this.owner = owner;
     this.type = type;
     this.def = CONFIG.buildings[type];

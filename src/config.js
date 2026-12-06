@@ -373,6 +373,12 @@ const CONFIG = {
     perLaneEvery: 3,     // +1 per lane every this many waves...
     perLaneMax: 12,      // ...up to this many
     archerEvery: 4,      // 1 archer per this many creeps in a lane (at least 1)
+    // When a wave is cleared the survivors walk back to their lane's rally point by the Keep; when the next one starts
+    // each lane holds there and marches together once gathered.
+    regroupRadius: 90,   // a lane is gathered once all its creeps are this close (px) to its rally point...
+    regroupWait: 10,     // ...or this many s after the wave starts, whichever comes first
+    regroupNear: 160,    // px from its rally slot where a creep leaves the Keep's flow field and walks straight to it
+    regroupArrive: 4,    // px from its rally slot that counts as arrived
     soldier: { name: 'Soldier', shape: 'circle',  color: 0x4a8fe0, radius: 10, hp: 160, damage: 11, range: 22,  rate: 1.0, armor: 3, speed: 110, aggro: 230 },
     archer:  { name: 'Archer',  shape: 'diamond', color: 0x6fb6ff, radius: 9,  hp: 90,  damage: 10, range: 210, rate: 0.9, armor: 1, speed: 110, aggro: 260, ranged: true, projSpeed: 600 },
   },

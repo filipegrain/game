@@ -4,7 +4,8 @@
 // toggle skips every one of them (GameScene.step drives that, so WaveManager stays free of player settings).
 // Waves 1-2 start with extra HP (earlyHp) fading out by wave 10.
 // Clearing a wave levels the hero up once, whoever killed its enemies.
-// Starting a wave tops up the creeps in every lane from the Keep; clearing it pays the wave's gold (plus the
+// Starting a wave tops up the creeps in every lane from the Keep (survivors walk back there to group up when a
+// wave is cleared, and each lane marches out together); clearing it pays the wave's gold (plus the
 // Gold Mines' per-wave payout, see payout). Mines also tick gold every second in
 // Economy.update, so this lump stays on top of that. Endless; enemy count and stats grow per wave.
 //
@@ -21,6 +22,7 @@ class WaveManager {
     this.queues = CONFIG.map.spawns.map(() => ({ items: [], t: 0 }));   // per spawn: pending { type, at }
     this.bossBag = [];                           // undrawn boss types (fresh per run)
     this.lastBossTypes = [];                     // types of the most recently planned boss wave
+    this.gatherLeft = null;                      // per lane: s until it marches anyway, 0 once it has; null between waves
     this.curMods = this.mods(1);
     this.next = this.planWave(1);
   }
@@ -120,6 +122,7 @@ class WaveManager {
       }
     });
 
+    this.updateGather(dt);
     if (this.nextIn == null && this.wave > 0 && this.hostileCount === 0) this.clearWave();
   }
 
@@ -162,6 +165,8 @@ class WaveManager {
     const sc = this.scene;
     this.nextIn = CONFIG.waves.clearDelay;
     sc.stats.wavesCleared = this.wave;
+    this.gatherLeft = null;
+    this.recallLanes();   // survivors walk back to the Keep to meet the next wave's creeps
     const gold = this.payout(this.wave);
     sc.events.emit('waveCleared', this.wave, gold);
     sc.leveling.levelUp();
@@ -198,24 +203,67 @@ class WaveManager {
     return gold + mineGold;
   }
 
-  // Tops every lane up to `count` creeps (survivors count, wherever they went hunting), 1 archer per `archerEvery`.
-  // They spawn just outside the Keep, on the side facing the lane's first tower; the count grows every
-  // `perLaneEvery` waves, up to `perLaneMax`. Lanes get creeps even after their towers fall.
+  // Tops every lane up to `count` creeps (survivors count, wherever they went), 1 archer per `archerEvery`.
+  // They spawn at the lane's rally point just outside the Keep; the count grows every `perLaneEvery` waves, up to
+  // `perLaneMax`. Lanes get creeps even after their towers fall. Survivors walked back there when the last wave was
+  // cleared (recallLanes); the lane holds until everyone has gathered (or `regroupWait` s pass), then marches together.
   spawnCreeps(wave) {
-    const sc = this.scene, A = CONFIG.allies, k = sc.keep, level = k.level;
+    const sc = this.scene, A = CONFIG.allies, level = sc.keep.level;
     const count = Math.min(A.perLaneMax, A.perLane + Math.floor((wave - 1) / A.perLaneEvery));
     const want = { archer: Math.max(1, Math.floor(count / A.archerEvery)) };
     want.soldier = count - want.archer;
-    CONFIG.map.towers.forEach((lane, l) => {
-      const t = lane[0], dx = CONFIG.px(t.x) - k.x, dy = CONFIG.px(t.y) - k.y, d = Math.hypot(dx, dy) || 1;
-      const ox = k.x + dx / d * (k.radius + 40), oy = k.y + dy / d * (k.radius + 40);
-      let i = 0;
+    this.gatherLeft = CONFIG.map.towers.map((_, l) => {
+      const r = this.rallyPoint(l), creeps = this.laneCreeps(l);
+      let i = creeps.length;
       for (const kind of ['soldier', 'archer']) {
-        const have = sc.allies.filter(a => a.alive && a.lane === l && a.kind === kind).length;
+        const have = creeps.filter(a => a.kind === kind).length;
         for (let n = have; n < want[kind]; n++, i++) {
-          const a = i * 2.4;   // a small spiral so they don't stack
-          sc.spawnAlly(kind, ox + Math.cos(a) * (8 + i * 3), oy + Math.sin(a) * (8 + i * 3), level, l);
+          const s = this.rallySlot(r, i);
+          sc.spawnAlly(kind, s.x, s.y, level, l);
         }
+      }
+      this.recallLanes(l);
+      return A.regroupWait;
+    });
+  }
+
+  // Where lane `l`'s creeps gather: just outside the Keep, on the side facing the lane's first tower.
+  rallyPoint(l) {
+    const k = this.scene.keep, t = CONFIG.map.towers[l][0];
+    const dx = CONFIG.px(t.x) - k.x, dy = CONFIG.px(t.y) - k.y, d = Math.hypot(dx, dy) || 1;
+    return { x: k.x + dx / d * (k.radius + 40), y: k.y + dy / d * (k.radius + 40) };
+  }
+
+  // Slot `i` of a small spiral around the rally point, so the group doesn't stack.
+  rallySlot(r, i) {
+    const a = i * 2.4;
+    return { x: r.x + Math.cos(a) * (8 + i * 3), y: r.y + Math.sin(a) * (8 + i * 3) };
+  }
+
+  // Living creeps of lane `l`.
+  laneCreeps(l) { return this.scene.allies.filter(a => a.alive && a.lane === l); }
+
+  // Send every living creep of lane `l` (or of every lane) back to its rally slot.
+  recallLanes(l) {
+    const lanes = l == null ? CONFIG.map.towers.map((_, i) => i) : [l];
+    for (const lane of lanes) {
+      const r = this.rallyPoint(lane);
+      this.laneCreeps(lane).forEach((a, i) => a.holdAt(this.rallySlot(r, i)));
+    }
+  }
+
+  // After a wave starts, each lane marches once all its creeps are near the rally point or regroupWait runs out.
+  updateGather(dt) {
+    if (!this.gatherLeft) return;
+    const A = CONFIG.allies;
+    this.gatherLeft.forEach((t, l) => {
+      if (t <= 0) return;
+      this.gatherLeft[l] = t - dt;
+      const r = this.rallyPoint(l), creeps = this.laneCreeps(l);
+      const ready = creeps.every(a => Math.hypot(a.x - r.x, a.y - r.y) <= A.regroupRadius);
+      if (ready || this.gatherLeft[l] <= 0) {
+        this.gatherLeft[l] = 0;
+        for (const a of creeps) a.march();
       }
     });
   }

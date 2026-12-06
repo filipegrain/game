@@ -115,7 +115,7 @@ const CONFIG = {
   // ---------------------------------------------------------------- WAVES
   // Wave 1 comes after `firstDelay` s; each next wave `clearDelay` s after the last one is wiped out (all
   // spawned, none alive). Clearing a wave levels the hero up once. Starting a wave also tops up every lane's creeps
-  // from the Keep and pays wave gold plus Gold Mine income.
+  // from the Keep; clearing it pays wave gold plus Gold Mine income.
   waves: {
     firstDelay: 10,
     clearDelay: 20,            // s between a cleared wave and the next one
@@ -141,7 +141,7 @@ const CONFIG = {
     unlocks: { grunt: 1, runner: 2, brute: 3, archer: 4, sapper: 6, shaman: 8 },
     weights: { grunt: 10, runner: 5, brute: 3, archer: 4, sapper: 2, shaman: 1.5 },
     spawnInterval: 0.35,       // seconds between spawns at one spawn point
-    waveGoldBase: 60,          // gold paid when a wave starts...
+    waveGoldBase: 60,          // gold paid when a wave is cleared...
     waveGoldPerWave: 8,        // ...growing per wave
     goldPerWaveScaling: 0.05,  // enemy gold bounty grows by this per wave
   },

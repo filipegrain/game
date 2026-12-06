@@ -1,6 +1,6 @@
 // Gold and run statistics.
 // Gold arrives from five streams: a passive tick (CONFIG.economy.passive) plus every Gold Mine's per-second tick,
-// enemy bounties, the wave-start payout (wave gold + mine income) in WaveManager.upkeep, and skipping a wave interval.
+// enemy bounties, the wave-clear payout (wave gold + mine income) in WaveManager.payout, and skipping a wave interval.
 // The tick goes through `update`, so pause, hitstop and the level-up modals freeze it with everything else.
 
 class Economy {

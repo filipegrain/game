@@ -1,5 +1,5 @@
 // End-of-run statistics for the game-over screen (scene.matchStats, also built in sim runs).
-// Hooks: Combat.dealDamage → onDamage, Economy.add/spend and WaveManager.upkeep → goldIn/goldOut; the rest comes
+// Hooks: Combat.dealDamage → onDamage, Economy.add/spend and WaveManager.payout → goldIn/goldOut; the rest comes
 // from scene events. Everything accumulates into `this.d`, a plain JSON-safe object; finish() adds the end-of-run
 // totals. Damage is HP actually removed (overkill and shields excluded), the same number SimRecorder reports.
 //
@@ -95,7 +95,7 @@ class MatchStats {
     }
   }
 
-  // Economy.add (source 'tick' | 'skip' | 'bounty' | 'sell') and WaveManager.upkeep ('wave', 'mines').
+  // Economy.add (source 'tick' | 'skip' | 'bounty' | 'sell') and WaveManager.payout ('wave', 'mines').
   goldIn(source, amount) {
     const g = this.d.goldIn;
     if (source === 'tick') {   // one stream in Economy: split it by the passive share of the current rate

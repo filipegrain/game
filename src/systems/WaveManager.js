@@ -1,11 +1,11 @@
-// Waves and their upkeep (see CONFIG.waves).
+// Waves, their creep top-up and their gold payout (see CONFIG.waves).
 // Waves: wave 1 after firstDelay; a wave is cleared once every enemy of it has spawned and died, and the next one
 // starts clearDelay s later. That interval can be skipped for gold (skipGoldMul × seconds left); the top bar's AUTO
 // toggle skips every one of them (GameScene.step drives that, so WaveManager stays free of player settings).
 // Waves 1-2 start with extra HP (earlyHp) fading out by wave 10.
 // Clearing a wave levels the hero up once, whoever killed its enemies.
-// Starting a wave also runs the upkeep: creeps top up every lane from the Keep and wave gold (plus the
-// Gold Mines' per-wave payout) is paid. Mines also tick gold every second in
+// Starting a wave tops up the creeps in every lane from the Keep; clearing it pays the wave's gold (plus the
+// Gold Mines' per-wave payout, see payout). Mines also tick gold every second in
 // Economy.update, so this lump stays on top of that. Endless; enemy count and stats grow per wave.
 //
 // Boss waves every `bossEvery` waves: a boss spawns first in a random lane and replaces `bossReplaces` regular
@@ -143,8 +143,8 @@ class WaveManager {
       q.items.splice(q.items.filter(it => it.at <= at).length, 0, { type: b.type, at, boss: i > 0 });
     });
 
-    // creeps and income land together with the wave's first enemies
-    this.upkeep(plan.n);
+    // creeps land together with the wave's first enemies (the wave's gold is paid when it is cleared)
+    this.spawnCreeps(plan.n);
     if (sc.keep.maxLevel > keepCap) {   // this wave unlocked a new Keep level
       sc.events.emit('notice', 'Keep level ' + sc.keep.maxLevel + ' available');
       Sfx.play('levelup');
@@ -162,7 +162,8 @@ class WaveManager {
     const sc = this.scene;
     this.nextIn = CONFIG.waves.clearDelay;
     sc.stats.wavesCleared = this.wave;
-    sc.events.emit('waveCleared', this.wave);
+    const gold = this.payout(this.wave);
+    sc.events.emit('waveCleared', this.wave, gold);
     sc.leveling.levelUp();
   }
 
@@ -180,10 +181,10 @@ class WaveManager {
   // What skipping right now pays: the top bar's SKIP button shows this same number.
   skipGold() { return this.nextIn == null ? 0 : Math.floor(Math.max(0, this.nextIn) * CONFIG.waves.skipGoldMul); }
 
-  // Wave upkeep: creeps, income. Only ever runs from startWave, never on a timer.
-  upkeep(wave) {
+  // The reward for clearing a wave: wave gold plus each living Gold Mine's per-wave income. Only ever runs from
+  // clearWave, never on a timer. Returns the total paid.
+  payout(wave) {
     const W = CONFIG.waves, sc = this.scene;
-    this.spawnCreeps(wave);
     let mineGold = 0;
     for (const b of sc.buildings) if (b.alive && b.type === 'mine') {
       const g = b.def.income[b.level - 1];
@@ -194,6 +195,7 @@ class WaveManager {
     sc.economy.add(gold + mineGold);
     if (sc.matchStats) { sc.matchStats.goldIn('wave', gold); sc.matchStats.goldIn('mines', mineGold); }
     if (sc.recorder) { sc.recorder.goldEarned('wave', gold); sc.recorder.goldEarned('mines', mineGold); }
+    return gold + mineGold;
   }
 
   // Tops every lane up to `count` creeps (survivors count, wherever they went hunting), 1 archer per `archerEvery`.

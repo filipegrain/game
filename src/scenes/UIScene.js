@@ -66,7 +66,7 @@ class UIScene extends Phaser.Scene {
         this.banner('WAVE ' + n, plan.count + ' enemies on all lanes', '#ffffff');
       }
     });
-    on('waveCleared', (n) => this.banner('WAVE ' + n + ' CLEARED', '+1 LEVEL   ·   ' +
+    on('waveCleared', (n, gold) => this.banner('WAVE ' + n + ' CLEARED', '+1 LEVEL   ·   +' + gold + 'g   ·   ' +
       (Settings.data.autoSkip ? 'auto-skip on' : 'next wave in ' + CONFIG.waves.clearDelay + 's'), '#7cf29a'));
     on('levelUp', () => Feel.popScale(this.portraitLevel, 1.6, 150));
     on('goldChanged', (amt, source) => { if (amt > 0 && source !== 'tick') Feel.popScale(this.goldText, 1.25, 80); });

@@ -9,7 +9,8 @@
 // wave is cleared, and each lane marches out together); clearing it pays the wave's gold to every player (plus each
 // Gold Mine's per-wave payout to its owner, see payout). Mines also tick gold every second in
 // Economy.update, so this lump stays on top of that. Enemy count and stats grow per wave; clearing `finalWave` wins
-// the run (GameScene.victory). With N players (scene.players.length) waves carry N× regular enemies and lanes N× creeps.
+// the run (GameScene.victory). With N players (scene.players.length) waves carry N× regular enemies and lanes N× creeps,
+// and regular enemies get CONFIG.coop.enemyHp[N - 1] × HP on top (regMods; bosses and their summons keep `mods`).
 //
 // Boss waves every `bossEvery` waves: a boss spawns first in a random lane and replaces `bossReplaces` regular
 // enemies each. With several bosses, each after the first spawns `bossStagger` s after the one before. Boss types are
@@ -26,7 +27,8 @@ class WaveManager {
     this.bossBag = [];                           // undrawn boss types (fresh per run)
     this.lastBossTypes = [];                     // types of the most recently planned boss wave
     this.gatherLeft = null;                      // per lane: s until it marches anyway, 0 once it has; null between waves
-    this.curMods = this.mods(1);
+    this.curMods = this.mods(1);                 // the current wave's mods (bosses, boss summons)
+    this.regMods = this.curMods;                 // the same with co-op difficulty (regular enemies)
     this.next = this.planWave(1);
   }
 
@@ -98,7 +100,9 @@ class WaveManager {
       for (const t of pool) { r -= W.weights[t]; if (r <= 0) { pick = t; break; } }
       list.push(pick);
     }
-    return { n, list, bossList, count: regular + bossList.length, mods: this.mods(n) };
+    const mods = this.mods(n);
+    const regMods = Object.assign({}, mods, { hp: mods.hp * CONFIG.coop.enemyHp[this.scene.players.length - 1] });
+    return { n, list, bossList, count: regular + bossList.length, mods, regMods };
   }
 
   // Enemy damage multiplier: 1 until a wave has run enrage.after s, then +enrage.perSec per s (no endless stalemates).
@@ -126,7 +130,7 @@ class WaveManager {
         const it = q.items.shift();
         const sp = this.spawnPoint(lane);
         const p = this.scene.pathing.nearestWalkable(sp.x + (Math.random() - 0.5) * 60, sp.y + (Math.random() - 0.5) * 60, 14);
-        const e = this.scene.spawnEnemy(it.type, p.x, p.y, this.curMods);
+        const e = this.scene.spawnEnemy(it.type, p.x, p.y, CONFIG.bosses[it.type] ? this.curMods : this.regMods);
         if (it.boss) { this.scene.ping(sp.x, sp.y, 0xff2020); Sfx.play('boss'); }   // a staggered boss arrives
         e.lane = lane;
         e.viaBridge = true;
@@ -143,6 +147,7 @@ class WaveManager {
     this.wave = plan.n;
     this.waveT = 0;
     this.curMods = plan.mods;
+    this.regMods = plan.regMods;
 
     // enemies: round-robin over the spawns, each boss first in its own lane's queue
     const lists = this.queues.map(() => []);

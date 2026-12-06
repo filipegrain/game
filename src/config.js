@@ -241,9 +241,14 @@ const CONFIG = {
 
   // ---------------------------------------------------------------- CO-OP
   // N players (1..maxPlayers, GameScene.players.length): N× regular enemies per wave and creeps per lane, N× boss HP and
-  // damage. botStrategy: how the ?players=N dev teammates spend their gold (a CONFIG.sim.strategies key).
+  // damage. Every player gets the full bounties and wave payout, so N players build about N× the towers; to keep co-op
+  // about as hard as solo, regular enemies also get enemyHp × HP, indexed by N - 1 (1 = solo).
+  // botStrategy: how the ?players=N dev teammates spend their gold (a CONFIG.sim.strategies key).
   // spots: each player's spawn and respawn point by player id, px from the Keep's front (player 0 stands on it).
-  coop: { maxPlayers: 3, botStrategy: 'turtle', spots: [{ x: 0, y: 0 }, { x: -80, y: 0 }, { x: 80, y: 0 }] },
+  coop: {
+    maxPlayers: 3, botStrategy: 'turtle', spots: [{ x: 0, y: 0 }, { x: -80, y: 0 }, { x: 80, y: 0 }],
+    enemyHp: [1, 1.8, 2.7],
+  },
 
   // ---------------------------------------------------------------- HEROES
   // perLevel: flat hp / hpRegen / damage per level; attackSpeed and speed are fractions of the base per level

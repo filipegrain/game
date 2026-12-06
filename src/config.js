@@ -494,11 +494,11 @@ const CONFIG = {
   items: {
     sword: { name: 'Iron Sword', color: 0xc0c6d0, shape: 'triangle', stats: { damage: 22 } },
     gloves: { name: 'Swift Gloves', color: 0xf2c14e, shape: 'circle', stats: { attackSpeed: 0.25 } },
-    stalker: { name: 'Nightstalker Boots', color: 0x38bdf8, shape: 'square', stats: { speed: 40, critChance: 0.12, critDamage: 0.25 } },
+    stalker: { name: 'Nightstalker Boots', color: 0x38bdf8, shape: 'square', stats: { speed: 25, critChance: 0.12, critDamage: 0.15 } },
     aegis: { name: 'Aegis Core', color: 0x93c5fd, shape: 'hexagon', stats: { armor: 8, hp: 180, shield: 0.08 }, effect: { recharge: 12 } },
     bloodstone: { name: 'Bloodstone', color: 0xef4444, shape: 'diamond', stats: { hp: 150, hpRegen: 5, killHeal: 0.01 } },
     hourglass: { name: 'Hourglass', color: 0xe8d9a0, shape: 'hexagon', stats: { cdr: 0.18 } },
-    fang: { name: 'Vampire Fang', color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.2 } },
+    fang: { name: 'Vampire Fang', color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.2 }, effect: { spellMul: 0.35 } },   // skill hits heal at spellMul x lifesteal
     storm: { name: 'Storm Blade', color: 0x7ee8ff, shape: 'diamond', stats: { damage: 12, chain: 2 }, effect: { chainMul: 0.7 } },
     thorns: { name: 'Thorn Mail', color: 0x4f8a3a, shape: 'hexagon', stats: { armor: 8, thorns: 0.4 } },
     spellblade: { name: 'Spellblade', color: 0xc084fc, shape: 'triangle', stats: { spellblade: 1 }, effect: { window: 4 } },
@@ -506,7 +506,8 @@ const CONFIG = {
     frostfire: { name: 'Frostfire Gauntlet', color: 0x67e8f9, shape: 'circle', stats: { frostfire: 70 }, effect: { every: 4, radius: 140, slow: 0.6, slowTime: 2 } },
   },
   itemOrder: ['sword', 'gloves', 'stalker', 'aegis', 'bloodstone', 'hourglass', 'fang', 'storm', 'thorns', 'spellblade', 'focus', 'frostfire'],
-  itemPickCount: 3,
+  itemPickCount: 4,   // offered per pick; items whose capped stats are all at itemCaps are never offered
+  itemReroll: { base: 50, growth: 1.5 },   // a new offer costs base x growth^(re-rolls already bought this run) gold
   itemPickOwnedWeight: 1,   // pick weight = 1 + item level x this (owned items show up more)
   itemCaps: { cdr: 0.4, lifesteal: 0.5, thorns: 0.8, critChance: 0.6, shield: 0.36, killHeal: 0.1, spellblade: 3, chain: 6, skillDamage: 3 },
 

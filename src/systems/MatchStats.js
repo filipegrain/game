@@ -9,7 +9,7 @@
 //   crits: {n, dmg}, best: {dmg, src: 'attack' | skill id | 'other'}, casts: {id: n},
 //   taken: { hero, keep, towers, buildings, creeps }, takenBy: {enemy type: dmg to the hero},
 //   deaths, deadTime, towersLost, towersTotal, buildingsLost,
-//   goldIn: { passive, mines, bounty, wave, skip, sell }, goldOut: { build, upgrade, keep },
+//   goldIn: { passive, mines, bounty, wave, skip, sell }, goldOut: { build, upgrade, keep, reroll },
 //   killsBy: { hero, laneTowers, creeps, buildings, keep, other },
 //   bosses: [{type, wave, secs}]   secs = first damage to death, null if it was still alive,
 //   waves: [{wave, secs, hero, team, gold, deaths}]   per wave started: hero/team damage dealt, gold earned,
@@ -24,7 +24,7 @@ class MatchStats {
       crits: { n: 0, dmg: 0 }, best: { dmg: 0, src: null }, casts: {},
       taken: { hero: 0, keep: 0, towers: 0, buildings: 0, creeps: 0 }, takenBy: {},
       deaths: 0, deadTime: 0, towersLost: 0, buildingsLost: 0,
-      goldIn: { passive: 0, mines: 0, bounty: 0, wave: 0, skip: 0, sell: 0 }, goldOut: { build: 0, upgrade: 0, keep: 0 },
+      goldIn: { passive: 0, mines: 0, bounty: 0, wave: 0, skip: 0, sell: 0 }, goldOut: { build: 0, upgrade: 0, keep: 0, reroll: 0 },
       killsBy: { hero: 0, laneTowers: 0, creeps: 0, buildings: 0, keep: 0, other: 0 },
       bosses: [], waves: [],
     };
@@ -106,7 +106,7 @@ class MatchStats {
     if (this.cur) this.cur.gold += amount;
   }
 
-  // Economy.spend: kind 'build' | 'upgrade' | 'keep'.
+  // Economy.spend: kind 'build' | 'upgrade' | 'keep' | 'reroll' (item offers).
   goldOut(kind, cost) { if (kind in this.d.goldOut) this.d.goldOut[kind] += cost; }
 
   // The finished run (see the shape at the top). Safe to call more than once.

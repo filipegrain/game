@@ -221,7 +221,7 @@ class WikiScene extends Phaser.Scene {
         caption: `Pick ${hc.skillPicks} regular skills (${SKILL_KEYS.slice(0, -1).join(' / ')}) and 1 ultimate (${SKILL_KEYS[SKILL_KEYS.length - 1]}) before the run. Every ${hc.ascensionEvery} levels one picked skill ascends a tier.`,
         entries: Object.keys(CONFIG.skills[h]).sort((a, b) => !!CONFIG.skills[h][a].ult - !!CONFIG.skills[h][b].ult).map(id => WikiScene.skillEntry(h, id)) });
     }
-    tabs.push({ label: 'ITEMS', caption: `Offered ${CONFIG.itemPickCount} at a time on level-ups. Picking an owned item levels it: its stats add again (up to the caps).`,
+    tabs.push({ label: 'ITEMS', caption: `Offered ${CONFIG.itemPickCount} at a time on level-ups (RE-ROLL buys a new offer). Picking an owned item levels it: its stats add again (up to the caps); a maxed item stops showing up.`,
       entries: CONFIG.itemOrder.map(k => WikiScene.itemEntry(k)) });
     tabs.push({ label: 'ENEMIES', caption: 'Regular enemies. Their HP, damage and speed grow every wave.',
       entries: Object.keys(CONFIG.enemies).map(k => WikiScene.enemyEntry(k)) });

@@ -8,7 +8,7 @@ const PCT = (v) => Math.round(v * 100) + '%';
 const STAT_FMT = {
   damage: v => '+' + +v.toFixed(2) + ' damage', hp: v => '+' + v + ' HP', armor: v => '+' + v + ' armor', speed: v => '+' + v + ' move speed',
   hpRegen: v => '+' + v + ' HP/s', attackSpeed: v => '+' + PCT(v) + ' attack speed', cdr: v => '-' + PCT(v) + ' cooldowns',
-  lifesteal: v => PCT(v) + ' lifesteal', thorns: v => 'reflect ' + PCT(v) + ' melee damage',
+  lifesteal: (v, it) => PCT(v) + ' lifesteal' + (it && it.effect ? ' (' + PCT(v * it.effect.spellMul) + ' on skill hits)' : ''), thorns: v => 'reflect ' + PCT(v) + ' melee damage',
   chain: (v, it) => 'attacks chain to ' + v + ' more enemies (' + PCT(it.effect.chainMul) + ' damage)',
   critChance: v => '+' + PCT(v) + ' crit chance', critDamage: v => '+' + PCT(v) + ' crit damage',
   shield: (v, it) => 'shield ' + PCT(v) + ' max HP, recharges ' + it.effect.recharge + 's after it breaks',
@@ -564,9 +564,11 @@ class UIScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ level-up item picks
-  // Shown while GameScene offers choices (the game is paused until one is picked). No close button.
+  // Shown while GameScene offers choices (the game is paused until one is picked). No close button. Cards are laid out
+  // for CONFIG.itemPickCount; RE-ROLL beside the owned grid buys a fresh offer (ItemPicks.reroll).
   createPicks() {
-    const X = 330, Y = 70, W = 620, H = 470;
+    const n = CONFIG.itemPickCount, cw = 188, gap = 9, W = Math.max(620, 36 + n * cw + (n - 1) * gap), H = 470;
+    const X = Math.round((CONFIG.VIEW_W - W) / 2), Y = 70;
     this.region(X, Y, W, H, () => !!this.gs.picks.choices);
     const c = this.add.container(0, 0).setDepth(UI_DEPTH.window);
     this.picksC = c;
@@ -580,8 +582,9 @@ class UIScene extends Phaser.Scene {
     c.add(this.picksMore);
     this.pickIconG = this.add.graphics();
     this.pickCards = [];
-    for (let i = 0; i < CONFIG.itemPickCount; i++) {
-      const cx = X + 18 + i * 197, cy = Y + 56, cw = 188, ch = 290;
+    const cardsX = X + (W - (n * cw + (n - 1) * gap)) / 2;
+    for (let i = 0; i < n; i++) {
+      const cx = cardsX + i * (cw + gap), cy = Y + 56, ch = 290;
       const r = this.add.rectangle(cx, cy, cw, ch, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
       const card = { r, cx, cy, cw, key: null };
       r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.gs.picks.pick(card.key); } });
@@ -604,7 +607,30 @@ class UIScene extends Phaser.Scene {
       c.add([z, lvT]);
       this.pickInv.push({ x: sx, y: sy, lvT });
     }
+    // RE-ROLL: right of the owned grid; dim when the gold doesn't cover it (refreshed every frame in updatePicks)
+    const rx = X + W - 196, ry = Y + 382, rw = 176, rh = 80;
+    const rr = this.add.rectangle(rx, ry, rw, rh, 0x2a3140).setOrigin(0).setStrokeStyle(2, 0xffd23f).setInteractive({ useHandCursor: true });
+    rr.on('pointerdown', (p) => { if (p.leftButtonDown()) { Sfx.resume(); this.hideTip(); this.gs.picks.reroll(); } });
+    rr.on('pointerover', () => { if (this.rerollOk) rr.setFillStyle(0x3a4560); });
+    rr.on('pointerout', () => rr.setFillStyle(0x2a3140));
+    const rt = this.add.text(rx + rw / 2, ry + 22, 'RE-ROLL', { fontFamily: FONT, fontSize: '17px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0.5);
+    const rc = this.add.text(rx + rw / 2, ry + 52, '', { fontFamily: FONT, fontSize: '15px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
+    c.add([rr, rt, rc]);
+    this.reroll = { r: rr, t: rt, cost: rc };
+    this.rerollOk = null;
     c.setVisible(false);
+  }
+
+  // The RE-ROLL button follows the gold while the offer is open.
+  updatePicks() {
+    if (!this.gs.picks.choices) return;
+    const cost = this.gs.picks.rerollCost(), ok = this.gs.economy.gold >= cost, b = this.reroll;
+    this.setText(b.cost, 'rerollCost', cost + 'g');
+    if (ok === this.rerollOk) return;
+    this.rerollOk = ok;
+    b.r.setStrokeStyle(2, ok ? 0xffd23f : 0x3a4252).setAlpha(ok ? 1 : 0.5);
+    b.t.setColor(ok ? '#ffd23f' : '#6b7280');
+    b.cost.setColor(ok ? '#ffffff' : '#ef4444');
   }
 
   refreshPicks() {
@@ -827,6 +853,7 @@ class UIScene extends Phaser.Scene {
 
     // top bar
     this.setText(this.goldText, 'gold', String(gs.economy.gold));
+    this.updatePicks();
     const rate = gs.economy.rate;
     this.setText(this.rateText, 'rate', '+' + (Number.isInteger(rate) ? rate : rate.toFixed(1)) + '/s');
     this.setText(this.waveText, 'wave', 'Wave ' + wv.wave);

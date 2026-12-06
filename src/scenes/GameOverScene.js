@@ -174,8 +174,8 @@ class GameOverScene extends Phaser.Scene {
     for (const [label, v] of inRows) if (v > 0 || label !== 'Sold buildings') this.row(p, label, fmtN(v), pct(v, t.goldIn), { bar: t.goldIn > 0 ? v / t.goldIn : 0, barColor: 0xffd23f });
     this.head(p, 'SPENDING');
     this.row(p, 'Spent', fmtN(t.goldOut) + 'g', null, { bold: true });
-    const outRows = [['New buildings', go.build], ['Upgrades', go.upgrade], ['Keep levels', go.keep]];
-    for (const [label, v] of outRows) this.row(p, label, fmtN(v), pct(v, t.goldOut), { bar: t.goldOut > 0 ? v / t.goldOut : 0, barColor: 0xd8b21c });
+    const outRows = [['New buildings', go.build], ['Upgrades', go.upgrade], ['Keep levels', go.keep], ['Item re-rolls', go.reroll || 0]];
+    for (const [label, v] of outRows) if (v > 0 || label !== 'Item re-rolls') this.row(p, label, fmtN(v), pct(v, t.goldOut), { bar: t.goldOut > 0 ? v / t.goldOut : 0, barColor: 0xd8b21c });
     this.row(p, 'Unspent at the end', fmtN(s.unspent) + 'g', null, { color: s.unspent > 300 ? GO.bad : GO.value });
   }
 

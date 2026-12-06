@@ -41,9 +41,10 @@ const Combat = {
 
     if (opts.knock && target.applyKnock) target.applyKnock(opts.knock.x, opts.knock.y, opts.knock.force);
 
-    // lifesteal: the item stat on hero basic attacks, plus the kit's own (Last Stand) on everything the hero deals
+    // lifesteal: the item stat on hero basic attacks (and at Vampire Fang's spellMul on skill hits), plus the kit's own
+    // (Last Stand) on everything the hero deals
     if (src && src.isHero && src.alive && target.team === 'enemy' && !opts.thorns) {
-      const item = opts.isAttack ? 1 : 0;
+      const item = opts.isAttack ? 1 : opts.skill ? CONFIG.items.fang.effect.spellMul : 0;
       const ls = src.stats.lifesteal * item + src.kit.lifesteal;
       if (ls > 0) src.heal(hpDmg * ls);
     }

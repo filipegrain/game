@@ -41,9 +41,12 @@ const Combat = {
 
     if (opts.knock && target.applyKnock) target.applyKnock(opts.knock.x, opts.knock.y, opts.knock.force);
 
-    // lifesteal: hero basic attacks
-    const ls = src && src.isHero && opts.isAttack ? src.stats.lifesteal : 0;
-    if (ls > 0 && src.alive) src.heal(hpDmg * ls);
+    // lifesteal: the item stat on hero basic attacks, plus the kit's own (Last Stand) on everything the hero deals
+    if (src && src.isHero && src.alive && target.team === 'enemy' && !opts.thorns) {
+      const item = opts.isAttack ? 1 : 0;
+      const ls = src.stats.lifesteal * item + src.kit.lifesteal;
+      if (ls > 0) src.heal(hpDmg * ls);
+    }
     // thorns (hero hit by melee)
     if (target.isHero && opts.melee && hpDmg > 0 && src && src.alive && target.stats.thorns > 0) {
       this.dealDamage(src, hpDmg * target.stats.thorns, { source: target, noNumber: false, color: '#7cd67c', thorns: true });

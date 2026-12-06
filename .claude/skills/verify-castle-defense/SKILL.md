@@ -38,7 +38,7 @@ All coordinates are **game coordinates**: the 1280×720 canvas space that `CONFI
 
 | Command | Use |
 | --- | --- |
-| `start <warrior\|mage\|archer> [id,id,id]` | Clicks the hero card in the left column, the listed skills (default: the first three) and START on `MenuScene`, then waits through `LoadingScene` for `GameScene` and `UIScene` |
+| `start <warrior\|mage\|archer> [id,id,id,ult]` | Clicks the hero card in the left column, the listed skills and ultimate (default: the first three regular skills and the first ultimate) and START on `MenuScene`, then waits through `LoadingScene` for `GameScene` and `UIScene` |
 | `state` | Compact JSON with active scenes, hero (pos, hp, level, skill tiers, cooldowns, aiming, order, items), keep, gold, wave/nextWaveIn, enemy/ally counts, lane towers, buildings, placing/selected, picks, ascension choices, paused/ended, stats, camera |
 | `key <Code> [--down\|--up] [--hold ms]` | A real key event by `KeyboardEvent.code`: `KeyQ`…`KeyR`, `KeyA`, `KeyS`, `KeyV`, `KeyU`, `KeyP`, `KeyM`, `Digit1`…`Digit4`, `Enter`, `Escape`, `Space` |
 | `move x y` / `click x y [left\|right]` | Mouse input at screen (HUD) coordinates |
@@ -49,8 +49,8 @@ All coordinates are **game coordinates**: the 1280×720 canvas space that `CONFI
 | `logs [--clear]` | Console errors and warnings plus uncaught exceptions since launch |
 
 Key HUD positions in game coordinates, from `MenuScene` and `UIScene`:
-- Menu: hero tabs along the top of the left panel at (89|218|347, 61), the selected hero large below them, skill cards on a 2×3 grid right of it with centres (630|1049, 133|330|527) for 6 skills (`MENU.cardX/cardY` in `MenuScene.js`), WIKI at (640, 670), START at (960, 670). START opens `LoadingScene` for about a second before `GameScene`.
-- In game: pause (1254,16), minimap bottom-left (8..184, ~616..712; left-click moves the camera), BUILD (1240,78), KEEP upgrade (1240,143), skill icons Q/W/E at (662|742|822, 668), build cards at (1146|1194, 54|102) in `BUILD_TYPES` order with the MAX toggle at (1170,138), and item pick cards centred at (442|639|836, 271).
+- Menu: hero tabs along the top of the left panel at (89|218|347, 61), the selected hero large below them, skill cards right of it in rows of up to three, regular skills first, then the Ultimate row (`MENU.layout(hero)` in `MenuScene.js` gives every card's rect), WIKI at (640, 670), START at (960, 670). START opens `LoadingScene` for about a second before `GameScene`.
+- In game: pause (1254,16), minimap bottom-left (8..184, ~616..712; left-click moves the camera), BUILD (1240,78), KEEP upgrade (1240,143), skill icons Q/W/E/R at (620|660|700|744, 687), build cards at (1146|1194, 54|102) in `BUILD_TYPES` order with the MAX toggle at (1170,138), and item pick cards centred at (442|639|836, 271).
 
 Skill input follows `CONFIG.skills[hero][id].cast` for the skill bound to the key (`hero.skillIds`):
 - `aim`: press the key with the mouse anywhere, then left-click (`wclick`) the target.

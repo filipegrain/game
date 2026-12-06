@@ -21,6 +21,10 @@ class HeroKit {
   onBasicHit(e) {}                     // a basic attack landed (Rapid Fire's suppressing arrows)
   onAttack(t, dmg) {}                  // a basic attack fired (Rapid Fire's multishot)
   onIncoming(amount) { return amount; }   // damage about to hit the hero (War Cry, Riposte); 0 = blocked
+  get critChance() { return 0; }       // added to the hero's crit chance and crit damage (Last Stand)
+  get critDamage() { return 0; }
+  get lifesteal() { return 0; }        // heal this share of all damage the hero deals (Last Stand tier II)
+  get undying() { return false; }      // the hero's HP cannot drop below 1 (Last Stand)
   skillLabel() { return ''; }
   drawEmblem(g) {}                     // mark drawn on the hero's body
 

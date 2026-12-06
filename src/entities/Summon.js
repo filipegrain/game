@@ -1,0 +1,143 @@
+// A hero's summoned fighter (Stone Golem, Mirror Image). It lives in scene.allies, so enemies target it, Combat and
+// the HUD see it, but it has no lane: WaveManager never tops it up, recalls it or marches it. It fights the nearest
+// enemy within `aggro` and otherwise walks back to its anchor (the spot it rose on, or `follow` px beside the hero).
+// It fades after `life` s. Its hits go through the owner's kit (HeroKit.hit), so the hero is the source and the skill
+// id tags them: the sim and the match stats credit the skill.
+//
+// spec: { def (the merged skill def), x, y, radius, hp, armor, damage, interval() (s between attacks), range, aggro,
+//         speed, life, color, shape, knock, sprite (WORLD_SPRITES unit) drawn at `scale`, heroSprite (hero key: a translucent
+//         HeroSprite), tint, arrows (shoots the hero's arrow attack), takenMul (damage taken ×), follow (px),
+//         every + onEvery(summon) (a periodic action), onEnd(summon) (on death or expiry) }
+
+class Summon extends Unit {
+  constructor(scene, kit, spec) {
+    super(scene, spec.x, spec.y, {
+      radius: spec.radius, hp: Math.round(spec.hp), armor: spec.armor || 0, team: 'player',
+      color: spec.color, shape: spec.shape || 'circle', sprite: spec.sprite,
+    });
+    this.isSummon = true;
+    this.owner = kit;
+    this.spec = spec;
+    this.def = spec.def;
+    this.damage = spec.damage;
+    this.range = spec.range;
+    this.speed = spec.speed;
+    this.life = spec.life;
+    this.takenMul = spec.takenMul || 1;
+    this.anchor = { x: spec.x, y: spec.y };
+    this.atkCd = 0.4;
+    this.everyT = spec.every || 0;
+    this.retargetT = 0;
+    this.target = null;
+    this.rotates = true;
+    this.airLift = 0; this.airSwell = 1;   // HeroSprite reads these (a summon never leaps)
+    if (this.body && spec.scale) { this.body.img.setScale(this.body.scale * spec.scale); this.body.height *= spec.scale; }   // a bigger golem
+    if (spec.heroSprite && !scene.simJob && scene.textures.exists(SpriteBank.heroKey(spec.heroSprite))) {
+      this.heroKey = spec.heroSprite;
+      this.sprite = new HeroSprite(this);
+      this.sprite.img.setAlpha(0.6);
+    }
+    this.redraw();
+  }
+
+  get rate() { return 1 / this.spec.interval(); }
+  get height() { return this.sprite ? this.sprite.view.height : super.height; }
+  get vulnMul() { return super.vulnMul * this.takenMul; }
+  applyKeepLevel() { }   // Keep levels rescale creeps, not summons
+
+  redraw(color) {
+    if (!this.spec) return;   // Unit's constructor draws before the spec is set
+    if (this.sprite) {
+      if (color != null || this.status.frozen) this.sprite.tint(color, this.status.frozen);
+      else this.sprite.img.setTint(this.spec.tint).setTintMode(Phaser.TintModes.MULTIPLY);
+      this.gfx.clear();
+      if (Feel.enabled) drawShadow(this.gfx, 0, 0, this.radius * 2.3, this.radius * 2.3 * CONFIG.view.squash);
+      return;
+    }
+    super.redraw(color);
+  }
+
+  syncGfx() {
+    super.syncGfx();
+    if (this.sprite) this.sprite.sync();
+  }
+
+  update(dt) {
+    if (!this.alive) return;
+    this.updateStatus(dt);
+    if (!this.alive) return;
+    this.life -= dt;
+    if (this.life <= 0) { this.end(false); return; }
+    this.animate(dt);
+    if (this.sprite && !this.stunned) this.sprite.update(dt);
+    this.integrateKnock(dt);
+    this.atkCd -= dt;
+    if (this.stunned) { this.vx = 0; this.vy = 0; this.syncGfx(); return; }
+    if (this.spec.every) {
+      this.everyT -= dt;
+      if (this.everyT <= 0) { this.everyT += this.spec.every; this.spec.onEvery(this); }
+    }
+
+    this.retargetT -= dt;
+    if (this.retargetT <= 0 || !this.target || !this.target.alive) {
+      this.retargetT = 0.3;
+      const t = this.target;
+      if (!(t && t.alive && t.edgeDist(this.x, this.y) <= this.spec.aggro * 1.5)) this.target = Combat.nearestEnemy(this.x, this.y, this.spec.aggro);
+    }
+    const sp = this.speed * this.speedMul, t = this.target;
+    if (t && t.alive) {
+      if (t.edgeDist(this.x, this.y) - this.radius <= this.range) {
+        this.vx = 0; this.vy = 0;
+        this.facing = Math.atan2(t.y - this.y, t.x - this.x);
+        if (this.atkCd <= 0) this.attack(t);
+      } else this.navigateTo(t.x, t.y, sp, dt, 1500);
+    } else {
+      const h = this.owner.hero, a = this.spec.follow && h.alive ? this.followSpot(h) : this.anchor;
+      if (Math.hypot(a.x - this.x, a.y - this.y) > 30) this.navigateTo(a.x, a.y, sp, dt, 1500, 20);
+      else { this.vx = 0; this.vy = 0; }
+    }
+    this.syncGfx();
+  }
+
+  // Beside the hero, on this summon's side of it.
+  followSpot(h) {
+    const dx = this.x - h.x, dy = this.y - h.y, d = Math.hypot(dx, dy) || 1, f = Math.min(d, this.spec.follow);
+    return { x: h.x + dx / d * f, y: h.y + dy / d * f };
+  }
+
+  attack(t) {
+    const s = this.spec, def = this.def, kit = this.owner;
+    this.atkCd = s.interval();
+    this.playAttack();
+    if (!s.arrows) {
+      kit.hit(t, this.damage, def, { knock: { x: t.x - this.x, y: t.y - this.y, force: s.knock || 0 } });
+      Sfx.play('thump');
+      return;
+    }
+    // the hero's arrow attack: the shot plus `split` weaker ones at enemies near the target
+    if (this.sprite) this.sprite.attack(SpriteBank.attackTiming(this.heroKey, this.atkCd, 0), true);
+    const d = kit.hero.def, shoot = (tgt, dmg) => {
+      const dx = tgt.x - this.x, dy = tgt.y - this.y, l = Math.hypot(dx, dy) || 1;
+      this.scene.spawnProjectile({
+        x: this.x + dx / l * 14, y: this.y + dy / l * 14, target: tgt, speed: d.projSpeed, color: 0xbfe3ff, kind: 'arrow', sprite: 'arrow',
+        onHit: (p, e) => { if (e) kit.hit(e, dmg, def); },
+      });
+    };
+    shoot(t, this.damage);
+    if (d.split) for (const e of Combat.enemiesByDistance(t.x, t.y, d.splitRange, new Set([t])).slice(0, d.split)) shoot(e, this.damage * d.splitMul);
+    Sfx.play('arrow');
+  }
+
+  die() { this.end(true); }
+
+  // Death or expiry: the onEnd hook, then gone (a world-sprite body leaves its corpse when killed).
+  end(killed) {
+    if (!this.alive) return;
+    this.alive = false;
+    if (this.spec.onEnd) this.spec.onEnd(this);
+    Feel.burst(this.x, this.y, this.color, killed ? 14 : 8);
+    if (killed) this.leaveCorpse();
+    if (this.sprite) { this.sprite.destroy(); this.sprite = null; }
+    this.destroy();
+  }
+}

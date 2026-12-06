@@ -218,8 +218,8 @@ class WikiScene extends Phaser.Scene {
       entries: Object.keys(CONFIG.heroes).map(k => WikiScene.heroEntry(k)) });
     for (const h in CONFIG.skills) {
       tabs.push({ label: CONFIG.heroes[h].name.toUpperCase() + ' SKILLS', color: CONFIG.heroes[h].color,
-        caption: `Pick ${hc.skillPicks} of these before the run (${SKILL_KEYS.join(' / ')}). Every ${hc.ascensionEvery} levels one picked skill ascends a tier.`,
-        entries: Object.keys(CONFIG.skills[h]).map(id => WikiScene.skillEntry(h, id)) });
+        caption: `Pick ${hc.skillPicks} regular skills (${SKILL_KEYS.slice(0, -1).join(' / ')}) and 1 ultimate (${SKILL_KEYS[SKILL_KEYS.length - 1]}) before the run. Every ${hc.ascensionEvery} levels one picked skill ascends a tier.`,
+        entries: Object.keys(CONFIG.skills[h]).sort((a, b) => !!CONFIG.skills[h][a].ult - !!CONFIG.skills[h][b].ult).map(id => WikiScene.skillEntry(h, id)) });
     }
     tabs.push({ label: 'ITEMS', caption: `Offered ${CONFIG.itemPickCount} at a time on level-ups. Picking an owned item levels it: its stats add again (up to the caps).`,
       entries: CONFIG.itemOrder.map(k => WikiScene.itemEntry(k)) });
@@ -259,9 +259,11 @@ class WikiScene extends Phaser.Scene {
   static skillEntry(h, id) {
     const def = CONFIG.skills[h][id], hc = CONFIG.heroCommon;
     const bits = [def.cast === 'aim' ? 'Aimed' : 'Instant', 'Cooldown ' + def.cd + 's'];
+    if (def.ult) bits.unshift('ULTIMATE (' + SKILL_KEYS[SKILL_KEYS.length - 1] + ')');
     if (def.range) bits.push('Range ' + def.range);
     if (def.radius) bits.push('Radius ' + def.radius);
     if (def.duration) bits.push(def.duration + 's');
+    if (def.life) bits.push('lasts ' + def.life + 's');
     if (def.move) bits.push('movement');
     if (def.utility) bits.push('utility');
     return {

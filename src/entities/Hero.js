@@ -1,10 +1,19 @@
 // The player-controlled hero: MOBA-style movement, auto-attacks, skills, items, levels.
 
-const SKILL_KEYS = ['Q', 'W', 'E'];   // one per picked skill (CONFIG.heroCommon.skillPicks)
+const SKILL_KEYS = ['Q', 'W', 'E', 'R'];   // Q/W/E: the regular picks (CONFIG.heroCommon.skillPicks) in order; R: the ultimate
 const HERO_KITS = { warrior: () => WarriorKit, mage: () => MageKit, archer: () => ArcherKit };   // kits load after Hero
 
 class Hero extends Unit {
-  // loadout: skill ids from CONFIG.skills[heroKey], bound to SKILL_KEYS in order
+  // A full loadout in SKILL_KEYS order from any list of skill ids: the valid regular picks, then the ultimate. Missing
+  // slots take the hero's first unpicked skills, so an old three-skill save gets the default ultimate.
+  static loadout(heroKey, ids = []) {
+    const S = CONFIG.skills[heroKey], all = Object.keys(S), ok = ids.filter(id => S[id]);
+    const reg = ok.filter(id => !S[id].ult).filter((id, i, a) => a.indexOf(id) === i);
+    for (const id of all) if (!S[id].ult && !reg.includes(id)) reg.push(id);
+    return [...reg.slice(0, CONFIG.heroCommon.skillPicks), ok.find(id => S[id].ult) || all.find(id => S[id].ult)];
+  }
+
+  // loadout: skill ids from CONFIG.skills[heroKey], bound to SKILL_KEYS in order (see Hero.loadout)
   constructor(scene, heroKey, loadout, x, y) {
     const d = CONFIG.heroes[heroKey];
     super(scene, x, y, { radius: d.radius, hp: d.hp, armor: d.armor, team: 'player', color: d.color, shape: 'circle' });
@@ -436,10 +445,10 @@ class Hero extends Unit {
     this.windupT = 0; this.windupTarget = null;
     if (this.sprite && !this.sprite.playing('attack')) this.sprite.attack(this.attackTiming(), true);   // Rapid Fire's moving shots
     const hc = CONFIG.heroCommon, d = this.def;
-    const crit = Math.random() < hc.critChance + this.stats.critChance;
+    const crit = Math.random() < hc.critChance + this.stats.critChance + this.kit.critChance;
     const empowered = this.spellbladeT > 0 && this.stats.spellblade > 0;
     if (empowered) { this.spellbladeT = 0; Feel.ring(this.x, this.y, 55, 0xc084fc, { from: 8, duration: 260, width: 3 }); }
-    const dmg = this.stats.damage * (crit ? hc.critMult + this.stats.critDamage : 1) * (empowered ? 1 + this.stats.spellblade : 1);
+    const dmg = this.stats.damage * (crit ? hc.critMult + this.stats.critDamage + this.kit.critDamage : 1) * (empowered ? 1 + this.stats.spellblade : 1);
     const struck = (e) => e.alive;
     const hit = (tgt, knock) => {
       Combat.dealDamage(tgt, dmg, { source: this, crit, isAttack: true, knock });
@@ -527,7 +536,10 @@ class Hero extends Unit {
   }
 
   // ------------------------------------------------------------ life
+  // Combat.dealDamage calls this after taking the HP and before its death check, so an undying hero (Last Stand)
+  // keeps 1 HP here.
   onDamaged(dmg, opts) {
+    if (this.hp < 1 && this.kit.undying) this.hp = 1;
     super.onDamaged(dmg, opts);
     if (dmg > this.maxHp * 0.08) Feel.shake(0.003, 80);
     if (this.sprite && this.alive && dmg >= this.maxHp * CONFIG.view.heroSprite.hitPct) this.sprite.hurt();

@@ -1,4 +1,4 @@
-// Mage skills: Deep Freeze, Meteor, Chain Lightning, Poison Pool, Gravity Well, Polymorph.
+// Mage skills: Deep Freeze, Chain Lightning, Poison Pool, Gravity Well, Polymorph; ultimates Meteor and Stone Golem.
 
 class MageKit extends HeroKit {
   drawEmblem(g) { g.fillStyle(0xe9d5ff, 1); g.fillCircle(0, 0, 4.5); }
@@ -331,5 +331,40 @@ class MageKit extends HeroKit {
     }
     Feel.ring(c.x, c.y, r, 0xff9ad5, { from: 10, duration: 340, width: 5, fill: true });
     Sfx.play('blink');
+  }
+
+  // ---------------------------------------------------------------- Stone Golem
+  // The emergence hits the area, then a Summon fights for `life` s. Its HP grows with hero level only, its hits with
+  // skillDamage (level and Arcane Focus).
+  golem(def, x, y) {
+    const h = this.hero, c = this.clampToRange(x, y, def.range), r = h.skillRadius(def.radius), k = def.sizeMul || 1;
+    const at = this.scene.pathing.nearestWalkable(c.x, c.y, def.size * k);
+    this.areaHit(at.x, at.y, r, this.dmg(def), def, { knock: def.knock });
+    const g = new Summon(this.scene, this, {
+      def, x: at.x, y: at.y, radius: def.size * k, armor: def.armor, speed: def.speed, range: def.reach, aggro: def.aggro,
+      hp: def.hp * k * (1 + CONFIG.heroCommon.skillScaling.damage * (h.level - 1)), damage: h.skillDamage(def.hit) * k,
+      interval: () => 1 / def.rate, life: h.skillDuration(def.life), color: 0x8d9196, shape: 'hexagon', sprite: 'golem', scale: def.spriteScale * k, knock: 120,
+      every: def.slamEvery, onEvery: def.slamEvery ? (u) => {   // tier III: the earthshaker slam
+        const sr = h.skillRadius(def.slamRadius);
+        if (!Combat.nearestEnemy(u.x, u.y, sr)) { u.everyT = 0.5; return; }   // wait for something to hit
+        this.areaHit(u.x, u.y, sr, h.skillDamage(def.slamDamage), def, { stun: h.skillDuration(def.slamStun), knock: def.slamKnock });
+        Feel.ring(u.x, u.y, sr, 0x9ca3af, { from: u.radius, duration: 320, width: 8, fill: true });
+        Feel.burst(u.x, u.y, 0x6b7280, 14);
+        Feel.shake(0.006, 140);
+        Sfx.play('thump');
+      } : null,
+    });
+    this.scene.allies.push(g);
+    if (def.taunt) {   // tier II: everything near turns on the golem
+      for (const e of Combat.enemiesInRadius(at.x, at.y, h.skillRadius(def.tauntRadius))) {
+        e.status.tauntT = h.skillDuration(def.taunt); e.status.tauntBy = g; e.target = g;
+      }
+    }
+    Feel.ring(at.x, at.y, r, 0x9ca3af, { from: 10, duration: 420, width: 9, fill: true });
+    Feel.burst(at.x, at.y, 0x6b4f2a, 22);
+    Feel.burst(at.x, at.y, 0x9ca3af, 16);
+    Feel.shake(0.012, 220);
+    Feel.hitstop(CONFIG.feel.hitstop.ult);
+    Sfx.play('meteor');
   }
 }

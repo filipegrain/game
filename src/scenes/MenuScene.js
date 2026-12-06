@@ -1,31 +1,42 @@
 // Hero select + skill picks in one screen: hero tabs over a showcase of the selected hero filling the left
-// side, the selected hero's skills in a grid to its right. Pick CONFIG.heroCommon.skillPicks skills (bound to SKILL_KEYS in
-// order) and start, which goes through LoadingScene to GameScene.
+// side, the selected hero's skills in a grid to its right: the regular skills, then an Ultimate section. Pick
+// CONFIG.heroCommon.skillPicks regular skills (Q/W/E in order) and one ultimate (R) and start, which goes through
+// LoadingScene to GameScene.
 
-const LOADOUT_KEY = 'cd_loadouts';   // localStorage: last picks per hero
+const LOADOUT_KEY = 'cd_loadouts';   // localStorage: last picks per hero, [regular ids..., ultimate id]
 
-const CARD_BG = 0x111827, CARD_HOVER = 0x16202e;
+const CARD_BG = 0x111827, CARD_HOVER = 0x16202e, ULT_STROKE = 0x6b3a14;   // an unpicked ultimate's rim
 
 // The two ascension tiers, in the HUD's rim colours (II gold, III purple).
 const TIER_STYLE = [{ label: 'II', color: '#ffd23f' }, { label: 'III', color: '#c084fc' }];
 
 // Menu layout: a caption row on top, the hero panel on the left (a row of hero tabs, then the selected hero
-// standing large below them) and the skill grid filling the rest down to the button bar. The grid is 2 columns for up to 6 skills, 3 beyond;
-// card height follows the row count so any skill count fills the same area.
+// standing large below them) and the skill grid filling the rest down to the button bar. The grid holds rows of up to
+// `cols` cards, the regular skills first, then an Ultimate header and the ultimates; the cards of a row share its
+// width and every row is as tall, so any skill count fills the same area.
 const MENU = {
   side: 28, gap: 18, captionY: 20, top: 38, bottom: 622, footerY: 670,
   heroW: 380, tabH: 46, tabGap: 8,
-  rowGap: 8, colGap: 12,
+  rowGap: 8, colGap: 12, cols: 3, ultHead: 22,
   tabW(n) { return (this.heroW - this.tabGap * (n - 1)) / n; },
   tabX(i, n) { return this.side + i * (this.tabW(n) + this.tabGap); },
   showTop() { return this.top + this.tabH + this.tabGap; },   // the showcase spans showTop()..bottom
   gridX() { return this.side + this.heroW + this.gap; },
-  cols(n) { return n > 6 ? 3 : 2; },
-  rows(n) { return Math.ceil(n / this.cols(n)); },
-  cardW(n) { const c = this.cols(n); return (CONFIG.VIEW_W - this.side - this.gridX() - this.colGap * (c - 1)) / c; },
-  cardH(n) { const r = this.rows(n); return (this.bottom - this.top - this.rowGap * (r - 1)) / r; },
-  cardX(i, n) { return this.gridX() + (i % this.cols(n)) * (this.cardW(n) + this.colGap); },
-  cardY(i, n) { return this.top + Math.floor(i / this.cols(n)) * (this.cardH(n) + this.rowGap); },
+  gridW() { return CONFIG.VIEW_W - this.side - this.gridX(); },
+  // Card rects for a hero: { cards: [{ id, x, y, w, h }], ultY } (ultY: the Ultimate header's top).
+  layout(hero) {
+    const S = CONFIG.skills[hero], ids = Object.keys(S), chunk = (a) => a.length ? [a.slice(0, this.cols), ...chunk(a.slice(this.cols))] : [];
+    const reg = chunk(ids.filter(id => !S[id].ult)), ult = chunk(ids.filter(id => S[id].ult)), n = reg.length + ult.length;
+    const h = (this.bottom - this.top - this.ultHead - this.rowGap * (n - 1)) / n, cards = [];
+    let y = this.top, ultY = 0;
+    [...reg, null, ...ult].forEach(row => {
+      if (!row) { ultY = y; y += this.ultHead; return; }
+      const w = (this.gridW() - this.colGap * (row.length - 1)) / row.length;
+      row.forEach((id, i) => cards.push({ id, x: this.gridX() + i * (w + this.colGap), y, w, h }));
+      y += h + this.rowGap;
+    });
+    return { cards, ultY };
+  },
 };
 
 // A hero standing on a ring in its colour (menu cards, loading screen): the shadow and ring go into `g`, the
@@ -58,9 +69,13 @@ class MenuScene extends Phaser.Scene {
   init(data) {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(LOADOUT_KEY) || '{}'); } catch (e) { /* ignore */ }
-    const valid = (h) => Array.isArray(saved[h]) && saved[h].every(id => CONFIG.skills[h][id]) ? saved[h].slice(0, CONFIG.heroCommon.skillPicks) : [];
-    this.choice = { hero: (data && data.hero) || this.choice?.hero || 'warrior', skills: {} };
-    for (const h in CONFIG.heroes) this.choice.skills[h] = valid(h);
+    // skills: regular picks in Q/W/E order; ult: the R pick (a save from before ultimates gets the first one)
+    this.choice = { hero: (data && data.hero) || this.choice?.hero || 'warrior', skills: {}, ult: {} };
+    for (const h in CONFIG.heroes) {
+      const S = CONFIG.skills[h], ids = Array.isArray(saved[h]) ? saved[h].filter(id => S[id]) : [];
+      this.choice.skills[h] = ids.filter(id => !S[id].ult).slice(0, CONFIG.heroCommon.skillPicks);
+      this.choice.ult[h] = ids.find(id => S[id].ult) || Object.keys(S).find(id => S[id].ult);
+    }
   }
 
   create() {
@@ -108,7 +123,7 @@ class MenuScene extends Phaser.Scene {
     L.add(this.add.text(MENU.side, MENU.captionY, 'CHOOSE YOUR HERO',
       { fontFamily: FONT, fontSize: '11px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(0, 0.5));
     L.add(this.add.text(MENU.gridX(), MENU.captionY,
-      `PICK ${CONFIG.heroCommon.skillPicks} SKILLS  ·  BOUND TO  ${SKILL_KEYS.join(' / ')}`,
+      `PICK ${CONFIG.heroCommon.skillPicks} SKILLS (${SKILL_KEYS.slice(0, -1).join(' / ')})  +  1 ULTIMATE (${SKILL_KEYS[SKILL_KEYS.length - 1]})`,
       { fontFamily: FONT, fontSize: '11px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(0, 0.5));
     L.add(this.add.text(CONFIG.VIEW_W - MENU.side, MENU.captionY,
       `TIERS AT LEVEL ${CONFIG.heroCommon.ascensionEvery} AND ${CONFIG.heroCommon.ascensionEvery * 2}  ·  II GOLD  ·  III PURPLE`,
@@ -140,14 +155,18 @@ class MenuScene extends Phaser.Scene {
     if (!this.skillGrid) return;
     this.skillGrid.removeAll(true);
     this.skillCards = {};
-    const hero = this.choice.hero, ids = Object.keys(CONFIG.skills[hero]), n = ids.length;
-    ids.forEach((id, i) => this.makeSkillCard(this.skillGrid, hero, id, MENU.cardX(i, n), MENU.cardY(i, n), MENU.cardW(n), MENU.cardH(n)));
+    const hero = this.choice.hero, { cards, ultY } = MENU.layout(hero);
+    cards.forEach(c => this.makeSkillCard(this.skillGrid, hero, c.id, c.x, c.y, c.w, c.h));
+    this.skillGrid.add(this.add.text(MENU.gridX() + 2, ultY + MENU.ultHead / 2 - 1,
+      'ULTIMATE  ·  PICK 1  ·  BOUND TO ' + SKILL_KEYS[SKILL_KEYS.length - 1] + '  ·  LONG COOLDOWN',
+      { fontFamily: FONT, fontSize: '11px', color: '#ffb347', fontStyle: 'bold' }).setOrigin(0, 0.5));
     this.refreshSkills();
   }
 
   randomizeSkills() {
-    const hero = this.choice.hero, n = CONFIG.heroCommon.skillPicks;
-    this.choice.skills[hero] = Phaser.Utils.Array.Shuffle(Object.keys(CONFIG.skills[hero])).slice(0, n);
+    const hero = this.choice.hero, S = CONFIG.skills[hero], ids = Object.keys(S);
+    this.choice.skills[hero] = Phaser.Utils.Array.Shuffle(ids.filter(id => !S[id].ult)).slice(0, CONFIG.heroCommon.skillPicks);
+    this.choice.ult[hero] = Phaser.Utils.Array.Shuffle(ids.filter(id => S[id].ult))[0];
     Sfx.play('click');
     this.refreshSkills();
   }
@@ -225,9 +244,9 @@ class MenuScene extends Phaser.Scene {
   }
 
   refreshHeroes() {
-    const n = CONFIG.heroCommon.skillPicks;
+    const n = CONFIG.heroCommon.skillPicks + 1;
     for (const k in this.heroCards) {
-      const picked = (this.choice.skills[k] || []).length, on = this.choice.hero === k;
+      const picked = (this.choice.skills[k] || []).length + (this.choice.ult[k] ? 1 : 0), on = this.choice.hero === k;
       this.heroCards[k].r.setStrokeStyle(3, on ? 0xffd23f : 0x4b5563);
       this.heroCards[k].accent.setAlpha(on ? 1 : 0.35);
       this.heroPicksText[k].setText(picked + '/' + n).setColor(picked === n ? '#fde68a' : '#9ca3af');
@@ -250,17 +269,17 @@ class MenuScene extends Phaser.Scene {
   // card bottom so taller cards give the description the extra room.
   makeSkillCard(L, hero, id, x, y, W, H) {
     const def = CONFIG.skills[hero][id];
-    const r = this.add.rectangle(x, y, W, H, CARD_BG).setOrigin(0).setStrokeStyle(3, 0x374151).setInteractive({ useHandCursor: true });
+    const r = this.add.rectangle(x, y, W, H, CARD_BG).setOrigin(0).setStrokeStyle(3, def.ult ? ULT_STROKE : 0x374151).setInteractive({ useHandCursor: true });
     r.on('pointerdown', () => { Sfx.resume(); this.toggleSkill(id); });
     this.hoverFill(r, CARD_BG, CARD_HOVER);
     const g = this.add.graphics();
     g.fillStyle(0x1a2030, 1); g.fillRoundedRect(x + 14, y + 12, 40, 40, 6);
     drawSkillIcon(g, def, x + 34, y + 32, 13);
     const how = def.cast === 'aim' ? 'Aimed' : 'Instant';
-    const badge = this.add.text(x + W - 12, y + 11, '', { fontFamily: FONT, fontSize: '17px', color: '#0f131a', fontStyle: 'bold', backgroundColor: '#ffd23f', padding: { x: 7, y: 1 } }).setOrigin(1, 0);
+    const badge = this.add.text(x + W - 12, y + 11, '', { fontFamily: FONT, fontSize: '17px', color: '#0f131a', fontStyle: 'bold', backgroundColor: def.ult ? '#ffb347' : '#ffd23f', padding: { x: 7, y: 1 } }).setOrigin(1, 0);
     L.add([r, g, badge]);
     L.add(this.add.text(x + 64, y + 9, def.name, { fontFamily: FONT, fontSize: '15px', color: '#ffffff', fontStyle: 'bold' }));
-    L.add(this.add.text(x + 64, y + 30, how + ' · ' + def.cd + 's' + (def.utility ? ' · utility' : ''), { fontFamily: FONT, fontSize: '10px', color: '#9ca3af' }));
+    L.add(this.add.text(x + 64, y + 30, (def.ult ? 'ULTIMATE · ' : '') + how + ' · ' + def.cd + 's' + (def.utility ? ' · utility' : ''), { fontFamily: FONT, fontSize: '10px', color: def.ult ? '#ffb347' : '#9ca3af' }));
 
     const tierH = 42, tiersTop = y + H - tierH * 2 - 4;
     this.fitText(L, x + 14, y + 58, def.desc,
@@ -280,11 +299,18 @@ class MenuScene extends Phaser.Scene {
         { fontFamily: FONT, fontSize: '10px', color: '#9ca3af', lineSpacing: 0, wordWrap: { width: W - 28 } }, tierH - 15);
     });
 
-    this.skillCards[id] = { r, badge };
+    this.skillCards[id] = { r, badge, ult: !!def.ult };
   }
 
+  // A regular skill toggles in or out of the Q/W/E picks; an ultimate is the one R pick (clicking it again clears it).
   toggleSkill(id) {
-    const picks = this.choice.skills[this.choice.hero];
+    const hero = this.choice.hero, picks = this.choice.skills[hero];
+    if (CONFIG.skills[hero][id].ult) {
+      this.choice.ult[hero] = this.choice.ult[hero] === id ? null : id;
+      Sfx.play('click');
+      this.refreshSkills();
+      return;
+    }
     const i = picks.indexOf(id);
     if (i >= 0) picks.splice(i, 1);
     else if (picks.length < CONFIG.heroCommon.skillPicks) picks.push(id);
@@ -294,23 +320,25 @@ class MenuScene extends Phaser.Scene {
   }
 
   refreshSkills() {
-    const hero = this.choice.hero, picks = this.choice.skills[hero], n = CONFIG.heroCommon.skillPicks;
+    const hero = this.choice.hero, picks = this.choice.skills[hero], ult = this.choice.ult[hero], n = CONFIG.heroCommon.skillPicks;
     for (const id in this.skillCards) {
-      const c = this.skillCards[id], i = picks.indexOf(id);
-      c.r.setStrokeStyle(3, i >= 0 ? 0xffd23f : 0x374151);
-      c.badge.setText(i >= 0 ? SKILL_KEYS[i] : '').setVisible(i >= 0);
+      const c = this.skillCards[id], key = c.ult ? (id === ult ? SKILL_KEYS[n] : null) : SKILL_KEYS[picks.indexOf(id)];
+      c.r.setStrokeStyle(3, key ? (c.ult ? 0xffb347 : 0xffd23f) : c.ult ? ULT_STROKE : 0x374151);
+      c.badge.setText(key || '').setVisible(!!key);
     }
-    const ready = picks.length === n;
+    const ready = picks.length === n && !!ult;
     if (this.startBtn) { this.startBtn.r.setAlpha(ready ? 1 : 0.4); this.startBtn.t.setAlpha(ready ? 1 : 0.4); }
     this.refreshHeroes();
   }
 
   startGame() {
-    const hero = this.choice.hero, skills = this.choice.skills[hero];
+    const hero = this.choice.hero, skills = this.choice.skills[hero], ult = this.choice.ult[hero];
     Sfx.resume();
-    if (skills.length !== CONFIG.heroCommon.skillPicks) { Sfx.play('error'); return; }
-    try { localStorage.setItem(LOADOUT_KEY, JSON.stringify(this.choice.skills)); } catch (e) { /* ignore */ }
+    if (skills.length !== CONFIG.heroCommon.skillPicks || !ult) { Sfx.play('error'); return; }
+    const save = {};
+    for (const h in this.choice.skills) save[h] = this.choice.skills[h].concat(this.choice.ult[h] || []);
+    try { localStorage.setItem(LOADOUT_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ }
     Sfx.play('wave');
-    this.scene.start('LoadingScene', { hero, skills: skills.slice() });
+    this.scene.start('LoadingScene', { hero, skills: save[hero] });
   }
 }

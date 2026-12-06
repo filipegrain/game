@@ -1,4 +1,4 @@
-// Archer skills: Volley, Arrow Rain, Explosive Trap, Hunter's Mark, Rapid Fire, Net Shot.
+// Archer skills: Volley, Arrow Rain, Explosive Trap, Hunter's Mark, Net Shot; ultimates Rapid Fire and Mirror Image.
 
 class ArcherKit extends HeroKit {
   constructor(hero) {
@@ -317,6 +317,34 @@ class ArcherKit extends HeroKit {
         g.lineBetween(z.x + Math.cos(a) * z.r, z.y + Math.sin(a) * z.r, z.x + Math.cos(a + 0.8) * z.r, z.y + Math.sin(a + 0.8) * z.r);
       }
     }, 5);
+  }
+
+  // ---------------------------------------------------------------- Mirror Image
+  // `count` illusions (Summon with a translucent archer sprite) that shoot her arrow attack at dmgMul, at her attack
+  // speed, and take takenMul × damage. Tier III: each explodes when it dies or fades.
+  mirror(def) {
+    const h = this.hero, n = def.count;
+    const explode = def.explode ? (u) => {
+      const r = h.skillRadius(def.explodeRadius);
+      this.areaHit(u.x, u.y, r, h.skillDamage(def.explodeDamage), def, { stun: h.skillDuration(def.explodeRoot) });
+      Feel.ring(u.x, u.y, r, 0x93c5fd, { from: 6, duration: 320, width: 6, fill: true });
+      Sfx.play('frost');
+    } : null;
+    for (let i = 0; i < n; i++) {
+      const a = h.facing + Math.PI / 2 + i * Math.PI * 2 / Math.max(2, n);   // beside her, on opposite sides for two
+      const p = this.scene.pathing.nearestWalkable(h.x + Math.cos(a) * def.spread, h.y + Math.sin(a) * def.spread, h.radius);
+      const u = new Summon(this.scene, this, {
+        def, x: p.x, y: p.y, radius: h.radius, armor: h.armor, speed: h.stats.speed, range: h.def.range, aggro: h.stats.acquireRange,
+        hp: h.maxHp, damage: h.stats.damage * def.dmgMul, interval: () => h.attackInterval(), life: h.skillDuration(def.life),
+        takenMul: def.takenMul, follow: def.follow, arrows: true, color: 0x93c5fd, shape: 'circle', heroSprite: 'archer', tint: 0x9fd0ff,
+        onEnd: explode,
+      });
+      u.facing = h.facing;
+      this.scene.allies.push(u);
+      Feel.ring(p.x, p.y, 34, 0x93c5fd, { from: 6, duration: 300, width: 4 });
+      h.afterimage(0x93c5fd, 0.6, p.x, p.y);
+    }
+    Sfx.play('blink');
   }
 
   update(dt) {

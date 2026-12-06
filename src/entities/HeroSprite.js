@@ -1,6 +1,7 @@
 // HeroSprite is the hero's animated body in the world (textures and tag timings come from SpriteBank): it steps its
 // own frame clock from Hero.update(dt), never through Phaser animations, so pause, hitstop, stun and freeze hold the
-// pose and the balance sim (which never creates one) stays deterministic.
+// pose and the balance sim (which never creates one) stays deterministic. A Mirror Image (Summon) wears one too: it
+// has the hero's position, facing and status fields but no kit.
 
 class HeroSprite {
   constructor(hero) {
@@ -62,7 +63,7 @@ class HeroSprite {
       }
     }
     const moving = Math.hypot(h.vx, h.vy) > V.walkSpeed;
-    const tag = h.kit.motion ? 'jump' : moving ? 'walk' : 'idle';
+    const tag = h.kit && h.kit.motion ? 'jump' : moving ? 'walk' : 'idle';
     if (tag !== this.loopTag) { this.loopTag = tag; this.loopT = 0; }
     else this.loopT += dt;
     this.apply();

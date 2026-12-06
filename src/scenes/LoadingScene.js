@@ -1,4 +1,4 @@
-// Between the menu and the run: the chosen hero, its three picked skills and a tip while a progress bar
+// Between the menu and the run: the chosen hero, its picked skills and ultimate and a tip while a progress bar
 // fills. The bar takes CONFIG.ui.loadingTime s, then GameScene starts with the menu's data; its create()
 // (terrain painting, flow fields) runs synchronously on the next frame with the full bar still on screen.
 
@@ -15,7 +15,7 @@ class LoadingScene extends Phaser.Scene {
   constructor() { super('LoadingScene'); }
 
   init(data) {
-    this.startData = { hero: data.hero, skills: data.skills.slice() };
+    this.startData = { hero: data.hero, skills: Hero.loadout(data.hero, data.skills) };
     this.elapsed = 0;
     this.frames = 0;
   }
@@ -36,14 +36,14 @@ class LoadingScene extends Phaser.Scene {
     this.add.text(tx, 120, d.name.toUpperCase(), { fontFamily: FONT, fontSize: '40px', color: '#ffffff', fontStyle: 'bold' });
     this.add.text(tx, 170, d.tagline, { fontFamily: FONT, fontSize: '14px', color: '#9ca3af' });
     skills.forEach((id, i) => {
-      const def = CONFIG.skills[hero][id], y = 220 + i * 92;
-      g.fillStyle(0x111827, 1); g.fillRect(tx, y, 520, 80);
-      g.lineStyle(2, 0x374151, 1); g.strokeRect(tx, y, 520, 80);
-      g.fillStyle(0x1a2030, 1); g.fillRoundedRect(tx + 16, y + 16, 48, 48, 6);
-      drawSkillIcon(g, def, tx + 40, y + 40, 16);
-      this.add.text(tx + 504, y + 14, SKILL_KEYS[i], { fontFamily: FONT, fontSize: '20px', color: '#0f131a', fontStyle: 'bold', backgroundColor: '#ffd23f', padding: { x: 8, y: 2 } }).setOrigin(1, 0);
-      this.add.text(tx + 80, y + 14, def.name, { fontFamily: FONT, fontSize: '18px', color: '#ffffff', fontStyle: 'bold' });
-      this.add.text(tx + 80, y + 40, def.desc, { fontFamily: FONT, fontSize: '11px', color: '#b9c3d1', wordWrap: { width: 380 }, maxLines: 2 });
+      const def = CONFIG.skills[hero][id], y = 206 + i * 78;
+      g.fillStyle(0x111827, 1); g.fillRect(tx, y, 520, 70);
+      g.lineStyle(2, def.ult ? 0xffb347 : 0x374151, 1); g.strokeRect(tx, y, 520, 70);
+      g.fillStyle(0x1a2030, 1); g.fillRoundedRect(tx + 13, y + 11, 48, 48, 6);
+      drawSkillIcon(g, def, tx + 37, y + 35, 16);
+      this.add.text(tx + 504, y + 10, SKILL_KEYS[i], { fontFamily: FONT, fontSize: '20px', color: '#0f131a', fontStyle: 'bold', backgroundColor: def.ult ? '#ffb347' : '#ffd23f', padding: { x: 8, y: 2 } }).setOrigin(1, 0);
+      this.add.text(tx + 76, y + 9, def.name + (def.ult ? '  ·  ULTIMATE' : ''), { fontFamily: FONT, fontSize: '18px', color: def.ult ? '#ffb347' : '#ffffff', fontStyle: 'bold' });
+      this.add.text(tx + 76, y + 34, def.desc, { fontFamily: FONT, fontSize: '11px', color: '#b9c3d1', wordWrap: { width: 380 }, maxLines: 2 });
     });
 
     // Progress bar and tip below the band.

@@ -1,6 +1,6 @@
 # Hero movement and skills
 
-The player moves the hero with right-click and casts Q/W/E. Each hero has six active skills (`CONFIG.skills[hero]`); the player picks three on the menu and they bind to Q/W/E in pick order (`hero.skillIds`). Aim skills need a key, then a left-click. Instant skills fire on the key toward the cursor. Each cast starts its cooldown, which shows on the skill bar. A `target` skill (Chain Lightning, Hunter's Mark) with no enemy within 90 px of the click is refused and starts no cooldown.
+The player moves the hero with right-click and casts Q/W/E and the ultimate on R. Each hero has regular skills and two ultimates (`ult: true`) in `CONFIG.skills[hero]`; the player picks three regular skills (Q/W/E in pick order) and one ultimate (R) on the menu (`hero.skillIds`). Aim skills need a key, then a left-click. Instant skills fire on the key toward the cursor. Each cast starts its cooldown, which shows on the skill bar. A `target` skill (Chain Lightning, Hunter's Mark) with no enemy within 90 px of the click is refused and starts no cooldown.
 
 ## Sub-features
 

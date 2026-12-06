@@ -13,6 +13,7 @@ export const C = {
   redDark: hex('#6e1a15'), rust: hex('#6f5446'), bone: hex('#e2d6b8'), rag: hex('#7a6448'), hair: hex('#1d1a17'),
   eyeOrc: hex('#ffcc33'), purple: hex('#6a3a9a'), purpleDark: hex('#43245f'), spirit: hex('#d9a8ff'), orange: hex('#d9822b'),
   spark: hex('#ffe08a'), brass: hex('#c9a04a'), black: hex('#141110'), bark: hex('#5a4030'),
+  stone: hex('#8d9196'), stoneDark: hex('#5b6066'), moss: hex('#5f7a3a'), rune: hex('#7cf2ff'),
 };
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -429,6 +430,40 @@ function ogre(o) {
   };
 }
 
+// Stone Golem (the Mage's ultimate): the ogre's frame built of rough grey stone, moss in the cracks, boulder fists and
+// shoulders, a small head sunk between them with glowing cyan eyes and a rune on the chest.
+function golem() {
+  const base = ogre({ k: 1.9 }), P = { k: 1.9 };
+  const stone = (q) => {
+    const n = vnoise3(q[0] * 11, q[1] * 11, q[2] * 11);
+    return { rgb: n > 0.7 ? C.stoneDark : n < 0.2 ? C.moss : mix(C.stone, C.stoneDark, n * 0.4), spec: 0.1 };
+  };
+  const rock = (f) => bumpy(f, 0.035, 9);
+  return {
+    ...base, k: P.k, view: { bound: 1.15 * P.k, top: 2.3 * P.k },
+    build(sk, G) {
+      legs(sk, G, { r: [0.13, 0.11, 0.1], pants: stone, boot: stone, bootFrom: 0.75, bootR: [0.11, 0.11], toe: 0.1 });
+      for (const s of [sk.L, sk.R]) {
+        G.root.push({ f: rock(roundCone(s.sh, s.elbow, 0.12, 0.1)), color: stone });
+        G.root.push({ f: rock(roundCone(s.elbow, s.hand, 0.1, 0.11)), color: stone });
+        G.root.push({ f: rock(sphere(s.hand, 0.13)), color: stone });   // boulder fists
+        G.root.push({ f: rock(ellipsoid(add(s.sh, [0, 0.06, 0]), [0.17, 0.13, 0.16])), color: stone });
+      }
+      G.pelvis.push({ f: rock(ellipsoid([0, 0.9, 0], [0.25, 0.14, 0.2])), color: stone });
+      G.chest.push({ f: rock(smin(0.12, ellipsoid([0, 1.2, 0], [0.33, 0.22, 0.22]), ellipsoid([0, 1.02, 0.06], [0.27, 0.2, 0.22]))), color: (q) => {
+        if (q[2] > 0.16 && Math.abs(q[0]) < 0.05 && Math.abs(q[1] - 1.17) < 0.08 && Math.abs(Math.abs(q[0]) - (q[1] - 1.09) * 0.5) < 0.018) return { rgb: C.rune, glow: true };
+        return stone(q);
+      } });
+      const hc = [0, 1.43, 0.12];
+      G.head.push({ f: rock(ellipsoid(hc, [0.11, 0.09, 0.1])), color: (q) => {
+        const dx = Math.abs(q[0] - hc[0]), dy = q[1] - hc[1];
+        if (q[2] > hc[2] + 0.06 && dx > 0.025 && dx < 0.06 && dy > -0.005 && dy < 0.03) return { rgb: C.rune, glow: true };
+        return stone(q);
+      } });
+    },
+  };
+}
+
 // Warlord (boss): crimson-black plate, a horned helm, a red cape and a two-handed war cleaver
 const wlRest = rest({ shoulders: [[0.25, 1.33, 0], [-0.25, 1.33, 0]], hips: [[0.11, 0.88, 0], [-0.11, 0.88, 0]], feet: [[0.16, 0.07, 0.06], [-0.16, 0.07, -0.06]] });
 const warlord = {
@@ -456,7 +491,8 @@ const warlord = {
   },
 };
 
-// name -> spec. Keys match CONFIG.enemies / CONFIG.bosses / CONFIG.allies (allies are prefixed `ally_`).
+// name -> spec. Keys match CONFIG.enemies / CONFIG.bosses / CONFIG.allies (allies are prefixed `ally_`); `golem` is the
+// Stone Golem summon (CONFIG.skills.mage.golem).
 export const UNITS = {
   grunt, runner, brute: ogre({}), archer: enemyArcher, sapper, shaman: caster({}),
   warlord,
@@ -465,6 +501,7 @@ export const UNITS = {
   ravager: ogre({ k: 2.1, skin: hex('#8a5a3a'), cloth: hex('#d0552b'), horns: true }),
   siegebreaker: ogre({ k: 2.25, skin: hex('#6c7062'), metal: hex('#6b7280'), cloth: hex('#3d4250'), weapon: 'hammer', armored: true }),
   ally_soldier: soldier, ally_archer: allyArcher,
+  golem: golem(),
 };
 
 // a posed unit model, scaled to its size

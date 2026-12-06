@@ -147,7 +147,7 @@ const CONFIG = {
   },
 
   // Global walking pace: every unit's `speed` below (enemies, bosses, heroes, creeps), the Nightstalker Boots
-  // speed and Polymorph's critter speed are written at the 1.0 pace and multiplied by this at load (see the end
+  // speed, Polymorph's critter speed and the Stone Golem's speed are written at the 1.0 pace and multiplied by this at load (see the end
   // of the file). Dashes, charges, projectiles and moving skill zones are not scaled.
   moveSpeedScale: 0.7,
 
@@ -256,7 +256,7 @@ const CONFIG = {
     respawnBase: 5,          // respawn = base + level seconds, capped at respawnMax
     respawnMax: 20,
     skillBufferTime: 0.4,    // s a skill press is remembered while the hero is busy
-    skillPicks: 3,           // skills chosen before the run, bound to SKILL_KEYS in pick order
+    skillPicks: 3,           // regular skills chosen before the run (Q/W/E in pick order), plus one ultimate on R
     // Ascensions: every N levels the hero takes one picked skill one tier up; each skill has two tiers (CONFIG.skills[hero][id].up)
     ascensionEvery: 5,
     ascensionMax: 2,
@@ -265,7 +265,8 @@ const CONFIG = {
     totalCdrCap: 0.6,        // level cdr + item cdr combined
   },
 
-  // Six active skills per hero; the player takes heroCommon.skillPicks of them before the run (Q/W/E in pick order).
+  // Active skills per hero, regular and ultimate (`ult: true`) in one table. Before the run the player takes
+  // heroCommon.skillPicks regular skills (Q/W/E in pick order) and one ultimate (R, a long cooldown).
   // cast: 'aim' = key then left-click at the cursor, 'instant' = fires on key press (toward the cursor).
   // aim: indicator while aiming: 'circle' (range + radius), 'line' (range + width), 'cone' (range + arc),
   //      'target' (an enemy near the cursor within range), 'dash' (range).
@@ -287,12 +288,13 @@ const CONFIG = {
         up: [{ name: 'Seismic Leap', desc: 'Landing cracks a crater for 3s that slows 45% and burns; the jump is 25% faster.', airTime: 0.34, craterTime: 3, craterRadius: 0.8, craterSlow: 0.55, craterDps: 45 },
         { name: 'Echo Slam', desc: 'The crater erupts again 1.2s later for full damage and a 0.6s stun; +150 range.', range: 450, aftershock: 1.2, aftershockStun: 0.6 }]
       },
-      // Whirlwind: `ticks` swings `tick` s apart, each an `arc`° slice; swing i faces the cast direction + i × `step`° (clockwise).
+      // Whirlwind (ultimate): every `tick` s for `duration` s, hits every enemy within `radius` (full circle). Basic
+      // attacks keep going while it spins; `pull` (tier III) drags enemies inside toward the warrior, px/s.
       whirlwind: {
-        name: 'Whirlwind', cast: 'instant', cd: 8, radius: 95, tick: 0.25, ticks: 3, arc: 120, step: 120, adMul: 3.2, moveMul: 0.75, knock: 40,
-        icon: ['circle', 0x7ee8ff], desc: 'Three 120° swings sweeping clockwise from the cursor: one full circle around you. You can move, slowly.',
-        up: [{ name: 'Reaping Cross', desc: 'Six 180° swings alternating front and back.', ticks: 6, arc: 180, step: 180, adMul: 2.2 },
-        { name: 'Bladestorm', desc: 'Nine full 360° spins.', ticks: 9, arc: 360, step: 0, adMul: 1.4 }]
+        name: 'Whirlwind', ult: true, cast: 'instant', cd: 30, radius: 110, duration: 4, tick: 0.25, adMul: 1, moveMul: 0.8, knock: 25,
+        icon: ['circle', 0x7ee8ff], desc: 'Spin for 4s, hitting every enemy around you four times a second. Your basic attacks keep landing and you can move, a little slower.',
+        up: [{ name: 'Cyclone', desc: 'The spin reaches 30% farther and lasts 6s.', radius: 145, duration: 6 },
+        { name: 'Bladestorm', desc: 'The spin drags enemies inward and you move at full speed.', pull: 170, moveMul: 1 }]
       },
       // War Cry: the taunt lasts `duration`; the damage reduction and attack speed last `guardTime`.
       warcry: {
@@ -313,6 +315,14 @@ const CONFIG = {
         up: [{ name: 'Standard of Conquest', desc: 'Enemies inside are slowed 35%, allies heal 2% max HP per second and +25% radius.', radius: 240, slow: 0.65, allyHeal: 0.02 },
         { name: 'Warband', desc: 'The banner marches with you as an aura and stomps the ground every 2s.', aura: true, stompEvery: 2, stompRadius: 200, stompDamage: 70, stompStun: 0.3, stompKnock: 220 }]
       },
+      // Last Stand (ultimate): HP cannot drop below 1 for `duration` s (Hero.onDamaged); critDamage adds to the crit
+      // multiplier, atkSpeed is an attack-speed buff (+2 = triple speed).
+      laststand: {
+        name: 'Last Stand', ult: true, anim: 'block', cast: 'instant', cd: 90, duration: 10, critDamage: 2, atkSpeed: 2, utility: true,
+        icon: ['hexagon', 0xdc2626], desc: 'For 10s you cannot die: HP stops at 1. You deal +200% crit damage and attack 200% faster.',
+        up: [{ name: 'Blood Oath', desc: 'You heal for 25% of all damage you deal while it lasts.', lifesteal: 0.25 },
+        { name: 'Undying Rage', desc: 'Lasts 14s and adds +30% crit chance. When it ends you heal 40% of your max HP.', duration: 14, critChance: 0.3, endHeal: 0.4 }]
+      },
     },
     mage: {
       freeze: {
@@ -322,7 +332,7 @@ const CONFIG = {
         { name: 'Absolute Zero', desc: 'Frozen enemies that die shatter, freezing and damaging those nearby; frozen enemies take 20% more damage.', shatter: true, shatterRadius: 120, shatterStun: 0.5, bonusVuln: 0.2 }]
       },
       meteor: {
-        name: 'Meteor', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 16, range: 620, radius: 130, warn: 1, damage: 190, knock: 220, burnDps: 35, burnTime: 3, tick: 0.5,
+        name: 'Meteor', ult: true, anim: 'spell2', cast: 'aim', aim: 'circle', cd: 40, range: 620, radius: 130, warn: 1, damage: 190, knock: 220, burnDps: 35, burnTime: 3, tick: 0.5,
         icon: ['circle', 0xff5030], desc: 'One meteor, telegraphed for 1s. Huge area damage, and the ground burns for 3s.',
         up: [{ name: 'Meteor Shower', desc: 'Three meteors land in sequence around the target.', shower: 3, showerDelay: 0.3, showerMul: 0.7, showerRadius: 0.75 },
         { name: 'Extinction', desc: 'The crater erupts twice more, scorching survivors for +25% damage taken.', eruptions: 2, eruptionDelay: 0.9, scorch: 0.25, scorchTime: 3 }]
@@ -351,6 +361,17 @@ const CONFIG = {
         up: [{ name: 'Mass Polymorph', desc: 'Bigger area, critters take +50% damage, bosses are polymorphed longer.', radius: 160, bossDuration: 1.5, vuln: 0.5 },
         { name: 'Sheep Bomb', desc: 'Critters explode when it ends, and a critter kill spreads the polymorph.', bomb: true, bombRadius: 120, bombDamage: 160, bombStun: 0.4, spreadRange: 220 }]
       },
+      // Stone Golem (ultimate): bursts out at the target (damage + knock in `radius`), then fights as an allied unit for
+      // `life` s (Summon). hp grows with hero level like skill damage (not with Arcane Focus); hits use skillDamage.
+      // Without an enemy within `aggro` it walks back to where it rose. sizeMul (tier II) scales its radius, HP and hits;
+      // spriteScale draws its sheet larger than an ogre's (the sheet can't grow past the 4096 px texture).
+      golem: {
+        name: 'Stone Golem', ult: true, anim: 'spell2', cast: 'aim', aim: 'circle', cd: 45, range: 480, radius: 120, damage: 140, knock: 280,
+        life: 20, hp: 900, hit: 45, rate: 0.8, reach: 30, size: 22, armor: 8, speed: 150, aggro: 280, spriteScale: 1.35,
+        icon: ['hexagon', 0x9ca3af], desc: 'A stone golem bursts from the ground at the target, hitting and knocking back everything around, then fights for you for 20s.',
+        up: [{ name: 'Mountain Heart', desc: 'Its emergence taunts enemies nearby for 3s, and the golem is 50% bigger, tougher and stronger.', taunt: 3, tauntRadius: 220, sizeMul: 1.5 },
+        { name: 'Earthshaker', desc: 'Every 4s the golem slams the ground, stunning enemies around it for 1s.', slamEvery: 4, slamRadius: 150, slamDamage: 90, slamStun: 1, slamKnock: 160 }]
+      },
     },
     archer: {
       volley: {
@@ -378,7 +399,7 @@ const CONFIG = {
         { name: 'Death Mark', desc: 'Marked kills explode, the mark jumps to two enemies, and the kill resets Mark.', explode: true, explodeRadius: 120, explodeDamage: 90, explodeSlow: 0.7, explodeSlowTime: 1.5, jump: 2 }]
       },
       rapid: {
-        name: 'Rapid Fire', cast: 'instant', cd: 15, duration: 5, atkSpeed: 1, utility: true,
+        name: 'Rapid Fire', ult: true, cast: 'instant', cd: 35, duration: 5, atkSpeed: 1, utility: true,
         icon: ['circle', 0xfde047], desc: '5s of double attack speed, and you can shoot while moving.',
         up: [{ name: 'Suppressive Fire', desc: 'Your arrows slow, and Rapid Fire lasts 2s longer.', duration: 7, suppress: 0.7, suppressTime: 1 },
         { name: 'Lead Storm', desc: 'Each attack fires at two more nearby enemies and you move 20% faster.', multi: 2, moveBoost: 0.2, multiRange: 340, multiSpeed: 1300, multiDist: 520, multiMul: 0.7 }]
@@ -388,6 +409,15 @@ const CONFIG = {
         icon: ['hexagon', 0xd6d3d1], desc: 'Fire a net that roots the first enemy hit (and those next to it), leaving them 30% more vulnerable, and throws you backward.',
         up: [{ name: 'Bola Shot', desc: 'The impact drags enemies toward the centre and roots them longer.', drag: 80, root: 2.5 },
         { name: "Weaver's Web", desc: 'Leaves a web for 4s that roots anyone entering.', webTime: 4, webRadius: 120, webRoot: 1, webSlow: 0.5 }]
+      },
+      // Mirror Image (ultimate): `count` illusions of the archer for `life` s (Summon with the archer's sprite). Each shoots
+      // her basic attack (split arrow included) at dmgMul × her damage and attack speed, has her max HP and takes
+      // takenMul × damage. Explode (tier III): on death or expiry, damage and a root around it.
+      mirror: {
+        name: 'Mirror Image', ult: true, cast: 'instant', cd: 40, life: 10, count: 1, dmgMul: 0.4, takenMul: 4, spread: 60, follow: 140,
+        icon: ['diamond', 0x93c5fd], desc: 'An illusion of you appears for 10s and shoots like you for 40% damage. Enemies can attack it, and it takes 300% more damage.',
+        up: [{ name: 'Hall of Mirrors', desc: 'Two illusions appear.', count: 2 },
+        { name: 'Shattering Images', desc: 'Illusions explode when they die or fade, damaging and rooting enemies nearby for 1.5s.', explode: true, explodeRadius: 140, explodeDamage: 130, explodeRoot: 1.5 }]
       },
     },
   },
@@ -515,6 +545,8 @@ const CONFIG = {
       chargeMinDist: 120,    // Charge at the focus enemy when it is farther than this
       retreatDashThreat: 140,  // while retreating, dash home when a threat is this close
       warcryHp: 0.6,         // War Cry with any enemy near once below this HP fraction
+      standHp: 0.35,         // Last Stand with a threat within standThreat below this HP fraction, a big crowd there
+      standThreat: 220,      // (clusterMin + 2), or a boss on the hero
       riposteThreat: 120, riposteMin: 2, riposteBossRange: 200,
       polyThreat: 160,       // Polymorph a pack this close to the hero
       netThreat: 160,        // Net Shot the nearest threat this close
@@ -531,11 +563,12 @@ const CONFIG = {
       kiteMinCd: 0.3,        // ...only while the next shot is at least this many s away
     },
 
-    // Skill loadouts the bot plays (every job runs once per loadout). Skill ids from CONFIG.skills[hero], Q/W/E in order.
+    // Skill loadouts the bot plays (every job runs once per loadout). Skill ids from CONFIG.skills[hero], Q/W/E/R in
+    // order: three regular skills, then the ultimate.
     loadouts: {
-      warrior: { bruiser: ['charge', 'whirlwind', 'warcry'], leader: ['leap', 'banner', 'riposte'] },
-      mage: { burst: ['meteor', 'lightning', 'polymorph'], control: ['freeze', 'gravity', 'pool'] },
-      archer: { hunter: ['mark', 'rapid', 'volley'], siege: ['rain', 'trap', 'net'] },
+      warrior: { bruiser: ['charge', 'leap', 'warcry', 'whirlwind'], leader: ['leap', 'banner', 'riposte', 'laststand'] },
+      mage: { burst: ['lightning', 'polymorph', 'freeze', 'meteor'], control: ['freeze', 'gravity', 'pool', 'golem'] },
+      archer: { hunter: ['mark', 'volley', 'trap', 'rapid'], siege: ['rain', 'trap', 'net', 'mirror'] },
     },
 
     // Item pick priority per hero: on level-up the bot takes the first offered item in this list (else the first offered).
@@ -582,6 +615,7 @@ for (const def of [
   ...Object.values(CONFIG.allies), ...Object.values(CONFIG.items).map(it => it.stats),
 ]) if (def && typeof def === 'object' && typeof def.speed === 'number') def.speed *= CONFIG.moveSpeedScale;
 CONFIG.skills.mage.polymorph.critterSpeed *= CONFIG.moveSpeedScale;
+CONFIG.skills.mage.golem.speed *= CONFIG.moveSpeedScale;
 
 // Convenience tile → pixel helpers
 CONFIG.px = (t) => t * CONFIG.TILE;

@@ -5,7 +5,7 @@ class GameScene extends Phaser.Scene {
 
   init(data) {
     this.heroKey = data.hero || 'warrior';
-    this.loadout = data.skills || Object.keys(CONFIG.skills[this.heroKey]).slice(0, CONFIG.heroCommon.skillPicks);   // skill ids, Q/W/E in order
+    this.loadout = Hero.loadout(this.heroKey, data.skills);   // skill ids in SKILL_KEYS order (Q/W/E regular, R ultimate)
     this.simJob = data.sim || null;     // balance simulation run (see SimRunner)
   }
 

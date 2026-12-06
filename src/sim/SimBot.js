@@ -48,8 +48,8 @@ class SimBot {
   think() {
     const h = this.hero, sc = this.scene, B = this.B;
     const frac = h.hp / h.maxHp;
-    if (this.retreating && frac >= B.resumeHp) this.retreating = false;
-    if (!this.retreating && frac < B.retreatHp && !this.idle) this.retreating = true;
+    if (this.retreating && (frac >= B.resumeHp || h.kit.undying)) this.retreating = false;   // Last Stand: fight on
+    if (!this.retreating && frac < B.retreatHp && !this.idle && !h.kit.undying) this.retreating = true;
     const home = this.home();
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -375,14 +375,14 @@ SimBot.SKILL_AI = {
     return this.lineAt(def, near);
   },
   leap(def, near) { return this.retreating ? null : this.areaAt(def, near); },
-  whirlwind(def) {   // aimed at the focus so the first swing (and tier II's front/back) faces the fight
-    if (this.selfCount(this.hero.skillRadius(def.radius)) < this.B.clusterMin) return null;
-    const f = this.focus;
-    if (f && f.alive) return f;
+  whirlwind(def) {   // a crowd around the warrior, or a boss in reach
     const h = this.hero, r = h.skillRadius(def.radius);
-    let best = null, bd = r;
-    for (const e of this.scene.enemies) { const d = Math.hypot(e.x - h.x, e.y - h.y); if (e.alive && d < bd) { bd = d; best = e; } }
-    return best || h;
+    return this.selfCount(r) >= this.B.clusterMin + 1 || this.near(r).some(e => e.isBoss) ? h : null;
+  },
+  laststand(def) {   // low and still in the fight, swarmed, or squaring up to a boss
+    const B = this.B, h = this.hero, threats = this.threatsWithin(B.standThreat).length;
+    return (threats && h.hp < h.maxHp * B.standHp) || threats >= B.clusterMin + 2 ||
+      this.near(B.standThreat).some(e => e.isBoss && e.target === h) ? h : null;
   },
   warcry(def) {
     const h = this.hero, n = this.selfCount(h.skillRadius(def.radius));
@@ -396,6 +396,7 @@ SimBot.SKILL_AI = {
   // mage
   freeze(def, near) { return this.areaAt(def, near); },
   meteor(def, near) { return this.areaAt(def, near, this.B.clusterMin + 1); },
+  golem(def, near) { return this.areaAt(def, near, this.B.clusterMin + 1); },
   lightning(def, near) {
     const h = this.hero, f = this.focus;
     if (f && f.alive && f.edgeDist(h.x, h.y) <= def.range) return f;
@@ -420,6 +421,10 @@ SimBot.SKILL_AI = {
   },
   mark(def, near) { return this.bigTarget(near, def.range); },
   rapid(def) { const h = this.hero; return this.near(h.def.range).length ? h : null; },
+  mirror(def) {   // a fight worth doubling: a pack in range or a boss
+    const h = this.hero, list = this.near(h.def.range);
+    return list.length >= this.B.clusterMin || list.some(e => e.isBoss) ? h : null;
+  },
   net(def, near) {   // the nearest threat, else a pack in front (the recoil keeps the archer at range)
     const t = this.threatsWithin(this.B.netThreat);
     return t.length ? t[0] : this.retreating ? null : this.lineAt(def, near);

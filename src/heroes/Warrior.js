@@ -1,25 +1,31 @@
-// Warrior skills: Charge, Leap Slam, Whirlwind, War Cry, Riposte, War Banner.
+// Warrior skills: Charge, Leap Slam, War Cry, Riposte, War Banner; ultimates Whirlwind and Last Stand.
 
 class WarriorKit extends HeroKit {
   constructor(hero) {
     super(hero);
-    this.swingsLeft = 0; this.spinTick = 0; this.spinDir = 0; this.swingIndex = 0; this.spinDef = null;   // Whirlwind
+    this.spinT = 0; this.spinTick = 0; this.spinDef = null;   // Whirlwind
     this.guardT = 0; this.guardDef = null;
     this.block = null;   // Riposte { t, stored, def }
+    this.stand = null;   // Last Stand { t, def }
   }
 
-  get moveMul() { return this.swingsLeft > 0 ? this.spinDef.moveMul : 1; }
+  get moveMul() { return this.spinT > 0 ? this.spinDef.moveMul : 1; }
+  get critChance() { return this.stand ? this.stand.def.critChance || 0 : 0; }
+  get critDamage() { return this.stand ? this.stand.def.critDamage : 0; }
+  get lifesteal() { return this.stand ? this.stand.def.lifesteal || 0 : 0; }
+  get undying() { return !!this.stand; }
 
   drawEmblem(g) { g.fillStyle(0xffd23f, 1); g.fillRect(-4, -4, 8, 8); }
 
   cancel() {
     super.cancel();
-    this.swingsLeft = 0; this.guardT = 0; this.block = null;
+    this.spinT = 0; this.guardT = 0; this.block = null; this.stand = null;
   }
 
   skillLabel(k) {
     const id = this.hero.skillIds[k];
-    if (id === 'whirlwind' && this.swingsLeft > 0) return 'SPIN ' + Math.ceil(this.swingsLeft * this.spinDef.tick);
+    if (id === 'whirlwind' && this.spinT > 0) return 'SPIN ' + Math.ceil(this.spinT);
+    if (id === 'laststand' && this.stand) return 'UNDYING ' + Math.ceil(this.stand.t);
     if (id === 'warcry' && this.guardT > 0) return 'GUARD ' + Math.ceil(this.guardT);
     if (id === 'riposte' && this.block) return 'BLOCK ' + Math.round(this.block.stored);
     return '';
@@ -154,35 +160,76 @@ class WarriorKit extends HeroKit {
   }
 
   // ---------------------------------------------------------------- Whirlwind
-  // Swing pattern: see the Whirlwind comment in CONFIG.skills.warrior.
-  whirlwind(def, x, y) {
+  // Every tick hits all enemies in the radius; basic attacks carry on meanwhile (nothing here touches the attack).
+  whirlwind(def) {
     this.spinDef = def;
-    this.swingsLeft = def.ticks;
-    this.swingIndex = 0;
-    this.spinTick = 0;   // the first swing lands on cast
-    const d = this.dirTo(x, y);
-    this.spinDir = Math.atan2(d.y, d.x);
+    this.spinT = this.hero.skillDuration(def.duration);
+    this.spinTick = 0;   // the first tick lands on cast
+    Sfx.play('swoosh');
   }
 
   updateSpin(dt) {
-    const h = this.hero, def = this.spinDef;
-    h.atkCd = Math.max(h.atkCd, 0.05);   // no basic attacks while spinning
-    h.cancelWindup();
+    const h = this.hero, def = this.spinDef, r = h.skillRadius(def.radius);
+    this.spinT -= dt;
+    if (def.pull) {   // tier III: the storm drags enemies in
+      for (const e of Combat.enemiesInRadius(h.x, h.y, r)) {
+        const dx = h.x - e.x, dy = h.y - e.y, d = Math.hypot(dx, dy), min = h.radius + e.radius;
+        if (d <= min) continue;
+        const step = Math.min(d - min, def.pull * dt / (e.knockResist || 1));
+        this.scene.pathing.moveUnit(e, dx / d * step, dy / d * step);
+        e.syncGfx();
+      }
+    }
     this.spinTick -= dt;
     if (this.spinTick > 0) return;
     this.spinTick += def.tick;
-    const r = h.skillRadius(def.radius), dmg = this.dmg(def);
-    const arc = def.arc * Math.PI / 180, dir = this.spinDir + this.swingIndex * def.step * Math.PI / 180;
-    for (const e of Combat.enemiesInRadius(h.x, h.y, r)) {
-      if (arc < Math.PI * 2 && Math.abs(Combat.angleDiff(dir, Math.atan2(e.y - h.y, e.x - h.x))) > arc / 2) continue;
-      this.hit(e, dmg, def, { knock: { x: e.x - h.x, y: e.y - h.y, force: def.knock } });
-    }
-    if (this.swingIndex === 0 || def.step % 360 !== 180) h.facing = dir;   // front/back patterns keep the first swing's facing so the sprite doesn't flip
-    Feel.arc(h.x, h.y, r, dir, arc, 0x7ee8ff, 180);
-    if (arc >= Math.PI * 2) Feel.ring(h.x, h.y, r, 0x7ee8ff, { from: h.radius, duration: 180, width: 3 });
+    const dmg = this.dmg(def);
+    for (const e of Combat.enemiesInRadius(h.x, h.y, r)) this.hit(e, dmg, def, { knock: { x: e.x - h.x, y: e.y - h.y, force: def.knock } });
+    const a = this.scene.stats.time * 14;
+    Feel.arc(h.x, h.y, r, a, Math.PI * 1.2, 0x7ee8ff, 200);
+    Feel.ring(h.x, h.y, r, 0x7ee8ff, { from: h.radius, duration: 200, width: 3 });
     Sfx.play('swoosh');
-    this.swingIndex++;
-    this.swingsLeft--;
+  }
+
+  // ---------------------------------------------------------------- Last Stand
+  // Hero.onDamaged keeps HP at 1 while `stand` is set (undying); crits and attack speed come through the kit getters.
+  laststand(def) {
+    const h = this.hero, t = h.skillDuration(def.duration);
+    this.stand = { t, def };
+    h.applyAtkSpeed(def.atkSpeed, t, 'laststand');
+    Feel.ring(h.x, h.y, 140, 0xdc2626, { from: 10, duration: 500, width: 8, fill: true });
+    Feel.burst(h.x, h.y, 0xdc2626, 24);
+    Feel.floatText(h.x, headY(h) - 26, 'LAST STAND!', '#ff4040', 22, 1200);
+    Feel.shake(0.008, 200);
+    Feel.hitstop(CONFIG.feel.hitstop.charge);
+    Sfx.play('cry');
+    if (!this.standFx) this.standFx = this.addEffect({ g: this.scene.add.graphics(), update: (dt) => this.updateStand(dt) });
+  }
+
+  // The aura while it lasts (the effect's graphics) and the end of it.
+  updateStand(dt) {
+    const h = this.hero, st = this.stand, g = this.standFx.g;
+    g.clear();
+    if (!st || !h.alive) { this.standFx = null; return false; }
+    st.t -= dt;
+    if (st.t <= 0) {
+      this.stand = null; this.standFx = null;
+      if (st.def.endHeal) { h.heal(h.maxHp * st.def.endHeal); Feel.ring(h.x, h.y, 70, 0x4ade80, { from: 10, duration: 400, width: 5 }); }
+      return false;
+    }
+    const time = this.scene.stats.time, pulse = 0.6 + 0.4 * Math.sin(time * 10), sq = CONFIG.view.squash;
+    const r = h.radius * 2.6 + 4 * pulse, top = headY(h);
+    g.setDepth(CONFIG.depthY(h.y) - 0.0001);
+    g.fillStyle(0xdc2626, 0.22 * pulse); g.fillEllipse(h.x, h.y, r * 2, r * 2 * sq);
+    g.lineStyle(3, 0xff4040, 0.85); g.strokeEllipse(h.x, h.y, r * 2, r * 2 * sq);
+    for (let i = 0; i < 6; i++) {   // flames licking up around the body
+      const a = time * 3 + i * Math.PI / 3, fx = h.x + Math.cos(a) * r * 0.8, fy = h.y + Math.sin(a) * r * 0.8 * sq;
+      const fh = 14 + 10 * Math.abs(Math.sin(time * 7 + i));
+      g.fillStyle(i % 2 ? 0xff7a2a : 0xdc2626, 0.75);
+      g.fillTriangle(fx - 4, fy, fx + 4, fy, fx, fy - fh);
+    }
+    if (h.hp <= 1) { g.lineStyle(2, 0xffffff, pulse); g.strokeCircle(h.x, top - 4, 8 + 4 * pulse); }   // holding on by a thread
+    return true;
   }
 
   // ---------------------------------------------------------------- War Cry
@@ -265,7 +312,7 @@ class WarriorKit extends HeroKit {
 
   update(dt) {
     super.update(dt);
-    if (this.swingsLeft > 0 && this.hero.alive) this.updateSpin(dt);
+    if (this.spinT > 0 && this.hero.alive) this.updateSpin(dt);
     if (this.guardT > 0) this.guardT -= dt;
     if (this.block) { this.block.t -= dt; if (this.block.t <= 0 && this.hero.alive) this.releaseRiposte(); }
   }

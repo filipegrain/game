@@ -211,18 +211,18 @@ class UIScene extends Phaser.Scene {
     this.barsG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.hpText = this.text(X + 160, Y + 15, '', 10, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5).setDepth(UI_DEPTH.content + 2);
     this.ascText = this.text(X + 160, Y + 30, '', 8, '#d8b4fe').setOrigin(0.5);
-    // three 36px skill tiles
+    // a 36px tile per skill key; the ultimate (R) sits a little apart in its own colours
     this.skillG = this.add.graphics().setDepth(UI_DEPTH.content);
-    this.skillPulse = { Q: 0, W: 0, E: 0 };
-    this.skillDenied = { Q: 0, W: 0, E: 0 };
+    this.skillPulse = {};
+    this.skillDenied = {};
     this.skillUI = {};
     SKILL_KEYS.forEach((k, i) => {
-      const sx = X + 272 + i * 40, sy = Y + 9, S = 36;
-      const def = this.hero.skillDefs[k];
+      const def = this.hero.skillDefs[k], sx = X + 272 + i * 40 + (def.ult ? 4 : 0), sy = Y + 9, S = 36;
+      this.skillPulse[k] = 0; this.skillDenied[k] = 0;
       const zone = this.add.zone(sx, sy, S, S).setOrigin(0).setInteractive().setDepth(UI_DEPTH.content);
       zone.on('pointerover', () => this.showTip(() => this.skillTip(k)));
       zone.on('pointerout', () => this.hideTip());
-      const keyT = this.text(sx + 2, sy + 1, k, 9, '#ffffff', { fontStyle: 'bold' }).setDepth(UI_DEPTH.content + 3);
+      const keyT = this.text(sx + 2, sy + 1, k, 9, def.ult ? '#ffb347' : '#ffffff', { fontStyle: 'bold' }).setDepth(UI_DEPTH.content + 3);
       const nameT = this.text(sx + S / 2, sy + 28, def.name.split(' ')[0], 7, '#e5e7eb').setOrigin(0.5).setDepth(UI_DEPTH.content + 3);
       const cdT = this.text(sx + S / 2, sy + 17, '', 14, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.content + 4);
       const autoT = this.text(sx + S / 2, sy + 36, '', 7, '#7cf29a', { fontStyle: 'bold' }).setOrigin(0.5, 0).setDepth(UI_DEPTH.content + 3);
@@ -232,7 +232,7 @@ class UIScene extends Phaser.Scene {
     this.itemG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.itemSlots = [];
     for (let i = 0; i < HERO_ITEM_SLOTS; i++) {
-      const ix = X + 396 + i * 22, iy = Y + 18;
+      const ix = X + 276 + SKILL_KEYS.length * 40 + 4 + i * 22, iy = Y + 18;
       this.ownedItemZone(ix, iy, 20, 20, i).setDepth(UI_DEPTH.content);
       const lvT = this.text(ix + 10, iy + 10, '', 8, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5);
       this.itemSlots.push({ x: ix, y: iy, lvT });
@@ -252,7 +252,7 @@ class UIScene extends Phaser.Scene {
   skillTip(k) {
     const h = this.hero, base = h.skillDefs[k], def = h.skillDef(k), tier = h.skillTiers[k] || 0;
     const hc = CONFIG.heroCommon, max = hc.ascensionMax;
-    const how = { aim: 'Press ' + k + ', then left-click to cast', instant: 'Press ' + k + ' to cast' }[def.cast];
+    const how = (def.ult ? 'ULTIMATE · ' : '') + { aim: 'Press ' + k + ', then left-click to cast', instant: 'Press ' + k + ' to cast' }[def.cast];
     const sc = hc.skillScaling, lv = h.level - 1;
     const asc = tier
       ? '\nAscended ' + TIER_ROMAN[tier] + ' — ' + def.tierName + '\n' + def.desc
@@ -493,7 +493,7 @@ class UIScene extends Phaser.Scene {
     if (s === this.gs.keep) {
       const d = s.def, n = s.next;
       this.setText(this.selTitle, 'selT', 'Keep — Level ' + s.level);
-      this.setText(this.selInfo, 'selI', 'HP ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '   Creeps ' + this.gs.allies.length +
+      this.setText(this.selInfo, 'selI', 'HP ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '   Creeps ' + this.gs.allies.filter(a => !a.isSummon).length +
         '\nCreeps +' + Math.round((d.creepMul - 1) * 100) + '%  Towers +' + Math.round((d.towerMul - 1) * 100) + '%' + (d.attack ? '  Arrows ' + d.attack.damage : ''));
       this.setText(this.selUp.txt, 'selU', s.canUpgrade ? 'Upgrade ' + n.cost + 'g' : 'Wave ' + s.unlockWave);
       this.selUp.bg.setFillStyle(s.canUpgrade && this.gs.economy.canAfford(n.cost) ? 0x24563a : 0x2a3140);
@@ -536,12 +536,12 @@ class UIScene extends Phaser.Scene {
         'DMG ' + Math.round(u.damage) + '   Range ' + u.range + '   Rate ' + u.rate.toFixed(2) + '/s',
         'Gold ' + +u.gold.toFixed(1) + '   Speed ' + Math.round(u.speed),
       ];
-    } else {   // allied creep
+    } else {   // allied creep or summon
       title = u.def.name + lane;
       lines = [
         'HP ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '   Armor ' + u.armor,
         'DMG ' + Math.round(u.damage) + '   Range ' + u.range + '   Rate ' + u.rate.toFixed(2) + '/s',
-        'Speed ' + Math.round(u.speed),
+        'Speed ' + Math.round(u.speed) + (u.isSummon ? '   Fades in ' + Math.ceil(u.life) + 's' : ''),
       ];
     }
     const tags = this.statusTags(u);
@@ -648,7 +648,7 @@ class UIScene extends Phaser.Scene {
   // ------------------------------------------------------------------ ascension picks
   // A full-screen step inside the same level-up pause, shown before the item pick. No close button.
   createAscension() {
-    const X = 300, Y = 70, W = 680, H = 460;
+    const n = SKILL_KEYS.length, W = 18 * 2 + n * 200 + (n - 1) * 8, X = (CONFIG.VIEW_W - W) / 2, Y = 70, H = 460;
     this.region(X, Y, W, H, () => !!this.gs.ascension.choices);
     const c = this.add.container(0, 0).setDepth(UI_DEPTH.window);
     this.ascC = c;
@@ -665,8 +665,8 @@ class UIScene extends Phaser.Scene {
     c.add(this.ascMore);
     this.ascIconG = this.add.graphics();
     this.ascCards = [];
-    for (let i = 0; i < CONFIG.heroCommon.skillPicks; i++) {
-      const cx = X + 18 + i * 215, cy = Y + 80, cw = 208, ch = 340;
+    for (let i = 0; i < n; i++) {
+      const cx = X + 18 + i * 208, cy = Y + 80, cw = 200, ch = 340;
       const r = this.add.rectangle(cx, cy, cw, ch, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
       const card = { r, cx, cy, cw, ch, key: null };
       r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.gs.ascension.pick(card.key); } });
@@ -699,7 +699,7 @@ class UIScene extends Phaser.Scene {
       [card.r, card.keyT, card.name, card.tier, card.up, card.desc, card.now].forEach(o => o.setVisible(!!key));
       if (!key) return;
       const base = this.hero.skillDefs[key], up = asc.next(key), tier = asc.tier(key);
-      card.keyT.setText(key + '  ·  UPGRADE ' + (tier + 1) + ' OF ' + CONFIG.heroCommon.ascensionMax);
+      card.keyT.setText(key + (base.ult ? ' ULTIMATE' : '') + '  ·  UPGRADE ' + (tier + 1) + ' OF ' + CONFIG.heroCommon.ascensionMax);
       card.name.setText(base.name);
       card.tier.setText('TIER ' + TIER_ROMAN[tier] + '  →  TIER ' + TIER_ROMAN[tier + 1]);
       card.up.setText(up.name);
@@ -982,12 +982,12 @@ class UIScene extends Phaser.Scene {
       this.skillPulse[k] = Math.max(0, this.skillPulse[k] - dt);
       this.skillDenied[k] = Math.max(0, this.skillDenied[k] - dt);
       const x = u.sx, y = u.sy, S = u.S;
-      sg.fillStyle(0x2a3a5c, 1); sg.fillRoundedRect(x, y, S, S, 5);
+      sg.fillStyle(def.ult ? 0x4a2a1c : 0x2a3a5c, 1); sg.fillRoundedRect(x, y, S, S, 5);
       drawSkillIcon(sg, def, x + S / 2, y + S / 2 - 5, 9);
       if (cd > 0) this.sweep(sg, x, y, S, cd / h.cdMax[k]);
       if (h.aiming === k) { sg.lineStyle(3, 0xffffff, 1); sg.strokeRoundedRect(x - 1, y - 1, S + 2, S + 2, 5); }
       const pulse = this.skillPulse[k];
-      const rim = tier > 1 ? 0xc084fc : tier ? 0xffd23f : 0x5b7bb5;
+      const rim = tier > 1 ? 0xc084fc : tier ? 0xffd23f : def.ult ? 0xff8c2a : 0x5b7bb5;
       sg.lineStyle(2, this.skillDenied[k] > 0 ? 0xef4444 : pulse > 0 ? 0xffffff : rim, 1);
       sg.strokeRoundedRect(x, y, S, S, 5);
       if (pulse > 0) { sg.lineStyle(4, 0xffffff, pulse / 0.35); sg.strokeRoundedRect(x - 4 * (1 - pulse / 0.35), y - 4 * (1 - pulse / 0.35), S + 8 * (1 - pulse / 0.35), S + 8 * (1 - pulse / 0.35), 7); }

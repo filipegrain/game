@@ -1,4 +1,4 @@
-// Rebindable gameplay keys. Skill keys stay fixed on Q / W / E; everything else the menu's
+// Rebindable gameplay keys. Skill keys stay fixed on Q / W / E and the ultimate on R; everything else the menu's
 // Controls screen can change. Bindings are event.code values, so they ignore keyboard layout.
 
 const Keybinds = {
@@ -14,9 +14,10 @@ const Keybinds = {
   ],
   // Keys the game already uses for something that is not editable on this screen.
   reserved: {
-    KeyQ: 'Skills are fixed on Q / W / E',
-    KeyW: 'Skills are fixed on Q / W / E',
-    KeyE: 'Skills are fixed on Q / W / E',
+    KeyQ: 'Skills are fixed on Q / W / E / R',
+    KeyW: 'Skills are fixed on Q / W / E / R',
+    KeyE: 'Skills are fixed on Q / W / E / R',
+    KeyR: 'The ultimate is fixed on R',
     Digit1: '1-4 place buildings',
     Digit2: '1-4 place buildings',
     Digit3: '1-4 place buildings',

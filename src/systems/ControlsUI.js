@@ -35,7 +35,7 @@ class ControlsUI {
     });
 
     const fixed = [
-      ['Skills', SKILL_KEYS.join(' / ')],
+      ['Skills / ultimate', SKILL_KEYS.slice(0, -1).join(' / ') + '  ·  ' + SKILL_KEYS[SKILL_KEYS.length - 1]],
       ['Place building', '1 / 2 / 3 / 4'],
       ['Cancel / pause', 'Esc'],
       ['Move / attack', 'Right-click'],

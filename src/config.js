@@ -392,7 +392,7 @@ const CONFIG = {
       },
       // Stone Golem (ultimate): bursts out at the target (damage + knock in `radius`), then fights as an allied unit for
       // `life` s (Summon). hp grows with hero level like skill damage (not with Arcane Focus); hits use skillDamage.
-      // Without an enemy within `aggro` it walks back to where it rose. sizeMul (tier II) scales its radius, HP and hits;
+      // Without an enemy within `aggro` it hunts the nearest one anywhere; with none left it walks back to where it rose. sizeMul (tier II) scales its radius, HP and hits;
       // spriteScale draws its sheet larger than an ogre's (the sheet can't grow past the 4096 px texture). hitKnock: its
       // own hits' knockback. slamRetry (tier III): s until the slam tries again when no enemy is in slamRadius.
       golem: {

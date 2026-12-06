@@ -1,7 +1,8 @@
 // A hero's summoned fighter (Stone Golem, Mirror Image). It lives in scene.allies, so enemies target it, Combat and
 // the HUD see it, but it is not a creep (scene.creeps() leaves it out): it has no lane, so WaveManager never tops it
-// up, recalls it or marches it, and Keep levels don't rescale it. It fights the nearest
-// enemy within `aggro` and otherwise walks back to its anchor (the spot it rose on, or `follow` px beside the hero).
+// up, recalls it or marches it, and Keep levels don't rescale it. It fights the nearest enemy within `aggro`, else
+// hunts the nearest one anywhere on the map (like a creep), and only with no enemy left walks back to its anchor (the
+// spot it rose on, or `follow` px beside the hero).
 // It fades after `life` s. Its hits go through the owner's kit (HeroKit.hit), so the hero is the source and the skill
 // id tags them: the sim and the match stats credit the skill. They are marked `summon`, so they never heal the hero
 // (Combat.dealDamage's lifesteal); hooks that hit through the kit for it (onEvery, onEnd) pass `hitOpts` too.
@@ -88,7 +89,10 @@ class Summon extends Unit {
     if (this.retargetT <= 0 || !this.target || !this.target.alive) {
       this.retargetT = C.retarget;
       const t = this.target;
-      if (!(t && t.alive && t.edgeDist(this.x, this.y) <= this.spec.aggro * C.leash)) this.target = Combat.nearestEnemy(this.x, this.y, this.spec.aggro);
+      // nearest in aggro, else hunt the nearest anywhere on the map (like the lane creeps)
+      if (!(t && t.alive && t.edgeDist(this.x, this.y) <= this.spec.aggro * C.leash)) {
+        this.target = Combat.nearestEnemy(this.x, this.y, this.spec.aggro) || Combat.nearestEnemy(this.x, this.y, Infinity);
+      }
     }
     const sp = this.speed * this.speedMul, t = this.target;
     if (t && t.alive) {

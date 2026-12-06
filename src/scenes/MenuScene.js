@@ -1,6 +1,6 @@
-// Hero select + skill picks in one screen: a hero strip across the top, then the selected hero's
-// nine skills below it. Pick CONFIG.heroCommon.skillPicks skills (bound to SKILL_KEYS in order) and
-// start.
+// Hero select + skill picks in one screen: a column of large hero portraits on the left, the selected
+// hero's skills in a grid to its right. Pick CONFIG.heroCommon.skillPicks skills (bound to SKILL_KEYS in
+// order) and start, which goes through LoadingScene to GameScene.
 
 const LOADOUT_KEY = 'cd_loadouts';   // localStorage: last picks per hero
 
@@ -9,15 +9,23 @@ const CARD_BG = 0x111827, CARD_HOVER = 0x16202e;
 // The two ascension tiers, in the HUD's rim colours (II gold, III purple).
 const TIER_STYLE = [{ label: 'II', color: '#ffd23f' }, { label: 'III', color: '#c084fc' }];
 
-// Menu layout: a hero strip across the top, then the 3×3 skill cards with their two ascension
-// tiers. Every column shares the same width and gap so the strip lines up with the grid.
+// Menu layout: a caption row on top, the hero column on the left (one card per hero, stacked) and the
+// skill grid filling the rest down to the button bar. The grid is 2 columns for up to 6 skills, 3 beyond;
+// card height follows the row count so any skill count fills the same area.
 const MENU = {
-  side: 28, gap: 18, colW: 396,
-  heroY: 14, heroH: 90,
-  captionY: 118, footerY: 670,
-  gridTop: 128, cardH: 164, rowGap: 8, rows: 3,
-  colX(i) { return this.side + i * (this.colW + this.gap); },
-  rowY(r) { return this.gridTop + r * (this.cardH + this.rowGap); },
+  side: 28, gap: 18, captionY: 20, top: 38, bottom: 622, footerY: 670,
+  heroW: 380, heroGap: 10,
+  heroScale: 2.1,          // hero portrait scale (the game draws heroes at CONFIG.view.heroSprite.scale)
+  rowGap: 8, colGap: 12,
+  heroH(n) { return (this.bottom - this.top - this.heroGap * (n - 1)) / n; },
+  heroCardY(i, n) { return this.top + i * (this.heroH(n) + this.heroGap); },
+  gridX() { return this.side + this.heroW + this.gap; },
+  cols(n) { return n > 6 ? 3 : 2; },
+  rows(n) { return Math.ceil(n / this.cols(n)); },
+  cardW(n) { const c = this.cols(n); return (CONFIG.VIEW_W - this.side - this.gridX() - this.colGap * (c - 1)) / c; },
+  cardH(n) { const r = this.rows(n); return (this.bottom - this.top - this.rowGap * (r - 1)) / r; },
+  cardX(i, n) { return this.gridX() + (i % this.cols(n)) * (this.cardW(n) + this.colGap); },
+  cardY(i, n) { return this.top + Math.floor(i / this.cols(n)) * (this.cardH(n) + this.rowGap); },
 };
 
 class MenuScene extends Phaser.Scene {
@@ -42,8 +50,7 @@ class MenuScene extends Phaser.Scene {
     bg.fillStyle(0x86754f, 0.18);
     bg.fillRect(0, 636, CONFIG.VIEW_W, 84);     // bottom button bar
     bg.fillStyle(0x0b1119, 0.45);
-    bg.fillRect(MENU.side, MENU.heroY, CONFIG.VIEW_W - MENU.side * 2, MENU.heroH);   // hero strip backing
-    bg.fillRect(MENU.side, MENU.gridTop, CONFIG.VIEW_W - MENU.side * 2, MENU.cardH * MENU.rows + MENU.rowGap * (MENU.rows - 1));
+    bg.fillRect(MENU.gridX(), MENU.top, CONFIG.VIEW_W - MENU.side - MENU.gridX(), MENU.bottom - MENU.top);   // skill grid backing
 
     this.input.keyboard.on('keydown-ENTER', () => { if (this.controlsModal) return; this.startGame(); });
     this.input.keyboard.on('keydown', (e) => this.onControlsKey(e));
@@ -74,15 +81,17 @@ class MenuScene extends Phaser.Scene {
     const L = this.layer();
     this.heroCards = {};
     this.heroPicksText = {};
-    this.heroSprites = {};
-    Object.keys(CONFIG.heroes).forEach((key, i) => this.makeHeroCard(L, key, MENU.colX(i), MENU.heroY));
+    const heroes = Object.keys(CONFIG.heroes);
+    heroes.forEach((key, i) => this.makeHeroCard(L, key, MENU.side, MENU.heroCardY(i, heroes.length), MENU.heroH(heroes.length)));
 
-    // Header row between the hero strip and the skill grid: what a pick does, and how tiers arrive.
-    L.add(this.add.text(MENU.colX(0), MENU.captionY,
+    // Caption row: the hero column's title, then what a pick does and how tiers arrive above the grid.
+    L.add(this.add.text(MENU.side, MENU.captionY, 'CHOOSE YOUR HERO',
+      { fontFamily: FONT, fontSize: '11px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(0, 0.5));
+    L.add(this.add.text(MENU.gridX(), MENU.captionY,
       `PICK ${CONFIG.heroCommon.skillPicks} SKILLS  ·  BOUND TO  ${SKILL_KEYS.join(' / ')}`,
       { fontFamily: FONT, fontSize: '11px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(0, 0.5));
     L.add(this.add.text(CONFIG.VIEW_W - MENU.side, MENU.captionY,
-      `APPLY A TIER AT LEVEL ${CONFIG.heroCommon.ascensionEvery} AND ${CONFIG.heroCommon.ascensionEvery * 2}  ·  TIER II GOLD  ·  TIER III PURPLE`,
+      `TIERS AT LEVEL ${CONFIG.heroCommon.ascensionEvery} AND ${CONFIG.heroCommon.ascensionEvery * 2}  ·  II GOLD  ·  III PURPLE`,
       { fontFamily: FONT, fontSize: '11px', color: '#9ca3af' }).setOrigin(1, 0.5));
 
     let best = 0;
@@ -110,8 +119,8 @@ class MenuScene extends Phaser.Scene {
     if (!this.skillGrid) return;
     this.skillGrid.removeAll(true);
     this.skillCards = {};
-    const hero = this.choice.hero;
-    Object.keys(CONFIG.skills[hero]).forEach((id, i) => this.makeSkillCard(this.skillGrid, hero, id, MENU.colX(i % 3), MENU.rowY(Math.floor(i / 3))));
+    const hero = this.choice.hero, ids = Object.keys(CONFIG.skills[hero]), n = ids.length;
+    ids.forEach((id, i) => this.makeSkillCard(this.skillGrid, hero, id, MENU.cardX(i, n), MENU.cardY(i, n), MENU.cardW(n), MENU.cardH(n)));
     this.refreshSkills();
   }
 
@@ -144,8 +153,11 @@ class MenuScene extends Phaser.Scene {
     if (this.controlsModal) { this.controlsModal.destroy(); this.controlsModal = null; }
   }
 
-  makeHeroCard(L, key, x, y) {
-    const d = CONFIG.heroes[key], W = MENU.colW, H = MENU.heroH;
+  // A tall card per hero: the idle sprite large in a portrait window on the left, standing on a ring in the
+  // hero's colour (the window takes that colour when selected), name,
+  // tagline and basic attack on the right, picks count in the corner.
+  makeHeroCard(L, key, x, y, H) {
+    const d = CONFIG.heroes[key], W = MENU.heroW;
     const r = this.add.rectangle(x, y, W, H, CARD_BG).setOrigin(0).setStrokeStyle(3, 0x4b5563).setInteractive({ useHandCursor: true });
     this.hoverFill(r, CARD_BG, CARD_HOVER);
     r.on('pointerdown', () => {
@@ -157,34 +169,41 @@ class MenuScene extends Phaser.Scene {
     });
     const g = this.add.graphics();
     g.fillStyle(d.color, 0.16); g.fillRect(x, y, 6, H);          // colour accent on the card edge
-    L.add([r, g]);
-    if (this.textures.exists(SpriteBank.heroKey(key))) {   // the hero's sprite: walking when selected, idle otherwise
-      const fy = y + H - 24, V = SpriteBank.view(key);   // feet clear of the attack line at the card bottom
-      g.fillStyle(0x000000, 0.35); g.fillEllipse(x + 44, fy, 40, 12);
-      g.lineStyle(2, d.color, 0.9); g.strokeEllipse(x + 44, fy, 40, 12);
-      const s = this.add.sprite(x + 44, fy, SpriteBank.heroKey(key), 0).setOrigin(0.5, V.originY).setScale(V.menuScale);
+    const px = x + 14, py = y + 10, pw = 172, ph = H - 20;          // portrait window
+    g.fillStyle(0x0b1119, 0.7); g.fillRect(px, py, pw, ph);
+    const glow = this.add.graphics();
+    glow.fillStyle(d.color, 0.16); glow.fillRect(px, py, pw, ph);
+    glow.lineStyle(1, d.color, 0.6); glow.strokeRect(px, py, pw, ph);
+    L.add([r, g, glow]);
+    const cx = px + pw / 2 - 6, fy = y + H - 42;   // left of centre: the sheet's baked shadow falls to the lower right
+    const ring = this.add.graphics();
+    ring.fillStyle(0x000000, 0.4); ring.fillEllipse(cx, fy, 96, 24);
+    ring.lineStyle(2, d.color, 0.9); ring.strokeEllipse(cx, fy, 96, 24);
+    L.add(ring);
+    if (this.textures.exists(SpriteBank.heroKey(key))) {
+      const s = this.add.sprite(cx, fy, SpriteBank.heroKey(key), 0).setOrigin(0.5, SpriteBank.view(key).originY).setScale(MENU.heroScale);
+      s.play(SpriteBank.menuAnim(this, key, 'idle'));
       L.add(s);
-      this.heroSprites[key] = s;
     } else {
-      g.fillStyle(d.color, 1); g.fillCircle(x + 44, y + H / 2, 24);
-      g.lineStyle(3, 0xffffff, 1); g.strokeCircle(x + 44, y + H / 2, 24);
+      ring.fillStyle(d.color, 1); ring.fillCircle(cx, y + H / 2, 40);
+      ring.lineStyle(3, 0xffffff, 1); ring.strokeCircle(cx, y + H / 2, 40);
     }
-    L.add(this.add.text(x + 82, y + 10, d.name, { fontFamily: FONT, fontSize: '21px', color: '#ffffff', fontStyle: 'bold' }));
-    L.add(this.add.text(x + 82, y + 42, d.tagline, { fontFamily: FONT, fontSize: '12px', color: '#9ca3af', wordWrap: { width: W - 110 } }));
-    L.add(this.add.text(x + 16, y + H - 16, d.attackDesc, { fontFamily: FONT, fontSize: '10px', color: '#77808f', wordWrap: { width: W - 32 } }));
-    const count = this.add.text(x + W - 14, y + 10, '', { fontFamily: FONT, fontSize: '13px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(1, 0);
+    const tx = x + 196, tw = W - 196 - 14;
+    L.add(this.add.text(tx, y + 16, d.name, { fontFamily: FONT, fontSize: '24px', color: '#ffffff', fontStyle: 'bold' }));
+    L.add(this.add.text(tx, y + 52, d.tagline, { fontFamily: FONT, fontSize: '12px', color: '#9ca3af', lineSpacing: 2, wordWrap: { width: tw } }));
+    this.fitText(L, tx, y + 104, d.attackDesc, { fontFamily: FONT, fontSize: '10px', color: '#77808f', wordWrap: { width: tw } }, H - 104 - 14);
+    const count = this.add.text(x + W - 14, y + 14, '', { fontFamily: FONT, fontSize: '13px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(1, 0);
     L.add(count);
-    this.heroCards[key] = r;
+    this.heroCards[key] = { r, glow };
     this.heroPicksText[key] = count;
   }
 
   refreshHeroes() {
     const n = CONFIG.heroCommon.skillPicks;
     for (const k in this.heroCards) {
-      const picked = (this.choice.skills[k] || []).length;
-      this.heroCards[k].setStrokeStyle(3, this.choice.hero === k ? 0xffd23f : 0x4b5563);
-      const s = this.heroSprites[k], tag = this.choice.hero === k ? 'walk' : 'idle';
-      if (s && s.anims.getName() !== SpriteBank.menuAnimKey(k, tag)) s.play(SpriteBank.menuAnim(this, k, tag));
+      const picked = (this.choice.skills[k] || []).length, on = this.choice.hero === k;
+      this.heroCards[k].r.setStrokeStyle(3, on ? 0xffd23f : 0x4b5563);
+      this.heroCards[k].glow.setVisible(on);
       this.heroPicksText[k].setText(picked + '/' + n).setColor(picked === n ? '#fde68a' : '#9ca3af');
     }
   }
@@ -201,8 +220,10 @@ class MenuScene extends Phaser.Scene {
     }
   }
 
-  makeSkillCard(L, hero, id, x, y) {
-    const def = CONFIG.skills[hero][id], W = MENU.colW, H = MENU.cardH;
+  // Icon, name and cast line on top, the base description, then the two ascension tiers anchored to the
+  // card bottom so taller cards give the description the extra room.
+  makeSkillCard(L, hero, id, x, y, W, H) {
+    const def = CONFIG.skills[hero][id];
     const r = this.add.rectangle(x, y, W, H, CARD_BG).setOrigin(0).setStrokeStyle(3, 0x374151).setInteractive({ useHandCursor: true });
     r.on('pointerdown', () => { Sfx.resume(); this.toggleSkill(id); });
     this.hoverFill(r, CARD_BG, CARD_HOVER);
@@ -215,22 +236,22 @@ class MenuScene extends Phaser.Scene {
     L.add(this.add.text(x + 64, y + 9, def.name, { fontFamily: FONT, fontSize: '15px', color: '#ffffff', fontStyle: 'bold' }));
     L.add(this.add.text(x + 64, y + 30, how + ' · ' + def.cd + 's' + (def.utility ? ' · utility' : ''), { fontFamily: FONT, fontSize: '10px', color: '#9ca3af' }));
 
-    // Base skill: a gist line or two above the tiers (the tiers are why the card grew).
-    this.fitText(L, x + 14, y + 55, def.desc,
-      { fontFamily: FONT, fontSize: '10px', color: '#b9c3d1', lineSpacing: 1, wordWrap: { width: W - 28 } }, 26);
+    const tierH = 42, tiersTop = y + H - tierH * 2 - 4;
+    this.fitText(L, x + 14, y + 58, def.desc,
+      { fontFamily: FONT, fontSize: '11px', color: '#b9c3d1', lineSpacing: 1, wordWrap: { width: W - 28 } }, tiersTop - 8 - (y + 58));
 
-    g.lineStyle(1, 0x263244, 1); g.lineBetween(x + 14, y + 84, x + W - 14, y + 84);
+    g.lineStyle(1, 0x263244, 1); g.lineBetween(x + 14, tiersTop - 5, x + W - 14, tiersTop - 5);
 
     // The two ascension tiers, in the HUD's colours (II gold, III purple) with their earliest level.
     TIER_STYLE.forEach((style, i) => {
       const up = def.up[i];
       if (!up) return;
-      const line = y + 88 + i * 39;
+      const line = tiersTop + i * tierH;
       const lvl = CONFIG.heroCommon.ascensionEvery * (i + 1);
       L.add(this.add.text(x + 14, line, `TIER ${style.label}  ·  LV ${lvl}+  ·  ${up.name}`,
         { fontFamily: FONT, fontSize: '10px', color: style.color, fontStyle: 'bold' }));
       this.fitText(L, x + 14, line + 13, up.desc,
-        { fontFamily: FONT, fontSize: '10px', color: '#9ca3af', lineSpacing: 0, wordWrap: { width: W - 28 } }, 24);
+        { fontFamily: FONT, fontSize: '10px', color: '#9ca3af', lineSpacing: 0, wordWrap: { width: W - 28 } }, tierH - 15);
     });
 
     this.skillCards[id] = { r, badge };
@@ -264,6 +285,6 @@ class MenuScene extends Phaser.Scene {
     if (skills.length !== CONFIG.heroCommon.skillPicks) { Sfx.play('error'); return; }
     try { localStorage.setItem(LOADOUT_KEY, JSON.stringify(this.choice.skills)); } catch (e) { /* ignore */ }
     Sfx.play('wave');
-    this.scene.start('GameScene', { hero, skills: skills.slice() });
+    this.scene.start('LoadingScene', { hero, skills: skills.slice() });
   }
 }

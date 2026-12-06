@@ -297,28 +297,28 @@ async function main() {
         const [hero, list] = a;
         if (!(await evaluate(c, `game.scene.isActive('MenuScene')`))) die('MenuScene is not active');
         // Menu layout comes from MENU in src/scenes/MenuScene.js, so the coordinates never drift.
-        const M = await evaluate(c, `(() => { const m = MENU; return { side: m.side, gap: m.gap, colW: m.colW, heroY: m.heroY, heroH: m.heroH, gridTop: m.gridTop, cardH: m.cardH, rowGap: m.rowGap }; })()`);
         const heroes = await evaluate(c, `Object.keys(CONFIG.heroes)`);
         if (!heroes.includes(hero)) die('usage: start <' + heroes.join('|') + '> [skillId,skillId,skillId]');
-        const colX = (i) => M.side + i * (M.colW + M.gap);
-        const rowMid = (i) => M.gridTop + M.cardH / 2 + i * (M.cardH + M.rowGap);
-        // Clicking a hero strip card rebuilds the skill grid.
-        await click(c, colX(heroes.indexOf(hero)) + M.colW / 2, M.heroY + M.heroH / 2);
-        // Skill cards: 3×3 grid in CONFIG.skills order.
+        // Clicking a hero card in the left column rebuilds the skill grid.
+        const heroAt = await evaluate(c, `(() => { const n = Object.keys(CONFIG.heroes).length, i = ${heroes.indexOf(hero)}; return { x: MENU.side + MENU.heroW / 2, y: MENU.heroCardY(i, n) + MENU.heroH(n) / 2 }; })()`);
+        await click(c, heroAt.x, heroAt.y);
+        // Skill cards: the grid right of the hero column, in CONFIG.skills order.
         // Clear the remembered picks, then click the requested ones (default: the first three) in order.
         const ids = await evaluate(c, `Object.keys(CONFIG.skills.${hero})`);
         const want = list ? list.split(',') : ids.slice(0, 3);
         for (const id of want) if (!ids.includes(id)) die('unknown skill ' + id + ' (have: ' + ids.join(', ') + ')');
         const picked = await evaluate(c, `game.scene.getScene('MenuScene').choice.skills.${hero}.slice()`);
-        const cardAt = (id) => { const i = ids.indexOf(id); return [colX(i % 3) + M.colW / 2, rowMid(Math.floor(i / 3))]; };
+        const cells = await evaluate(c, `(() => { const n = ${ids.length}; return Array.from({ length: n }, (_, i) => [MENU.cardX(i, n) + MENU.cardW(n) / 2, MENU.cardY(i, n) + MENU.cardH(n) / 2]); })()`);
+        const cardAt = (id) => cells[ids.indexOf(id)];
         for (const id of picked) await click(c, ...cardAt(id));
         for (const id of want) await click(c, ...cardAt(id));
         // START: click the real button rectangle, so the button bar's layout is never mirrored here.
         const startAt = await evaluate(c, `(() => { const r = game.scene.getScene('MenuScene').startBtn.r; return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
         await click(c, startAt.x, startAt.y);
+        // START goes through LoadingScene (about a second) before GameScene.
         const t0 = Date.now();
         while (!(await evaluate(c, `game.scene.isActive('GameScene') && game.scene.isActive('UIScene')`))) {
-          if (Date.now() - t0 > 5000) die('GameScene did not start');
+          if (Date.now() - t0 > 10000) die('GameScene did not start');
           await sleep(100);
         }
         console.log(JSON.stringify(await evaluate(c, `(() => { const gs = game.scene.getScene('GameScene'); return { hero: gs.heroKey, gold: gs.economy.gold }; })()`)));

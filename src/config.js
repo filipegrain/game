@@ -10,7 +10,7 @@ const CONFIG = {
     edgeBand: 80,       // px inside the playfield rect where edge pan starts
     edgeSpeed: 1100,    // px/s at the outer edge (ramps up from 0 at the inner edge)
     smoothing: 16,      // higher = snappier camera follow
-    zoom: 1.275,        // world px → screen px; the view shows VIEW_W/zoom × VIEW_H/zoom of the world
+    zoom: 1,            // world px → screen px; the view shows VIEW_W/zoom × VIEW_H/zoom of the world
   },
 
   // Screen layout the camera shares with the HUD (UIScene derives its bars from the same numbers).

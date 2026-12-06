@@ -724,19 +724,22 @@ class UIScene extends Phaser.Scene {
       title: 'PAUSED',
       footer: 'Esc cancels a pending bind, otherwise resumes. Bindings are saved for this browser.',
     });
-    const bw = 132, bh = 34, gap = 8, bx = (i) => 640 - (bw * 5 + gap * 4) / 2 + i * (bw + gap), by = 522;
+    const bw = 112, bh = 34, gap = 8, bx = (i) => 640 - (bw * 6 + gap * 5) / 2 + i * (bw + gap), by = 522;
     const depth = UI_DEPTH.window + 21;
-    const reset = this.button(bx(0), by, bw, bh, 'RESET', () => this.controlsUI.reset(), { size: 11, depth, tip: () => 'Restore the default keys' });
-    const resume = this.button(bx(1), by, bw, bh, 'RESUME', () => this.gs.togglePause(false), { size: 12, depth, color: 0x7a2a2a, hover: 0x963a3a, stroke: 0xff6060 });
-    this.muteBtn = this.button(bx(2), by, bw, bh, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Sound on/off (' + Keybinds.label('mute') + ')' });
-    this.shakeBtn = this.button(bx(3), by, bw, bh, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Screen shake on/off' });
-    const quit = this.button(bx(4), by, bw, bh, 'QUIT', () => {
+    const leave = (scene, data) => {
       this.gs.ended = true;
       this.gs.togglePause(false);
       this.scene.stop('GameScene');
-      this.scene.start('MenuScene');
-    }, { size: 11, depth, color: 0x5a2a2a, hover: 0x7a3a3a });
-    this.pauseLayer.add([reset.bg, reset.txt, resume.bg, resume.txt, this.muteBtn.bg, this.muteBtn.txt,
+      this.scene.start(scene, data);
+    };
+    const keys = this.button(bx(0), by, bw, bh, 'DEFAULT KEYS', () => this.controlsUI.reset(), { size: 10, depth, tip: () => 'Restore the default keys' });
+    const restart = this.button(bx(1), by, bw, bh, 'RESTART', () => leave('GameScene', { hero: this.gs.heroKey, skills: this.gs.loadout.slice() }),
+      { size: 11, depth, tip: () => 'Start this run over with the same hero and skills' });
+    const resume = this.button(bx(2), by, bw, bh, 'RESUME', () => this.gs.togglePause(false), { size: 12, depth, color: 0x7a2a2a, hover: 0x963a3a, stroke: 0xff6060 });
+    this.muteBtn = this.button(bx(3), by, bw, bh, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Sound on/off (' + Keybinds.label('mute') + ')' });
+    this.shakeBtn = this.button(bx(4), by, bw, bh, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Screen shake on/off' });
+    const quit = this.button(bx(5), by, bw, bh, 'QUIT', () => leave('MenuScene'), { size: 11, depth, color: 0x5a2a2a, hover: 0x7a3a3a });
+    this.pauseLayer.add([keys.bg, keys.txt, restart.bg, restart.txt, resume.bg, resume.txt, this.muteBtn.bg, this.muteBtn.txt,
       this.shakeBtn.bg, this.shakeBtn.txt, quit.bg, quit.txt]);
     this.region(0, 0, 1280, 720, () => this.gs.paused);
     this.refreshToggles();

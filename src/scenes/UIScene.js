@@ -87,6 +87,11 @@ class UIScene extends Phaser.Scene {
     });
     on('skillReady', (k, h) => { if (h === this.hero) { this.skillPulse[k] = 0.35; Sfx.play('ready'); } });
     on('skillDenied', (k, h) => { if (h === this.hero) { this.skillDenied[k] = 0.25; Sfx.play('error'); } });
+    on('heroDied', (h) => {
+      const p = this.gs.players.find(x => x.hero === h);
+      this.notice((h === this.hero ? 'Hero' : p.name + ' (' + h.def.name + ')') + ' down! Respawning in ' + Math.ceil(h.respawnT) + 's');
+    });
+    on('netFailed', (msg) => this.setText(this.netLost, 'netLost', msg.toUpperCase()));
     on('pauseChanged', (p) => this.pauseLayer.setVisible(p));
     on('selectionChanged', () => this.refreshSelection());
     on('itemChoices', (c, p) => { if (p === this.me) this.refreshPicks(); });
@@ -192,6 +197,15 @@ class UIScene extends Phaser.Scene {
       ? this.button(1222, 2, 52, 20, 'MENU', () => this.togglePauseMenu(), { size: 10, tip: pauseTip })
       : this.button(1242, 2, 32, 20, 'II', () => this.togglePauseMenu(), { size: 10, tip: pauseTip });
     if (this.gs.coop) for (const b of [this.skipBtn, this.autoBtn]) b.setVisible(false);
+    if (this.gs.online) this.netText = this.text(940, mid, '', 10, '#9ca3af', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+  }
+
+  // Online: the snapshot rate and round trip in the top bar; a lost connection across the middle of the screen.
+  updateNet() {
+    const st = this.gs.net.status();
+    this.setText(this.netText, 'net', st.lost != null ? 'OFFLINE' : st.hz.toFixed(0) + '/s · ' + (st.rtt == null ? '…' : Math.round(st.rtt) + ' ms'));
+    this.netText.setColor(st.lost != null ? '#ef4444' : st.rtt > 200 || st.hz < 10 ? '#eab308' : '#9ca3af');
+    if (!this.gs.ended) this.setText(this.netLost, 'netLost', st.lost != null ? 'CONNECTION LOST\nreconnecting… ' + Math.floor(st.lost) + 's' : '');
   }
 
   // Sound and screen-shake live in the pause overlay; AUTO lives in the top bar.
@@ -315,8 +329,9 @@ class UIScene extends Phaser.Scene {
       const w = toWorld(ptr);
       if (ptr.rightButtonDown()) {
         if (this.hero.alive && !this.gs.paused && !this.gs.modalOpen()) {   // orders wait like the world's; panning doesn't
-          const dest = this.hero.commandMove(w.x, w.y);
-          if (dest) Feel.clickRing(dest.x, dest.y, 0x44ff66);
+          this.gs.act({ c: 'move', x: w.x, y: w.y });
+          const dest = this.gs.walkTarget(w.x, w.y);
+          Feel.clickRing(dest.x, dest.y, 0x44ff66);
           this.gs.ping(dest.x, dest.y, 0x44ff66);
         }
       } else if (ptr.leftButtonDown()) {
@@ -373,7 +388,7 @@ class UIScene extends Phaser.Scene {
     const buildKey = Keybinds.label('build');
     this.colBtns = {
       build: this.button(X, Y, W, W, buildKey.length <= 5 ? 'BUILD\n' + buildKey : 'BUILD', () => this.toggleBuildPanel(), { size: 9, tip: () => 'Build panel (' + buildKey + ')\nHotkeys 1-4 place buildings' }),
-      keep: this.button(X, Y + 56, W, W, 'KEEP', () => this.gs.upgradeKeep(), { size: 9, color: 0x4a3a10, hover: 0x6a5418, stroke: 0xffd23f, tip: () => this.keepTip() }),
+      keep: this.button(X, Y + 56, W, W, 'KEEP', () => this.gs.act({ c: 'keepUpgrade' }), { size: 9, color: 0x4a3a10, hover: 0x6a5418, stroke: 0xffd23f, tip: () => this.keepTip() }),
     };
     this.colBtns.keep.txt.setPosition(X + W / 2, Y + 76);
     this.keepCostT = this.text(X + W / 2, Y + 94, '', 8, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5);
@@ -467,8 +482,14 @@ class UIScene extends Phaser.Scene {
     this.selBg = this.panelBg(X, Y, W, H).setVisible(false);
     this.selTitle = this.text(X + 10, Y + 5, '', 13, '#ffd23f', { fontStyle: 'bold' }).setVisible(false);
     this.selInfo = this.text(X + 10, Y + 21, '', 9, '#cbd5e1', { lineSpacing: 1 }).setVisible(false);
-    this.selUp = this.button(X + 8, Y + 47, 98, 22, 'Upgrade', () => this.gs.build.upgradeSelected(), { size: 10, color: 0x24563a, hover: 0x2f7049, tip: () => this.selUpTip() });
-    this.selSell = this.button(X + 112, Y + 47, 98, 22, 'Sell', () => this.gs.build.sellSelected(), { size: 10, color: 0x5a2a2a, hover: 0x7a3a3a, tip: () => 'Sell for 50% of total invested' });
+    this.selUp = this.button(X + 8, Y + 47, 98, 22, 'Upgrade', () => {
+      const s = this.gs.build.selected;
+      if (s) this.gs.act({ c: 'upgrade', id: s.id });
+    }, { size: 10, color: 0x24563a, hover: 0x2f7049, tip: () => this.selUpTip() });
+    this.selSell = this.button(X + 112, Y + 47, 98, 22, 'Sell', () => {
+      const s = this.gs.build.selected;   // online the building goes when the room's snapshot says so (NetWorld)
+      if (s && this.gs.act({ c: 'sell', id: s.id })) this.gs.build.select(null);
+    }, { size: 10, color: 0x5a2a2a, hover: 0x7a3a3a, tip: () => 'Sell for 50% of total invested' });
     this.refreshSelection();
   }
 
@@ -497,7 +518,7 @@ class UIScene extends Phaser.Scene {
     [this.selBg, this.selTitle, this.selInfo].forEach(o => o.setVisible(this.selVisible));
     this.selUp.setVisible(struct);
     const isKeep = s === this.gs.keep;
-    this.selSell.setVisible(struct && !isKeep);
+    this.selSell.setVisible(struct && !isKeep && s.owner === this.me);   // only the owner sells
   }
 
   updateSelection() {
@@ -518,7 +539,7 @@ class UIScene extends Phaser.Scene {
       return;
     }
     const d = s.def;
-    this.setText(this.selTitle, 'selT', d.name + '  Lv ' + s.level);
+    this.setText(this.selTitle, 'selT', d.name + '  Lv ' + s.level + (this.gs.coop ? '  ·  ' + (s.owner === this.me ? 'yours' : s.owner.name) : ''));
     let info = '';
     if (d.range) info += 'DMG ' + Math.round(s.damage) + '  Range ' + s.range + '  Rate ' + s.rate.toFixed(1) + '/s';
     if (s.type === 'mine') info += '+' + d.income[s.level - 1] + ' gold per wave\nTick +' + CONFIG.economy.mineTick[s.level - 1] + ' gold/s';
@@ -607,7 +628,7 @@ class UIScene extends Phaser.Scene {
       const cx = cardsX + i * (cw + gap), cy = Y + 56, ch = 290;
       const r = this.add.rectangle(cx, cy, cw, ch, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
       const card = { r, key: null, sep: '\n', icon: { x: cx + cw / 2, y: cy + 40, r: 22 } };
-      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.me.picks.pick(card.key); } });
+      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.pickItem(card.key); } });
       r.on('pointerover', () => r.setStrokeStyle(2, 0xffd23f));
       r.on('pointerout', () => r.setStrokeStyle(2, 0x3a4252));
       card.name = this.add.text(cx + cw / 2, cy + 76, '', { fontFamily: FONT, fontSize: '16px', color: '#ffffff', fontStyle: 'bold', align: 'center', wordWrap: { width: cw - 16 } }).setOrigin(0.5, 0);
@@ -630,7 +651,7 @@ class UIScene extends Phaser.Scene {
     // RE-ROLL: right of the owned grid; dim when the gold doesn't cover it (refreshed every frame in updatePicks)
     const rx = X + W - 196, ry = Y + 382, rw = 176, rh = 80;
     const rr = this.add.rectangle(rx, ry, rw, rh, 0x2a3140).setOrigin(0).setStrokeStyle(2, 0xffd23f).setInteractive({ useHandCursor: true });
-    rr.on('pointerdown', (p) => { if (p.leftButtonDown()) { Sfx.resume(); this.hideTip(); this.me.picks.reroll(); } });
+    rr.on('pointerdown', (p) => { if (p.leftButtonDown()) { Sfx.resume(); this.hideTip(); this.gs.act({ c: 'reroll' }); } });
     rr.on('pointerover', () => { if (this.rerollOk) rr.setFillStyle(0x3a4560); });
     rr.on('pointerout', () => rr.setFillStyle(0x2a3140));
     const rt = this.add.text(rx + rw / 2, ry + 22, 'RE-ROLL', { fontFamily: FONT, fontSize: '17px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0.5);
@@ -661,7 +682,7 @@ class UIScene extends Phaser.Scene {
       const cx = X + 6, cy = Y + 30 + i * (row + gap), cw = W - 12;
       const r = this.add.rectangle(cx, cy, cw, row, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
       const card = { r, key: null, sep: '  ·  ', icon: { x: cx + 22, y: cy + row / 2, r: 13 } };
-      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.me.picks.pick(card.key); } });
+      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.pickItem(card.key); } });
       r.on('pointerover', () => { r.setStrokeStyle(2, 0xffd23f); if (card.key) this.showTip(() => card.key && this.pickTip(card.key)); });
       r.on('pointerout', () => { r.setStrokeStyle(2, 0x3a4252); this.hideTip(); });
       card.name = this.add.text(cx + 44, cy + 6, '', { fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold' });
@@ -672,7 +693,7 @@ class UIScene extends Phaser.Scene {
     }
     c.add(this.pickIconG);
     const ry = Y + H - 30, rr = this.add.rectangle(X + 6, ry, W - 12, 24, 0x2a3140).setOrigin(0).setStrokeStyle(2, 0xffd23f).setInteractive({ useHandCursor: true });
-    rr.on('pointerdown', (p) => { if (p.leftButtonDown()) { Sfx.resume(); this.hideTip(); this.me.picks.reroll(); } });
+    rr.on('pointerdown', (p) => { if (p.leftButtonDown()) { Sfx.resume(); this.hideTip(); this.gs.act({ c: 'reroll' }); } });
     rr.on('pointerover', () => { if (this.rerollOk) rr.setFillStyle(0x3a4560); });
     rr.on('pointerout', () => rr.setFillStyle(0x2a3140));
     const rt = this.add.text(X + 16, ry + 12, 'RE-ROLL', { fontFamily: FONT, fontSize: '12px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0, 0.5);
@@ -683,6 +704,9 @@ class UIScene extends Phaser.Scene {
     c.setVisible(false);
   }
 
+  // A pick card: the item by its place in the offer.
+  pickItem(key) { this.gs.act({ c: 'pickItem', i: this.me.picks.choices.indexOf(key) }); }
+
   // A docked pick row's tooltip: the next level's stats and, for an owned item, what it gives now.
   pickTip(key) {
     const lv = this.me.picks.level(key);
@@ -690,9 +714,13 @@ class UIScene extends Phaser.Scene {
       (lv ? '\nNow:\n' + this.statLines(key, lv).join('\n') : '');
   }
 
-  // The RE-ROLL button follows the gold while the offer is open.
+  // The title and RE-ROLL button follow the level-ups and gold while the offer is open (co-op: more level-ups can
+  // come in meanwhile).
   updatePicks() {
-    if (!this.me.picks.choices) return;
+    const picks = this.me.picks;
+    if (!picks.choices) return;
+    this.setText(this.picksTitle, 'picksTitle', 'LEVEL ' + (this.hero.level - picks.pending + 1) + ' — ' + (this.gs.coop ? 'pick an item' : 'choose an item'));
+    this.setText(this.picksMore, 'picksMore', picks.pending > 1 ? (picks.pending - 1) + ' more after this' : '');
     const cost = this.me.picks.rerollCost(), ok = this.me.economy.gold >= cost, b = this.reroll;
     this.setText(b.cost, 'rerollCost', cost + 'g');
     if (ok === this.rerollOk) return;
@@ -706,8 +734,6 @@ class UIScene extends Phaser.Scene {
     const picks = this.me.picks, choices = picks.choices;
     this.picksC.setVisible(!!choices);
     if (!choices) { this.hideTip(); return; }
-    this.picksTitle.setText('LEVEL ' + (this.hero.level - picks.pending + 1) + ' — ' + (this.gs.coop ? 'pick an item' : 'choose an item'));
-    this.picksMore.setText(picks.pending > 1 ? (picks.pending - 1) + ' more after this' : '');
     const g = this.pickIconG;
     g.clear();
     this.pickCards.forEach((card, i) => {
@@ -766,7 +792,7 @@ class UIScene extends Phaser.Scene {
       const cx = X + 18 + i * 208, cy = Y + 80, cw = 200, ch = 340;
       const r = this.add.rectangle(cx, cy, cw, ch, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
       const card = { r, key: null, icon: { x: cx + cw / 2, y: cy + 36, r: 17 } };
-      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.me.ascension.pick(card.key); } });
+      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.gs.act({ c: 'ascend', key: card.key }); } });
       r.on('pointerover', () => { if (card.key) r.setStrokeStyle(2, 0xc084fc); });
       r.on('pointerout', () => r.setStrokeStyle(2, 0x3a4252));
       card.keyT = this.add.text(cx + 10, cy + 9, '', { fontFamily: FONT, fontSize: '11px', color: '#ffffff', fontStyle: 'bold' });
@@ -800,7 +826,7 @@ class UIScene extends Phaser.Scene {
       const cx = X + 6, cy = Y + 30 + i * (row + gap), cw = W - 12;
       const r = this.add.rectangle(cx, cy, cw, row, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
       const card = { r, key: null, icon: { x: cx + 32, y: cy + row / 2, r: 12 } };
-      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.me.ascension.pick(card.key); } });
+      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.gs.act({ c: 'ascend', key: card.key }); } });
       r.on('pointerover', () => { if (!card.key) return; r.setStrokeStyle(2, 0xc084fc); this.showTip(() => card.key && this.ascTip(card.key)); });
       r.on('pointerout', () => { r.setStrokeStyle(2, 0x3a4252); this.hideTip(); });
       card.keyT = this.add.text(cx + 8, cy + 6, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', fontStyle: 'bold' });
@@ -852,6 +878,7 @@ class UIScene extends Phaser.Scene {
     this.bannerSub = this.text(640, 214, '', 18, '#e5e7eb', { stroke: '#000', strokeThickness: 4 }).setOrigin(0.5).setDepth(UI_DEPTH.window + 5).setAlpha(0);
     this.hintText = this.text(640, 620, '', 14, '#ffffff', { stroke: '#000', strokeThickness: 4, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window);
     this.deathText = this.text(640, 300, '', 30, '#ff6b6b', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window);
+    this.netLost = this.text(640, 380, '', 26, '#ff6b6b', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window + 6);
     this.edgeG = this.add.graphics().setDepth(UI_DEPTH.panel - 1);
     this.edgeLabels = [0, 1, 2].map(() => this.text(0, 0, '', 12, '#ff8a8a', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.panel - 1));
     this.vigG = this.add.graphics().setDepth(UI_DEPTH.panel - 2);
@@ -872,6 +899,7 @@ class UIScene extends Phaser.Scene {
     const count = 7, bw = 100, bh = 34, gap = 8, bx = (i) => 640 - (bw * count + gap * (count - 1)) / 2 + i * (bw + gap), by = 522;
     const depth = UI_DEPTH.window + 21;
     const leave = (scene, data) => {
+      if (this.gs.online && !this.gs.ended) this.gs.online.net.leave();   // the hero stands idle; the others play on
       this.gs.ended = true;
       this.togglePauseMenu(false);
       this.scene.stop('GameScene');
@@ -880,6 +908,7 @@ class UIScene extends Phaser.Scene {
     const keys = this.button(bx(0), by, bw, bh, 'DEFAULT KEYS', () => this.controlsUI.reset(), { size: 10, depth, tip: () => 'Restore the default keys' });
     const restart = this.button(bx(1), by, bw, bh, 'RESTART', () => leave('LoadingScene', { hero: this.me.heroKey, skills: this.me.loadout.slice() }),
       { size: 11, depth, tip: () => 'Start this run over with the same hero and skills' });
+    if (this.gs.online) restart.setVisible(false);   // an online room is everyone's
     const resume = this.button(bx(2), by, bw, bh, coop ? 'CLOSE' : 'RESUME', () => this.togglePauseMenu(false), { size: 12, depth, color: 0x7a2a2a, hover: 0x963a3a, stroke: 0xff6060 });
     this.muteBtn = this.button(bx(3), by, bw, bh, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Sound on/off (' + Keybinds.label('mute') + ')' });
     this.shakeBtn = this.button(bx(4), by, bw, bh, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Screen shake on/off' });
@@ -1018,6 +1047,7 @@ class UIScene extends Phaser.Scene {
     }
     this.colBtns.build.bg.setStrokeStyle(2, this.buildOpen ? 0x44ff66 : 0x4b5563);
 
+    if (gs.online) this.updateNet();
     this.drawHeroPanel(dt);
     this.drawMinimap(dt);
     this.updateSelection();
@@ -1078,7 +1108,7 @@ class UIScene extends Phaser.Scene {
     bg.on('pointerdown', (p) => {
       if (!p.leftButtonDown()) return;
       Sfx.resume(); Sfx.play('click');
-      this.gs.build.upgradeBuilding(b);
+      this.gs.act({ c: 'upgrade', id: b.id });
       this.syncUpgradeChips();
     });
     chip = { bg, txt };

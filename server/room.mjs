@@ -2,12 +2,12 @@
 // balance sim does (tools/sim/realm.mjs: no screen, no textures), steps GameScene in real time at CONFIG.sim.step,
 // applies the players' commands between ticks and posts one snapshot per player SNAP_HZ times a second.
 //
-// workerData: { repo, party: [{ hero, skills }], setup?: { wave, level, gold, bots } }   (setup: tests only)
+// workerData: { repo, party: [{ name, hero, skills }], setup?: { wave, level, gold, bots } }   (setup: tests only)
 // in:  { t: 'cmd', pid, cmd } | { t: 'online', pid, on } | { t: 'resync', pid } (it missed a snapshot: send a full one)
 // out: { t: 'snaps', msgs: [JSON text per pid], full: [bool per pid] } | { t: 'end', won, results: [GameScene.endData per pid] }
 //      | { t: 'error', msg }
 //
-// Effects: Feel and Sfx calls, minimap pings, corpses and the scene events in EVENTS are recorded as compact arrays
+// Effects: Feel and Sfx calls, minimap pings, corpses and the scene events in eventTable are recorded as compact arrays
 // and sent with the next snapshot (`ev` for everyone, `me.ev` for one player), so a client can replay them:
 //   ['b', x, y, color, count]                      Feel.burst
 //   ['n', x, y, amount, opts]                      Feel.damageNumber (opts: { crit, small, color })
@@ -22,12 +22,14 @@
 //   ['p', x, y, color]                             GameScene.ping (minimap)
 //   ['d', unitId]                                  a unit's body falls (play its death where it was last seen)
 //   ['s', name]                                    Sfx.play (once per snapshot per name)
-//   ['e', name, ...args]                           a scene event (EVENTS)
-// While a command runs, its sounds and notices go to the acting player only (errors, purchases).
+//   ['e', name, ...args]                           a scene event (eventTable)
+// While a command runs, its notices and its PRIVATE_SOUNDS (errors, purchases) go to the acting player only; the
+// rest (a skill's sounds and effects) reach everyone.
 import { parentPort, workerData } from 'node:worker_threads';
 import { loadGame } from '../tools/sim/realm.mjs';
 
-loadGame(workerData.repo, ['GameScene', 'Feel', 'Sfx', 'Hero', 'Unit', 'Building', 'SimBot', 'SKILL_KEYS']);
+loadGame(workerData.repo, ['GameScene', 'Feel', 'Sfx', 'Hero', 'HeroKit', 'Unit', 'SimBot', 'SKILL_KEYS', 'Commands']);
+const PRIVATE_SOUNDS = new Set(['error', 'buy', 'build', 'gold', 'click', 'ready']);
 
 const SNAP_HZ = 15;
 const STEP = CONFIG.sim.step, STEP_MS = STEP * 1000, SNAP_EVERY = Math.max(1, Math.round(1 / (SNAP_HZ * STEP)));
@@ -52,10 +54,10 @@ const rec = (code, args) => { fx.all.push([code, ...args.map(ser)]); };
 // A sound plays once per snapshot however often it was triggered (a client replays a snapshot's events at once).
 const heard = new Set();
 function sound(name) {
-  const to = fx.actor ? fx.actor.id : 'all';
+  const actor = PRIVATE_SOUNDS.has(name) ? fx.actor : null, to = actor ? actor.id : 'all';
   if (heard.has(to + name)) return;
   heard.add(to + name);
-  (fx.actor ? fx.to[fx.actor.id] : fx.all).push(['s', name]);
+  (actor ? fx.to[actor.id] : fx.all).push(['s', name]);
 }
 
 const FEEL = { burst: 'b', damageNumber: 'n', floatText: 'f', shake: 'k', hitstop: 'h', ring: 'r', bolt: 'l', arc: 'a', afterimage: 'i', flashRect: 'x' };
@@ -69,6 +71,13 @@ Unit.prototype.playAttack = function () { this.atkN = ((this.atkN || 0) + 1) & 2
 Unit.prototype.leaveCorpse = function () { rec('d', [this.id]); };
 const performAttack = Hero.prototype.performAttack;
 Hero.prototype.performAttack = function (...a) { this.atkN = ((this.atkN || 0) + 1) & 255; return performAttack.apply(this, a); };
+// Skill zones carry the id of the skill whose cast made them (the client colours them by it).
+const kitCast = HeroKit.prototype.cast, addEffect = HeroKit.prototype.addEffect;
+HeroKit.prototype.cast = function (key, ...a) {
+  this.casting = this.hero.skillIds[key];
+  try { return kitCast.call(this, key, ...a); } finally { this.casting = null; }
+};
+HeroKit.prototype.addEffect = function (e) { e.skill = this.casting || null; return addEffect.call(this, e); };
 
 // The scene events clients hear: name → (...args) → { to?: Player (private), a: [args] }, or null to drop it.
 // Local-UI events (selection, build mode, cursor, pause, settings) are not here and never leave the server.
@@ -76,8 +85,8 @@ function eventTable(sc) {
   const owner = new Map(sc.players.map(p => [p.hero, p]));
   return {
     notice: (msg) => ({ to: fx.actor, a: [msg] }),
-    waveStart: (n, plan) => ({ a: [n, plan.bossList.map(b => b.type)] }),
-    waveCleared: (n) => ({ a: [n] }),
+    waveStart: (n, plan) => ({ a: [n, plan.count, plan.bossList.map(b => [b.type, b.lane])] }),
+    waveCleared: (n, gold) => ({ a: [n, gold] }),
     levelUp: (level, p) => ({ a: [level, p.id] }),
     heroDied: (h) => ({ a: [owner.get(h).id] }),
     heroRespawn: (h) => ({ a: [owner.get(h).id] }),
@@ -108,47 +117,14 @@ function hookEvents(sc) {
 }
 
 // ------------------------------------------------------------------ commands
-// Every message a player sends in a running game: its fields, checked here at the boundary, and the Player-taking
-// game method it calls (the same ones the browser input calls). Ids are Unit / structure ids from the snapshots.
-const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
-const isInt = (v) => Number.isInteger(v);
-const isKey = (v) => SKILL_KEYS.includes(v);
-const isType = (v) => typeof v === 'string' && Object.hasOwn(CONFIG.buildings, v) && CONFIG.buildings[v].key != null;
-const isLevel = (v) => isInt(v) && v >= 1 && v <= Building.maxLevel();
-const opt = (ok) => (v) => v === undefined || ok(v);
-const byId = (list, id) => list.find(o => o.alive && o.id === id) || null;
-
-const COMMANDS = {
-  move: { args: { x: isNum, y: isNum }, run: (sc, p, m) => p.hero.commandMove(m.x, m.y) },
-  attack: { args: { id: isInt }, run: (sc, p, m) => { const e = byId(sc.enemies, m.id); if (e) p.hero.commandAttack(e); } },
-  attackMove: { args: { x: isNum, y: isNum }, run: (sc, p, m) => p.hero.commandAttackMove(m.x, m.y) },
-  stop: { args: {}, run: (sc, p) => p.hero.commandStop() },
-  // the client aims; this is the confirm (or an instant skill's press). `id`: the enemy a target skill was aimed at.
-  cast: {
-    args: { key: isKey, x: isNum, y: isNum, id: opt(isInt) },
-    run: (sc, p, m) => { const t = m.id != null && byId(sc.enemies, m.id); p.hero.tryCast(m.key, t ? t.x : m.x, t ? t.y : m.y); },
-  },
-  // x, y: the world point clicked (the footprint's top-left tile), level: the MAX level (default 1)
-  place: {
-    args: { type: isType, x: isNum, y: isNum, level: opt(isLevel) },
-    run: (sc, p, m) => sc.build.place(m.type, sc.pathing.tileOf(m.x), sc.pathing.tileOf(m.y), p, m.level),
-  },
-  upgrade: { args: { id: isInt }, run: (sc, p, m) => sc.build.upgradeBuilding(m.id === sc.keep.id ? sc.keep : byId(sc.buildings, m.id), p) },
-  sell: { args: { id: isInt }, run: (sc, p, m) => sc.build.sellBuilding(byId(sc.buildings, m.id), p) },
-  keepUpgrade: { args: {}, run: (sc, p) => sc.upgradeKeep(p) },
-  pickItem: { args: { i: isInt }, run: (sc, p, m) => p.picks.choices && p.picks.pick(p.picks.choices[m.i]) },
-  reroll: { args: {}, run: (sc, p) => p.picks.reroll() },
-  ascend: { args: { key: isKey }, run: (sc, p, m) => p.ascension.pick(m.key) },
-};
-
-// The acting player is scene.me while its command runs, so the game's own "local player" feedback (Not enough
-// gold, purchase sounds) reaches that player.
+// `{ t: 'cmd', c, ... }` from a player runs through the shared Commands table (src/systems/Commands.js: field
+// checks, then the Player-taking game methods the browser's own input calls). The acting player is scene.me while
+// its command runs, so the game's "local player" feedback (Not enough gold, purchase sounds) reaches that player.
 function apply(sc, pid, m) {
-  const p = sc.players[pid], c = m && typeof m.c === 'string' && Object.hasOwn(COMMANDS, m.c) && COMMANDS[m.c];
-  if (!p || !c) return;
-  for (const k in c.args) if (!c.args[k](m[k])) return;
+  const p = sc.players[pid];
+  if (!p) return;
   sc.me = p; fx.actor = p;
-  try { c.run(sc, p, m); } catch (err) { console.error(`[room] command ${m.c} failed:`, err); }
+  try { Commands.run(sc, p, m); } catch (err) { console.error(`[room] command ${m && m.c} failed:`, err); }
   finally { sc.me = sc.players[0]; fx.actor = null; }
 }
 
@@ -163,9 +139,16 @@ function flags(u) {
 const heroFlags = (h) => flags(h) | (h.shieldHp > 0 ? 1024 : 0) | (h.wardHp > 0 ? 2048 : 0) | (h.kit.busy ? 4096 : 0) | (h.windupT > 0 ? 8192 : 0);
 // Rows by id, each kept as its JSON text. Units and projectiles split into a static row (what it is) and a dynamic
 // row (where it is, how it is), so a moving enemy resends only the second.
-const unitStatic = (u, side, kind) => [u.id, side, kind, Math.round(u.maxHp), u.owner ? u.owner.hero.id : 0];   // owner: a summon's hero
+// Static: [id, side (0 enemy, 1 player), kind, maxHp, owner, radius, look]. A creep's kind is its CONFIG.allies key, an
+// enemy's its type; a summon's (owner: its hero's id) is its skill id and `look` the spec fields it is drawn from and
+// the inspect panel shows (`every`: s between attacks).
+const SUMMON_LOOK = ['sprite', 'heroSprite', 'scale', 'tint', 'color', 'shape', 'damage', 'range', 'speed', 'armor'];
+const summonLook = (u) => ({ ...Object.fromEntries(SUMMON_LOOK.filter(k => u.spec[k] != null).map(k => [k, u.spec[k]])), every: u.spec.interval() });
+const unitStatic = (u, side, kind) => [u.id, side, kind, Math.round(u.maxHp), u.owner ? u.owner.hero.id : 0, Math.round(u.radius),
+  u.owner ? summonLook(u) : 0];
 const unitDynamic = (u) => [u.id, Math.round(u.x), Math.round(u.y), deg(u.facing), Math.ceil(u.hp), flags(u), u.atkN || 0];
 const rows = (list, row) => list.map(o => [o.id, JSON.stringify(row(o))]);
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 // Per-client delta: a row goes out only when it differs from the last one this client was sent; ids it had that
 // are gone are listed once. A client that may have missed a message starts again from a full set (resync).
@@ -191,7 +174,10 @@ const bases = workerData.party.map(freshBase);
 function world(sc, perf) {
   const w = sc.waves, k = sc.keep, units = [...sc.enemies, ...sc.allies], s = {
     tick: sc.tick, time: r1(sc.stats.time),
-    w: [w.wave, w.nextIn == null ? -1 : r1(w.nextIn), sc.enemies.length, w.enrageMul > 1 ? 1 : 0],
+    // wave, s to the next (-1: one is on), enemies alive, enraged, next wave's number (0: none) and boss count,
+    // lanes still spawning (bit per spawn)
+    w: [w.wave, w.nextIn == null ? -1 : r1(w.nextIn), sc.enemies.length, w.enrageMul > 1 ? 1 : 0, w.next ? w.next.n : 0,
+      w.next ? w.next.bossList.length : 0, w.queues.reduce((m, q, i) => m | (q.items.length ? 1 << i : 0), 0)],
     k: [k.id, Math.ceil(k.hp), Math.round(k.maxHp), k.level, k.maxLevel, k.invulnerable ? 1 : 0],
     h: sc.players.map(p => {
       const h = p.hero;
@@ -204,15 +190,17 @@ function world(sc, perf) {
     const d = c.danger;
     if (!d) continue;
     const prog = r2(1 - Math.max(0, c.t) / c.total);
-    s.c.push(d.kind === 'circle' ? [e.id, 'c', Math.round(d.x), Math.round(d.y), Math.round(d.r), prog]
-      : [e.id, 'l', Math.round(d.x), Math.round(d.y), r2(d.a), Math.round(d.len), Math.round(d.w), prog]);
+    s.c.push(d.kind === 'circle' ? [e.id, 'c', Math.round(d.x), Math.round(d.y), Math.round(d.r), prog, d.color]
+      : [e.id, 'l', Math.round(d.x), Math.round(d.y), r2(d.a), Math.round(d.len), Math.round(d.w), prog, d.color]);
   }
-  for (const h of sc.heroes) for (const z of h.kit.effects) if (isNum(z.x) && isNum(z.y) && isNum(z.r)) s.z.push([h.id, Math.round(z.x), Math.round(z.y), Math.round(z.r)]);
+  for (const h of sc.heroes) for (const z of h.kit.effects) {
+    if (isNum(z.x) && isNum(z.y) && isNum(z.r)) s.z.push([h.id, Math.round(z.x), Math.round(z.y), Math.round(z.r), z.skill || 0]);
+  }
   if (perf) s.pf = perf;
   const lists = {
-    us: [...rows(sc.enemies, e => unitStatic(e, 0, e.type)), ...rows(sc.allies, a => unitStatic(a, 1, a.isCreep ? a.kind : a.spec.sprite || a.spec.heroSprite || 'summon'))],
+    us: [...rows(sc.enemies, e => unitStatic(e, 0, e.type)), ...rows(sc.allies, a => unitStatic(a, 1, a.isCreep ? a.kind : a.def.id))],
     u: rows(units, unitDynamic),
-    ps: rows(sc.projectiles, p => [p.id, p.sprite || p.kind, p.color]),
+    ps: rows(sc.projectiles, p => [p.id, p.kind, p.sprite || 0, p.color, p.radius, p.crit ? 1 : 0]),
     p: rows(sc.projectiles, p => [p.id, Math.round(p.x), Math.round(p.y), Math.round(p.height)]),
     b: rows(sc.buildings, b => [b.id, b.type, b.tx, b.ty, b.level, Math.ceil(b.hp), Math.round(b.maxHp), b.owner.id]),
     tw: rows(sc.towers, t => [t.id, t.alive ? Math.ceil(t.hp) : 0, Math.round(t.maxHp)]),
@@ -226,7 +214,7 @@ function own(p) {
   return {
     g: p.economy.gold, gr: r1(p.economy.rate), k: h.kills,
     cd: SKILL_KEYS.map(k => r1(h.cooldowns[k])), cm: SKILL_KEYS.map(k => r1(h.cdMax[k])), tr: SKILL_KEYS.map(k => h.skillTiers[k]),
-    it: h.itemLevels, ic: p.picks.choices, ip: p.picks.pending, rc: p.picks.rerollCost(), ac: p.ascension.choices,
+    it: h.itemLevels, ic: p.picks.choices, ip: p.picks.pending, rc: p.picks.rerollCost(), ac: p.ascension.choices, ap: p.ascension.pending,
     ev: fx.to[p.id],
   };
 }
@@ -282,7 +270,8 @@ parentPort.on('message', (m) => {
     const p = sc.players[m.pid];
     if (m.on) bases[m.pid] = freshBase();   // a new connection: send it everything
     else p.hero.commandStop();              // left: the hero stays where it is, idle
-    rec('e', ['notice', `Player ${m.pid + 1} (${p.hero.def.name}) ${m.on ? 'is back' : 'disconnected'}`]);
+    const who = workerData.party[m.pid].name || 'Player ' + (m.pid + 1);
+    rec('e', ['notice', `${who} (${p.hero.def.name}) ${m.on ? 'is back' : 'disconnected'}`]);
   }
 });
 

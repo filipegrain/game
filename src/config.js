@@ -564,6 +564,14 @@ const CONFIG = {
     historyKey: 'cd_runs', historyMax: 20
   },   // last runs' summaries, compared on the game-over screen
 
+  // ---------------------------------------------------------------- ONLINE CLIENT (NetWorld, NetClient)
+  net: {
+    interp: 0.1,        // s the world is drawn behind the newest snapshot (the room sends 15 a second)
+    rejoinEvery: 2,     // s between reconnect attempts after the connection drops...
+    rejoinFor: 60,      // ...for at most this long (the server's --grace), then back to the menu
+    pingEvery: 1,       // s between round-trip pings (the top bar shows the round trip and the snapshot rate)
+  },
+
   // ---------------------------------------------------------------- BALANCE SIMULATION
   // Bot sweeps: node tools/sim.mjs (headless, in Node worker threads).
   // A bot plays every selected hero × loadout × strategy × seed in the real GameScene.

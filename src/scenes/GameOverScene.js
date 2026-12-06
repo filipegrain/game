@@ -52,7 +52,8 @@ class GameOverScene extends Phaser.Scene {
       this.add.text(x + 100, 680, label, { fontFamily: FONT, fontSize: '20px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
       r.on('pointerdown', () => { Sfx.play('click'); fn(); });
     };
-    const retry = () => this.scene.start('GameScene', { party: d.party });
+    // an online room is over for everyone: Retry goes back to the lobby with this hero
+    const retry = () => d.online ? this.scene.start('LobbyScene', { hero: d.hero, skills: d.skills }) : this.scene.start('GameScene', { party: d.party });
     mk(420, 'Retry', 0x7a2a2a, retry);
     mk(660, 'Menu', 0x1f2937, () => this.scene.start('MenuScene', { hero: d.hero }));
     this.input.keyboard.on('keydown-ENTER', retry);

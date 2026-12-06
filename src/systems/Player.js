@@ -1,11 +1,12 @@
 // One player of the run (GameScene.players; scene.me is the one this client controls): a hero, a wallet and the
-// hero's level-up choices. Built from a party entry { hero, skills, bot }; `bot` puts a SimBot on the hero (every
+// hero's level-up choices. Built from a party entry { name, hero, skills, bot }; `bot` puts a SimBot on the hero (every
 // player of a sim run, and the ?players=N dev teammates in the browser).
 
 class Player {
   constructor(scene, id, entry, x, y) {
     this.scene = scene;
     this.id = id;
+    this.name = entry.name || 'Player ' + (id + 1);   // an online seat's name (the building panel shows owners by it)
     this.heroKey = entry.hero;
     this.loadout = Hero.loadout(entry.hero, entry.skills);   // skill ids in SKILL_KEYS order (Q/W/E regular, R ultimate)
     const spot = CONFIG.coop.spots[id];   // its own spot beside the Keep, at creation and on respawn

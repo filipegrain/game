@@ -45,6 +45,7 @@ All coordinates are **game coordinates**: the 1280×720 canvas space that `CONFI
 | `wmove wx wy` / `wclick wx wy [left\|right]` | The same at **world** coordinates, converted through the `GameScene` camera. Fails if the point is off screen. The camera is free: left-click the minimap or hold Space (follows the hero) to bring the point on screen first |
 | `wait '<js>' [ms]` | Polls a page expression until it's truthy (default 10 s). Use it instead of sleeping |
 | `eval '<js>'` | Reads state and finds targets. Inside it, `gs = game.scene.getScene('GameScene')` gives you `me` (the local Player: `me.hero`, `me.economy`, `me.picks`, `me.ascension`), `players`, `heroes`, `keep`, `waves`, `build`, `enemies` and the rest |
+| `type <text>` | Letters, digits and spaces as key presses (lobby name and room code) |
 | `shot <file.png>` | Screenshot. Relative paths go under `.verify/artifacts/` |
 | `logs [--clear]` | Console errors and warnings plus uncaught exceptions since launch |
 
@@ -57,6 +58,8 @@ Skill input follows `CONFIG.skills[hero][id].cast` for the skill bound to the ke
 - `instant`: hover the target with `wmove`, then press the key.
 
 Co-op: serve `index.html?players=2` (or 3) to add bot teammates. Navigate there from the menu (`eval "setTimeout(() => location.href = location.origin + '/?players=2', 50)"`, then `wait` for `MenuScene`): leaving a running game raises the `beforeunload` prompt, which blocks headless Chrome.
+
+Online co-op: start the co-op server (`node server/server.mjs --port 8090`, in the background), then `launch --url http://localhost:8090/` (no static server of its own) and a second player with `--as p2 launch --url http://localhost:8090/`. `--as <name>` goes with every command (`node $CDG --as p2 click ...`) and keeps that instance's state in `.verify/state-<name>.json`; `stop` it the same way, and stop the co-op server yourself. In each: PLAY ONLINE on the menu (865, 670), then in the lobby the name field is focused (`type ana`), CREATE ROOM (700, 218), the code field (620, 318) with JOIN (806, 318), READY or START (640, 418), LEAVE ROOM (135, 670); read the code with `eval "game.scene.getScene('LobbyScene').room.code"`. In game, `gs.net.status()` gives the snapshot rate, round trip and drop time. A drop is `gs.online.net.ws.close()` (it reconnects in 2 s); to reload, first `window.removeEventListener('beforeunload', gs.unloadGuard)`, then the menu offers REJOIN at (865, 670).
 
 The feature recipes live in [`features/README.md`](features/README.md). Read the index, then the matching feature file.
 

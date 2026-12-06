@@ -1,6 +1,6 @@
 // Grid placement, selection, upgrade / sell. `placing`, `selected` and the ghost are the local player's build tool;
 // place / upgradeBuilding / sellBuilding take the acting Player (it pays, owns what it places, and only an owner
-// sells), so the browser input and the online server (server/room.mjs) share them. Bots build through their own
+// sells); the browser input and the online server both reach them through Commands. Bots build through their own
 // SimBot.resolve with the same plan().
 
 class BuildSystem {
@@ -96,13 +96,9 @@ class BuildSystem {
     this.scene.setBuildSelection(obj);
   }
 
-  upgradeSelected() {
-    return this.upgradeBuilding(this.selected);
-  }
-
-  // Upgrade one building (or the Keep) without selecting it: the top-bar chip calls this. Notices on refusal.
+  // Upgrade one building (or the Keep): the `upgrade` command (selection panel, upgrade chips). Notices on refusal.
   // Any player's building: the player pays, the owner keeps it.
-  upgradeBuilding(b, player = this.scene.me) {
+  upgradeBuilding(b, player) {
     if (!b || !b.alive) return false;
     if (b === this.keep) return this.scene.upgradeKeep(player);
     const cost = b.upgradeCost();
@@ -114,12 +110,8 @@ class BuildSystem {
     return true;
   }
 
-  sellSelected() {
-    if (this.sellBuilding(this.selected)) this.select(null);
-  }
-
   // Only the owner sells (for half of what was invested).
-  sellBuilding(b, player = this.scene.me) {
+  sellBuilding(b, player) {
     if (!b || !b.alive || b === this.keep) return false;
     if (b.owner !== player) { Sfx.play('error'); this.scene.events.emit('notice', "A teammate's building: only its owner can sell it"); return false; }
     player.economy.add(b.sellValue(), b.x, b.y - 10, 'sell');

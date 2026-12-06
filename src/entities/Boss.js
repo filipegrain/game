@@ -128,7 +128,8 @@ class Boss extends Enemy {
     this.clearCastGfx();
   }
 
-  // Pending telegraphs under a point: the sim bot steps out of these.
+  // Pending telegraphs under a point: the sim bot steps out of these. A cast's `danger` is its area ({ kind: 'circle',
+  // x, y, r } or { kind: 'line', x, y, a, len, w: half width }) and the colour it is drawn in (online clients draw it).
   dangerAt(x, y) {
     for (const c of this.casts) {
       const z = c.danger;
@@ -208,7 +209,7 @@ class Boss extends Enemy {
       Feel.hitstop(CONFIG.feel.hitstop.boss);
       Sfx.play('thump');
     }, true);
-    c.danger = { kind: 'circle', x: cx, y: cy, r: d.slamRadius };
+    c.danger = { kind: 'circle', x: cx, y: cy, r: d.slamRadius, color: 0xff3030 };
   }
 
   // Summon: summonCount skeletons every summonEvery s (first at summonFirst, at most summonCap alive). They pay no
@@ -277,7 +278,7 @@ class Boss extends Enemy {
         Feel.burst(p.x, p.y, 0x7ee8ff, 10);
         Sfx.play('frost');
       });
-      c.danger = { kind: 'circle', x: p.x, y: p.y, r: d.stormRadius };
+      c.danger = { kind: 'circle', x: p.x, y: p.y, r: d.stormRadius, color: 0x7ee8ff };
     }
     Sfx.play('boss');
   }
@@ -341,7 +342,7 @@ class Boss extends Enemy {
       Sfx.play('dash');
     }, true);
     c.charge = true;
-    c.danger = { kind: 'line', x: ox, y: oy, a, len: d.chargeRange, w: d.chargeWidth / 2 };
+    c.danger = { kind: 'line', x: ox, y: oy, a, len: d.chargeRange, w: d.chargeWidth / 2, color: 0xff5030 };
   }
 
   updateCharge(dt) {
@@ -433,7 +434,7 @@ class Boss extends Enemy {
       Feel.shake(0.01, 220);
       Sfx.play('explode');
     });
-    c.danger = { kind: 'circle', x: tx, y: ty, r: d.mortarRadius };
+    c.danger = { kind: 'circle', x: tx, y: ty, r: d.mortarRadius, color: 0xffa64d };
   }
 
   // ---------------------------------------------------------------- death

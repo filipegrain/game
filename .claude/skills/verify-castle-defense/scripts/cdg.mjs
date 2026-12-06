@@ -13,18 +13,31 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../../../..');
 const VERIFY = path.join(REPO, '.verify');
-const STATE = path.join(VERIFY, 'state.json');
+// --as <name> (anywhere on the command line): a second, named instance with its own state file, e.g. a second online
+// player. Without it, the checkout's default instance.
+const AS = (() => {
+  const i = process.argv.indexOf('--as');
+  if (i < 0) return null;
+  const name = process.argv[i + 1];
+  if (!/^[\w-]+$/.test(name || '')) { console.error('cdg: --as needs a name ([A-Za-z0-9_-])'); process.exit(1); }
+  process.argv.splice(i, 2);
+  return name;
+})();
+const STATE = path.join(VERIFY, AS ? `state-${AS}.json` : 'state.json');
 const VIEW_W = 1280, VIEW_H = 720;
 
 const HELP = `cdg — drive Castle Defense (headless Chrome + CDP)
 
-  launch [--headed]          start static server + Chrome on free ports, wait for MenuScene
+  launch [--headed] [--url U]  start static server + Chrome on free ports, wait for MenuScene; --url loads U
+                             instead (no static server: e.g. the co-op server, http://localhost:8080/)
+  --as <name>                with any command: a separate named instance (its own Chrome and state file)
   doctor                     read-only health check of the instance this checkout launched
   start <hero> [ids]         MenuScene -> GameScene (warrior|mage|archer, 3 skill ids + 1 ultimate id, comma-separated) via the menu flow
   state                      compact JSON snapshot of scenes and game state
   eval <js>                  evaluate JS in the page (globals: game, CONFIG, ...); prints JSON result
   wait <js> [timeoutMs]      poll until the JS expression is truthy (default 10000 ms)
   key <Code> [--down|--up] [--hold ms]   key press by KeyboardEvent.code (KeyQ, Digit1, Space, Escape, Enter...)
+  type <text>                types letters, digits and spaces as key presses (lobby name and room code)
   move <x> <y>               move the mouse to game coords (1280x720 canvas space)
   click <x> <y> [left|right] click at game coords
   drag <x1> <y1> <x2> <y2> [...] [left|right|middle]  press, move through the points, release (game coords)
@@ -79,7 +92,7 @@ function killTree(pid) {
 async function connect() {
   const st = readState();
   if (!st) die('no instance; run `cdg launch` first');
-  if (!alive(st.chromePid) || !alive(st.serverPid)) die('instance in .verify/state.json is dead; run `cdg stop` then `cdg launch`');
+  if (!alive(st.chromePid) || (st.serverPid && !alive(st.serverPid))) die(`instance in ${path.relative(REPO, STATE)} is dead; run \`cdg stop\` then \`cdg launch\``);
   const targets = await getJSON(`http://127.0.0.1:${st.cdpPort}/json/list`);
   const t = targets.find(t => t.type === 'page' && t.url.startsWith(st.url));
   if (!t) die('game page not found among Chrome targets');
@@ -186,23 +199,23 @@ function serve(root, port) {
 }
 
 // ---------------------------------------------------------------- commands
-async function launch(headed) {
+async function launch(headed, external) {
   const old = readState();
-  if (old && (alive(old.chromePid) || alive(old.serverPid))) die(`an instance from this checkout is already running (${old.url}); run \`cdg stop\` first`);
+  if (old && (alive(old.chromePid) || (old.serverPid && alive(old.serverPid)))) die(`an instance from this checkout is already running (${old.url}); run \`cdg stop\` first`);
   fs.mkdirSync(path.join(VERIFY, 'artifacts'), { recursive: true });
-  const port = await freePort(), cdpPort = await freePort();
-  const url = `http://127.0.0.1:${port}/`;
+  const port = external ? null : await freePort(), cdpPort = await freePort();
+  const url = external || `http://127.0.0.1:${port}/`;
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'cdg-profile-'));
   const opts = { detached: true, stdio: 'ignore', windowsHide: true };
-  const server = spawn(process.execPath, [fileURLToPath(import.meta.url), '__serve', REPO, String(port)], opts);
-  server.unref();
+  const server = external ? null : spawn(process.execPath, [fileURLToPath(import.meta.url), '__serve', REPO, String(port)], opts);
+  if (server) server.unref();
   const chromeArgs = [`--remote-debugging-port=${cdpPort}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
     '--autoplay-policy=no-user-gesture-required', '--mute-audio', `--window-size=${VIEW_W},${VIEW_H}`, '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', 'about:blank'];
   if (!headed) chromeArgs.unshift('--headless=new');
   const chrome = spawn(findChrome(), chromeArgs, opts);
   chrome.unref();
-  const st = { url, port, cdpPort, serverPid: server.pid, chromePid: chrome.pid, profile, repo: REPO, startedAt: new Date().toISOString(),
+  const st = { url, port, cdpPort, serverPid: server ? server.pid : null, chromePid: chrome.pid, profile, repo: REPO, startedAt: new Date().toISOString(),
     commit: (() => { try { return execFileSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD']).toString().trim(); } catch { return null; } })() };
   fs.writeFileSync(STATE, JSON.stringify(st, null, 2));
 
@@ -238,12 +251,12 @@ async function doctor() {
   const st = readState();
   const out = { stateFile: STATE, ok: false };
   if (!st) { out.problem = 'no instance launched from this checkout'; console.log(JSON.stringify(out, null, 2)); process.exit(1); }
-  Object.assign(out, { url: st.url, repo: st.repo, launchedAt: st.startedAt, launchedCommit: st.commit, serverAlive: alive(st.serverPid), chromeAlive: alive(st.chromePid) });
+  Object.assign(out, { url: st.url, repo: st.repo, launchedAt: st.startedAt, launchedCommit: st.commit, serverAlive: !st.serverPid || alive(st.serverPid), chromeAlive: alive(st.chromePid) });
   out.sameRepo = path.resolve(st.repo) === REPO;
   try { out.currentCommit = execFileSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD']).toString().trim(); } catch { /* no git */ }
   if (out.serverAlive) {
     try {
-      const body = await new Promise((res, rej) => http.get(st.url, r => { let b = ''; r.on('data', d => b += d); r.on('end', () => res(b)); }).on('error', rej));
+      const body = await (await fetch(new URL('index.html', st.url))).text();
       out.servesThisRepo = body === fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
     } catch (e) { out.servesThisRepo = false; }
   }
@@ -264,18 +277,18 @@ async function doctor() {
 async function stop() {
   const st = readState();
   if (!st) { console.log('nothing to stop'); return; }
-  killTree(st.chromePid); killTree(st.serverPid);
+  killTree(st.chromePid); if (st.serverPid) killTree(st.serverPid);
   await sleep(300);
   try { fs.rmSync(st.profile, { recursive: true, force: true }); } catch { /* chrome may still hold files briefly */ }
   fs.rmSync(STATE, { force: true });
-  console.log(`stopped server ${st.serverPid} and chrome ${st.chromePid}; artifacts kept in ${path.join(VERIFY, 'artifacts')}`);
+  console.log(`stopped ${st.serverPid ? 'server ' + st.serverPid + ' and ' : ''}chrome ${st.chromePid}; artifacts kept in ${path.join(VERIFY, 'artifacts')}`);
 }
 
 async function main() {
   const [cmd, ...a] = process.argv.slice(2);
   if (cmd === '__serve') return serve(a[0], +a[1]);
   if (!cmd || cmd === 'help' || cmd === '--help') { console.log(HELP); return; }
-  if (cmd === 'launch') return launch(a.includes('--headed'));
+  if (cmd === 'launch') return launch(a.includes('--headed'), a.includes('--url') ? a[a.indexOf('--url') + 1] : null);
   if (cmd === 'doctor') return doctor();
   if (cmd === 'stop') return stop();
 
@@ -332,6 +345,13 @@ async function main() {
         const phase = a.includes('--down') ? 'down' : a.includes('--up') ? 'up' : null;
         const hi = a.indexOf('--hold');
         await key(c, a[0], phase, hi >= 0 ? +a[hi + 1] : 30);
+        break;
+      }
+      case 'type': {
+        for (const ch of a.join(' ')) {
+          const code = /[a-z]/i.test(ch) ? 'Key' + ch.toUpperCase() : /[0-9]/.test(ch) ? 'Digit' + ch : ch === ' ' ? 'Space' : die('type: only letters, digits and spaces');
+          await key(c, code);
+        }
         break;
       }
       case 'move': await mouse(c, 'mouseMoved', +a[0], +a[1]); break;

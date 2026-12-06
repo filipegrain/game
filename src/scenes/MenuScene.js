@@ -136,14 +136,18 @@ class MenuScene extends Phaser.Scene {
       { fontFamily: FONT, fontSize: '11px', color: '#6b7280' }).setOrigin(1, 0.5));
 
     // Equal buttons along the bottom.
-    const bw = 150, bh = 36, gap = 10, y = 652, count = 5;
+    const bw = 140, bh = 36, gap = 10, y = 652, count = 6;
     const x0 = (CONFIG.VIEW_W - (bw * count + gap * (count - 1))) / 2;
     const bx = (i) => x0 + i * (bw + gap);
     this.btn(L, bx(0), y, bw, bh, 'MAP EDITOR', () => this.scene.start('MapEditorScene'), 0x1f2937, 0x4b5563, 13);
     this.btn(L, bx(1), y, bw, bh, 'CONTROLS', () => this.openControls(), 0x1f2937, 0x4b5563, 13);
     this.btn(L, bx(2), y, bw, bh, 'WIKI', () => this.scene.start('WikiScene', { from: 'menu' }), 0x1f2937, 0x4b5563, 13);
     this.btn(L, bx(3), y, bw, bh, 'RANDOM SKILLS', () => this.randomizeSkills(), 0x3a2f0a, 0xffd23f, 13);
-    this.startBtn = this.btn(L, bx(4), y, bw, bh, 'START', () => this.startGame(), 0x7a2a2a, 0xff6060, 13);
+    // PLAY ONLINE needs the page served by the co-op server (greyed on file://); a seat saved before a reload offers REJOIN
+    const seat = NetClient.available() && NetClient.savedSeat();
+    this.onlineBtn = this.btn(L, bx(4), y, bw, bh, seat ? 'REJOIN ' + seat.code : 'PLAY ONLINE', () => this.playOnline(!!seat), 0x1e3a5f, 0x60a5fa, 13);
+    this.onlineBtn.set(NetClient.available());
+    this.startBtn = this.btn(L, bx(5), y, bw, bh, 'START', () => this.startGame(), 0x7a2a2a, 0xff6060, 13);
 
     this.skillGrid = this.add.container(0, 0);
     L.add(this.skillGrid);
@@ -331,13 +335,24 @@ class MenuScene extends Phaser.Scene {
     this.refreshHeroes();
   }
 
+  // The lobby with this hero (its skills are the saved picks, so save them first).
+  playOnline(rejoin) {
+    this.saveLoadouts();
+    this.scene.start('LobbyScene', { hero: this.choice.hero, rejoin });
+  }
+
+  saveLoadouts() {
+    const save = {};
+    for (const h in this.choice.skills) save[h] = this.choice.skills[h].concat(this.choice.ult[h] || []);
+    try { localStorage.setItem(LOADOUT_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ }
+    return save;
+  }
+
   startGame() {
     const hero = this.choice.hero, skills = this.choice.skills[hero], ult = this.choice.ult[hero];
     Sfx.resume();
     if (skills.length !== CONFIG.heroCommon.skillPicks || !ult) { Sfx.play('error'); return; }
-    const save = {};
-    for (const h in this.choice.skills) save[h] = this.choice.skills[h].concat(this.choice.ult[h] || []);
-    try { localStorage.setItem(LOADOUT_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ }
+    const save = this.saveLoadouts();
     Sfx.play('wave');
     this.scene.start('LoadingScene', { hero, skills: save[hero] });
   }

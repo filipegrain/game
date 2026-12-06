@@ -61,7 +61,7 @@ class Hero extends Unit {
     this.autoTarget = null;
     this.needReplan = false;
     this.buffered = null;
-    this.aiming = null;      // skill key waiting for a left-click
+    this.aiming = null;      // skill key waiting for a left-click (the local player's input, GameScene.pressSkill)
     this.respawnT = 0;
     this.spot = { x: 0, y: 0 };   // respawn point, px from the Keep's front (Player sets CONFIG.coop.spots[id])
     this.trailT = 0;
@@ -216,24 +216,8 @@ class Hero extends Unit {
   }
 
   // ------------------------------------------------------------ skills
-  // Key press: 'aim' skills wait for a left-click, 'instant' fire now.
-  pressSkill(key, x, y) {
-    if (!this.alive) return;
-    const def = this.skillDef(key);
-    if (this.aiming === key) { this.aiming = null; return; }
-    if (this.cooldowns[key] > 0) { this.scene.events.emit('skillDenied', key, this); return; }
-    if (def.cast === 'instant') { this.aiming = null; this.tryCast(key, x, y); return; }
-    this.aiming = key;
-  }
-
-  confirmAim(x, y) {
-    const key = this.aiming;
-    if (!key) return false;
-    this.aiming = null;
-    this.tryCast(key, x, y);
-    return true;
-  }
-
+  // The cast itself (GameScene.pressSkill turns key presses into it, through the `cast` command). A stunned or busy
+  // hero buffers it for skillBufferTime s.
   tryCast(key, x, y, fromBuffer = false) {
     if (!this.alive) return false;
     const def = this.skillDef(key);
@@ -596,9 +580,7 @@ class Hero extends Unit {
     Feel.burst(this.x, this.y, this.color, 30);
     Feel.shake(0.008, 250);
     Sfx.play('heroDeath');
-    this.scene.events.emit('heroDied', this);
-    const who = this === this.scene.me.hero ? 'Hero' : 'Teammate ' + this.def.name;
-    this.scene.events.emit('notice', who + ' down! Respawning in ' + Math.ceil(this.respawnT) + 's');
+    this.scene.events.emit('heroDied', this);   // the HUD says who fell (UIScene)
   }
 
   respawn() {

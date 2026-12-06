@@ -7,10 +7,12 @@
 // Client → server (JSON text frames):
 //   { t: 'create', name, hero, skills }          open a room; the creator is its host
 //   { t: 'join', code, name, hero, skills }      take a seat in a lobby by its code
-//   { t: 'rejoin', code, token }                 take your seat in a running game back after a disconnect
+//   { t: 'rejoin', code, token }                 take your seat back after a disconnect (lobby or running game)
 //   { t: 'lobby', name?, hero?, skills?, ready? }   change your own seat while in the lobby
 //   { t: 'start', setup? }                       host only, once every other seat is ready
-//   { t: 'cmd', c, ... }                         a game command (server/room.mjs COMMANDS)
+//   { t: 'cmd', c, ... }                         a game command (src/systems/Commands.js)
+//   { t: 'ping', n }                             answered at once with { t: 'pong', n } (the client measures its round trip)
+//   { t: 'leave' }                               give your seat up now (lobby: freed at once; running: as a disconnect)
 // Server → client:
 //   { t: 'joined', code, you, token }            you: your seat (= player id once started); keep the token to rejoin
 //   { t: 'lobby', code, state, you, host, max, players: [{ name, hero, skills, ready, online }] }   on every change
@@ -38,6 +40,7 @@ const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I/L
 const CODE_LEN = 4;
 const BACKLOG_MAX = 256 * 1024;   // a client this far behind skips snapshots until it catches up
 const PING_MS = 15000, IDLE_MS = 45000;
+const LOBBY_GRACE_MS = 30000;   // a lobby seat whose connection dropped is kept this long for a rejoin (a page reload)
 
 loadGame(REPO, ['Hero']);   // CONFIG and Hero.loadout, to check heroes and skills in lobby messages
 const MAX_PLAYERS = CONFIG.coop.maxPlayers;
@@ -62,7 +65,7 @@ function serveStatic(req, res) {
 
 // ------------------------------------------------------------------ rooms
 // Room: { code, state: 'lobby' | 'running', seats: [Seat], worker, emptyTimer }; seats[0] is the host.
-// Seat: { name, hero, skills, ready, token, conn }. Once running, a seat's index is its player id.
+// Seat: { name, hero, skills, ready, token, conn, dropTimer }. Once running, a seat's index is its player id.
 const rooms = new Map();
 
 function newCode() {
@@ -114,7 +117,7 @@ function attach(conn, room, seat) {
 
 function start(room, setup) {
   room.state = 'running';
-  const party = room.seats.map(s => ({ hero: s.hero, skills: s.skills }));
+  const party = room.seats.map(s => ({ name: s.name, hero: s.hero, skills: s.skills }));
   room.worker = new Worker(new URL('./room.mjs', import.meta.url), { workerData: { repo: REPO, party, setup } });
   room.worker.on('message', (m) => onRoomMessage(room, m));
   room.worker.on('error', (err) => { console.error(`[${room.code}] room crashed:`, err); closeRoom(room, 'The game crashed'); });
@@ -150,28 +153,36 @@ function closeRoom(room, why) {
   if (!rooms.has(room.code)) return;
   rooms.delete(room.code);
   clearTimeout(room.emptyTimer);
+  for (const s of room.seats) clearTimeout(s.dropTimer);
   if (room.worker) room.worker.terminate();
   for (const s of room.seats) if (s.conn) { if (why) send(s.conn, { t: 'error', msg: why }); s.conn.room = null; s.conn.seat = null; }
   console.log(`[${room.code}] closed${why ? ': ' + why : ''} (${rooms.size} room(s) left)`);
 }
 
-// A connection went away (closed, or replaced by a rejoin). Lobby: the seat is freed. Running: the hero stays idle
-// and the seat waits for its token; a room nobody is connected to closes after GRACE_MS.
+// A connection went away (closed, or replaced by a rejoin). Lobby: the seat waits LOBBY_GRACE_MS for its token, then
+// is freed. Running: the hero stays idle and the seat waits for its token; a room nobody is connected to closes after
+// GRACE_MS.
 function leave(conn) {
   const room = conn.room, seat = conn.seat;
   conn.room = null; conn.seat = null;
   if (!room || seat.conn !== conn) return;
   seat.conn = null;
   if (room.state === 'lobby') {
-    room.seats.splice(room.seats.indexOf(seat), 1);
-    room.seats.forEach(s => { s.ready = false; });
-    if (!room.seats.length) closeRoom(room);
-    else { room.seats.forEach((s, you) => send(s.conn, { t: 'joined', code: room.code, you, token: s.token })); broadcastLobby(room); }
+    seat.dropTimer = setTimeout(() => freeSeat(room, seat), LOBBY_GRACE_MS);
+    broadcastLobby(room);
     return;
   }
   room.worker.postMessage({ t: 'online', pid: room.seats.indexOf(seat), on: false });
   broadcastLobby(room);
   if (room.seats.every(s => !s.conn)) room.emptyTimer = setTimeout(() => closeRoom(room), GRACE_MS);
+}
+
+function freeSeat(room, seat) {
+  if (room.state !== 'lobby' || seat.conn || !room.seats.includes(seat)) return;
+  room.seats.splice(room.seats.indexOf(seat), 1);
+  room.seats.forEach(s => { s.ready = false; });
+  if (!room.seats.length) closeRoom(room);
+  else { room.seats.forEach((s, you) => send(s.conn, { t: 'joined', code: room.code, you, token: s.token })); broadcastLobby(room); }
 }
 
 // ------------------------------------------------------------------ messages
@@ -180,6 +191,13 @@ function onMessage(conn, text) {
   try { m = JSON.parse(text); } catch { return send(conn, { t: 'error', msg: 'Bad message' }); }
   if (!m || typeof m !== 'object') return;
   const room = conn.room, seat = conn.seat;
+  if (m.t === 'ping') return send(conn, { t: 'pong', n: m.n });
+  if (m.t === 'leave') {
+    if (!room) return;
+    leave(conn);
+    if (room.state === 'lobby') { clearTimeout(seat.dropTimer); freeSeat(room, seat); }
+    return;
+  }
   if (m.t === 'cmd') {
     if (room && room.state === 'running') room.worker.postMessage({ t: 'cmd', pid: room.seats.indexOf(seat), cmd: m });
     return;
@@ -202,7 +220,7 @@ function onMessage(conn, text) {
     const s = r.seats.find(x => typeof m.token === 'string' && x.token === m.token);
     if (!s) return send(conn, { t: 'error', msg: 'That seat is not yours' });
     if (s.conn) { const old = s.conn; old.room = null; old.seat = null; old.close(4000); }   // the newest connection wins
-    clearTimeout(r.emptyTimer);
+    clearTimeout(r.emptyTimer); clearTimeout(s.dropTimer);
     attach(conn, r, s);
     if (r.state === 'running') {
       s.resync = true;   // snapshots already on their way were made for the old connection
@@ -222,6 +240,7 @@ function onMessage(conn, text) {
   if (m.t === 'start') {
     if (room.state !== 'lobby' || room.seats[0] !== seat) return send(conn, { t: 'error', msg: 'Only the host starts the game' });
     if (room.seats.some((s, i) => i > 0 && !s.ready)) return send(conn, { t: 'error', msg: 'Not everyone is ready' });
+    if (room.seats.some(s => !s.conn)) return send(conn, { t: 'error', msg: 'Waiting for a player to reconnect' });
     return start(room, opts.setup && m.setup && typeof m.setup === 'object' ? m.setup : null);
   }
   send(conn, { t: 'error', msg: 'Unknown message ' + String(m.t).slice(0, 20) });

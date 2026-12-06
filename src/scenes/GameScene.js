@@ -6,17 +6,21 @@ class GameScene extends Phaser.Scene {
   // data.party: [{ hero, skills, bot }] (Player), at most CONFIG.coop.maxPlayers; the first entry is the local player.
   // Without one, the menu's data.hero / data.skills make a party of one.
   // data.server: an online room (server/room.mjs) runs it with no screen and no input; its players act through
-  // the same Player-taking methods the browser input calls (see server/room.mjs COMMANDS).
+  // the same Commands the browser input sends (act).
+  // data.online: { net (NetClient), you (this browser's player id), players: [{ name, hero, skills }] } from the
+  // lobby: this browser shows an online room. It never steps the simulation: NetWorld (this.net) applies the room's
+  // snapshots to the same entities, and the local player's actions go to the room as commands.
   init(data) {
     this.simJob = data.sim || null;     // balance simulation run (see SimRunner)
     this.server = !!data.server;
-    const party = data.party || [{ hero: data.hero || 'warrior', skills: data.skills }];
+    this.online = data.online || null;
+    const party = this.online ? this.online.players : data.party || [{ hero: data.hero || 'warrior', skills: data.skills }];
     this.party = party.slice(0, CONFIG.coop.maxPlayers);
   }
 
-  // More than one player: nothing pauses (level-up choices are made while the game runs) and wave intervals can't be
-  // skipped. Co-op scaling (N× regular enemies, creeps, boss HP and damage) reads players.length.
-  get coop() { return this.players.length > 1; }
+  // More than one player, or any online game: nothing pauses (level-up choices are made while the game runs) and wave
+  // intervals can't be skipped. Co-op scaling (N× regular enemies, creeps, boss HP and damage) reads players.length.
+  get coop() { return this.players.length > 1 || !!this.online; }
 
   create() {
     if (this.simJob) SimRunner.beginRun(this);   // seeds Math.random before anything rolls dice
@@ -52,7 +56,7 @@ class GameScene extends Phaser.Scene {
     CONFIG.map.towers.forEach((lane, li) => lane.forEach((def, i) => this.towers.push(new Tower(this, li, i, def))));
     this.refreshKeepShield();   // the Keep cannot be lost while a lane tower stands
     this.players = this.party.map((entry, i) => new Player(this, i, entry, this.keep.front.x, this.keep.front.y));
-    this.me = this.players[0];                        // the local player: input, camera, HUD, build tool
+    this.me = this.players[this.online ? this.online.you : 0];   // the local player: input, camera, HUD, build tool
     this.heroes = this.players.map(p => p.hero);      // every hero, for anything that targets or counts heroes
     for (const p of this.players) p.matchStats = new MatchStats(this, p);   // each player's game-over numbers
     this.build = new BuildSystem(this);
@@ -96,6 +100,7 @@ class GameScene extends Phaser.Scene {
 
     this.scene.launch('UIScene', { game: this });
     this.ui = this.scene.get('UIScene');
+    if (this.online) this.net = new NetWorld(this, this.online.net);
 
     this.unloadGuard = (e) => { if (!this.ended) { e.preventDefault(); e.returnValue = ''; } };
     window.addEventListener('beforeunload', this.unloadGuard);
@@ -150,8 +155,9 @@ class GameScene extends Phaser.Scene {
         return;
       }
       if (this.paused || this.modalOpen()) return;
+      const h = this.me.hero;
       if (pointer.rightButtonDown()) {
-        if (this.me.hero.aiming) { this.me.hero.aiming = null; return; }   // cancel aim only, no move order
+        if (h.aiming) { h.aiming = null; return; }   // cancel aim only, no move order
         if (this.build.placing) { this.build.cancel(); return; }
         if (this.cursorMode) { this.setCursorMode(null); return; }
         this.rightClickAt(wx, wy);
@@ -160,11 +166,15 @@ class GameScene extends Phaser.Scene {
         return;
       }
       if (pointer.leftButtonDown()) {
-        if (this.me.hero.aiming) { this.me.hero.confirmAim(wx, wy); return; }
-        if (this.build.placing) { this.build.place(this.build.placing, this.pathing.tileOf(wx), this.pathing.tileOf(wy), this.me); return; }
+        if (h.aiming) { const key = h.aiming; h.aiming = null; this.castSkill(key, wx, wy); return; }
+        const type = this.build.placing;
+        if (type) { this.act({ c: 'place', type, x: wx, y: wy, level: this.build.plan(type).level }); return; }
         if (this.cursorMode === 'attack') {
-          const dest = this.me.hero.commandAttackMove(wx, wy);
-          if (dest) Feel.clickRing(dest.x, dest.y, 0xff4040);
+          if (h.alive) {
+            this.act({ c: 'attackMove', x: wx, y: wy });
+            const dest = this.walkTarget(wx, wy);
+            Feel.clickRing(dest.x, dest.y, 0xff4040);
+          }
           this.setCursorMode(null);
           return;
         }
@@ -198,17 +208,46 @@ class GameScene extends Phaser.Scene {
 
   enemyAt(wx, wy) { return this.unitAt(wx, wy, true); }
 
+  // Where a move order to (wx, wy) ends (Hero.planPath's destination): the click ring goes there.
+  walkTarget(wx, wy) { return this.pathing.nearestWalkable(wx, wy, this.me.hero.radius); }
+
+  // Everything the local player does (input, HUD buttons) is a command (Commands): run here for a local game, sent
+  // to the room online, where the same command runs for this player. Returns the method's result locally.
+  act(cmd) {
+    if (!this.online) return Commands.run(this, this.me, cmd);
+    this.online.net.send({ t: 'cmd', ...cmd });
+    this.net.predict(cmd);
+    return undefined;
+  }
+
+  // A skill key: an aimed skill waits for a left-click (castSkill then), an instant one fires at the cursor now.
+  pressSkill(key, x, y) {
+    const h = this.me.hero;
+    if (!h.alive) return;
+    if (h.aiming === key) { h.aiming = null; return; }
+    if (h.cooldowns[key] > 0) { this.events.emit('skillDenied', key, h); return; }
+    if (h.skillDef(key).cast === 'instant') { h.aiming = null; this.castSkill(key, x, y); return; }
+    h.aiming = key;
+  }
+
+  // A target skill names the enemy it was aimed at: online, the room's copy of it has moved on from where it is drawn.
+  castSkill(key, x, y) {
+    const h = this.me.hero, def = h.skillDef(key), t = def.aim === 'target' && h.kit.pickTarget(x, y, def.range);
+    this.act(t ? { c: 'cast', key, x, y, id: t.id } : { c: 'cast', key, x, y });
+  }
+
   rightClickAt(wx, wy) {
     const h = this.me.hero;
     if (!h.alive) return;
     const e = this.enemyAt(wx, wy);
     if (e) {
-      h.commandAttack(e);
+      this.act({ c: 'attack', id: e.id });
       Feel.clickRing(e.x, e.y, 0xff4040);
       return;
     }
-    const dest = h.commandMove(wx, wy);
-    if (dest) Feel.clickRing(dest.x, dest.y, 0x44ff66);
+    this.act({ c: 'move', x: wx, y: wy });
+    const dest = this.walkTarget(wx, wy);
+    Feel.clickRing(dest.x, dest.y, 0x44ff66);
     Sfx.play('move');
   }
 
@@ -286,15 +325,15 @@ class GameScene extends Phaser.Scene {
     if (SKILL_KEYS.includes(skillKey)) {
       if (e.repeat) return;
       const w = this.pointerWorld();
-      this.me.hero.pressSkill(skillKey, w.x, w.y);
+      this.pressSkill(skillKey, w.x, w.y);
       if (this.me.hero.aiming) { this.build.cancel(); if (this.cursorMode) this.setCursorMode(null); }
       return;
     }
     switch (action) {
       case 'attackMove': if (this.me.hero.alive) this.setCursorMode('attack'); break;
-      case 'stop': this.me.hero.commandStop(); this.setCursorMode(null); break;
+      case 'stop': this.act({ c: 'stop' }); this.setCursorMode(null); break;
       case 'build': if (!e.repeat) this.ui.toggleBuildPanel(); break;
-      case 'upgradeKeep': if (!e.repeat) this.upgradeKeep(this.me); break;
+      case 'upgradeKeep': if (!e.repeat) this.act({ c: 'keepUpgrade' }); break;
     }
     switch (code) {
       case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': {
@@ -486,7 +525,14 @@ class GameScene extends Phaser.Scene {
     this.ended = true;
     if (this.simJob) { SimRunner.endRun(this, won ? 'won' : 'keep'); return; }
     if (this.server) { this.events.emit('gameEnded', won); return; }   // the room sends each player its endData
-    const data = this.endData(this.me, won), key = CONFIG.score.bestKey;
+    this.showResults(this.endData(this.me, won));
+  }
+
+  // The game-over screen for the local player's endData (from this game, or from the online room's `end`), with the
+  // best score this browser has kept.
+  showResults(data) {
+    this.ended = true;
+    const key = CONFIG.score.bestKey, won = data.won;
     let best = 0;
     try { best = parseInt(localStorage.getItem(key) || '0', 10) || 0; } catch (e) { /* ignore */ }
     const newBest = data.score > best;
@@ -516,10 +562,25 @@ class GameScene extends Phaser.Scene {
     this.updateCamera(realDt);
     this.pings = this.pings.filter(p => (p.t -= realDt) > 0);
     if (this.ended) { this.drawOverlays(); return; }
+    if (this.online) { this.followCursor(realDt); this.net.update(realDt); this.drawOverlays(); return; }   // the room runs the game
     if (this.paused || this.modalOpen()) { this.drawOverlays(); return; }   // level-up pick and ascension freeze too
     if (this.hitstop > 0) { this.hitstop -= realDt; this.drawOverlays(); return; }
+    this.followCursor(realDt);
     this.step(realDt);
     this.drawOverlays();
+  }
+
+  // Holding right-click keeps a move order following the cursor.
+  followCursor(dt) {
+    const ptr = this.input.activePointer, me = this.me.hero;
+    if (this.rightHeld && ptr.rightButtonDown() && me.alive && !this.ui.isOverUI(ptr.x, ptr.y)) {
+      this.followT -= dt;
+      if (this.followT <= 0) {
+        this.followT = 0.07;
+        const w = this.pointerWorld();
+        if (!me.order || me.order.type === 'move') this.act({ c: 'move', x: w.x, y: w.y });
+      }
+    } else this.rightHeld = false;
   }
 
   // Sprite bodies of dead units (Corpse, from UnitSprite.die).
@@ -546,17 +607,6 @@ class GameScene extends Phaser.Scene {
     if (!this.simJob && Settings.data.autoSkip && this.waves.wave > 0) this.waves.skip();
 
     this.waves.update(dt);
-
-    // hold right-click: keep following the cursor
-    const ptr = this.input.activePointer, me = this.me.hero;
-    if (this.rightHeld && ptr.rightButtonDown() && me.alive && !this.ui.isOverUI(ptr.x, ptr.y)) {
-      this.followT -= dt;
-      if (this.followT <= 0) {
-        this.followT = 0.07;
-        const w = this.pointerWorld();
-        if (!me.order || me.order.type === 'move') me.commandMove(w.x, w.y);
-      }
-    } else this.rightHeld = false;
 
     for (const h of this.heroes) h.update(dt);
     this.updateCorpses(dt);

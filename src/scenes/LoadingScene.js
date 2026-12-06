@@ -14,15 +14,17 @@ const LOADING_TIPS = [
 class LoadingScene extends Phaser.Scene {
   constructor() { super('LoadingScene'); }
 
+  // data: the menu's { hero, skills }, or { online } from the lobby (GameScene.init), shown for this browser's player.
   init(data) {
-    const me = { hero: data.hero, skills: Hero.loadout(data.hero, data.skills) };
-    this.startData = { party: [me, ...LoadingScene.devTeammates(me)] };
+    const me = data.online ? data.online.players[data.online.you] : { hero: data.hero, skills: Hero.loadout(data.hero, data.skills) };
+    this.startData = data.online ? { online: data.online } : { party: [me, ...LoadingScene.devTeammates(me)] };
+    this.shown = me;
     this.elapsed = 0;
     this.frames = 0;
   }
 
   create() {
-    const { hero, skills } = this.startData.party[0], d = CONFIG.heroes[hero], W = CONFIG.VIEW_W;
+    const hero = this.shown.hero, skills = Hero.loadout(hero, this.shown.skills), d = CONFIG.heroes[hero], W = CONFIG.VIEW_W;
     this.cameras.main.setBackgroundColor('#0f1a12');
     const g = this.add.graphics();
     g.fillStyle(0x0b1119, 0.45); g.fillRect(0, 90, W, 440);   // band behind the hero and skills

@@ -300,7 +300,7 @@ async function main() {
         const heroes = await evaluate(c, `Object.keys(CONFIG.heroes)`);
         if (!heroes.includes(hero)) die('usage: start <' + heroes.join('|') + '> [skillId,skillId,skillId]');
         // Clicking a hero card in the left column rebuilds the skill grid.
-        const heroAt = await evaluate(c, `(() => { const n = Object.keys(CONFIG.heroes).length, i = ${heroes.indexOf(hero)}; return { x: MENU.side + MENU.heroW / 2, y: MENU.heroCardY(i, n) + MENU.heroH(n) / 2 }; })()`);
+        const heroAt = await evaluate(c, `(() => { const n = Object.keys(CONFIG.heroes).length, i = ${heroes.indexOf(hero)}; return { x: MENU.tabX(i, n) + MENU.tabW(n) / 2, y: MENU.top + MENU.tabH / 2 }; })()`);
         await click(c, heroAt.x, heroAt.y);
         // Skill cards: the grid right of the hero column, in CONFIG.skills order.
         // Clear the remembered picks, then click the requested ones (default: the first three) in order.

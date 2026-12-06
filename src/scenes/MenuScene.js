@@ -1,5 +1,5 @@
-// Hero select + skill picks in one screen: a column of large hero portraits on the left, the selected
-// hero's skills in a grid to its right. Pick CONFIG.heroCommon.skillPicks skills (bound to SKILL_KEYS in
+// Hero select + skill picks in one screen: hero tabs over a showcase of the selected hero filling the left
+// side, the selected hero's skills in a grid to its right. Pick CONFIG.heroCommon.skillPicks skills (bound to SKILL_KEYS in
 // order) and start, which goes through LoadingScene to GameScene.
 
 const LOADOUT_KEY = 'cd_loadouts';   // localStorage: last picks per hero
@@ -9,15 +9,16 @@ const CARD_BG = 0x111827, CARD_HOVER = 0x16202e;
 // The two ascension tiers, in the HUD's rim colours (II gold, III purple).
 const TIER_STYLE = [{ label: 'II', color: '#ffd23f' }, { label: 'III', color: '#c084fc' }];
 
-// Menu layout: a caption row on top, the hero column on the left (one card per hero, stacked) and the
-// skill grid filling the rest down to the button bar. The grid is 2 columns for up to 6 skills, 3 beyond;
+// Menu layout: a caption row on top, the hero panel on the left (a row of hero tabs, then the selected hero
+// standing large below them) and the skill grid filling the rest down to the button bar. The grid is 2 columns for up to 6 skills, 3 beyond;
 // card height follows the row count so any skill count fills the same area.
 const MENU = {
   side: 28, gap: 18, captionY: 20, top: 38, bottom: 622, footerY: 670,
-  heroW: 380, heroGap: 10,
+  heroW: 380, tabH: 46, tabGap: 8,
   rowGap: 8, colGap: 12,
-  heroH(n) { return (this.bottom - this.top - this.heroGap * (n - 1)) / n; },
-  heroCardY(i, n) { return this.top + i * (this.heroH(n) + this.heroGap); },
+  tabW(n) { return (this.heroW - this.tabGap * (n - 1)) / n; },
+  tabX(i, n) { return this.side + i * (this.tabW(n) + this.tabGap); },
+  showTop() { return this.top + this.tabH + this.tabGap; },   // the showcase spans showTop()..bottom
   gridX() { return this.side + this.heroW + this.gap; },
   cols(n) { return n > 6 ? 3 : 2; },
   rows(n) { return Math.ceil(n / this.cols(n)); },
@@ -92,7 +93,10 @@ class MenuScene extends Phaser.Scene {
     this.heroCards = {};
     this.heroPicksText = {};
     const heroes = Object.keys(CONFIG.heroes);
-    heroes.forEach((key, i) => this.makeHeroCard(L, key, MENU.side, MENU.heroCardY(i, heroes.length), MENU.heroH(heroes.length)));
+    heroes.forEach((key, i) => this.makeHeroTab(L, key, MENU.tabX(i, heroes.length), MENU.top, MENU.tabW(heroes.length), MENU.tabH));
+    this.showcase = this.add.container(0, 0);
+    L.add(this.showcase);
+    this.buildShowcase(false);
 
     // Caption row: the hero column's title, then what a pick does and how tiers arrive above the grid.
     L.add(this.add.text(MENU.side, MENU.captionY, 'CHOOSE YOUR HERO',
@@ -163,11 +167,9 @@ class MenuScene extends Phaser.Scene {
     if (this.controlsModal) { this.controlsModal.destroy(); this.controlsModal = null; }
   }
 
-  // A tall card per hero: the idle sprite large in a portrait window on the left, standing on a ring in the
-  // hero's colour (the window takes that colour when selected), name,
-  // tagline and basic attack on the right, picks count in the corner.
-  makeHeroCard(L, key, x, y, H) {
-    const d = CONFIG.heroes[key], W = MENU.heroW;
+  // A tab per hero: colour accent, name and picks count. Selecting it swaps the showcase and the skill grid.
+  makeHeroTab(L, key, x, y, W, H) {
+    const d = CONFIG.heroes[key];
     const r = this.add.rectangle(x, y, W, H, CARD_BG).setOrigin(0).setStrokeStyle(3, 0x4b5563).setInteractive({ useHandCursor: true });
     this.hoverFill(r, CARD_BG, CARD_HOVER);
     r.on('pointerdown', () => {
@@ -175,33 +177,44 @@ class MenuScene extends Phaser.Scene {
       Sfx.resume(); Sfx.play('click');
       this.choice.hero = key;
       this.refreshHeroes();
+      this.buildShowcase(true);
       this.buildSkills();
     });
-    const g = this.add.graphics();
-    g.fillStyle(d.color, 0.16); g.fillRect(x, y, 6, H);          // colour accent on the card edge
-    const px = x + 14, py = y + 10, pw = 172, ph = H - 20;          // portrait window
-    g.fillStyle(0x0b1119, 0.7); g.fillRect(px, py, pw, ph);
-    const glow = this.add.graphics();
-    glow.fillStyle(d.color, 0.16); glow.fillRect(px, py, pw, ph);
-    glow.lineStyle(1, d.color, 0.6); glow.strokeRect(px, py, pw, ph);
-    L.add([r, g, glow]);
-    const cx = px + pw / 2 - 6, fy = y + H - 42;   // left of centre: the sheet's baked shadow falls to the lower right
-    const ring = this.add.graphics();
-    L.add(ring);
-    const s = addHeroOnRing(this, ring, key, cx, fy, 96, SpriteBank.view(key).menuScale);
-    if (s) L.add(s);
-    else {
-      ring.fillStyle(d.color, 1); ring.fillCircle(cx, y + H / 2, 40);
-      ring.lineStyle(3, 0xffffff, 1); ring.strokeCircle(cx, y + H / 2, 40);
-    }
-    const tx = x + 196, tw = W - 196 - 14;
-    L.add(this.add.text(tx, y + 16, d.name, { fontFamily: FONT, fontSize: '24px', color: '#ffffff', fontStyle: 'bold' }));
-    L.add(this.add.text(tx, y + 52, d.tagline, { fontFamily: FONT, fontSize: '12px', color: '#9ca3af', lineSpacing: 2, wordWrap: { width: tw } }));
-    this.fitText(L, tx, y + 104, d.attackDesc, { fontFamily: FONT, fontSize: '10px', color: '#77808f', wordWrap: { width: tw } }, H - 104 - 14);
-    const count = this.add.text(x + W - 14, y + 14, '', { fontFamily: FONT, fontSize: '13px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(1, 0);
+    const accent = this.add.rectangle(x, y, 6, H, d.color).setOrigin(0);
+    L.add([r, accent]);
+    L.add(this.add.text(x + 16, y + H / 2, d.name, { fontFamily: FONT, fontSize: '16px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0, 0.5));
+    const count = this.add.text(x + W - 10, y + H / 2, '', { fontFamily: FONT, fontSize: '12px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(1, 0.5);
     L.add(count);
-    this.heroCards[key] = { r, glow };
+    this.heroCards[key] = { r, accent };
     this.heroPicksText[key] = count;
+  }
+
+  // The selected hero filling the panel below the tabs: idle on a ring in its colour, name and tagline on top,
+  // basic attack at the bottom. `greet` plays the attack once first (on selecting the hero), then idle.
+  buildShowcase(greet) {
+    const S = this.showcase, key = this.choice.hero, d = CONFIG.heroes[key], V = SpriteBank.view(key);
+    S.removeAll(true);
+    const x = MENU.side, y = MENU.showTop(), W = MENU.heroW, H = MENU.bottom - y;
+    const g = this.add.graphics();
+    g.fillStyle(0x0b1119, 0.45); g.fillRect(x, y, W, H);
+    g.fillStyle(d.color, 0.1); g.fillRect(x, y, W, H);
+    g.lineStyle(2, d.color, 0.6); g.strokeRect(x, y, W, H);
+    S.add(g);
+    // Feet placed so the cell's bottom (the baked shadow under the attack) ends on the panel floor; nudged left of
+    // centre because the drawn hero and its shadow sit right of the cell centre.
+    const sheet = SPRITES.heroes[key], scale = V.menuScale;
+    const cx = x + W / 2 - 20, fy = y + H - (sheet ? (1 - V.originY) * sheet.frameH * scale : 80) - 4;
+    const s = addHeroOnRing(this, g, key, cx, fy, 220, scale);
+    if (s) {
+      S.add(s);
+      if (greet) s.play(SpriteBank.menuAnim(this, key, 'attack', false)).chain(SpriteBank.menuAnim(this, key, 'idle'));
+    } else {
+      g.fillStyle(d.color, 1); g.fillCircle(cx, fy - 90, 80);
+      g.lineStyle(4, 0xffffff, 1); g.strokeCircle(cx, fy - 90, 80);
+    }
+    S.add(this.add.text(x + 18, y + 14, d.name.toUpperCase(), { fontFamily: FONT, fontSize: '30px', color: '#ffffff', fontStyle: 'bold' }));
+    S.add(this.add.text(x + 18, y + 54, d.tagline, { fontFamily: FONT, fontSize: '13px', color: '#9ca3af', wordWrap: { width: W - 36 } }));
+    S.add(this.add.text(x + 18, y + H - 12, d.attackDesc, { fontFamily: FONT, fontSize: '11px', color: '#b9c3d1', wordWrap: { width: W - 36 } }).setOrigin(0, 1));
   }
 
   refreshHeroes() {
@@ -209,7 +222,7 @@ class MenuScene extends Phaser.Scene {
     for (const k in this.heroCards) {
       const picked = (this.choice.skills[k] || []).length, on = this.choice.hero === k;
       this.heroCards[k].r.setStrokeStyle(3, on ? 0xffd23f : 0x4b5563);
-      this.heroCards[k].glow.setVisible(on);
+      this.heroCards[k].accent.setAlpha(on ? 1 : 0.35);
       this.heroPicksText[k].setText(picked + '/' + n).setColor(picked === n ? '#fde68a' : '#9ca3af');
     }
   }

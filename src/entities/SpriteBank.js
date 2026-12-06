@@ -66,15 +66,15 @@ const SpriteBank = {
   },
 
   // Phaser animations for the menu, which has no pause or sim: one per hero tag, facing the camera (south) on a
-  // directional sheet, at the tag's average frame time.
-  menuAnimKey(hero, tag) { return this.heroKey(hero) + '_' + tag; },
-  menuAnim(scene, hero, tag) {
-    const key = this.menuAnimKey(hero, tag);
+  // directional sheet, at the tag's average frame time. `loop` false plays it once (then a chained anim takes over).
+  menuAnimKey(hero, tag, loop = true) { return this.heroKey(hero) + '_' + tag + (loop ? '' : '_once'); },
+  menuAnim(scene, hero, tag, loop = true) {
+    const key = this.menuAnimKey(hero, tag, loop);
     if (!scene.anims.exists(key)) {
       const [a, b] = this.range(hero, tag, this.facing(hero, Math.PI / 2));
       const frames = [];
       for (let i = a; i <= b; i++) frames.push({ key: this.heroKey(hero), frame: i });
-      scene.anims.create({ key, frames, frameRate: frames.length / this.tagLength(hero, tag), repeat: -1 });
+      scene.anims.create({ key, frames, frameRate: frames.length / this.tagLength(hero, tag), repeat: loop ? -1 : 0 });
     }
     return key;
   },

@@ -52,7 +52,7 @@ const CONFIG = {
       ringAlpha: 0.9,       // hero-colour ring at the feet
       hitPct: 0.05,         // a hit of at least this share of max HP plays the hurt animation
       corpseTime: 1.2,      // s the last death frame stays before fading out
-      menuScale: 2.1,       // hero portraits on the menu's hero cards
+      menuScale: 4.2,       // the selected hero filling the menu's left panel
       loadingScale: 4,      // the picked hero on the loading screen
       leapLift: 40,         // px Leap Slam lifts the sprite off the ground at the top of the arc
       walkSpeed: 5,         // px/s above which the hero plays walk instead of idle

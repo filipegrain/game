@@ -87,7 +87,7 @@ const CONFIG = {
   terrain: {
     chunk: 1024,          // max canvas side
     warp: 0.45,           // edges between kinds meander by up to this many tiles (keep < 0.5: the paint assumes a
-                          // tile whose 3×3 is one kind is that kind everywhere)
+    // tile whose 3×3 is one kind is that kind everywhere)
     treeJitter: 0.3,      // a tree stands up to this many tiles off its tile centre...
     rockJitter: 0.15,     // ...a rock at a field's edge...
     innerRockJitter: 0.4, // ...and one inside a rock field
@@ -153,13 +153,15 @@ const CONFIG = {
 
   // ---------------------------------------------------------------- ENEMIES
   enemies: {
-    grunt:  { desc: 'Basic melee foot soldier. Comes in numbers.', name: 'Grunt',  shape: 'circle',   color: 0xd94040, radius: 11, hp: 35,   speed: 138, damage: 3,  range: 22,  rate: 1.0, armor: 0, aggro: 160, gold: 2/3 },
-    runner: { desc: 'Fast and fragile: the first to reach the lanes.', name: 'Runner', shape: 'triangle', color: 0xff5a5a, radius: 9,  hp: 20,   speed: 233, damage: 2,  range: 20,  rate: 1.4, armor: 0, aggro: 140, gold: 1/3 },
-    brute:  { desc: 'Slow, armored bruiser that hits hard.', name: 'Brute',  shape: 'square',   color: 0x8b1a1a, radius: 16, hp: 140,  speed: 87,  damage: 9,  range: 24,  rate: 0.7, armor: 6, aggro: 150, gold: 5/3 },
-    archer: { desc: 'Shoots from range behind the front line.', name: 'Archer', shape: 'diamond',  color: 0xe0505a, radius: 10, hp: 28,   speed: 126, damage: 3,  range: 220, rate: 0.8, armor: 0, aggro: 240, gold: 2/3, ranged: true, projSpeed: 520 },
-    sapper: { desc: 'Ignores heroes and creeps, rushes towers and buildings and deals extra damage to them.', name: 'Sapper', shape: 'square',   color: 0xe0802a, radius: 11, hp: 48,   speed: 129, damage: 4,  range: 24,  rate: 1.0, armor: 2, aggro: 120, gold: 1,   structureMul: 4, structureBreaker: 520 },   // ignores hero/creeps, rushes structures within this range (else the Keep)
-    shaman: { desc: 'Ranged caster that heals and hastes the enemies around it.', name: 'Shaman', shape: 'circle',   color: 0x9b4dca, radius: 12, hp: 60,   speed: 105, damage: 3,  range: 180, rate: 0.7, armor: 1, aggro: 200, gold: 4/3, ranged: true, projSpeed: 420,
-              healEvery: 2.5, healRadius: 170, healPct: 0.08, hasteMul: 1.25, hasteTime: 3 },
+    grunt: { desc: 'Basic melee foot soldier. Comes in numbers.', name: 'Grunt', shape: 'circle', color: 0xd94040, radius: 11, hp: 35, speed: 138, damage: 3, range: 22, rate: 1.0, armor: 0, aggro: 160, gold: 2 / 3 },
+    runner: { desc: 'Fast and fragile: the first to reach the lanes.', name: 'Runner', shape: 'triangle', color: 0xff5a5a, radius: 9, hp: 20, speed: 233, damage: 2, range: 20, rate: 1.4, armor: 0, aggro: 140, gold: 1 / 3 },
+    brute: { desc: 'Slow, armored bruiser that hits hard.', name: 'Brute', shape: 'square', color: 0x8b1a1a, radius: 16, hp: 140, speed: 87, damage: 9, range: 24, rate: 0.7, armor: 6, aggro: 150, gold: 5 / 3 },
+    archer: { desc: 'Shoots from range behind the front line.', name: 'Archer', shape: 'diamond', color: 0xe0505a, radius: 10, hp: 28, speed: 126, damage: 3, range: 220, rate: 0.8, armor: 0, aggro: 240, gold: 2 / 3, ranged: true, projSpeed: 520 },
+    sapper: { desc: 'Ignores heroes and creeps, rushes towers and buildings and deals extra damage to them.', name: 'Sapper', shape: 'square', color: 0xe0802a, radius: 11, hp: 48, speed: 129, damage: 4, range: 24, rate: 1.0, armor: 2, aggro: 120, gold: 1, structureMul: 4, structureBreaker: 520 },   // ignores hero/creeps, rushes structures within this range (else the Keep)
+    shaman: {
+      desc: 'Ranged caster that heals and hastes the enemies around it.', name: 'Shaman', shape: 'circle', color: 0x9b4dca, radius: 12, hp: 60, speed: 105, damage: 3, range: 180, rate: 0.7, armor: 1, aggro: 200, gold: 4 / 3, ranged: true, projSpeed: 420,
+      healEvery: 2.5, healRadius: 170, healPct: 0.08, hasteMul: 1.25, hasteTime: 3
+    },
   },
 
   // ---------------------------------------------------------------- BOSSES
@@ -233,7 +235,7 @@ const CONFIG = {
       name: 'Mage', tagline: 'Ranged · fragile · fast · exploding fireballs', color: 0xa855f7, radius: 13,
       hp: 380, hpRegen: 1.5,
       damage: 24, attackRate: 0.9, windup: 0.2, range: 200, armor: 1,
-      speed: 290, accel: 9000, acquireRange: 440,
+      speed: 290, accel: 9000, acquireRange: 300,
       perLevel: { hp: 34, hpRegen: 0.2, damage: 2.6, attackSpeed: 0.04, speed: 0.015 },
       attack: 'splash', splashRadius: 46, projSpeed: 820, attackDesc: 'Attack: fireball that explodes in a small area',
     },
@@ -241,7 +243,7 @@ const CONFIG = {
       name: 'Archer', tagline: 'Ranged · rapid arrows that split to a second target', color: 0x22c55e, radius: 13,
       hp: 500, hpRegen: 2.5,
       damage: 22, attackRate: 1.7, windup: 0.16, range: 260, armor: 3,
-      speed: 270, accel: 9000, acquireRange: 560,
+      speed: 270, accel: 9000, acquireRange: 400,
       perLevel: { hp: 50, hpRegen: 0.33, damage: 2.8, attackSpeed: 0.045, speed: 0.011 },
       attack: 'arrow', projSpeed: 1800, split: 1, splitMul: 0.6, splitRange: 260,
       attackDesc: 'Attack: very fast arrow; a second arrow hits an enemy near the target for 60%',
@@ -273,84 +275,120 @@ const CONFIG = {
   // knock values are knockback forces.
   skills: {
     warrior: {
-      charge:    { name: 'Charge', cast: 'aim', aim: 'dash', cd: 10, range: 320, speed: 1400, width: 26, minDist: 80, damage: 30, adMul: 1, stun: 1, knock: 260, move: true,
-                   icon: ['triangle', 0x9cc8ff], desc: 'Rush toward the cursor. The first enemy hit is stunned for 1s; everyone in the way is hit and shoved aside.',
-                   up: [{ name: 'Bulldoze', desc: 'Carries the first enemy hit and slams them when the rush ends for +100% damage and a 0.8s stun.', carry: true, slamMul: 1, slamStun: 0.8, carryStun: 0.2 },
-                        { name: 'Juggernaut', desc: 'The rush ends in a 150px shockwave that stuns; each enemy it hits takes 0.5s off the cooldown, up to half of it.', shockRadius: 150, shockStun: 0.6, shockKnock: 240, shockMul: 0.6, cdRefund: 0.5, refundCap: 0.5 }] },
-      leap:      { name: 'Leap Slam', cast: 'aim', aim: 'circle', cd: 12, range: 300, radius: 110, airTime: 0.45, damage: 50, adMul: 1.2, knock: 300, move: true,
-                   icon: ['hexagon', 0xffb347], desc: 'Jump to a spot. The landing hits everything around and knocks it away.',
-                   up: [{ name: 'Seismic Leap', desc: 'Landing cracks a crater for 3s that slows 45% and burns; the jump is 25% faster.', airTime: 0.34, craterTime: 3, craterRadius: 0.8, craterSlow: 0.55, craterDps: 45 },
-                        { name: 'Echo Slam', desc: 'The crater erupts again 1.2s later for full damage and a 0.6s stun; +150 range.', range: 450, aftershock: 1.2, aftershockStun: 0.6 }] },
+      charge: {
+        name: 'Charge', cast: 'aim', aim: 'dash', cd: 10, range: 320, speed: 1400, width: 26, minDist: 80, damage: 30, adMul: 1, stun: 1, knock: 260, move: true,
+        icon: ['triangle', 0x9cc8ff], desc: 'Rush toward the cursor. The first enemy hit is stunned for 1s; everyone in the way is hit and shoved aside.',
+        up: [{ name: 'Bulldoze', desc: 'Carries the first enemy hit and slams them when the rush ends for +100% damage and a 0.8s stun.', carry: true, slamMul: 1, slamStun: 0.8, carryStun: 0.2 },
+        { name: 'Juggernaut', desc: 'The rush ends in a 150px shockwave that stuns; each enemy it hits takes 0.5s off the cooldown, up to half of it.', shockRadius: 150, shockStun: 0.6, shockKnock: 240, shockMul: 0.6, cdRefund: 0.5, refundCap: 0.5 }]
+      },
+      leap: {
+        name: 'Leap Slam', cast: 'aim', aim: 'circle', cd: 12, range: 300, radius: 110, airTime: 0.45, damage: 50, adMul: 1.2, knock: 300, move: true,
+        icon: ['hexagon', 0xffb347], desc: 'Jump to a spot. The landing hits everything around and knocks it away.',
+        up: [{ name: 'Seismic Leap', desc: 'Landing cracks a crater for 3s that slows 45% and burns; the jump is 25% faster.', airTime: 0.34, craterTime: 3, craterRadius: 0.8, craterSlow: 0.55, craterDps: 45 },
+        { name: 'Echo Slam', desc: 'The crater erupts again 1.2s later for full damage and a 0.6s stun; +150 range.', range: 450, aftershock: 1.2, aftershockStun: 0.6 }]
+      },
       // Whirlwind: `ticks` swings `tick` s apart, each an `arc`° slice; swing i faces the cast direction + i × `step`° (clockwise).
-      whirlwind: { name: 'Whirlwind', cast: 'instant', cd: 8, radius: 95, tick: 0.25, ticks: 3, arc: 120, step: 120, adMul: 3.2, moveMul: 0.75, knock: 40,
-                   icon: ['circle', 0x7ee8ff], desc: 'Three 120° swings sweeping clockwise from the cursor: one full circle around you. You can move, slowly.',
-                   up: [{ name: 'Reaping Cross', desc: 'Six 180° swings alternating front and back.', ticks: 6, arc: 180, step: 180, adMul: 2.2 },
-                        { name: 'Bladestorm', desc: 'Nine full 360° spins.', ticks: 9, arc: 360, step: 0, adMul: 1.4 }] },
+      whirlwind: {
+        name: 'Whirlwind', cast: 'instant', cd: 8, radius: 95, tick: 0.25, ticks: 3, arc: 120, step: 120, adMul: 3.2, moveMul: 0.75, knock: 40,
+        icon: ['circle', 0x7ee8ff], desc: 'Three 120° swings sweeping clockwise from the cursor: one full circle around you. You can move, slowly.',
+        up: [{ name: 'Reaping Cross', desc: 'Six 180° swings alternating front and back.', ticks: 6, arc: 180, step: 180, adMul: 2.2 },
+        { name: 'Bladestorm', desc: 'Nine full 360° spins.', ticks: 9, arc: 360, step: 0, adMul: 1.4 }]
+      },
       // War Cry: the taunt lasts `duration`; the damage reduction and attack speed last `guardTime`.
-      warcry:    { name: 'War Cry', anim: 'block', cast: 'instant', cd: 18, radius: 230, duration: 3, guardTime: 3, reduction: 0.5, utility: true,
-                   icon: ['diamond', 0xff6040], desc: 'Taunt every enemy nearby for 3s and take 50% less damage meanwhile.',
-                   up: [{ name: 'Battle Fury', desc: 'Guard lasts 5s at 60% less damage and gives you +25% attack speed.', guardTime: 5, reduction: 0.6, atkSpeed: 0.25 },
-                        { name: 'Iron Will', desc: 'Guard lasts 7s at 70% less damage and gives you +50% attack speed.', guardTime: 7, reduction: 0.7, atkSpeed: 0.5 }] },
-      riposte:   { name: 'Riposte', anim: 'block', cast: 'instant', cd: 15, duration: 1.5, range: 190, arc: 2.1, damage: 40, adMul: 1, reflect: 2, knock: 220,
-                   icon: ['diamond', 0xe8d9a0], desc: 'Block all damage for 1.5s, then release a cone blast: base damage plus twice what you blocked.',
-                   up: [{ name: 'Perfect Parry', desc: 'Stores 3x the damage blocked and the blast stuns for 0.8s.', reflect: 3, blastStun: 0.8 },
-                        { name: 'Unbreakable Riposte', desc: 'The blast becomes a full circle, heals 40% of what you stored and half cooldown if nothing was blocked.', arc: 6.283, healStored: 0.4, cdHalf: true }] },
-      banner:    { name: 'War Banner', anim: 'block', cast: 'aim', aim: 'circle', cd: 25, range: 400, radius: 190, duration: 8, atkSpeed: 0.4, vuln: 0.25, utility: true,
-                   icon: ['square', 0xffd23f], desc: 'Plant a banner for 8s: you and your creeps inside attack 40% faster, enemies inside take 25% more damage.',
-                   up: [{ name: 'Standard of Conquest', desc: 'Enemies inside are slowed 35%, allies heal 2% max HP per second and +25% radius.', radius: 240, slow: 0.65, allyHeal: 0.02 },
-                        { name: 'Warband', desc: 'The banner marches with you as an aura and stomps the ground every 2s.', aura: true, stompEvery: 2, stompRadius: 200, stompDamage: 70, stompStun: 0.3, stompKnock: 220 }] },
+      warcry: {
+        name: 'War Cry', anim: 'block', cast: 'instant', cd: 18, radius: 230, duration: 3, guardTime: 3, reduction: 0.5, utility: true,
+        icon: ['diamond', 0xff6040], desc: 'Taunt every enemy nearby for 3s and take 50% less damage meanwhile.',
+        up: [{ name: 'Battle Fury', desc: 'Guard lasts 5s at 60% less damage and gives you +25% attack speed.', guardTime: 5, reduction: 0.6, atkSpeed: 0.25 },
+        { name: 'Iron Will', desc: 'Guard lasts 7s at 70% less damage and gives you +50% attack speed.', guardTime: 7, reduction: 0.7, atkSpeed: 0.5 }]
+      },
+      riposte: {
+        name: 'Riposte', anim: 'block', cast: 'instant', cd: 15, duration: 1.5, range: 190, arc: 2.1, damage: 40, adMul: 1, reflect: 2, knock: 220,
+        icon: ['diamond', 0xe8d9a0], desc: 'Block all damage for 1.5s, then release a cone blast: base damage plus twice what you blocked.',
+        up: [{ name: 'Perfect Parry', desc: 'Stores 3x the damage blocked and the blast stuns for 0.8s.', reflect: 3, blastStun: 0.8 },
+        { name: 'Unbreakable Riposte', desc: 'The blast becomes a full circle, heals 40% of what you stored and half cooldown if nothing was blocked.', arc: 6.283, healStored: 0.4, cdHalf: true }]
+      },
+      banner: {
+        name: 'War Banner', anim: 'block', cast: 'aim', aim: 'circle', cd: 25, range: 400, radius: 190, duration: 8, atkSpeed: 0.4, vuln: 0.25, utility: true,
+        icon: ['square', 0xffd23f], desc: 'Plant a banner for 8s: you and your creeps inside attack 40% faster, enemies inside take 25% more damage.',
+        up: [{ name: 'Standard of Conquest', desc: 'Enemies inside are slowed 35%, allies heal 2% max HP per second and +25% radius.', radius: 240, slow: 0.65, allyHeal: 0.02 },
+        { name: 'Warband', desc: 'The banner marches with you as an aura and stomps the ground every 2s.', aura: true, stompEvery: 2, stompRadius: 200, stompDamage: 70, stompStun: 0.3, stompKnock: 220 }]
+      },
     },
     mage: {
-      freeze:    { name: 'Deep Freeze', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 15, range: 500, radius: 130, damage: 25, freeze: 1.2,
-                   icon: ['hexagon', 0x5ee0ff], desc: 'Freeze enemies in an area, rooting them in place.',
-                   up: [{ name: 'Permafrost', desc: 'Leaves a frozen field for 2.5s that slows 60% and burns anyone entering.', fieldTime: 2.5, fieldTick: 0.5, fieldSlow: 0.4, fieldDps: 25 },
-                        { name: 'Absolute Zero', desc: 'Frozen enemies that die shatter, freezing and damaging those nearby; frozen enemies take 20% more damage.', shatter: true, shatterRadius: 120, shatterStun: 0.5, bonusVuln: 0.2 }] },
-      meteor:    { name: 'Meteor', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 16, range: 620, radius: 130, warn: 1, damage: 190, knock: 220, burnDps: 35, burnTime: 3, tick: 0.5,
-                   icon: ['circle', 0xff5030], desc: 'One meteor, telegraphed for 1s. Huge area damage, and the ground burns for 3s.',
-                   up: [{ name: 'Meteor Shower', desc: 'Three meteors land in sequence around the target.', shower: 3, showerDelay: 0.3, showerMul: 0.7, showerRadius: 0.75 },
-                        { name: 'Extinction', desc: 'The crater erupts twice more, scorching survivors for +25% damage taken.', eruptions: 2, eruptionDelay: 0.9, scorch: 0.25, scorchTime: 3 }] },
-      lightning: { name: 'Chain Lightning', cast: 'aim', aim: 'target', cd: 6, range: 560, damage: 130, jumps: 6, jumpRange: 230, falloff: 0.9,
-                   icon: ['triangle', 0x7ee8ff], desc: 'A bolt that jumps between up to 7 enemies, a little weaker with each jump.',
-                   up: [{ name: 'Forked Storm', desc: 'Three more jumps at longer range; struck enemies are slowed.', jumps: 9, jumpRange: 320, slow: 0.7, slowTime: 1 },
-                        { name: 'Eye of the Storm', desc: 'A storm cloud lingers over the last target, striking nearby enemies for 3s.', cloudTime: 3, cloudRange: 220, cloudEvery: 0.4, cloudMul: 0.35 }] },
-      pool:      { name: 'Poison Pool', cast: 'aim', aim: 'circle', cd: 10, range: 450, radius: 100, duration: 5, dps: 20, tick: 0.5, slow: 0.7,
-                   icon: ['circle', 0x7cd63c], desc: 'Poison the ground for 5s: damage over time and a 30% slow.',
-                   up: [{ name: 'Creeping Plague', desc: 'The pool crawls toward the nearest enemy and its slow lingers after leaving.', creep: 45, linger: 2 },
-                        { name: 'Toxic Bloom', desc: 'Enemies that die inside burst into small pools; the pool erupts when it expires.', bloom: true, bloomRadius: 0.5, bloomTime: 2, erupt: 1.4, eruptSlowTime: 2 }] },
-      gravity:   { name: 'Gravity Well', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 24, range: 520, radius: 170, duration: 2, pull: 230, implodeRadius: 120, damage: 90,
-                   icon: ['hexagon', 0x6b4dca], desc: 'A singularity pulls enemies to its centre for 2s, then implodes.',
-                   up: [{ name: 'Event Horizon', desc: 'Enemies at the centre are stunned and crushed while they are held.', holdStun: 0.8, crushDps: 30 },
-                        { name: 'Supernova', desc: 'The implosion erupts twice and every kill throws a shockwave.', double: true, novaRadius: 130, novaStun: 0.3 }] },
-      polymorph: { name: 'Polymorph', cast: 'aim', aim: 'circle', cd: 16, range: 480, radius: 110, duration: 2.5, bossDuration: 1, critterSpeed: 60, vuln: 0.3, utility: true,
-                   icon: ['circle', 0xff9ad5], desc: 'Turn enemies in an area into harmless critters for 2.5s (bosses 1s). Critters take 30% more damage.',
-                   up: [{ name: 'Mass Polymorph', desc: 'Bigger area, critters take +50% damage, bosses are polymorphed longer.', radius: 160, bossDuration: 1.5, vuln: 0.5 },
-                        { name: 'Sheep Bomb', desc: 'Critters explode when it ends, and a critter kill spreads the polymorph.', bomb: true, bombRadius: 120, bombDamage: 160, bombStun: 0.4, spreadRange: 220 }] },
+      freeze: {
+        name: 'Deep Freeze', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 15, range: 500, radius: 130, damage: 25, freeze: 1.2,
+        icon: ['hexagon', 0x5ee0ff], desc: 'Freeze enemies in an area, rooting them in place.',
+        up: [{ name: 'Permafrost', desc: 'Leaves a frozen field for 2.5s that slows 60% and burns anyone entering.', fieldTime: 2.5, fieldTick: 0.5, fieldSlow: 0.4, fieldDps: 25 },
+        { name: 'Absolute Zero', desc: 'Frozen enemies that die shatter, freezing and damaging those nearby; frozen enemies take 20% more damage.', shatter: true, shatterRadius: 120, shatterStun: 0.5, bonusVuln: 0.2 }]
+      },
+      meteor: {
+        name: 'Meteor', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 16, range: 620, radius: 130, warn: 1, damage: 190, knock: 220, burnDps: 35, burnTime: 3, tick: 0.5,
+        icon: ['circle', 0xff5030], desc: 'One meteor, telegraphed for 1s. Huge area damage, and the ground burns for 3s.',
+        up: [{ name: 'Meteor Shower', desc: 'Three meteors land in sequence around the target.', shower: 3, showerDelay: 0.3, showerMul: 0.7, showerRadius: 0.75 },
+        { name: 'Extinction', desc: 'The crater erupts twice more, scorching survivors for +25% damage taken.', eruptions: 2, eruptionDelay: 0.9, scorch: 0.25, scorchTime: 3 }]
+      },
+      lightning: {
+        name: 'Chain Lightning', cast: 'aim', aim: 'target', cd: 6, range: 560, damage: 130, jumps: 6, jumpRange: 230, falloff: 0.9,
+        icon: ['triangle', 0x7ee8ff], desc: 'A bolt that jumps between up to 7 enemies, a little weaker with each jump.',
+        up: [{ name: 'Forked Storm', desc: 'Three more jumps at longer range; struck enemies are slowed.', jumps: 9, jumpRange: 320, slow: 0.7, slowTime: 1 },
+        { name: 'Eye of the Storm', desc: 'A storm cloud lingers over the last target, striking nearby enemies for 3s.', cloudTime: 3, cloudRange: 220, cloudEvery: 0.4, cloudMul: 0.35 }]
+      },
+      pool: {
+        name: 'Poison Pool', cast: 'aim', aim: 'circle', cd: 10, range: 450, radius: 100, duration: 5, dps: 20, tick: 0.5, slow: 0.7,
+        icon: ['circle', 0x7cd63c], desc: 'Poison the ground for 5s: damage over time and a 30% slow.',
+        up: [{ name: 'Creeping Plague', desc: 'The pool crawls toward the nearest enemy and its slow lingers after leaving.', creep: 45, linger: 2 },
+        { name: 'Toxic Bloom', desc: 'Enemies that die inside burst into small pools; the pool erupts when it expires.', bloom: true, bloomRadius: 0.5, bloomTime: 2, erupt: 1.4, eruptSlowTime: 2 }]
+      },
+      gravity: {
+        name: 'Gravity Well', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 24, range: 520, radius: 170, duration: 2, pull: 230, implodeRadius: 120, damage: 90,
+        icon: ['hexagon', 0x6b4dca], desc: 'A singularity pulls enemies to its centre for 2s, then implodes.',
+        up: [{ name: 'Event Horizon', desc: 'Enemies at the centre are stunned and crushed while they are held.', holdStun: 0.8, crushDps: 30 },
+        { name: 'Supernova', desc: 'The implosion erupts twice and every kill throws a shockwave.', double: true, novaRadius: 130, novaStun: 0.3 }]
+      },
+      polymorph: {
+        name: 'Polymorph', cast: 'aim', aim: 'circle', cd: 16, range: 480, radius: 110, duration: 2.5, bossDuration: 1, critterSpeed: 60, vuln: 0.3, utility: true,
+        icon: ['circle', 0xff9ad5], desc: 'Turn enemies in an area into harmless critters for 2.5s (bosses 1s). Critters take 30% more damage.',
+        up: [{ name: 'Mass Polymorph', desc: 'Bigger area, critters take +50% damage, bosses are polymorphed longer.', radius: 160, bossDuration: 1.5, vuln: 0.5 },
+        { name: 'Sheep Bomb', desc: 'Critters explode when it ends, and a critter kill spreads the polymorph.', bomb: true, bombRadius: 120, bombDamage: 160, bombStun: 0.4, spreadRange: 220 }]
+      },
     },
     archer: {
-      volley:    { name: 'Volley', cast: 'aim', aim: 'cone', cd: 5.5, range: 520, arc: 0.9, arrows: 13, speed: 1300, damage: 60, adMul: 1.3, pierce: 2,
-                   icon: ['triangle', 0xfacc15], desc: 'Fire a fan of 13 arrows in a cone; each passes through two enemies.',
-                   up: [{ name: 'Triple Volley', desc: 'Fires three volleys in quick succession, each wider.', bursts: 3, burstDelay: 0.3, burstArc: 0.22 },
-                        { name: 'Storm Ring', desc: 'Arrows leave in a full circle and pierce four enemies.', ring: true, arrows: 24, pierce: 4 }] },
-      rain:      { name: 'Arrow Rain', cast: 'aim', aim: 'circle', cd: 12, range: 560, radius: 140, duration: 3, dps: 55, tick: 0.25, slow: 0.6,
-                   icon: ['hexagon', 0xa3e635], desc: 'Arrows rain on an area for 3s, hitting and slowing everything inside.',
-                   up: [{ name: 'Twin Rain', desc: 'A second, smaller rain chases the nearest enemy.', twin: true, twinRadius: 0.6, twinChase: 420, twinSpeed: 130, twinMul: 0.7 },
-                        { name: 'Skyfall', desc: 'The zone grows 50% and ends with a massive volley that knocks everything back.', grow: 0.5, finale: true, finaleKnock: 260, finaleRadius: 1.15, finaleMul: 4 }] },
-      trap:      { name: 'Explosive Trap', cast: 'aim', aim: 'circle', cd: 6, range: 420, radius: 110, trigger: 34, arm: 0.3, life: 60, max: 3, damage: 180, root: 1.5,
-                   icon: ['square', 0xf97316], desc: 'Place a trap (up to 3). The first enemy to step on it sets off an explosion that roots everything nearby.',
-                   up: [{ name: 'Cluster Mines', desc: 'The trap scatters three bomblets that detonate 0.25s later.', cluster: 3, clusterRadius: 90, clusterDelay: 0.25, clusterOffset: 55, clusterMul: 0.45 },
-                        { name: 'Demolition Network', desc: 'One trap detonates every armed trap and the blasts leave scorched ground.', network: true, scorchTime: 3, scorchDps: 40 }] },
-      mark:      { name: "Hunter's Mark", cast: 'aim', aim: 'target', cd: 11, range: 700, duration: 10, vuln: 0.35, jumpRange: 320, utility: true,
-                   icon: ['diamond', 0xef4444], desc: 'Mark an enemy: it takes 35% more damage from everything. If it dies, the mark jumps to the nearest enemy.',
-                   up: [{ name: 'Pack Brand', desc: 'Marks the two nearest enemies too, and marked enemies are slowed.', pack: 3, slow: 0.75, packRange: 340 },
-                        { name: 'Death Mark', desc: 'Marked kills explode, the mark jumps to two enemies, and the kill resets Mark.', explode: true, explodeRadius: 120, explodeDamage: 90, explodeSlow: 0.7, explodeSlowTime: 1.5, jump: 2 }] },
-      rapid:     { name: 'Rapid Fire', cast: 'instant', cd: 15, duration: 5, atkSpeed: 1, utility: true,
-                   icon: ['circle', 0xfde047], desc: '5s of double attack speed, and you can shoot while moving.',
-                   up: [{ name: 'Suppressive Fire', desc: 'Your arrows slow, and Rapid Fire lasts 2s longer.', duration: 7, suppress: 0.7, suppressTime: 1 },
-                        { name: 'Lead Storm', desc: 'Each attack fires at two more nearby enemies and you move 20% faster.', multi: 2, moveBoost: 0.2, multiRange: 340, multiSpeed: 1300, multiDist: 520, multiMul: 0.7 }] },
-      net:       { name: 'Net Shot', cast: 'aim', aim: 'line', cd: 9, range: 460, width: 14, speed: 1500, damage: 110, adMul: 1.2, root: 2.2, netRadius: 90, splashRoot: 0.6, vuln: 0.3, recoil: 220, recoilSpeed: 1100, move: true,
-                   icon: ['hexagon', 0xd6d3d1], desc: 'Fire a net that roots the first enemy hit (and those next to it), leaving them 30% more vulnerable, and throws you backward.',
-                   up: [{ name: 'Bola Shot', desc: 'The impact drags enemies toward the centre and roots them longer.', drag: 80, root: 2.5 },
-                        { name: "Weaver's Web", desc: 'Leaves a web for 4s that roots anyone entering.', webTime: 4, webRadius: 120, webRoot: 1, webSlow: 0.5 }] },
+      volley: {
+        name: 'Volley', cast: 'aim', aim: 'cone', cd: 5.5, range: 520, arc: 0.9, arrows: 13, speed: 1300, damage: 60, adMul: 1.3, pierce: 2,
+        icon: ['triangle', 0xfacc15], desc: 'Fire a fan of 13 arrows in a cone; each passes through two enemies.',
+        up: [{ name: 'Triple Volley', desc: 'Fires three volleys in quick succession, each wider.', bursts: 3, burstDelay: 0.3, burstArc: 0.22 },
+        { name: 'Storm Ring', desc: 'Arrows leave in a full circle and pierce four enemies.', ring: true, arrows: 24, pierce: 4 }]
+      },
+      rain: {
+        name: 'Arrow Rain', cast: 'aim', aim: 'circle', cd: 12, range: 560, radius: 140, duration: 3, dps: 55, tick: 0.25, slow: 0.6,
+        icon: ['hexagon', 0xa3e635], desc: 'Arrows rain on an area for 3s, hitting and slowing everything inside.',
+        up: [{ name: 'Twin Rain', desc: 'A second, smaller rain chases the nearest enemy.', twin: true, twinRadius: 0.6, twinChase: 420, twinSpeed: 130, twinMul: 0.7 },
+        { name: 'Skyfall', desc: 'The zone grows 50% and ends with a massive volley that knocks everything back.', grow: 0.5, finale: true, finaleKnock: 260, finaleRadius: 1.15, finaleMul: 4 }]
+      },
+      trap: {
+        name: 'Explosive Trap', cast: 'aim', aim: 'circle', cd: 6, range: 420, radius: 110, trigger: 34, arm: 0.3, life: 60, max: 3, damage: 180, root: 1.5,
+        icon: ['square', 0xf97316], desc: 'Place a trap (up to 3). The first enemy to step on it sets off an explosion that roots everything nearby.',
+        up: [{ name: 'Cluster Mines', desc: 'The trap scatters three bomblets that detonate 0.25s later.', cluster: 3, clusterRadius: 90, clusterDelay: 0.25, clusterOffset: 55, clusterMul: 0.45 },
+        { name: 'Demolition Network', desc: 'One trap detonates every armed trap and the blasts leave scorched ground.', network: true, scorchTime: 3, scorchDps: 40 }]
+      },
+      mark: {
+        name: "Hunter's Mark", cast: 'aim', aim: 'target', cd: 11, range: 700, duration: 10, vuln: 0.35, jumpRange: 320, utility: true,
+        icon: ['diamond', 0xef4444], desc: 'Mark an enemy: it takes 35% more damage from everything. If it dies, the mark jumps to the nearest enemy.',
+        up: [{ name: 'Pack Brand', desc: 'Marks the two nearest enemies too, and marked enemies are slowed.', pack: 3, slow: 0.75, packRange: 340 },
+        { name: 'Death Mark', desc: 'Marked kills explode, the mark jumps to two enemies, and the kill resets Mark.', explode: true, explodeRadius: 120, explodeDamage: 90, explodeSlow: 0.7, explodeSlowTime: 1.5, jump: 2 }]
+      },
+      rapid: {
+        name: 'Rapid Fire', cast: 'instant', cd: 15, duration: 5, atkSpeed: 1, utility: true,
+        icon: ['circle', 0xfde047], desc: '5s of double attack speed, and you can shoot while moving.',
+        up: [{ name: 'Suppressive Fire', desc: 'Your arrows slow, and Rapid Fire lasts 2s longer.', duration: 7, suppress: 0.7, suppressTime: 1 },
+        { name: 'Lead Storm', desc: 'Each attack fires at two more nearby enemies and you move 20% faster.', multi: 2, moveBoost: 0.2, multiRange: 340, multiSpeed: 1300, multiDist: 520, multiMul: 0.7 }]
+      },
+      net: {
+        name: 'Net Shot', cast: 'aim', aim: 'line', cd: 9, range: 460, width: 14, speed: 1500, damage: 110, adMul: 1.2, root: 2.2, netRadius: 90, splashRoot: 0.6, vuln: 0.3, recoil: 220, recoilSpeed: 1100, move: true,
+        icon: ['hexagon', 0xd6d3d1], desc: 'Fire a net that roots the first enemy hit (and those next to it), leaving them 30% more vulnerable, and throws you backward.',
+        up: [{ name: 'Bola Shot', desc: 'The impact drags enemies toward the centre and roots them longer.', drag: 80, root: 2.5 },
+        { name: "Weaver's Web", desc: 'Leaves a web for 4s that roots anyone entering.', webTime: 4, webRadius: 120, webRoot: 1, webSlow: 0.5 }]
+      },
     },
   },
 
@@ -365,8 +403,10 @@ const CONFIG = {
     cost: { base: 400, growth: 1.4 },
     creepScaling: 0.12,              // creep hp/damage per level above 1
     towerScaling: 0.2,               // lane tower hp/damage per level above 1
-    attack: { from: 2, damage: 60, damagePerLevel: 14, range: 1080, rangePerLevel: 30, rangeMax: 1320,
-              rate: 1.0, ratePerLevel: 0.05, rateMax: 1.8, shotsEvery: 5 },   // +1 shot every shotsEvery levels
+    attack: {
+      from: 2, damage: 60, damagePerLevel: 14, range: 1080, rangePerLevel: 30, rangeMax: 1320,
+      rate: 1.0, ratePerLevel: 0.05, rateMax: 1.8, shotsEvery: 5
+    },   // +1 shot every shotsEvery levels
     repair: { from: 4, base: 10, perLevel: 2 },   // HP/s to the Keep and structures within repairRadius
     repairRadius: 1200,  // a repairing Keep also repairs structures this close (px), same HP/s
   },
@@ -386,23 +426,31 @@ const CONFIG = {
     regroupWait: 10,     // ...or this many s after the wave starts, whichever comes first
     regroupNear: 160,    // px from its rally slot where a creep leaves the Keep's flow field and walks straight to it
     regroupArrive: 4,    // px from its rally slot that counts as arrived
-    soldier: { desc: 'Melee lane creep. Spawns at the Keep each wave and marches down its lane.', name: 'Soldier', shape: 'circle',  color: 0x4a8fe0, radius: 10, hp: 160, damage: 11, range: 22,  rate: 1.0, armor: 3, speed: 110, aggro: 230 },
-    archer:  { desc: 'Ranged lane creep: one per few soldiers in a lane.', name: 'Archer',  shape: 'diamond', color: 0x6fb6ff, radius: 9,  hp: 90,  damage: 10, range: 210, rate: 0.9, armor: 1, speed: 110, aggro: 260, ranged: true, projSpeed: 600 },
+    soldier: { desc: 'Melee lane creep. Spawns at the Keep each wave and marches down its lane.', name: 'Soldier', shape: 'circle', color: 0x4a8fe0, radius: 10, hp: 160, damage: 11, range: 22, rate: 1.0, armor: 3, speed: 110, aggro: 230 },
+    archer: { desc: 'Ranged lane creep: one per few soldiers in a lane.', name: 'Archer', shape: 'diamond', color: 0x6fb6ff, radius: 9, hp: 90, damage: 10, range: 210, rate: 0.9, armor: 1, speed: 110, aggro: 260, ranged: true, projSpeed: 600 },
   },
 
   // ---------------------------------------------------------------- BUILDINGS
   buildings: {
     footprint: 2,   // each building occupies footprint x footprint tiles (top-left = placement tile). Buildings block movement and can be destroyed.
     regenPct: 0.02, // arrow / cannon / frost towers: max HP per second, always on (Gold Mines do not regenerate)
-    arrow:  { name: 'Arrow Tower', key: '1', cost: 100, color: 0x5a6270, core: 0xffffff, hp: 750,
-              range: 345, damage: 26, rate: 1.7, projSpeed: 1000, desc: 'Fast single-target arrows.' },
-    cannon: { name: 'Cannon',      key: '2', cost: 190, color: 0x5a6270, core: 0xff9a3c, hp: 900,
-              range: 390, damage: 48, rate: 0.45, aoe: 70, projSpeed: 480, desc: 'Slow, heavy AoE shots.' },
-    frost:  { name: 'Frost Tower', key: '3', cost: 125, color: 0x5a6270, core: 0x5ee0ff, hp: 750,
-              range: 330, damage: 15, rate: 1.1, aoe: 55, slow: 0.6, slowTime: 2, vuln: 0.12, vulnTime: 2, projSpeed: 620,
-              desc: 'Slows enemies in a small area and makes them take 12% more damage.' },
-    mine:   { name: 'Gold Mine',   key: '4', cost: 150, color: 0xd8b21c, core: null,     hp: 400,
-              income: [25, 45, 70], desc: 'Gold every second and a payout each wave.' },
+    arrow: {
+      name: 'Arrow Tower', key: '1', cost: 100, color: 0x5a6270, core: 0xffffff, hp: 750,
+      range: 345, damage: 26, rate: 1.7, projSpeed: 1000, desc: 'Fast single-target arrows.'
+    },
+    cannon: {
+      name: 'Cannon', key: '2', cost: 190, color: 0x5a6270, core: 0xff9a3c, hp: 900,
+      range: 390, damage: 48, rate: 0.45, aoe: 70, projSpeed: 480, desc: 'Slow, heavy AoE shots.'
+    },
+    frost: {
+      name: 'Frost Tower', key: '3', cost: 125, color: 0x5a6270, core: 0x5ee0ff, hp: 750,
+      range: 330, damage: 15, rate: 1.1, aoe: 55, slow: 0.6, slowTime: 2, vuln: 0.12, vulnTime: 2, projSpeed: 620,
+      desc: 'Slows enemies in a small area and makes them take 12% more damage.'
+    },
+    mine: {
+      name: 'Gold Mine', key: '4', cost: 150, color: 0xd8b21c, core: null, hp: 400,
+      income: [25, 45, 70], desc: 'Gold every second and a payout each wave.'
+    },
     levelMul: { damage: [1, 1.6, 2.4], range: [0, 20, 40], rate: [1, 1.1, 1.2], hp: [1, 1.5, 2.2] },
     armor: 4,
     upgradeCostMul: [0.8, 1.2],   // cost of level 2, level 3 (× base cost)
@@ -414,18 +462,18 @@ const CONFIG = {
   // stats: per item level, summed by Hero.recalcStats and capped by itemCaps.
   // effect: per-item behaviour settings that do not scale with item level (read by the entity that implements it).
   items: {
-    sword:     { name: 'Iron Sword',         color: 0xc0c6d0, shape: 'triangle', stats: { damage: 22 } },
-    gloves:    { name: 'Swift Gloves',       color: 0xf2c14e, shape: 'circle',   stats: { attackSpeed: 0.25 } },
-    stalker:   { name: 'Nightstalker Boots', color: 0x38bdf8, shape: 'square',   stats: { speed: 40, critChance: 0.12, critDamage: 0.25 } },
-    aegis:     { name: 'Aegis Core',         color: 0x93c5fd, shape: 'hexagon',  stats: { armor: 8, hp: 180, shield: 0.08 },   effect: { recharge: 12 } },
-    bloodstone:{ name: 'Bloodstone',         color: 0xef4444, shape: 'diamond',  stats: { hp: 150, hpRegen: 5, killHeal: 0.01 } },
-    hourglass: { name: 'Hourglass',          color: 0xe8d9a0, shape: 'hexagon',  stats: { cdr: 0.18 } },
-    fang:      { name: 'Vampire Fang',       color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.2 } },
-    storm:     { name: 'Storm Blade',        color: 0x7ee8ff, shape: 'diamond',  stats: { damage: 12, chain: 2 },              effect: { chainMul: 0.7 } },
-    thorns:    { name: 'Thorn Mail',         color: 0x4f8a3a, shape: 'hexagon',  stats: { armor: 8, thorns: 0.4 } },
-    spellblade:{ name: 'Spellblade',         color: 0xc084fc, shape: 'triangle', stats: { spellblade: 1 },                     effect: { window: 4 } },
-    focus:     { name: 'Arcane Focus',       color: 0xc77dff, shape: 'circle',   stats: { skillDamage: 0.3 } },
-    frostfire: { name: 'Frostfire Gauntlet', color: 0x67e8f9, shape: 'circle',   stats: { frostfire: 70 },                     effect: { every: 4, radius: 140, slow: 0.6, slowTime: 2 } },
+    sword: { name: 'Iron Sword', color: 0xc0c6d0, shape: 'triangle', stats: { damage: 22 } },
+    gloves: { name: 'Swift Gloves', color: 0xf2c14e, shape: 'circle', stats: { attackSpeed: 0.25 } },
+    stalker: { name: 'Nightstalker Boots', color: 0x38bdf8, shape: 'square', stats: { speed: 40, critChance: 0.12, critDamage: 0.25 } },
+    aegis: { name: 'Aegis Core', color: 0x93c5fd, shape: 'hexagon', stats: { armor: 8, hp: 180, shield: 0.08 }, effect: { recharge: 12 } },
+    bloodstone: { name: 'Bloodstone', color: 0xef4444, shape: 'diamond', stats: { hp: 150, hpRegen: 5, killHeal: 0.01 } },
+    hourglass: { name: 'Hourglass', color: 0xe8d9a0, shape: 'hexagon', stats: { cdr: 0.18 } },
+    fang: { name: 'Vampire Fang', color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.2 } },
+    storm: { name: 'Storm Blade', color: 0x7ee8ff, shape: 'diamond', stats: { damage: 12, chain: 2 }, effect: { chainMul: 0.7 } },
+    thorns: { name: 'Thorn Mail', color: 0x4f8a3a, shape: 'hexagon', stats: { armor: 8, thorns: 0.4 } },
+    spellblade: { name: 'Spellblade', color: 0xc084fc, shape: 'triangle', stats: { spellblade: 1 }, effect: { window: 4 } },
+    focus: { name: 'Arcane Focus', color: 0xc77dff, shape: 'circle', stats: { skillDamage: 0.3 } },
+    frostfire: { name: 'Frostfire Gauntlet', color: 0x67e8f9, shape: 'circle', stats: { frostfire: 70 }, effect: { every: 4, radius: 140, slow: 0.6, slowTime: 2 } },
   },
   itemOrder: ['sword', 'gloves', 'stalker', 'aegis', 'bloodstone', 'hourglass', 'fang', 'storm', 'thorns', 'spellblade', 'focus', 'frostfire'],
   itemPickCount: 3,
@@ -438,8 +486,10 @@ const CONFIG = {
     damageNumberPool: 70,
   },
 
-  score: { perWave: 150, perKill: 3, perLevel: 75, perSecond: 0.75, bestKey: 'cd_best_hard',   // key name kept so best scores from the old Hard mode carry over
-    historyKey: 'cd_runs', historyMax: 20 },   // last runs' summaries, compared on the game-over screen
+  score: {
+    perWave: 150, perKill: 3, perLevel: 75, perSecond: 0.75, bestKey: 'cd_best_hard',   // key name kept so best scores from the old Hard mode carry over
+    historyKey: 'cd_runs', historyMax: 20
+  },   // last runs' summaries, compared on the game-over screen
 
   // ---------------------------------------------------------------- BALANCE SIMULATION
   // Bot sweeps: node tools/sim.mjs (headless, in Node worker threads).
@@ -451,7 +501,7 @@ const CONFIG = {
     quick: { strategies: ['turtle'], seeds: 3 },   // tools/sim.mjs --quick: every loadout, these strategies and seeds
     baseSeed: 1000,          // seed index i uses baseSeed + i (same seeds for every combination)
     stallTime: 3600,         // s a wave may stay alive before the run ends as "stalled". Boss waves with the Keep
-                             // shield legitimately run long; the 21+ waves field two bosses and 45+ three.
+    // shield legitimately run long; the 21+ waves field two bosses and 45+ three.
 
     bot: {
       thinkEvery: 0.25,      // s between movement decisions
@@ -500,12 +550,12 @@ const CONFIG = {
     //        | 'mine' (build, else upgrade). Locked / impossible steps are skipped.
     // `maxBuild: true` spends like the HUD's MAX toggle: a new building is placed at the highest level the gold covers.
     strategies: {
-      carry:    { label: 'Hero only',  hero: 'active', opening: [], loop: [] },
-      turtle:   { label: 'Turtle',     hero: 'active', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'], maxBuild: true },
-      economy:  { label: 'Economy',    hero: 'active', opening: ['arrow', 'keep', 'keep', 'mine', 'mine', 'mine'], loop: ['arrow', 'mine', 'cannon', 'keep', 'frost'] },
-      keepRush: { label: 'Keep rush',  hero: 'active', opening: ['keep', 'keep', 'keep'], loop: ['arrow', 'cannon', 'arrow', 'frost'] },
-      balanced: { label: 'Balanced',   hero: 'active', opening: ['arrow', 'keep', 'arrow'], loop: ['cannon', 'keep', 'arrow', 'frost'] },
-      idle:     { label: 'Idle hero',  hero: 'idle',   opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'] },
+      carry: { label: 'Hero only', hero: 'active', opening: [], loop: [] },
+      turtle: { label: 'Turtle', hero: 'active', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'], maxBuild: true },
+      economy: { label: 'Economy', hero: 'active', opening: ['arrow', 'keep', 'keep', 'mine', 'mine', 'mine'], loop: ['arrow', 'mine', 'cannon', 'keep', 'frost'] },
+      keepRush: { label: 'Keep rush', hero: 'active', opening: ['keep', 'keep', 'keep'], loop: ['arrow', 'cannon', 'arrow', 'frost'] },
+      balanced: { label: 'Balanced', hero: 'active', opening: ['arrow', 'keep', 'arrow'], loop: ['cannon', 'keep', 'arrow', 'frost'] },
+      idle: { label: 'Idle hero', hero: 'idle', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'] },
     },
 
     // Report flags

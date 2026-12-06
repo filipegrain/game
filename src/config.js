@@ -144,6 +144,11 @@ const CONFIG = {
     goldPerWaveScaling: 0.05,  // enemy gold bounty grows by this per wave
   },
 
+  // Global walking pace: every unit's `speed` below (enemies, bosses, heroes, creeps), the Nightstalker Boots
+  // speed and Polymorph's critter speed are written at the 1.0 pace and multiplied by this at load (see the end
+  // of the file). Dashes, charges, projectiles and moving skill zones are not scaled.
+  moveSpeedScale: 0.7,
+
   // ---------------------------------------------------------------- ENEMIES
   enemies: {
     grunt:  { name: 'Grunt',  shape: 'circle',   color: 0xd94040, radius: 11, hp: 35,   speed: 138, damage: 3,  range: 22,  rate: 1.0, armor: 0, aggro: 160, gold: 2/3 },
@@ -549,6 +554,13 @@ const CONFIG = {
 
 // Each skill def knows its own id (damage tags, the sim report)
 for (const hero in CONFIG.skills) for (const id in CONFIG.skills[hero]) CONFIG.skills[hero][id].id = id;
+
+// Apply the global walking pace (CONFIG.moveSpeedScale) to every walking speed
+for (const def of [
+  ...Object.values(CONFIG.enemies), ...Object.values(CONFIG.bosses), ...Object.values(CONFIG.heroes),
+  CONFIG.allies.soldier, CONFIG.allies.archer, CONFIG.items.stalker.stats,
+]) def.speed *= CONFIG.moveSpeedScale;
+CONFIG.skills.mage.polymorph.critterSpeed *= CONFIG.moveSpeedScale;
 
 // Convenience tile → pixel helpers
 CONFIG.px = (t) => t * CONFIG.TILE;

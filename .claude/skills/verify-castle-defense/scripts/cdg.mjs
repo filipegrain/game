@@ -107,7 +107,7 @@ async function toCss(c, x, y) {
 }
 
 async function worldToGame(c, wx, wy) {
-  return evaluate(c, `(() => { const gs = game.scene.getScene('GameScene'); if (!game.scene.isActive('GameScene')) throw new Error('GameScene not active'); const cam = gs.cameras.main; return { x: ${wx} - cam.scrollX, y: ${wy} - cam.scrollY }; })()`);
+  return evaluate(c, `(() => { const gs = game.scene.getScene('GameScene'); if (!game.scene.isActive('GameScene')) throw new Error('GameScene not active'); return gs.toScreen(${wx}, ${wy}); })()`);
 }
 
 async function mouse(c, type, x, y, button = 'none') {
@@ -158,7 +158,7 @@ const STATE_JS = `(() => {
     buildings: gs.buildings.map(b => ({ type: b.type, level: b.level, tx: b.tx, ty: b.ty })),
     placing: gs.build.placing, selected: gs.build.selected ? (gs.build.selected === k ? 'keep' : gs.build.selected.type) : null,
     picks: gs.picks.choices, ascension: gs.ascension.choices, paused: gs.paused, ended: gs.ended, stats: { ...gs.stats, time: r(gs.stats.time) },
-    camera: { x: r(gs.cameras.main.scrollX), y: r(gs.cameras.main.scrollY) },
+    camera: (() => { const v = gs.view(); return { x: r(v.x), y: r(v.y), w: r(v.w), h: r(v.h), zoom: gs.zoom }; })(),
   });
   return out;
 })()`;

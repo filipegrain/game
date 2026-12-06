@@ -61,6 +61,7 @@ class Boss extends Enemy {
     this.updateStatus(dt);
     if (!this.alive) return;
     if (this.healT > 0) this.healT -= dt;
+    this.animate(dt);
     this.integrateKnock(dt);
     this.atkCd -= dt;
 
@@ -91,6 +92,7 @@ class Boss extends Enemy {
   addCast(total, draw, done, lock = false) {
     if (!this.castG) this.castG = this.scene.add.graphics().setDepth(8);
     const c = { t: total, total, draw, done, lock, danger: null };
+    this.playAttack();
     this.casts.push(c);
     return c;
   }
@@ -280,6 +282,7 @@ class Boss extends Enemy {
   attack(t) {
     const d = this.def;
     if (!d.chainCount) return super.attack(t);
+    this.playAttack();
     const structMul = d.structureMul || 1;
     this.atkCd = 1 / this.rate;
     this.facing = Math.atan2(t.y - this.y, t.x - this.x);

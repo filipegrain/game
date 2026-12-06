@@ -19,6 +19,8 @@ class Keep {
     this.atkCd = 0;
     this.flashT = 0;
     this.gfx = scene.add.graphics().setDepth(CONFIG.depthY(this.ry + this.rh));
+    this.img = UnitSprite.prop(scene, 'keep', this.x, this.y, CONFIG.depthY(this.ry + this.rh));
+    if (this.img) this.height = this.img.drawnHeight - this.rh / 2;   // above the footprint's north edge
     this.redraw();
   }
 
@@ -56,6 +58,14 @@ class Keep {
     const g = this.gfx;
     g.clear();
     const x = this.rx, y = this.ry, w = this.rw, h = this.rh, H = this.height;
+    if (this.img) UnitSprite.flashProp(this.img, flash);
+    else this.drawShape(flash);
+    if (!this.levelT) this.levelT = this.scene.add.text(0, 0, '', { fontFamily: 'Arial Black, Arial', fontSize: '16px', color: '#ffd23f', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+    this.levelT.setText(this.level > 1 ? 'LV ' + this.level : '').setPosition(x + w / 2, this.img ? y + h + CONFIG.view.keepLevelGap :y + h / 2 - H).setDepth(CONFIG.depthY(y + h) + 0.001);
+  }
+
+  drawShape(flash) {
+    const g = this.gfx, x = this.rx, y = this.ry, w = this.rw, h = this.rh, H = this.height;
     const look = Math.min(4, this.level);   // four looks; past them the banner shows the level number
     const wallC = flash ? 0xff6060 : [0x6b7280, 0x7b8494, 0x8c96a8, 0xa3aec2][look - 1];
     const ts = 18 + look * 4;   // corner towers grow with level
@@ -81,8 +91,6 @@ class Keep {
       g.fillStyle(0xffd23f, 1);
       for (let i = 0; i < look; i++) g.fillRect(x + 8 + i * 12, y + h - 14, 8, 8);
     });
-    if (!this.levelT) this.levelT = this.scene.add.text(0, 0, '', { fontFamily: 'Arial Black, Arial', fontSize: '16px', color: '#ffd23f', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
-    this.levelT.setText(this.level > 1 ? 'LV ' + this.level : '').setPosition(x + w / 2, y + h / 2 - H).setDepth(CONFIG.depthY(y + h) + 0.001);
   }
 
   edgeDist(px, py) {

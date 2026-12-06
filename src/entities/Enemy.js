@@ -6,7 +6,7 @@ class Enemy extends Unit {
     const d = def || CONFIG.enemies[type];
     super(scene, x, y, {
       radius: d.radius, hp: Math.round(d.hp * mods.hp), armor: d.armor, team: 'enemy',
-      color: d.color, shape: d.shape,
+      color: d.color, shape: d.shape, sprite: type,
     });
     this.type = type;
     this.def = d;
@@ -94,6 +94,7 @@ class Enemy extends Unit {
     this.updateStatus(dt);
     if (!this.alive) return;
     if (this.healT > 0) this.healT -= dt;
+    this.animate(dt);
     this.integrateKnock(dt);
     this.atkCd -= dt;
 
@@ -165,6 +166,7 @@ class Enemy extends Unit {
     const d = this.def;
     const structMul = d.structureMul || 1;
     this.facing = Math.atan2(t.y - this.y, t.x - this.x);
+    this.playAttack();
     if (d.ranged) {
       this.scene.spawnProjectile({
         x: this.x, y: this.y, target: t, speed: d.projSpeed,
@@ -174,8 +176,8 @@ class Enemy extends Unit {
       });
     } else {
       Combat.dealDamage(t, this.damage, { source: this, melee: true, structureMul: structMul });
-      // lunge
-      if (this.gfx) {
+      // lunge (shape bodies; a sprite body plays its attack)
+      if (this.gfx && !this.body) {
         const ox = Math.cos(this.facing) * 5, oy = Math.sin(this.facing) * 5;
         this.gfx.x += ox; this.gfx.y += oy;
       }
@@ -215,6 +217,7 @@ class Enemy extends Unit {
     Feel.burst(this.x, this.y, this.color, this.isBoss ? 40 : 10);
     if (this.isBoss) { Feel.shake(0.01, 300); Feel.hitstop(0.08); }
     Sfx.play('death');
+    this.leaveCorpse();
     this.destroy();
   }
 }

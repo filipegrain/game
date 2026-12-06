@@ -210,7 +210,6 @@ class MapEditorScene extends Phaser.Scene {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
       window.removeEventListener('beforeunload', unloadGuard);
-      if (this.textures.exists('map')) this.textures.remove('map');   // the sim reuses the last drawn map texture
     });
   }
 

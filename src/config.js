@@ -10,6 +10,7 @@ const CONFIG = {
     edgeBand: 80,       // px inside the playfield rect where edge pan starts
     edgeSpeed: 1100,    // px/s at the outer edge (ramps up from 0 at the inner edge)
     smoothing: 16,      // higher = snappier camera follow
+    zoom: 1.275,        // world px → screen px; the view shows VIEW_W/zoom × VIEW_H/zoom of the world
   },
 
   // Screen layout the camera shares with the HUD (UIScene derives its bars from the same numbers).
@@ -18,6 +19,7 @@ const CONFIG = {
     panelBottom: 716,   // every bottom panel ends on this line
     heroW: 620,         // hero panel width...
     heroH: 56,          // ...and height (the playfield ends at its top edge)
+    chipLift: 22,       // world px a building's upgrade chip floats above its head (headY)
   },
 
   // 2.5D view (rendering only): every x,y stays a ground-plane point. Things that stand on the ground draw a shadow
@@ -31,42 +33,67 @@ const CONFIG = {
     shadowAlpha: 0.3,
     sideShade: 0.6,       // side/front faces: base color × this
     towerShade: 0.8,      // lane tower front face (lighter: its top face is dark)
-    tree: 26,             // canopy centre above the trunk foot
-    canopyR: 15,          // largest canopy radius...
-    canopyJitter: 3,      // ...canopies shrink and shift by up to this (px)
-    occluderChunk: 8,     // tiles per occluder image along a row
-    rock: 18,             // cliff height
     tower: 44,            // lane tower
+    towerFlag: 12,        // a lane tower still's bars sit this far below its top (on the roof, under the flag)
     building: 26,
+    buildingBarMax: 120,  // a building still's bars sit at most this high (the cannon is short, the arrow tower tall)
     keep: 40,
+    keepLevelGap: 14,     // the Keep still's "LV n" label sits this far below its footprint
     projLift: 14,         // projectiles fly this high (from a structure: start at its top, descend to this)
-    waterBank: 7,         // dark bank where water meets land to the north (sunken water)
-    // Hero sprite sheets (src/entities/HeroSprite.js): 32px frames scaled up, anchored at the feet.
+    // Hero sprite sheets (src/entities/HeroSprite.js): 128px, 8-direction HD sheets rendered by tools/hero3d, drawn
+    // smooth (linear filtering) instead of pixel-crisp, anchored at the feet.
     heroSprite: {
-      scale: 3,
-      originY: 0.95,        // feet row of the 32px frame (0..1 from the top)
-      height: 30,           // the hero's drawn height above the feet (headY/bodyY anchors) with a sprite body
+      scale: 0.7,
+      originY: 0.72,        // feet row of the cell (0..1 from the top): tools/hero3d/render.mjs FEET_Y / CELL = 92/128
+      height: 40,           // the hero's drawn height above the feet (headY/bodyY anchors) with a sprite body
+      smooth: true,         // linear texture filtering
       flipDeadZone: 0.2,    // |cos(facing)| below this keeps the current left/right flip (no flicker moving up/down)
       ringAlpha: 0.9,       // hero-colour ring at the feet
       hitPct: 0.05,         // a hit of at least this share of max HP plays the hurt animation
       corpseTime: 1.2,      // s the last death frame stays before fading out
-      menuScale: 3,
+      menuScale: 0.8,
       leapLift: 40,         // px Leap Slam lifts the sprite off the ground at the top of the arc
       walkSpeed: 5,         // px/s above which the hero plays walk instead of idle
       attackFit: 0.95,      // the attack tag fills at most this share of the attack interval
       fadeTime: 0.4,        // s the corpse takes to fade after corpseTime
       ghostTime: 0.22,      // s a dash/speed-trail afterimage takes to fade
       // Per hero (SpriteBank.view merges them over the shared values above). skillAnim: the cast tag (a skill def's
-      // `anim` overrides it); impactFrame: frame inside the attack tag where the hit / shot happens. The warrior is a
-      // 128px, 8-direction HD sheet, drawn smooth (linear filtering) instead of pixel-crisp.
+      // `anim` overrides it); impactFrame: frame inside the attack tag where the hit / shot happens.
       sheets: {
-        warrior: { skillAnim: 'attack', impactFrame: 8, scale: 0.7, originY: 0.77, height: 40, menuScale: 0.8, smooth: true },
+        warrior: { skillAnim: 'attack', impactFrame: 7 },
         mage: { skillAnim: 'spell', impactFrame: 6 },
-        archer: { skillAnim: 'attack2', impactFrame: 8 },
+        archer: { skillAnim: 'attack2', impactFrame: 7 },
       },
     },
     frozenTint: 0x9fe9ff,   // icy tint on frozen units (shape and sprite)
+    structureFlash: 0x803020,   // added to a structure still when it takes damage
+    // Enemies, bosses, creeps and structures (WORLD_SPRITES, tools/world3d): rendered at 36 px/m (UNIT_PPU), shown at
+    // pxPerM. Trees and rocks are rendered at their own `ppu` and baked into the ground (Terrain).
+    worldSprite: {
+      pxPerM: 24,        // world px per metre
+      scale: 24 / 36,    // pxPerM / tools/world3d UNIT_PPU
+      walkSpeed: 8,      // px/s: slower than this plays idle
+      walkRef: 70,       // px/s at which the walk cycle plays at its authored speed
+      corpseTime: 2.5,   // s a body lies after the death tag ends
+      fadeTime: 0.6,     // s to fade it out
+    },
     projSprite: { scale: 2 },   // hero basic-attack projectile sprites (16px cells)
+  },
+
+  // The painted ground (src/systems/Terrain.js). It is painted at (tree stills' ppu / worldSprite.pxPerM) paint px per
+  // world px, so the stills stamp on unscaled; distances below are in paint px unless noted.
+  terrain: {
+    chunk: 1024,          // max canvas side
+    warp: 0.45,           // edges between kinds meander by up to this many tiles (keep < 0.5: the paint assumes a
+                          // tile whose 3×3 is one kind is that kind everywhere)
+    treeJitter: 0.3,      // a tree stands up to this many tiles off its tile centre...
+    rockJitter: 0.15,     // ...a rock at a field's edge...
+    innerRockJitter: 0.4, // ...and one inside a rock field
+    innerRockGap: 0.4,    // share of a rock field's inner tiles left bare so it doesn't read as a grid
+    bank: 10,             // water's north bank face height (in the 36 px/m units the look was tuned in)
+    foam: 4,              // foam line where water meets land to the south (same units)
+    shoreDark: 0.72,      // grass and dirt just south of the water: colour × this
+    detailGrid: 6,        // grass tufts, flowers and pebbles: one candidate per cell of this size
   },
 
   // ---------------------------------------------------------------- MAP

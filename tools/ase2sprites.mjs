@@ -18,7 +18,7 @@ const SRC = path.join(ROOT, 'assets', 'sprites');
 const OUT = path.join(ROOT, 'src', 'sprites.js');
 
 // Hero sheets: every visible layer is flattened, frames laid out in one row.
-const HEROES = { warrior: 'Knight.aseprite', mage: 'MiniArchMage.aseprite', archer: 'MiniArcher.aseprite' };
+const HEROES = { warrior: 'Barbarian.aseprite', mage: 'Mage.aseprite', archer: 'Archer.aseprite' };
 // Projectiles: cells of the 16px grid in HumansProjectiles.png, [col, row]; frames play at `ms` each.
 const PROJECTILES = {
   arrow: { cells: [[0, 0]], ms: 100 },

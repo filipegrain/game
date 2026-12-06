@@ -19,6 +19,8 @@ class Tower {
     this.maxHp = this.hp = CONFIG.tower.hp;
     this.mul = 1;
     this.gfx = scene.add.graphics().setDepth(CONFIG.depthY(this.y + this.radius)).setPosition(this.x, this.y);
+    this.img = UnitSprite.prop(scene, 'laneTower', this.x, this.y, CONFIG.depthY(this.y + this.radius));
+    if (this.img) this.height = this.img.drawnHeight - CONFIG.view.towerFlag;   // the roof, below the flag
     this.applyKeepLevel(scene.keep.level);
     this.redraw();
   }
@@ -33,6 +35,7 @@ class Tower {
   }
 
   redraw(flash) {
+    if (this.img) { UnitSprite.flashProp(this.img, flash); return; }
     const g = this.gfx, r = this.radius, H = this.height;
     g.clear();
     drawShadow(g, 0, r, r * 2.5, 16);
@@ -85,5 +88,6 @@ class Tower {
     this.scene.ping(this.x, this.y, 0xff3030);
     this.scene.events.emit('towerLost', this);
     if (this.gfx) { this.gfx.destroy(); this.gfx = null; }
+    if (this.img) { this.img.destroy(); this.img = null; }
   }
 }

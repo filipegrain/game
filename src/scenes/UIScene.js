@@ -340,9 +340,9 @@ class UIScene extends Phaser.Scene {
       const prog = 1 - (p.t % 1);
       g.lineStyle(2, p.color, 1 - prog); g.strokeCircle(X + p.x * s, Y + p.y * s, 3 + prog * 10);
     }
-    const cam = gs.cameras.main;
+    const v = gs.view();
     g.lineStyle(1.5, 0xffffff, 0.9);
-    g.strokeRect(X + cam.scrollX * s, Y + cam.scrollY * s, CONFIG.VIEW_W * s, CONFIG.VIEW_H * s);
+    g.strokeRect(X + v.x * s, Y + v.y * s, v.w * s, v.h * s);
   }
 
   // ------------------------------------------------------------------ right column + build panel
@@ -913,7 +913,7 @@ class UIScene extends Phaser.Scene {
   chipTip(b) { return b.upgradeCost() == null ? '' : this.upgradeTip(b); }
 
   syncUpgradeChips() {
-    const gs = this.gs, cam = gs.cameras.main;
+    const gs = this.gs;
     const world = !gs.paused && !gs.modalOpen() && !gs.ended && !gs.build.placing && !this.hero.aiming;
     const seen = new Set();
     for (const b of gs.buildings) {
@@ -921,7 +921,7 @@ class UIScene extends Phaser.Scene {
       seen.add(b);
       const chip = this.chipFor(b);
       const cost = b.upgradeCost();
-      const sx = b.x - cam.scrollX, sy = headY(b) - 28 - cam.scrollY;
+      const { x: sx, y: sy } = gs.toScreen(b.x, headY(b) - CONFIG.ui.chipLift);
       const vis = world && cost != null && sx > 30 && sx < 1250 && sy > TOP_BAR + 10 && sy < HERO_PANEL.y - 10 && !this.overStaticUI(sx, sy);
       chip.bg.setVisible(vis); chip.txt.setVisible(vis);
       if (!vis) continue;
@@ -1020,14 +1020,14 @@ class UIScene extends Phaser.Scene {
   }
 
   drawEdgeIndicators() {
-    const g = this.edgeG, gs = this.gs, cam = gs.cameras.main;
+    const g = this.edgeG, gs = this.gs;
     g.clear();
     this.edgeLabels.forEach(t => t.setVisible(false));
     const lanes = this.activeSpawns();
     const blink = 0.55 + 0.45 * Math.sin(this.time.now / 160);
     lanes.forEach((l, i) => {
       const sp = gs.waves.spawnPoint(l);
-      const sx = sp.x - cam.scrollX, sy = sp.y - cam.scrollY;
+      const { x: sx, y: sy } = gs.toScreen(sp.x, sp.y);
       const label = this.edgeLabels[i];
       const name = CONFIG.map.spawns[l].name;
       const minX = 30, maxX = 1250, minY = TOP_BAR + 22, maxY = HERO_PANEL.y - 24;

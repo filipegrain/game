@@ -33,10 +33,10 @@ class GameScene extends Phaser.Scene {
     this.followT = 0;
     this.pointerInside = false;
     this.seenBosses = new Set();   // boss ids already announced this run
+    this.corpses = [];             // sprite bodies playing their death (UnitSprite.die)
 
     this.pathing = new Pathing(this);
-    if (this.simJob && this.textures.exists('map')) this.add.image(0, 0, 'map').setOrigin(0).setDepth(0);
-    else this.drawMap();
+    this.drawMap();
 
     this.keep = new Keep(this);
     CONFIG.map.towers.forEach((lane, li) => lane.forEach((def, i) => this.towers.push(new Tower(this, li, i, def))));
@@ -56,6 +56,12 @@ class GameScene extends Phaser.Scene {
     // camera
     const cam = this.cameras.main;
     cam.setBounds(0, 0, CONFIG.WORLD_W, CONFIG.WORLD_H);
+    // Zoomed in (CONFIG.camera.zoom): the view shows viewW × viewH world px. camTarget is the view's top-left in the
+    // world; Phaser zooms about the centre, so its scroll is that minus camOff.
+    const z = this.simJob ? 1 : CONFIG.camera.zoom;
+    cam.setZoom(z);
+    this.zoom = z; this.viewW = CONFIG.VIEW_W / z; this.viewH = CONFIG.VIEW_H / z;
+    this.camOff = { x: (CONFIG.VIEW_W - this.viewW) / 2, y: (CONFIG.VIEW_H - this.viewH) / 2 };
     cam.setBackgroundColor('#1b2a1a');
     this.camTarget = { x: 0, y: 0 };
     this.jumpCameraTo(this.keep.x + 300, this.keep.y);
@@ -88,110 +94,10 @@ class GameScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- map
-  // Ground texture (everything at ground level, plus trees and rock cliffs as seen from above), then occluders:
-  // where a tree or cliff rises over walkable ground, its tile row is redrawn into a chunk image sorted with the
-  // units (CONFIG.depthY of the row bottom), so a unit north of it walks behind it.
+  // The painted ground with its trees and rocks (Terrain). The sim draws nothing: its camera is invisible.
   drawMap() {
-    const T = CONFIG.TILE, W = CONFIG.MAP_W, H = CONFIG.MAP_H, V = CONFIG.view, p = this.pathing, m = CONFIG.map;
-    const g = this.make.graphics({ x: 0, y: 0, add: false });
-    const rnd = new Phaser.Math.RandomDataGenerator(['castle']);
-    const COLORS = {
-      [TILE_T.GRASS]: [0x2d7f4e, 0x2f8552, 0x2b7a4b],
-      [TILE_T.DIRT]: [0x87543f, 0x8b5842, 0x84513c],
-      [TILE_T.BRIDGE]: [0xb07e56],
-      [TILE_T.WATER]: [0x4fa9b5, 0x52adb9],
-      [TILE_T.ROCK]: [0x5f6770, 0x636b74, 0x5b636c],
-      [TILE_T.TREE]: [0x2b7a4b],
-      [TILE_T.KEEP]: [0x84513c],
-    };
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const cs = COLORS[p.tileType(x, y)];
-      g.fillStyle(cs[rnd.between(0, cs.length - 1)], 1); g.fillRect(x * T, y * T, T, T);
-    }
-    // ground details: water banks and ripples, bridge planks, grass tufts, tree shadows
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const t = p.tileType(x, y), cx = x * T + T / 2, cy = y * T + T / 2;
-      if (t === TILE_T.WATER) {
-        const n = p.tileType(x, y - 1);
-        if (n !== TILE_T.WATER) {   // the land's face drops into the water: a sunken river
-          g.fillStyle(n === TILE_T.BRIDGE ? 0x2a5f66 : 0x4a3424, 1); g.fillRect(x * T, y * T, T, V.waterBank);
-          g.fillStyle(0x3a8b96, 1); g.fillRect(x * T, y * T + V.waterBank, T, 3);
-        }
-        if (rnd.frac() < 0.25) { g.lineStyle(2, 0x8ad6de, 0.6); g.lineBetween(cx - 8, cy + 4, cx + 6, cy + 4); }
-      } else if (t === TILE_T.TREE) {
-        drawShadow(g, cx + 3, cy + 2, 30, 14);
-      } else if (t === TILE_T.BRIDGE) {
-        g.lineStyle(2, 0x7d5638, 0.8);
-        const vert = p.tileType(x, y - 1) === TILE_T.WATER || p.tileType(x, y + 1) === TILE_T.WATER;
-        for (let i = 0; i < T; i += 8) vert ? g.lineBetween(x * T, y * T + i, x * T + T, y * T + i) : g.lineBetween(x * T + i, y * T, x * T + i, y * T + T);
-      } else if (t === TILE_T.GRASS && rnd.frac() < 0.08) {
-        g.fillStyle(0x3d9a60, 1); g.fillCircle(cx + rnd.between(-10, 10), cy + rnd.between(-10, 10), 3);
-      }
-    }
-    // enemy spawn portals
-    for (const s of m.spawns) {
-      const sx = s.x * T, sy = s.y * T;
-      g.fillStyle(0x2a0a0a, 0.8); g.fillCircle(sx, sy, 40);
-      g.lineStyle(4, 0xff3030, 0.8); g.strokeCircle(sx, sy, 40);
-      g.lineStyle(2, 0xff8080, 0.5); g.strokeCircle(sx, sy, 28);
-    }
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) this.drawRaised(g, x, y);
-    g.generateTexture('map', CONFIG.WORLD_W, CONFIG.WORLD_H);
-    this.add.image(0, 0, 'map').setOrigin(0).setDepth(0);
     this.gridG = this.add.graphics().setDepth(1).setVisible(false);
-    if (!this.simJob) this.drawOccluders(g);   // the sim camera is invisible
-    g.destroy();
-  }
-
-  // A tree (trunk, raised canopy) or rock tile (raised top face, dark south cliff face) in world coordinates.
-  // Its looks come from a hash of the tile, so the ground texture and the occluders draw it identically.
-  drawRaised(g, x, y) {
-    const T = CONFIG.TILE, V = CONFIG.view, p = this.pathing, t = p.tileType(x, y);
-    if (t !== TILE_T.TREE && t !== TILE_T.ROCK) return;
-    const rand = (k) => { let h = Math.imul(x * 73856093 ^ y * 19349663 ^ k * 83492791, 0x9e3779b1); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
-    const x0 = x * T, y0 = y * T;
-    if (t === TILE_T.ROCK) {
-      const H = V.rock;
-      if (p.tileType(x, y + 1) !== TILE_T.ROCK) {   // cliff face toward the viewer
-        g.fillStyle(0x3b4048, 1); g.fillRect(x0, y0 + T - H, T, H);
-        g.fillStyle(0x2c3036, 1); g.fillRect(x0, y0 + T - 3, T, 3);
-      }
-      g.fillStyle([0x6b737c, 0x6f7780, 0x676f78][Math.floor(rand(1) * 3)], 1); g.fillRect(x0, y0 - H, T, T);
-      if (rand(2) < 0.35) { g.fillStyle(0x7c848e, 1); g.fillCircle(x0 + T / 2 + (rand(3) - 0.5) * 16, y0 - H + T / 2 + (rand(4) - 0.5) * 16, 5 + rand(5) * 5); }
-      if (p.tileType(x, y - 1) !== TILE_T.ROCK) { g.fillStyle(0x949ca6, 1); g.fillRect(x0, y0 - H, T, 3); }   // lit rim
-    } else {
-      const cx = x0 + T / 2, cy = y0 + T / 2, top = cy - V.tree, R = V.canopyR, J = V.canopyJitter;
-      g.fillStyle(0x5a3d26, 1); g.fillRect(cx - 3, top + 8, 6, V.tree - 8);
-      g.fillStyle(0x1f5a35, 1); g.fillCircle(cx + 2, top + 4, R);
-      g.fillStyle([0x8fbf3c, 0x9ccb45, 0x82b337][Math.floor(rand(1) * 3)], 1);
-      g.fillCircle(cx + Math.round((rand(2) - 0.5) * 2 * J), top + Math.round((rand(3) - 0.5) * 2 * J), R - Math.floor(rand(4) * (J + 1)));
-      g.fillStyle(0xb4d65a, 0.6); g.fillCircle(cx - 4, top - 4, 5);
-    }
-  }
-
-  // Occluder chunks: a tree or cliff whose top rises over walkable ground marks its chunk (one tile row, CHUNK tiles
-  // wide). The chunk image redraws that row and the next one (whose tops reach up into it) over the ground texture.
-  drawOccluders(g) {
-    const T = CONFIG.TILE, V = CONFIG.view, p = this.pathing, CHUNK = V.occluderChunk;
-    // how far a top rises above its own tile: a cliff's raised face, or the highest canopy edge (drawRaised)
-    const over = Math.ceil(Math.max(V.rock, V.tree + V.canopyR + V.canopyJitter - T / 2));
-    const raised = (x, y) => { const t = p.tileType(x, y); return t === TILE_T.TREE || t === TILE_T.ROCK; };
-    const exposed = (x, y) => raised(x, y) && (p.isGround(x, y - 1) || p.isGround(x - 1, y - 1) || p.isGround(x + 1, y - 1));
-    for (let y = 0; y < CONFIG.MAP_H; y++) {
-      for (let xa = 0; xa < CONFIG.MAP_W; xa += CHUNK) {
-        const xb = Math.min(CONFIG.MAP_W, xa + CHUNK);
-        let any = false;
-        for (let x = xa; x < xb && !any; x++) any = exposed(x, y);
-        if (!any) continue;
-        const key = 'occ_' + xa + '_' + y, ox = xa * T, oy = y * T - over;
-        g.clear();
-        g.translateCanvas(-ox, -oy);
-        for (const ry of [y, y + 1]) for (let x = xa - 1; x <= xb; x++) this.drawRaised(g, x, ry);
-        if (this.textures.exists(key)) this.textures.remove(key);   // the map editor may have changed the map
-        g.generateTexture(key, (xb - xa) * T, T + over);
-        this.add.image(ox, oy, key).setOrigin(0).setDepth(CONFIG.depthY((y + 1) * T));
-      }
-    }
+    if (!this.simJob) Terrain.paint(this);
   }
 
   drawBuildGrid() {
@@ -199,9 +105,9 @@ class GameScene extends Phaser.Scene {
     g.clear();
     if (!this.build.placing) { g.setVisible(false); return; }
     g.setVisible(true);
-    const cam = this.cameras.main;
-    const x0 = Math.floor(cam.scrollX / T), y0 = Math.floor(cam.scrollY / T);
-    const x1 = x0 + Math.ceil(CONFIG.VIEW_W / T) + 1, y1 = y0 + Math.ceil(CONFIG.VIEW_H / T) + 1;
+    const v = this.view();
+    const x0 = Math.floor(v.x / T), y0 = Math.floor(v.y / T);
+    const x1 = x0 + Math.ceil(v.w / T) + 1, y1 = y0 + Math.ceil(v.h / T) + 1;
     const type = this.build.placing;
     g.fillStyle(0x44ff66, 0.08);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
@@ -227,7 +133,8 @@ class GameScene extends Phaser.Scene {
       const wx = pointer.worldX, wy = pointer.worldY;
       if (pointer.middleButtonDown()) {
         if (this.camLocked) this.setCamLocked(false);   // manual pan wins over the lock
-        this.dragPan = { x: pointer.x, y: pointer.y, sx: this.cameras.main.scrollX, sy: this.cameras.main.scrollY };
+        const v = this.view();
+        this.dragPan = { x: pointer.x, y: pointer.y, sx: v.x, sy: v.y };
         return;
       }
       if (this.paused || this.modalOpen()) return;
@@ -257,10 +164,10 @@ class GameScene extends Phaser.Scene {
       this.pointerInside = true;
       if (this.dragPan) {
         if (!pointer.middleButtonDown()) { this.dragPan = null; return; }
-        this.camTarget.x = this.dragPan.sx - (pointer.x - this.dragPan.x);
-        this.camTarget.y = this.dragPan.sy - (pointer.y - this.dragPan.y);
+        this.camTarget.x = this.dragPan.sx - (pointer.x - this.dragPan.x) / this.zoom;
+        this.camTarget.y = this.dragPan.sy - (pointer.y - this.dragPan.y) / this.zoom;
         this.clampCamTarget();
-        this.cameras.main.setScroll(this.camTarget.x, this.camTarget.y);
+        this.scrollTo(this.camTarget.x, this.camTarget.y);
       }
     });
 
@@ -273,9 +180,8 @@ class GameScene extends Phaser.Scene {
   }
 
   pointerWorld() {
-    const p = this.input.activePointer;
-    const cam = this.cameras.main;
-    return { x: p.x + cam.scrollX, y: p.y + cam.scrollY };
+    const p = this.input.activePointer, v = this.view();
+    return { x: v.x + p.x / this.zoom, y: v.y + p.y / this.zoom };
   }
 
   enemyAt(wx, wy) { return this.unitAt(wx, wy, true); }
@@ -405,24 +311,33 @@ class GameScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- camera
   clampCamTarget() {
-    this.camTarget.x = Phaser.Math.Clamp(this.camTarget.x, 0, CONFIG.WORLD_W - CONFIG.VIEW_W);
-    this.camTarget.y = Phaser.Math.Clamp(this.camTarget.y, 0, CONFIG.WORLD_H - CONFIG.VIEW_H);
+    this.camTarget.x = Phaser.Math.Clamp(this.camTarget.x, 0, CONFIG.WORLD_W - this.viewW);
+    this.camTarget.y = Phaser.Math.Clamp(this.camTarget.y, 0, CONFIG.WORLD_H - this.viewH);
   }
+
+  // The world rect on screen: top-left x, y and its size in world px.
+  view() {
+    const cam = this.cameras.main;
+    return { x: cam.scrollX + this.camOff.x, y: cam.scrollY + this.camOff.y, w: this.viewW, h: this.viewH };
+  }
+  scrollTo(x, y) { this.cameras.main.setScroll(x - this.camOff.x, y - this.camOff.y); }
+  // A world point in screen (HUD) coordinates.
+  toScreen(wx, wy) { const v = this.view(); return { x: (wx - v.x) * this.zoom, y: (wy - v.y) * this.zoom }; }
 
   // Centre the camera target on the hero (or the Keep while the hero is dead).
   jumpToHero() {
     const h = this.hero, k = this.keep;
     const fx = h.alive ? h.x : k.x, fy = h.alive ? h.y : k.y;
-    this.camTarget.x = fx - CONFIG.VIEW_W / 2;
-    this.camTarget.y = fy - CONFIG.VIEW_H / 2;
+    this.camTarget.x = fx - this.viewW / 2;
+    this.camTarget.y = fy - this.viewH / 2;
     this.clampCamTarget();
   }
 
   jumpCameraTo(wx, wy) {
-    this.camTarget.x = wx - CONFIG.VIEW_W / 2;
-    this.camTarget.y = wy - CONFIG.VIEW_H / 2;
+    this.camTarget.x = wx - this.viewW / 2;
+    this.camTarget.y = wy - this.viewH / 2;
     this.clampCamTarget();
-    this.cameras.main.setScroll(this.camTarget.x, this.camTarget.y);
+    this.scrollTo(this.camTarget.x, this.camTarget.y);
   }
 
   // The visible playfield: below the top bar, above the hero panel. CONFIG.ui is the one source for both.
@@ -436,7 +351,7 @@ class GameScene extends Phaser.Scene {
     this.camLocked = locked;
     if (locked) {
       this.jumpToHero();
-      this.cameras.main.setScroll(this.camTarget.x, this.camTarget.y);
+      this.scrollTo(this.camTarget.x, this.camTarget.y);
     }
     this.events.emit('notice', locked ? 'Camera locked on hero' : 'Camera free');
   }
@@ -462,8 +377,8 @@ class GameScene extends Phaser.Scene {
       this.camTarget.y += my * C.edgeSpeed * dt;
       this.clampCamTarget();
     }
-    const k = Math.min(1, dt * C.smoothing);
-    cam.setScroll(cam.scrollX + (this.camTarget.x - cam.scrollX) * k, cam.scrollY + (this.camTarget.y - cam.scrollY) * k);
+    const k = Math.min(1, dt * C.smoothing), v = this.view();
+    this.scrollTo(v.x + (this.camTarget.x - v.x) * k, v.y + (this.camTarget.y - v.y) * k);
   }
 
   // The Keep is shielded while any lane tower stands. Losing the last tower exposes it once.
@@ -573,6 +488,11 @@ class GameScene extends Phaser.Scene {
     this.drawOverlays();
   }
 
+  // Sprite bodies of dead units (Corpse, from UnitSprite.die).
+  updateCorpses(dt) {
+    if (this.corpses.length) this.corpses = this.corpses.filter(c => c.update(dt));
+  }
+
   // One simulation tick.
   step(dt) {
     this.stats.time += dt;
@@ -603,6 +523,7 @@ class GameScene extends Phaser.Scene {
     } else this.rightHeld = false;
 
     this.hero.update(dt);
+    this.updateCorpses(dt);
     for (const e of this.enemies) e.update(dt);
     for (const a of this.allies) a.update(dt);
     for (const b of this.buildings) b.update(dt);
@@ -628,8 +549,8 @@ class GameScene extends Phaser.Scene {
       g.fillStyle(bg, 0.7); g.fillRect(x - w / 2 - 1, y - 1, w + 2, h + 2);
       g.fillStyle(color, 1); g.fillRect(x - w / 2, y, w * Phaser.Math.Clamp(frac, 0, 1), h);
     };
-    const cam = this.cameras.main;
-    const vis = (x, y) => x > cam.scrollX - 60 && x < cam.scrollX + CONFIG.VIEW_W + 60 && y > cam.scrollY - 60 && y < cam.scrollY + CONFIG.VIEW_H + 60;
+    const v = this.view();
+    const vis = (x, y) => x > v.x - 60 && x < v.x + v.w + 60 && y > v.y - 60 && y < v.y + v.h + 60;
     for (const e of this.enemies) {
       if (!e.alive || !vis(e.x, e.y)) continue;
       if (e.hp < e.maxHp || e.isBoss) bar(e.x, headY(e) - 8, e.isBoss ? 84 : Math.max(20, e.radius * 2.2), e.isBoss ? 6 : 4, e.hp / e.maxHp, e.isBoss ? 0xff3030 : 0xe04040);

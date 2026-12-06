@@ -11,6 +11,7 @@ class Unit {
     this.armor = o.armor || 0;
     this.team = o.team;
     this.color = o.color;
+    this.baseColor = o.color;   // `color` may be changed (Necromancer skeletons); a sprite body tints by the difference
     this.shape = o.shape || 'circle';
     this.alive = true;
     this.facing = Math.PI;
@@ -23,12 +24,14 @@ class Unit {
     this.flashT = 0;
     this.gfx = scene.add.graphics();
     this.nav = { goal: null, path: null, idx: 0, repath: 0 };
+    this.body = o.sprite ? UnitSprite.make(this, o.sprite) : null;   // WORLD_SPRITES.units[o.sprite]; null in the sim
     this.redraw();
     this.syncGfx();
   }
 
-  // Height of the body's top face above the feet (hp bars, damage numbers and picking sit on it).
-  get height() { return bodyHeight(this.radius); }
+  // Height of the body above the feet (hp bars, damage numbers and picking sit on it): the sprite body's drawn height,
+  // else the shape body's top face.
+  get height() { return this.body ? this.body.height : bodyHeight(this.radius); }
 
   // Facing as one of CONFIG.view.facingBuckets directions (0 for bodies that don't turn).
   faceIndex() {
@@ -57,6 +60,7 @@ class Unit {
       });
       return;
     }
+    if (this.body) { this.body.tint(color, this.status.frozen, this.color !== this.baseColor ? this.color : null); return; }
     const c = color != null ? color : (this.status.frozen ? CONFIG.view.frozenTint : this.color);
     drawBody(g, this.shape, this.radius, c, rot, (g) => drawShape(g, this.shape, this.radius, c, { line: 2, lineColor: 0x000000, lineAlpha: 0.5 }));
   }
@@ -189,13 +193,21 @@ class Unit {
   syncGfx() {
     if (!this.gfx) return;   // destroyed mid-update (e.g. killed by Thorn Mail while attacking)
     this.gfx.setPosition(this.x, this.y).setDepth(CONFIG.depthY(this.y));
+    if (this.body) this.body.sync();
     if (this.rotates && this.faceIdx !== this.faceIndex()) this.redraw(this.flashT > 0 ? 0xffffff : null);
   }
 
   destroy() {
     this.alive = false;
     if (this.gfx) { this.gfx.destroy(); this.gfx = null; }
+    if (this.body) { this.body.destroy(); this.body = null; }
   }
+
+  // Sprite body: advance its clock (stun and freeze hold the pose), play the attack, leave the corpse on death
+  // (it plays its death tag in scene.corpses).
+  animate(dt) { if (this.body && !this.stunned) this.body.update(dt); }
+  playAttack() { if (this.body) this.body.attack(); }
+  leaveCorpse() { if (this.body) this.body.die(); }
 }
 
 // Light push-apart between units of the same team (units never block each other).

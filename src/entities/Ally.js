@@ -5,7 +5,7 @@
 class Ally extends Unit {
   constructor(scene, kind, x, y, keepLevel, lane) {
     const d = CONFIG.allies[kind];
-    super(scene, x, y, { radius: d.radius, hp: d.hp, armor: d.armor, team: 'player', color: d.color, shape: d.shape });
+    super(scene, x, y, { radius: d.radius, hp: d.hp, armor: d.armor, team: 'player', color: d.color, shape: d.shape, sprite: 'ally_' + kind });
     this.kind = kind;
     this.def = d;
     this.lane = lane;
@@ -43,6 +43,7 @@ class Ally extends Unit {
     if (!this.alive) return;
     this.updateStatus(dt);
     if (!this.alive) return;
+    this.animate(dt);
     this.integrateKnock(dt);
     this.atkCd -= dt;
     if (this.stunned) { this.syncGfx(); return; }
@@ -84,6 +85,7 @@ class Ally extends Unit {
 
   attack(t) {
     this.atkCd = 1 / (this.rate * this.atkSpeedMul);
+    this.playAttack();
     if (this.def.ranged) {
       this.scene.spawnProjectile({
         x: this.x, y: this.y, target: t, speed: this.def.projSpeed, color: 0xbfe0ff, kind: 'arrow',
@@ -98,6 +100,7 @@ class Ally extends Unit {
     if (!this.alive) return;
     this.alive = false;
     Feel.burst(this.x, this.y, this.color, 8);
+    this.leaveCorpse();
     this.destroy();
   }
 }

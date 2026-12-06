@@ -21,9 +21,12 @@ class Building {
     this.armor = CONFIG.buildings.armor;
     this.maxHp = this.hp = this.def.hp;
     this.flashT = 0;
-    this.gfx = scene.add.graphics().setDepth(CONFIG.depthY(this.y + this.radius)).setPosition(this.x, this.y);
+    const depth = CONFIG.depthY(this.y + this.radius);
+    this.gfx = scene.add.graphics().setDepth(depth + 0.0001).setPosition(this.x, this.y);
+    this.img = UnitSprite.prop(scene, type, this.x, this.y, depth);
+    if (this.img) this.height = Math.min(this.img.drawnHeight, CONFIG.view.buildingBarMax);
     this.redraw();
-    Feel.popScale(this.gfx, 1.25, 100);
+    if (!this.img) Feel.popScale(this.gfx, 1.25, 100);
   }
 
   get range() { return (this.def.range || 0) + CONFIG.buildings.levelMul.range[this.level - 1]; }
@@ -33,6 +36,15 @@ class Building {
   redraw(flash) {
     const g = this.gfx, d = this.def, h = CONFIG.px(this.fp / 2), H = this.height;
     g.clear();
+    if (this.img) {   // the still, with the level pips on the ground in front
+      UnitSprite.flashProp(this.img, flash);
+      for (let i = 0; i < this.level; i++) {
+        const px = (i - (this.level - 1) / 2) * 10;
+        g.fillStyle(0x1a1208, 0.8); g.fillRect(px - 4, h - 2, 8, 8);
+        g.fillStyle(0xffd23f, 1); g.fillRect(px - 3, h - 1, 6, 6);
+      }
+      return;
+    }
     const base = flash ? 0xff8080 : d.color, inset = this.type === 'mine' ? 4 : 3;
     drawShadow(g, 0, h - inset, h * 2.3, 14);
     drawFace(g, -h + inset, h - inset, h * 2 - inset * 2, H, shade(base, CONFIG.view.sideShade), 2, 0x2a2f38);
@@ -135,7 +147,7 @@ class Building {
     this.maxHp = Math.round(this.def.hp * CONFIG.buildings.levelMul.hp[this.level - 1]);
     this.hp = this.maxHp;   // a level-up repairs the building to full
     this.redraw();
-    Feel.popScale(this.gfx, 1.35, 120);
+    if (!this.img) Feel.popScale(this.gfx, 1.35, 120);
     Feel.burst(this.x, this.y, 0xffd23f, 12);
     Feel.ring(this.x, this.y, 30, 0x7cf29a, { from: 12, duration: 320, width: 2 });
   }
@@ -154,5 +166,6 @@ class Building {
   destroy() {
     this.alive = false;
     if (this.gfx) { this.gfx.destroy(); this.gfx = null; }
+    if (this.img) { this.img.destroy(); this.img = null; }
   }
 }

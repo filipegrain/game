@@ -10,9 +10,9 @@ class WarriorKit extends HeroKit {
   }
 
   get moveMul() { return this.spinT > 0 ? this.spinDef.moveMul : 1; }
-  get critChance() { return this.stand ? this.stand.def.critChance || 0 : 0; }
-  get critDamage() { return this.stand ? this.stand.def.critDamage : 0; }
-  get lifesteal() { return this.stand ? this.stand.def.lifesteal || 0 : 0; }
+  get bonusCritChance() { return this.stand ? this.stand.def.critChance || 0 : 0; }
+  get bonusCritDamage() { return this.stand ? this.stand.def.critDamage : 0; }
+  get bonusLifesteal() { return this.stand ? this.stand.def.lifesteal || 0 : 0; }
   get undying() { return !!this.stand; }
 
   drawEmblem(g) { g.fillStyle(0xffd23f, 1); g.fillRect(-4, -4, 8, 8); }

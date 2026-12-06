@@ -1,8 +1,11 @@
 // A hero's summoned fighter (Stone Golem, Mirror Image). It lives in scene.allies, so enemies target it, Combat and
-// the HUD see it, but it has no lane: WaveManager never tops it up, recalls it or marches it. It fights the nearest
+// the HUD see it, but it is not a creep (scene.creeps() leaves it out): it has no lane, so WaveManager never tops it
+// up, recalls it or marches it, and Keep levels don't rescale it. It fights the nearest
 // enemy within `aggro` and otherwise walks back to its anchor (the spot it rose on, or `follow` px beside the hero).
 // It fades after `life` s. Its hits go through the owner's kit (HeroKit.hit), so the hero is the source and the skill
-// id tags them: the sim and the match stats credit the skill.
+// id tags them: the sim and the match stats credit the skill. They are marked `summon`, so they never heal the hero
+// (Combat.dealDamage's lifesteal); hooks that hit through the kit for it (onEvery, onEnd) pass `hitOpts` too.
+// Shared timings are in CONFIG.summon.
 //
 // spec: { def (the merged skill def), x, y, radius, hp, armor, damage, interval() (s between attacks), range, aggro,
 //         speed, life, color, shape, knock, sprite (WORLD_SPRITES unit) drawn at `scale`, heroSprite (hero key: a translucent
@@ -15,7 +18,6 @@ class Summon extends Unit {
       radius: spec.radius, hp: Math.round(spec.hp), armor: spec.armor || 0, team: 'player',
       color: spec.color, shape: spec.shape || 'circle', sprite: spec.sprite,
     });
-    this.isSummon = true;
     this.owner = kit;
     this.spec = spec;
     this.def = spec.def;
@@ -25,7 +27,7 @@ class Summon extends Unit {
     this.life = spec.life;
     this.takenMul = spec.takenMul || 1;
     this.anchor = { x: spec.x, y: spec.y };
-    this.atkCd = 0.4;
+    this.atkCd = CONFIG.summon.firstAttack;
     this.everyT = spec.every || 0;
     this.retargetT = 0;
     this.target = null;
@@ -43,7 +45,10 @@ class Summon extends Unit {
   get rate() { return 1 / this.spec.interval(); }
   get height() { return this.sprite ? this.sprite.view.height : super.height; }
   get vulnMul() { return super.vulnMul * this.takenMul; }
-  applyKeepLevel() { }   // Keep levels rescale creeps, not summons
+  // Damage options for every hit made on this summon's behalf: no lifesteal for the hero.
+  get hitOpts() { return { summon: true }; }
+  // An extra line for the inspect panel.
+  inspectNote() { return 'Fades in ' + Math.ceil(this.life) + 's'; }
 
   redraw(color) {
     if (!this.spec) return;   // Unit's constructor draws before the spec is set
@@ -78,11 +83,12 @@ class Summon extends Unit {
       if (this.everyT <= 0) { this.everyT += this.spec.every; this.spec.onEvery(this); }
     }
 
+    const C = CONFIG.summon;
     this.retargetT -= dt;
     if (this.retargetT <= 0 || !this.target || !this.target.alive) {
-      this.retargetT = 0.3;
+      this.retargetT = C.retarget;
       const t = this.target;
-      if (!(t && t.alive && t.edgeDist(this.x, this.y) <= this.spec.aggro * 1.5)) this.target = Combat.nearestEnemy(this.x, this.y, this.spec.aggro);
+      if (!(t && t.alive && t.edgeDist(this.x, this.y) <= this.spec.aggro * C.leash)) this.target = Combat.nearestEnemy(this.x, this.y, this.spec.aggro);
     }
     const sp = this.speed * this.speedMul, t = this.target;
     if (t && t.alive) {
@@ -90,10 +96,10 @@ class Summon extends Unit {
         this.vx = 0; this.vy = 0;
         this.facing = Math.atan2(t.y - this.y, t.x - this.x);
         if (this.atkCd <= 0) this.attack(t);
-      } else this.navigateTo(t.x, t.y, sp, dt, 1500);
+      } else this.navigateTo(t.x, t.y, sp, dt, C.accel);
     } else {
       const h = this.owner.hero, a = this.spec.follow && h.alive ? this.followSpot(h) : this.anchor;
-      if (Math.hypot(a.x - this.x, a.y - this.y) > 30) this.navigateTo(a.x, a.y, sp, dt, 1500, 20);
+      if (Math.hypot(a.x - this.x, a.y - this.y) > C.returnDist) this.navigateTo(a.x, a.y, sp, dt, C.accel, C.arriveDist);
       else { this.vx = 0; this.vy = 0; }
     }
     this.syncGfx();
@@ -110,7 +116,7 @@ class Summon extends Unit {
     this.atkCd = s.interval();
     this.playAttack();
     if (!s.arrows) {
-      kit.hit(t, this.damage, def, { knock: { x: t.x - this.x, y: t.y - this.y, force: s.knock || 0 } });
+      kit.hit(t, this.damage, def, { ...this.hitOpts, knock: { x: t.x - this.x, y: t.y - this.y, force: s.knock || 0 } });
       Sfx.play('thump');
       return;
     }
@@ -120,7 +126,7 @@ class Summon extends Unit {
       const dx = tgt.x - this.x, dy = tgt.y - this.y, l = Math.hypot(dx, dy) || 1;
       this.scene.spawnProjectile({
         x: this.x + dx / l * 14, y: this.y + dy / l * 14, target: tgt, speed: d.projSpeed, color: 0xbfe3ff, kind: 'arrow', sprite: 'arrow',
-        onHit: (p, e) => { if (e) kit.hit(e, dmg, def); },
+        onHit: (p, e) => { if (e) kit.hit(e, dmg, def, this.hitOpts); },
       });
     };
     shoot(t, this.damage);

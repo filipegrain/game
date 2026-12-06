@@ -105,7 +105,7 @@ class Keep {
     this.maxHp = this.def.hp;
     this.hp = this.maxHp;   // a level-up repairs the Keep to full
     for (const t of this.scene.towers) if (t.alive) t.applyKeepLevel(this.level);
-    for (const a of this.scene.allies) if (a.alive) a.applyKeepLevel(this.level);
+    for (const a of this.scene.creeps()) a.applyKeepLevel(this.level);
     this.redraw();
     Feel.ring(this.x, this.y, 260, 0xffd23f, { duration: 600, width: 6 });
     Feel.burst(this.x, this.y, 0xffd23f, 30);

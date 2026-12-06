@@ -8,18 +8,18 @@ const PCT = (v) => Math.round(v * 100) + '%';
 const STAT_FMT = {
   damage: v => '+' + +v.toFixed(2) + ' damage', hp: v => '+' + v + ' HP', armor: v => '+' + v + ' armor', speed: v => '+' + v + ' move speed',
   hpRegen: v => '+' + v + ' HP/s', attackSpeed: v => '+' + PCT(v) + ' attack speed', cdr: v => '-' + PCT(v) + ' cooldowns',
-  lifesteal: (v, it) => PCT(v) + ' lifesteal' + (it && it.effect ? ' (' + PCT(v * it.effect.spellMul) + ' on skill hits)' : ''), thorns: v => 'reflect ' + PCT(v) + ' melee damage',
+  lifesteal: v => PCT(v) + ' lifesteal on attacks', skillLifesteal: v => PCT(v) + ' lifesteal on skill hits', thorns: v => 'reflect ' + PCT(v) + ' melee damage',
   chain: (v, it) => 'attacks chain to ' + v + ' more enemies (' + PCT(it.effect.chainMul) + ' damage)',
   critChance: v => '+' + PCT(v) + ' crit chance', critDamage: v => '+' + PCT(v) + ' crit damage',
   shield: (v, it) => 'shield ' + PCT(v) + ' max HP, recharges ' + it.effect.recharge + 's after it breaks',
   ward: (v, it) => 'each skill cast: shield ' + PCT(v) + ' max HP for ' + it.effect.time + 's',
-  killHeal: v =>'heal ' + PCT(v) + ' max HP on a kill',
+  killHeal: v => 'heal ' + PCT(v) + ' max HP on a kill',
   spellblade: (v, it) => '+' + PCT(v) + ' next attack damage within ' + it.effect.window + 's of a skill',
   frostfire: (v, it) => 'every ' + it.effect.every + 'th attack: ' + v + ' area damage, ' + PCT(1 - it.effect.slow) + ' slow for ' + it.effect.slowTime + 's',
   skillDamage: v => '+' + PCT(v) + ' skill damage',
 };
 // The STAT_FMT stats written as a percentage of a fraction (their caps in CONFIG.itemCaps are fractions too).
-const PCT_STATS = new Set(['attackSpeed', 'cdr', 'lifesteal', 'thorns', 'critChance', 'critDamage', 'shield', 'ward', 'killHeal', 'spellblade', 'skillDamage']);
+const PCT_STATS = new Set(['attackSpeed', 'cdr', 'lifesteal', 'skillLifesteal', 'thorns', 'critChance', 'critDamage', 'shield', 'ward', 'killHeal', 'spellblade', 'skillDamage']);
 const ITEM_GRID = 16;   // owned-item icons shown in the item pick panel (2 rows of 8)
 const HERO_ITEM_SLOTS = 8;   // owned-item icons in the hero panel (one row)
 const TIER_ROMAN = ['I', 'II', 'III', 'IV'];   // ascension tiers by level
@@ -223,7 +223,7 @@ class UIScene extends Phaser.Scene {
       const zone = this.add.zone(sx, sy, S, S).setOrigin(0).setInteractive().setDepth(UI_DEPTH.content);
       zone.on('pointerover', () => this.showTip(() => this.skillTip(k)));
       zone.on('pointerout', () => this.hideTip());
-      const keyT = this.text(sx + 2, sy + 1, k, 9, def.ult ? '#ffb347' : '#ffffff', { fontStyle: 'bold' }).setDepth(UI_DEPTH.content + 3);
+      const keyT = this.text(sx + 2, sy + 1, k, 9, def.ult ? ULT_STYLE.css : '#ffffff', { fontStyle: 'bold' }).setDepth(UI_DEPTH.content + 3);
       const nameT = this.text(sx + S / 2, sy + 28, def.name.split(' ')[0], 7, '#e5e7eb').setOrigin(0.5).setDepth(UI_DEPTH.content + 3);
       const cdT = this.text(sx + S / 2, sy + 17, '', 14, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.content + 4);
       const autoT = this.text(sx + S / 2, sy + 36, '', 7, '#7cf29a', { fontStyle: 'bold' }).setOrigin(0.5, 0).setDepth(UI_DEPTH.content + 3);
@@ -494,7 +494,7 @@ class UIScene extends Phaser.Scene {
     if (s === this.gs.keep) {
       const d = s.def, n = s.next;
       this.setText(this.selTitle, 'selT', 'Keep — Level ' + s.level);
-      this.setText(this.selInfo, 'selI', 'HP ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '   Creeps ' + this.gs.allies.filter(a => !a.isSummon).length +
+      this.setText(this.selInfo, 'selI', 'HP ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '   Creeps ' + this.gs.creeps().length +
         '\nCreeps +' + Math.round((d.creepMul - 1) * 100) + '%  Towers +' + Math.round((d.towerMul - 1) * 100) + '%' + (d.attack ? '  Arrows ' + d.attack.damage : ''));
       this.setText(this.selUp.txt, 'selU', s.canUpgrade ? 'Upgrade ' + n.cost + 'g' : 'Wave ' + s.unlockWave);
       this.selUp.bg.setFillStyle(s.canUpgrade && this.gs.economy.canAfford(n.cost) ? 0x24563a : 0x2a3140);
@@ -542,7 +542,7 @@ class UIScene extends Phaser.Scene {
       lines = [
         'HP ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '   Armor ' + u.armor,
         'DMG ' + Math.round(u.damage) + '   Range ' + u.range + '   Rate ' + u.rate.toFixed(2) + '/s',
-        'Speed ' + Math.round(u.speed) + (u.isSummon ? '   Fades in ' + Math.ceil(u.life) + 's' : ''),
+        'Speed ' + Math.round(u.speed) + (u.inspectNote ? '   ' + u.inspectNote() : ''),
       ];
     }
     const tags = this.statusTags(u);
@@ -1010,12 +1010,12 @@ class UIScene extends Phaser.Scene {
       this.skillPulse[k] = Math.max(0, this.skillPulse[k] - dt);
       this.skillDenied[k] = Math.max(0, this.skillDenied[k] - dt);
       const x = u.sx, y = u.sy, S = u.S;
-      sg.fillStyle(def.ult ? 0x4a2a1c : 0x2a3a5c, 1); sg.fillRoundedRect(x, y, S, S, 5);
+      sg.fillStyle(def.ult ? ULT_STYLE.tile : 0x2a3a5c, 1); sg.fillRoundedRect(x, y, S, S, 5);
       drawSkillIcon(sg, def, x + S / 2, y + S / 2 - 5, 9);
       if (cd > 0) this.sweep(sg, x, y, S, cd / h.cdMax[k]);
       if (h.aiming === k) { sg.lineStyle(3, 0xffffff, 1); sg.strokeRoundedRect(x - 1, y - 1, S + 2, S + 2, 5); }
       const pulse = this.skillPulse[k];
-      const rim = tier > 1 ? 0xc084fc : tier ? 0xffd23f : def.ult ? 0xff8c2a : 0x5b7bb5;
+      const rim = tier > 1 ? 0xc084fc : tier ? 0xffd23f : def.ult ? ULT_STYLE.rim : 0x5b7bb5;
       sg.lineStyle(2, this.skillDenied[k] > 0 ? 0xef4444 : pulse > 0 ? 0xffffff : rim, 1);
       sg.strokeRoundedRect(x, y, S, S, 5);
       if (pulse > 0) { sg.lineStyle(4, 0xffffff, pulse / 0.35); sg.strokeRoundedRect(x - 4 * (1 - pulse / 0.35), y - 4 * (1 - pulse / 0.35), S + 8 * (1 - pulse / 0.35), S + 8 * (1 - pulse / 0.35), 7); }

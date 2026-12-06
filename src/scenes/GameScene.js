@@ -409,6 +409,9 @@ class GameScene extends Phaser.Scene {
     return e;
   }
 
+  // The living lane creeps: `allies` without the hero's summons.
+  creeps() { return this.allies.filter(a => a.alive && a.isCreep); }
+
   spawnAlly(kind, x, y, keepLevel, lane) {
     const p = this.pathing.nearestWalkable(x, y, 10);
     const a = new Ally(this, kind, p.x, p.y, keepLevel, lane);

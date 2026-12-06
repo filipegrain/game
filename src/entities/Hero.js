@@ -1,16 +1,27 @@
 // The player-controlled hero: MOBA-style movement, auto-attacks, skills, items, levels.
 
 const SKILL_KEYS = ['Q', 'W', 'E', 'R'];   // Q/W/E: the regular picks (CONFIG.heroCommon.skillPicks) in order; R: the ultimate
+const REGULAR_KEYS = SKILL_KEYS.slice(0, -1);
+const ULT_KEY = SKILL_KEYS[SKILL_KEYS.length - 1];
+// How an ultimate stands out wherever skills are listed (menu, loading screen, HUD): accent text/badges/picked rim,
+// the HUD tile's fill and rim, and an unpicked menu card's rim.
+const ULT_STYLE = { accent: 0xffb347, css: '#ffb347', tile: 0x4a2a1c, rim: 0xff8c2a, idleRim: 0x6b3a14 };
 const HERO_KITS = { warrior: () => WarriorKit, mage: () => MageKit, archer: () => ArcherKit };   // kits load after Hero
 
 class Hero extends Unit {
+  // The valid ids of a list (default: the hero's whole skill table, in table order) split into regular skills and
+  // ultimates.
+  static splitSkills(heroKey, ids = Object.keys(CONFIG.skills[heroKey])) {
+    const S = CONFIG.skills[heroKey], ok = ids.filter(id => S[id]);
+    return { regular: ok.filter(id => !S[id].ult), ults: ok.filter(id => S[id].ult) };
+  }
+
   // A full loadout in SKILL_KEYS order from any list of skill ids: the valid regular picks, then the ultimate. Missing
   // slots take the hero's first unpicked skills, so an old three-skill save gets the default ultimate.
   static loadout(heroKey, ids = []) {
-    const S = CONFIG.skills[heroKey], all = Object.keys(S), ok = ids.filter(id => S[id]);
-    const reg = ok.filter(id => !S[id].ult).filter((id, i, a) => a.indexOf(id) === i);
-    for (const id of all) if (!S[id].ult && !reg.includes(id)) reg.push(id);
-    return [...reg.slice(0, CONFIG.heroCommon.skillPicks), ok.find(id => S[id].ult) || all.find(id => S[id].ult)];
+    const picked = Hero.splitSkills(heroKey, ids), all = Hero.splitSkills(heroKey);
+    const reg = [...new Set([...picked.regular, ...all.regular])];
+    return [...reg.slice(0, CONFIG.heroCommon.skillPicks), picked.ults[0] || all.ults[0]];
   }
 
   // loadout: skill ids from CONFIG.skills[heroKey], bound to SKILL_KEYS in order (see Hero.loadout)
@@ -95,7 +106,7 @@ class Hero extends Unit {
       maxHp: d.hp + pl.hp * lv, damage: d.damage + pl.damage * lv, armor: d.armor,
       speed: d.speed * (1 + Math.min(CONFIG.heroCommon.speedGrowthCap, pl.speed * lv)),
       attackSpeed: 1 + pl.attackSpeed * lv, hpRegen: d.hpRegen + pl.hpRegen * lv,
-      cdr: 0, lifesteal: 0, chain: 0, thorns: 0, skillDamage: 0,
+      cdr: 0, lifesteal: 0, skillLifesteal: 0, chain: 0, thorns: 0, skillDamage: 0,
       critChance: 0, critDamage: 0, shield: 0, ward: 0, killHeal: 0, spellblade: 0, frostfire: 0,
       acquireRange: d.acquireRange,
     };
@@ -470,10 +481,10 @@ class Hero extends Unit {
     this.windupT = 0; this.windupTarget = null;
     if (this.sprite && !this.sprite.playing('attack')) this.sprite.attack(this.attackTiming(), true);   // Rapid Fire's moving shots
     const hc = CONFIG.heroCommon, d = this.def;
-    const crit = Math.random() < hc.critChance + this.stats.critChance + this.kit.critChance;
+    const crit = Math.random() < hc.critChance + this.stats.critChance + this.kit.bonusCritChance;
     const empowered = this.spellbladeT > 0 && this.stats.spellblade > 0;
     if (empowered) { this.spellbladeT = 0; Feel.ring(this.x, this.y, 55, 0xc084fc, { from: 8, duration: 260, width: 3 }); }
-    const dmg = this.stats.damage * (crit ? hc.critMult + this.stats.critDamage + this.kit.critDamage : 1) * (empowered ? 1 + this.stats.spellblade : 1);
+    const dmg = this.stats.damage * (crit ? hc.critMult + this.stats.critDamage + this.kit.bonusCritDamage : 1) * (empowered ? 1 + this.stats.spellblade : 1);
     const struck = (e) => e.alive;
     const hit = (tgt, knock) => {
       Combat.dealDamage(tgt, dmg, { source: this, crit, isAttack: true, knock });

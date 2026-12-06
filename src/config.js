@@ -364,13 +364,14 @@ const CONFIG = {
       // Stone Golem (ultimate): bursts out at the target (damage + knock in `radius`), then fights as an allied unit for
       // `life` s (Summon). hp grows with hero level like skill damage (not with Arcane Focus); hits use skillDamage.
       // Without an enemy within `aggro` it walks back to where it rose. sizeMul (tier II) scales its radius, HP and hits;
-      // spriteScale draws its sheet larger than an ogre's (the sheet can't grow past the 4096 px texture).
+      // spriteScale draws its sheet larger than an ogre's (the sheet can't grow past the 4096 px texture). hitKnock: its
+      // own hits' knockback. slamRetry (tier III): s until the slam tries again when no enemy is in slamRadius.
       golem: {
         name: 'Stone Golem', ult: true, anim: 'spell2', cast: 'aim', aim: 'circle', cd: 45, range: 480, radius: 120, damage: 140, knock: 280,
-        life: 20, hp: 900, hit: 45, rate: 0.8, reach: 30, size: 22, armor: 8, speed: 150, aggro: 280, spriteScale: 1.35,
+        life: 20, hp: 900, hit: 45, hitKnock: 120, rate: 0.8, reach: 30, size: 22, armor: 8, speed: 150, aggro: 280, spriteScale: 1.35,
         icon: ['hexagon', 0x9ca3af], desc: 'A stone golem bursts from the ground at the target, hitting and knocking back everything around, then fights for you for 20s.',
         up: [{ name: 'Mountain Heart', desc: 'Its emergence taunts enemies nearby for 3s, and the golem is 50% bigger, tougher and stronger.', taunt: 3, tauntRadius: 220, sizeMul: 1.5 },
-        { name: 'Earthshaker', desc: 'Every 4s the golem slams the ground, stunning enemies around it for 1s.', slamEvery: 4, slamRadius: 150, slamDamage: 90, slamStun: 1, slamKnock: 160 }]
+        { name: 'Earthshaker', desc: 'Every 4s the golem slams the ground, stunning enemies around it for 1s.', slamEvery: 4, slamRetry: 0.5, slamRadius: 150, slamDamage: 90, slamStun: 1, slamKnock: 160 }]
       },
     },
     archer: {
@@ -459,6 +460,15 @@ const CONFIG = {
     soldier: { desc: 'Melee lane creep. Spawns at the Keep each wave and marches down its lane.', name: 'Soldier', shape: 'circle', color: 0x4a8fe0, radius: 10, hp: 160, damage: 11, range: 22, rate: 1.0, armor: 3, speed: 110, aggro: 230 },
     archer: { desc: 'Ranged lane creep: one per few soldiers in a lane.', name: 'Archer', shape: 'diamond', color: 0x6fb6ff, radius: 9, hp: 90, damage: 10, range: 210, rate: 0.9, armor: 1, speed: 110, aggro: 260, ranged: true, projSpeed: 600 },
   },
+  // Hero summons (Stone Golem, Mirror Image; src/entities/Summon.js). Per-summon numbers are in the skill defs.
+  summon: {
+    firstAttack: 0.4,    // s before a fresh summon's first attack
+    retarget: 0.3,       // s between target checks
+    leash: 1.5,          // keeps its target until it is farther than aggro x this
+    returnDist: 30,      // px from its anchor (or follow spot) before it walks back...
+    arriveDist: 20,      // ...stopping this close to it
+    accel: 1500,         // px/s² steering acceleration
+  },
 
   // ---------------------------------------------------------------- BUILDINGS
   buildings: {
@@ -499,7 +509,7 @@ const CONFIG = {
     aegis: { name: 'Aegis Core', color: 0x93c5fd, shape: 'hexagon', heroes: ['warrior'], stats: { armor: 8, hp: 180, shield: 0.08, thorns: 0.2 }, effect: { recharge: 12 } },
     bloodstone: { name: 'Bloodstone', color: 0xef4444, shape: 'diamond', heroes: ['warrior'], stats: { hp: 150, hpRegen: 5, killHeal: 0.01 } },
     hourglass: { name: 'Hourglass', color: 0xe8d9a0, shape: 'hexagon', stats: { cdr: 0.18 } },
-    fang: { name: 'Vampire Fang', color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.2 }, effect: { spellMul: 0.35 } },   // skill hits heal at spellMul x lifesteal
+    fang: { name: 'Vampire Fang', color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.2, skillLifesteal: 0.07 } },   // lifesteal: basic attacks; skillLifesteal: skill hits
     storm: { name: 'Storm Blade', color: 0x7ee8ff, shape: 'diamond', heroes: ['archer'], stats: { damage: 12, chain: 2 }, effect: { chainMul: 0.7 } },
     spellblade: { name: 'Spellblade', color: 0xc084fc, shape: 'triangle', heroes: ['warrior', 'mage'], stats: { spellblade: 1 }, effect: { window: 4 } },
     focus: { name: 'Arcane Focus', color: 0xc77dff, shape: 'circle', heroes: ['mage', 'archer'], stats: { skillDamage: 0.3 } },
@@ -510,7 +520,7 @@ const CONFIG = {
   itemPickCount: 4,   // offered per pick; items whose capped stats are all at itemCaps are never offered
   itemReroll: { base: 50, growth: 1.5 },   // a new offer costs base x growth^(re-rolls already bought this run) gold
   itemPickOwnedWeight: 1,   // pick weight = 1 + item level x this (owned items show up more)
-  itemCaps: { cdr: 0.4, lifesteal: 0.5, thorns: 0.8, critChance: 0.6, shield: 0.36, ward: 0.3, killHeal: 0.1, spellblade: 3, chain: 6, skillDamage: 3 },
+  itemCaps: { cdr: 0.4, lifesteal: 0.5, skillLifesteal: 0.175, thorns: 0.8, critChance: 0.6, shield: 0.36, ward: 0.3, killHeal: 0.1, spellblade: 3, chain: 6, skillDamage: 3 },
 
   // ---------------------------------------------------------------- FEEL
   feel: {

@@ -326,7 +326,7 @@ class ArcherKit extends HeroKit {
     const h = this.hero, n = def.count;
     const explode = def.explode ? (u) => {
       const r = h.skillRadius(def.explodeRadius);
-      this.areaHit(u.x, u.y, r, h.skillDamage(def.explodeDamage), def, { stun: h.skillDuration(def.explodeRoot) });
+      this.areaHit(u.x, u.y, r, h.skillDamage(def.explodeDamage), def, { stun: h.skillDuration(def.explodeRoot), hit: u.hitOpts });
       Feel.ring(u.x, u.y, r, 0x93c5fd, { from: 6, duration: 320, width: 6, fill: true });
       Sfx.play('frost');
     } : null;

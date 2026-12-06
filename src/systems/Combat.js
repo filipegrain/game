@@ -12,7 +12,7 @@ const Combat = {
   // Structure HP regeneration, the inverse of dealDamage: `pct` is the fraction of max HP restored per second.
   regen(obj, pct, dt) { if (obj.hp < obj.maxHp) obj.hp = Math.min(obj.maxHp, obj.hp + obj.maxHp * pct * dt); },
 
-  // opts: { source, melee, crit, skill, knock: {x, y, force}, structureMul, noNumber, lifesteal, color, isAttack }
+  // opts: { source, melee, crit, skill, summon, knock: {x, y, force}, structureMul, noNumber, lifesteal, color, isAttack, thorns }
   // target hooks: absorb(dmg, opts) -> damage a shield soaks before HP, onDamaged(dmg, opts), onKill(target) for a source's kill.
   dealDamage(target, amount, opts = {}) {
     if (!target || !target.alive || target.invulnerable) return 0;
@@ -41,11 +41,12 @@ const Combat = {
 
     if (opts.knock && target.applyKnock) target.applyKnock(opts.knock.x, opts.knock.y, opts.knock.force);
 
-    // lifesteal: the item stat on hero basic attacks (and at Vampire Fang's spellMul on skill hits), plus the kit's own
-    // (Last Stand) on everything the hero deals
-    if (src && src.isHero && src.alive && target.team === 'enemy' && !opts.thorns) {
-      const item = opts.isAttack ? 1 : opts.skill ? CONFIG.items.fang.effect.spellMul : 0;
-      const ls = src.stats.lifesteal * item + src.kit.lifesteal;
+    // lifesteal: the hero's `lifesteal` stat on basic attacks, `skillLifesteal` on skill hits, plus the kit's own
+    // (Last Stand) on both. Only damage the hero deals to enemies heals: never thorns reflections, and never hits made
+    // by a summon (Stone Golem, Mirror Image: `opts.summon`), even though those carry the hero as source and the skill id.
+    if (src && src.isHero && src.alive && target.team === 'enemy' && !opts.thorns && !opts.summon) {
+      const item = opts.isAttack ? src.stats.lifesteal : opts.skill ? src.stats.skillLifesteal : 0;
+      const ls = item + src.kit.bonusLifesteal;
       if (ls > 0) src.heal(hpDmg * ls);
     }
     // thorns (hero hit by melee)

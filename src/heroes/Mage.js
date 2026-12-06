@@ -334,20 +334,20 @@ class MageKit extends HeroKit {
   }
 
   // ---------------------------------------------------------------- Stone Golem
-  // The emergence hits the area, then a Summon fights for `life` s. Its HP grows with hero level only, its hits with
-  // skillDamage (level and Arcane Focus).
+  // The emergence hits the area (the mage's own hit), then a Summon fights for `life` s; its hits and slams never heal
+  // the mage. Its HP grows with hero level only, its hits with skillDamage (level and Arcane Focus).
   golem(def, x, y) {
-    const h = this.hero, c = this.clampToRange(x, y, def.range), r = h.skillRadius(def.radius), k = def.sizeMul || 1;
-    const at = this.scene.pathing.nearestWalkable(c.x, c.y, def.size * k);
+    const h = this.hero, c = this.clampToRange(x, y, def.range), r = h.skillRadius(def.radius), size = def.sizeMul || 1;
+    const at = this.scene.pathing.nearestWalkable(c.x, c.y, def.size * size);
     this.areaHit(at.x, at.y, r, this.dmg(def), def, { knock: def.knock });
     const g = new Summon(this.scene, this, {
-      def, x: at.x, y: at.y, radius: def.size * k, armor: def.armor, speed: def.speed, range: def.reach, aggro: def.aggro,
-      hp: def.hp * k * (1 + CONFIG.heroCommon.skillScaling.damage * (h.level - 1)), damage: h.skillDamage(def.hit) * k,
-      interval: () => 1 / def.rate, life: h.skillDuration(def.life), color: 0x8d9196, shape: 'hexagon', sprite: 'golem', scale: def.spriteScale * k, knock: 120,
+      def, x: at.x, y: at.y, radius: def.size * size, armor: def.armor, speed: def.speed, range: def.reach, aggro: def.aggro,
+      hp: def.hp * size * (1 + CONFIG.heroCommon.skillScaling.damage * (h.level - 1)), damage: h.skillDamage(def.hit) * size,
+      interval: () => 1 / def.rate, life: h.skillDuration(def.life), color: 0x8d9196, shape: 'hexagon', sprite: 'golem', scale: def.spriteScale * size, knock: def.hitKnock,
       every: def.slamEvery, onEvery: def.slamEvery ? (u) => {   // tier III: the earthshaker slam
         const sr = h.skillRadius(def.slamRadius);
-        if (!Combat.nearestEnemy(u.x, u.y, sr)) { u.everyT = 0.5; return; }   // wait for something to hit
-        this.areaHit(u.x, u.y, sr, h.skillDamage(def.slamDamage), def, { stun: h.skillDuration(def.slamStun), knock: def.slamKnock });
+        if (!Combat.nearestEnemy(u.x, u.y, sr)) { u.everyT = def.slamRetry; return; }   // wait for something to hit
+        this.areaHit(u.x, u.y, sr, h.skillDamage(def.slamDamage), def, { stun: h.skillDuration(def.slamStun), knock: def.slamKnock, hit: u.hitOpts });
         Feel.ring(u.x, u.y, sr, 0x9ca3af, { from: u.radius, duration: 320, width: 8, fill: true });
         Feel.burst(u.x, u.y, 0x6b7280, 14);
         Feel.shake(0.006, 140);

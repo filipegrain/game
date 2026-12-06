@@ -10,6 +10,7 @@ class Ally extends Unit {
     const d = CONFIG.allies[kind];
     super(scene, x, y, { radius: d.radius, hp: d.hp, armor: d.armor, team: 'player', color: d.color, shape: d.shape, sprite: 'ally_' + kind });
     this.kind = kind;
+    this.isCreep = true;   // scene.creeps(): lane creeps, as opposed to hero summons in the same allies list
     this.def = d;
     this.lane = lane;
     this.applyKeepLevel(keepLevel);

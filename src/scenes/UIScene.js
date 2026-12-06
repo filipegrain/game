@@ -12,13 +12,14 @@ const STAT_FMT = {
   chain: (v, it) => 'attacks chain to ' + v + ' more enemies (' + PCT(it.effect.chainMul) + ' damage)',
   critChance: v => '+' + PCT(v) + ' crit chance', critDamage: v => '+' + PCT(v) + ' crit damage',
   shield: (v, it) => 'shield ' + PCT(v) + ' max HP, recharges ' + it.effect.recharge + 's after it breaks',
-  killHeal: v => 'heal ' + PCT(v) + ' max HP on a kill',
+  ward: (v, it) => 'each skill cast: shield ' + PCT(v) + ' max HP for ' + it.effect.time + 's',
+  killHeal: v =>'heal ' + PCT(v) + ' max HP on a kill',
   spellblade: (v, it) => '+' + PCT(v) + ' next attack damage within ' + it.effect.window + 's of a skill',
   frostfire: (v, it) => 'every ' + it.effect.every + 'th attack: ' + v + ' area damage, ' + PCT(1 - it.effect.slow) + ' slow for ' + it.effect.slowTime + 's',
   skillDamage: v => '+' + PCT(v) + ' skill damage',
 };
 // The STAT_FMT stats written as a percentage of a fraction (their caps in CONFIG.itemCaps are fractions too).
-const PCT_STATS = new Set(['attackSpeed', 'cdr', 'lifesteal', 'thorns', 'critChance', 'critDamage', 'shield', 'killHeal', 'spellblade', 'skillDamage']);
+const PCT_STATS = new Set(['attackSpeed', 'cdr', 'lifesteal', 'thorns', 'critChance', 'critDamage', 'shield', 'ward', 'killHeal', 'spellblade', 'skillDamage']);
 const ITEM_GRID = 16;   // owned-item icons shown in the item pick panel (2 rows of 8)
 const HERO_ITEM_SLOTS = 8;   // owned-item icons in the hero panel (one row)
 const TIER_ROMAN = ['I', 'II', 'III', 'IV'];   // ascension tiers by level

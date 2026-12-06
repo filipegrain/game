@@ -36,6 +36,8 @@ class Hero extends Unit {
     this.itemLevels = {};    // key -> level (owned items)
     this.shieldHp = 0;       // Aegis Core shield
     this.shieldCd = 0;       // s until the next shield
+    this.wardHp = 0;         // Runic Ward shield (a separate pool: it is spent before the Aegis shield)
+    this.wardT = 0;          // s left on the Runic Ward shield
     this.spellbladeT = 0;    // s left to spend the Spellblade bonus
     this.attackCount = 0;    // basic attacks (Frostfire Gauntlet)
     this.kills = 0;          // hero kills
@@ -94,7 +96,7 @@ class Hero extends Unit {
       speed: d.speed * (1 + Math.min(CONFIG.heroCommon.speedGrowthCap, pl.speed * lv)),
       attackSpeed: 1 + pl.attackSpeed * lv, hpRegen: d.hpRegen + pl.hpRegen * lv,
       cdr: 0, lifesteal: 0, chain: 0, thorns: 0, skillDamage: 0,
-      critChance: 0, critDamage: 0, shield: 0, killHeal: 0, spellblade: 0, frostfire: 0,
+      critChance: 0, critDamage: 0, shield: 0, ward: 0, killHeal: 0, spellblade: 0, frostfire: 0,
       acquireRange: d.acquireRange,
     };
     for (const key in this.itemLevels) {
@@ -236,6 +238,7 @@ class Hero extends Unit {
     const cd = this.skillCooldown(key);
     this.cooldowns[key] = cd; this.cdMax[key] = cd;
     if (this.stats.spellblade > 0) this.spellbladeT = CONFIG.items.spellblade.effect.window;
+    if (this.stats.ward > 0) this.raiseWard();
     if (this.sprite) this.sprite.cast(def);
     ui.emit('skillCast', key);
     return true;
@@ -251,17 +254,38 @@ class Hero extends Unit {
     Feel.ring(this.x, this.y, 46, 0x93c5fd, { from: 6, duration: 300, width: 3 });
   }
 
-  // Combat.dealDamage calls this before HP is touched; returns the damage the shield soaked.
+  // Runic Ward: a successful skill cast sets the ward shield to its full size for effect.time s (no stacking).
+  raiseWard() {
+    this.wardHp = Math.round(this.maxHp * this.stats.ward);
+    this.wardT = CONFIG.items.ward.effect.time;
+    Feel.ring(this.x, this.y, 42, CONFIG.items.ward.color, { from: 6, duration: 260, width: 3 });
+  }
+
+  updateWard(dt) {
+    if (this.wardT <= 0) return;
+    this.wardT -= dt;
+    if (this.wardT <= 0) { this.wardT = 0; this.wardHp = 0; }
+  }
+
+  // Combat.dealDamage calls this before HP is touched; returns the damage the shields soaked. The short-lived
+  // Runic Ward goes first, then the Aegis shield.
   absorb(dmg, opts = {}) {
-    if (this.shieldHp <= 0) return 0;
-    const absorbed = Math.min(this.shieldHp, dmg);
-    this.shieldHp -= absorbed;
-    if (!opts.noNumber) Feel.damageNumber(this.x, headY(this) - 6, absorbed, { color: '#93c5fd' });
-    if (this.shieldHp <= 0) {
-      this.shieldHp = 0;
-      this.shieldCd = CONFIG.items.aegis.effect.recharge;
-      Feel.floatText(this.x, headY(this) - 26, 'SHIELD BROKEN', '#93c5fd', 12, 700);
+    let absorbed = 0;
+    if (this.wardHp > 0) {
+      absorbed = Math.min(this.wardHp, dmg);
+      this.wardHp -= absorbed;
+      if (this.wardHp <= 0) { this.wardHp = 0; this.wardT = 0; }
     }
+    if (this.shieldHp > 0 && dmg > absorbed) {
+      const a = Math.min(this.shieldHp, dmg - absorbed);
+      this.shieldHp -= a; absorbed += a;
+      if (this.shieldHp <= 0) {
+        this.shieldHp = 0;
+        this.shieldCd = CONFIG.items.aegis.effect.recharge;
+        Feel.floatText(this.x, headY(this) - 26, 'SHIELD BROKEN', '#93c5fd', 12, 700);
+      }
+    }
+    if (absorbed > 0 && !opts.noNumber) Feel.damageNumber(this.x, headY(this) - 6, absorbed, { color: '#93c5fd' });
     return absorbed;
   }
 
@@ -313,6 +337,7 @@ class Hero extends Unit {
     }
     if (this.spellbladeT > 0) this.spellbladeT -= dt;
     this.updateShield(dt);
+    this.updateWard(dt);
 
     this.kit.update(dt);
     if (this.kit.busy) { this.syncGfx(); return; }
@@ -547,6 +572,7 @@ class Hero extends Unit {
 
   die() {
     this.shieldHp = 0; this.shieldCd = CONFIG.items.aegis.effect.recharge;   // the shield recharges after respawn
+    this.wardHp = 0; this.wardT = 0;
     this.spellbladeT = 0; this.attackCount = 0;
     this.alive = false;
     this.kit.cancel();

@@ -489,27 +489,28 @@ const CONFIG = {
 
   // ---------------------------------------------------------------- ITEMS
   // Gained on level-up: pick 1 of itemPickCount random items. Picking an owned item levels it up (stats add again).
+  // heroes: the heroes whose offers include the item (omitted: every hero).
   // stats: per item level, summed by Hero.recalcStats and capped by itemCaps.
   // effect: per-item behaviour settings that do not scale with item level (read by the entity that implements it).
   items: {
     sword: { name: 'Iron Sword', color: 0xc0c6d0, shape: 'triangle', stats: { damage: 22 } },
     gloves: { name: 'Swift Gloves', color: 0xf2c14e, shape: 'circle', stats: { attackSpeed: 0.25 } },
-    stalker: { name: 'Nightstalker Boots', color: 0x38bdf8, shape: 'square', stats: { speed: 25, critChance: 0.12, critDamage: 0.15 } },
-    aegis: { name: 'Aegis Core', color: 0x93c5fd, shape: 'hexagon', stats: { armor: 8, hp: 180, shield: 0.08 }, effect: { recharge: 12 } },
-    bloodstone: { name: 'Bloodstone', color: 0xef4444, shape: 'diamond', stats: { hp: 150, hpRegen: 5, killHeal: 0.01 } },
+    stalker: { name: 'Nightstalker Boots', color: 0x38bdf8, shape: 'square', heroes: ['warrior', 'archer'], stats: { speed: 25, critChance: 0.12, critDamage: 0.15 } },
+    aegis: { name: 'Aegis Core', color: 0x93c5fd, shape: 'hexagon', heroes: ['warrior'], stats: { armor: 8, hp: 180, shield: 0.08, thorns: 0.2 }, effect: { recharge: 12 } },
+    bloodstone: { name: 'Bloodstone', color: 0xef4444, shape: 'diamond', heroes: ['warrior'], stats: { hp: 150, hpRegen: 5, killHeal: 0.01 } },
     hourglass: { name: 'Hourglass', color: 0xe8d9a0, shape: 'hexagon', stats: { cdr: 0.18 } },
     fang: { name: 'Vampire Fang', color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.2 }, effect: { spellMul: 0.35 } },   // skill hits heal at spellMul x lifesteal
-    storm: { name: 'Storm Blade', color: 0x7ee8ff, shape: 'diamond', stats: { damage: 12, chain: 2 }, effect: { chainMul: 0.7 } },
-    thorns: { name: 'Thorn Mail', color: 0x4f8a3a, shape: 'hexagon', stats: { armor: 8, thorns: 0.4 } },
-    spellblade: { name: 'Spellblade', color: 0xc084fc, shape: 'triangle', stats: { spellblade: 1 }, effect: { window: 4 } },
-    focus: { name: 'Arcane Focus', color: 0xc77dff, shape: 'circle', stats: { skillDamage: 0.3 } },
-    frostfire: { name: 'Frostfire Gauntlet', color: 0x67e8f9, shape: 'circle', stats: { frostfire: 70 }, effect: { every: 4, radius: 140, slow: 0.6, slowTime: 2 } },
+    storm: { name: 'Storm Blade', color: 0x7ee8ff, shape: 'diamond', heroes: ['archer'], stats: { damage: 12, chain: 2 }, effect: { chainMul: 0.7 } },
+    spellblade: { name: 'Spellblade', color: 0xc084fc, shape: 'triangle', heroes: ['warrior', 'mage'], stats: { spellblade: 1 }, effect: { window: 4 } },
+    focus: { name: 'Arcane Focus', color: 0xc77dff, shape: 'circle', heroes: ['mage', 'archer'], stats: { skillDamage: 0.3 } },
+    frostfire: { name: 'Frostfire Gauntlet', color: 0x67e8f9, shape: 'circle', heroes: ['mage', 'archer'], stats: { frostfire: 70 }, effect: { every: 4, radius: 140, slow: 0.6, slowTime: 2 } },
+    ward: { name: 'Runic Ward', color: 0x818cf8, shape: 'square', heroes: ['mage'], stats: { hp: 60, ward: 0.1 }, effect: { time: 3 } },   // each skill cast: a ward x max HP shield for time s
   },
-  itemOrder: ['sword', 'gloves', 'stalker', 'aegis', 'bloodstone', 'hourglass', 'fang', 'storm', 'thorns', 'spellblade', 'focus', 'frostfire'],
+  itemOrder: ['sword', 'gloves', 'hourglass', 'fang', 'aegis', 'bloodstone', 'stalker', 'spellblade', 'focus', 'frostfire', 'storm', 'ward'],
   itemPickCount: 4,   // offered per pick; items whose capped stats are all at itemCaps are never offered
   itemReroll: { base: 50, growth: 1.5 },   // a new offer costs base x growth^(re-rolls already bought this run) gold
   itemPickOwnedWeight: 1,   // pick weight = 1 + item level x this (owned items show up more)
-  itemCaps: { cdr: 0.4, lifesteal: 0.5, thorns: 0.8, critChance: 0.6, shield: 0.36, killHeal: 0.1, spellblade: 3, chain: 6, skillDamage: 3 },
+  itemCaps: { cdr: 0.4, lifesteal: 0.5, thorns: 0.8, critChance: 0.6, shield: 0.36, ward: 0.3, killHeal: 0.1, spellblade: 3, chain: 6, skillDamage: 3 },
 
   // ---------------------------------------------------------------- FEEL
   feel: {
@@ -572,11 +573,11 @@ const CONFIG = {
       archer: { hunter: ['mark', 'volley', 'trap', 'rapid'], siege: ['rain', 'trap', 'net', 'mirror'] },
     },
 
-    // Item pick priority per hero: on level-up the bot takes the first offered item in this list (else the first offered).
+    // Item pick priority per hero (only items in that hero's pool): on level-up the bot takes the first offered item in this list (else the first offered).
     itemBuilds: {
-      warrior: ['sword', 'aegis', 'bloodstone', 'gloves', 'stalker', 'fang', 'thorns', 'storm', 'hourglass', 'spellblade', 'focus', 'frostfire'],
-      mage: ['focus', 'spellblade', 'gloves', 'hourglass', 'bloodstone', 'sword', 'storm', 'fang', 'aegis', 'frostfire', 'stalker', 'thorns'],
-      archer: ['storm', 'gloves', 'sword', 'frostfire', 'stalker', 'fang', 'bloodstone', 'hourglass', 'focus', 'aegis', 'spellblade', 'thorns'],
+      warrior: ['sword', 'aegis', 'bloodstone', 'gloves', 'stalker', 'fang', 'hourglass', 'spellblade'],
+      mage: ['focus', 'spellblade', 'gloves', 'hourglass', 'ward', 'sword', 'fang', 'frostfire'],
+      archer: ['storm', 'gloves', 'sword', 'frostfire', 'stalker', 'fang', 'hourglass', 'focus'],
     },
 
     // Spending policies. The bot runs `opening` once, then repeats `loop`, saving up for each step.

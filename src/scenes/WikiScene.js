@@ -283,7 +283,8 @@ class WikiScene extends Phaser.Scene {
       if (!(s in caps)) return fmt;
       return fmt + '  (max ' + (PCT_STATS.has(s) ? WIKI_PCT(caps[s]) : caps[s]) + ')';
     });
-    return { name: it.name, color: it.color, sub: 'Per item level', desc: lines.join('\n'), pic: { item: it } };
+    const who = it.heroes ? it.heroes.map(h => CONFIG.heroes[h].name).join(' · ') : 'All heroes';
+    return { name: it.name, color: it.color, sub: who + '  ·  Per item level', desc: lines.join('\n'), pic: { item: it } };
   }
 
   static enemyEntry(k) {

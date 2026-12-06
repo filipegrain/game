@@ -1,4 +1,5 @@
-// Level-up item picks: each level-up offers CONFIG.itemPickCount distinct items from the hero's pool, leaving out
+// Level-up item picks: each level-up offers CONFIG.itemPickCount distinct items from the hero's pool (the items
+// whose `heroes` list names it, or that have none), leaving out
 // items whose capped stats (CONFIG.itemCaps) are all at their cap already. Picking an owned item levels it up. Owned
 // items are weighted up by level. The offer can be re-rolled for gold (CONFIG.itemReroll), dearer each time in a run.
 // GameScene pauses while a pick is open.
@@ -15,8 +16,11 @@ class ItemPicks {
   level(key) { return this.hero.itemLevels[key] || 0; }
 
   pool() {
-    return CONFIG.itemOrder.filter(k => (!CONFIG.items[k].hero || CONFIG.items[k].hero === this.hero.heroKey) && !this.maxed(k));
+    return CONFIG.itemOrder.filter(k => ItemPicks.heroes(k).includes(this.hero.heroKey) && !this.maxed(k));
   }
+
+  // The heroes whose offers include the item (CONFIG.items[key].heroes, else every hero).
+  static heroes(key) { return CONFIG.items[key].heroes || Object.keys(CONFIG.heroes); }
 
   // Every capped stat of the item is at its cap for the hero (an item without capped stats never is).
   maxed(key) {

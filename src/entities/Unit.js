@@ -191,7 +191,7 @@ class Unit {
   edgeDist(x, y) { const dx = this.x - x, dy = this.y - y; return Math.sqrt(dx * dx + dy * dy) - this.radius; }
 
   syncGfx() {
-    if (!this.gfx) return;   // destroyed mid-update (e.g. killed by Thorn Mail while attacking)
+    if (!this.gfx) return;   // destroyed mid-update (e.g. killed by thorns while attacking)
     this.gfx.setPosition(this.x, this.y).setDepth(CONFIG.depthY(this.y));
     if (this.body) this.body.sync();
     if (this.rotates && this.faceIdx !== this.faceIndex()) this.redraw(this.flashT > 0 ? 0xffffff : null);

@@ -227,7 +227,7 @@ const CONFIG = {
     mage: {
       name: 'Mage', tagline: 'Ranged · fragile · fast · exploding fireballs', color: 0xa855f7, radius: 13,
       hp: 380, hpRegen: 1.5,
-      damage: 24, attackRate: 0.9, windup: 0.2, range: 400, armor: 1,
+      damage: 24, attackRate: 0.9, windup: 0.2, range: 200, armor: 1,
       speed: 290, accel: 9000, acquireRange: 440,
       perLevel: { hp: 34, hpRegen: 0.2, damage: 2.6, attackSpeed: 0.04, speed: 0.015 },
       attack: 'splash', splashRadius: 46, projSpeed: 820, attackDesc: 'Attack: fireball that explodes in a small area',
@@ -235,7 +235,7 @@ const CONFIG = {
     archer: {
       name: 'Archer', tagline: 'Ranged · rapid arrows that split to a second target', color: 0x22c55e, radius: 13,
       hp: 500, hpRegen: 2.5,
-      damage: 22, attackRate: 1.7, windup: 0.16, range: 520, armor: 3,
+      damage: 22, attackRate: 1.7, windup: 0.16, range: 260, armor: 3,
       speed: 270, accel: 9000, acquireRange: 560,
       perLevel: { hp: 50, hpRegen: 0.33, damage: 2.8, attackSpeed: 0.045, speed: 0.011 },
       attack: 'arrow', projSpeed: 1800, split: 1, splitMul: 0.6, splitRange: 260,
@@ -462,7 +462,7 @@ const CONFIG = {
       telegraphReorder: 40,  // only re-issue the dodge move when the target point moved this far
       focusStick: 15,        // keep fighting on the current lane unless another lane's enemy is this much closer to the Keep (flow distance)
       aimError: 0.06,        // aimed skills land off the intended point by a normal error of this × the cast distance
-      meleeRange: 200,       // heroes with a longer basic-attack range kite:
+      meleeRange: 100,       // heroes with a longer basic-attack range kite:
       kiteThreat: 110,       // ...a melee enemy targeting the hero this close (edge to edge) makes it step back...
       kiteStep: 80,          // ...this far (toward the Keep)...
       kiteMinCd: 0.3,        // ...only while the next shot is at least this many s away

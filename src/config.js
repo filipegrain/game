@@ -127,8 +127,8 @@ const CONFIG = {
     enemyMul: 1.3,             // flat multiplier on enemy hp and damage
     scaling: 1.02,             // how fast waves ramp: e = (wave-1) * scaling
     hpLinear: 0.12,            // hp mul = enemyMul * (1 + hpLinear*e) * hpExp^e
-    hpExp: 1.105,
-    dmgPerWave: 0.10,
+    hpExp: 1.13,
+    dmgPerWave: 0.12,
     speedPerWave: 0.012,
     speedCap: 1.35,
     bossEvery: 5,              // every Nth wave is a boss wave
@@ -264,7 +264,7 @@ const CONFIG = {
       hp: 780, hpRegen: 5,
       damage: 36, attackRate: 0.9, windup: 0.24, range: 34, armor: 6,
       speed: 255, accel: 9000, acquireRange: 220,
-      perLevel: { hp: 95, hpRegen: 0.6, damage: 4.4, attackSpeed: 0.035, speed: 0.008 },
+      perLevel: { hp: 85, hpRegen: 0.6, damage: 3.6, attackSpeed: 0.035, speed: 0.008 },
       attack: 'cleave', cleaveReach: 70, cleaveArc: 120, cleaveKnock: 60, attackDesc: 'Attack: cleaves every enemy in a cone in front',
     },
     mage: {
@@ -369,13 +369,13 @@ const CONFIG = {
         { name: 'Absolute Zero', desc: 'Frozen enemies that die shatter, freezing and damaging those nearby; frozen enemies take 20% more damage.', shatter: true, shatterRadius: 120, shatterStun: 0.5, bonusVuln: 0.2 }]
       },
       meteor: {
-        name: 'Meteor', ult: true, anim: 'spell2', cast: 'aim', aim: 'circle', cd: 32, range: 620, radius: 130, warn: 1, damage: 190, knock: 220, burnDps: 35, burnTime: 3, tick: 0.5,
+        name: 'Meteor', ult: true, anim: 'spell2', cast: 'aim', aim: 'circle', cd: 32, range: 620, radius: 130, warn: 1, damage: 220, knock: 220, burnDps: 35, burnTime: 3, tick: 0.5,
         icon: ['circle', 0xff5030], desc: 'One meteor, telegraphed for 1s. Huge area damage, and the ground burns for 3s.',
         up: [{ name: 'Meteor Shower', desc: 'Three meteors land in sequence around the target.', shower: 3, showerDelay: 0.3, showerMul: 0.7, showerRadius: 0.75 },
         { name: 'Extinction', desc: 'The crater erupts twice more, scorching survivors for +25% damage taken.', eruptions: 2, eruptionDelay: 0.9, scorch: 0.25, scorchTime: 3 }]
       },
       lightning: {
-        name: 'Chain Lightning', cast: 'aim', aim: 'target', cd: 6, range: 560, damage: 155, jumps: 6, jumpRange: 230, falloff: 0.9,
+        name: 'Chain Lightning', cast: 'aim', aim: 'target', cd: 6, range: 560, damage: 185, jumps: 6, jumpRange: 230, falloff: 0.9,
         icon: ['triangle', 0x7ee8ff], desc: 'A bolt that jumps between up to 7 enemies, a little weaker with each jump.',
         up: [{ name: 'Forked Storm', desc: 'Three more jumps at longer range; struck enemies are slowed.', jumps: 9, jumpRange: 320, slow: 0.7, slowTime: 1 },
         { name: 'Eye of the Storm', desc: 'A storm cloud lingers over the last target, striking nearby enemies for 3s.', cloudTime: 3, cloudRange: 220, cloudEvery: 0.4, cloudMul: 0.35 }]
@@ -413,7 +413,7 @@ const CONFIG = {
     },
     archer: {
       volley: {
-        name: 'Volley', cast: 'aim', aim: 'cone', cd: 5.5, range: 520, arc: 0.9, arrows: 13, speed: 1300, damage: 60, adMul: 1.3, pierce: 2,
+        name: 'Volley', cast: 'aim', aim: 'cone', cd: 5.5, range: 520, arc: 0.9, arrows: 13, speed: 1300, damage: 45, adMul: 1.0, pierce: 2,
         icon: ['triangle', 0xfacc15], desc: 'Fire a fan of 13 arrows in a cone; each passes through two enemies.',
         up: [{ name: 'Triple Volley', desc: 'Fires three volleys in quick succession, each wider.', bursts: 3, burstDelay: 0.3, burstArc: 0.22 },
         { name: 'Storm Ring', desc: 'Arrows leave in a full circle and pierce four enemies.', ring: true, arrows: 24, pierce: 4 }]
@@ -540,7 +540,7 @@ const CONFIG = {
   // stats: per item level, summed by Hero.recalcStats and capped by itemCaps.
   // effect: per-item behaviour settings that do not scale with item level (read by the entity that implements it).
   items: {
-    sword: { name: 'Iron Sword', color: 0xc0c6d0, shape: 'triangle', heroes: ['warrior', 'archer'], stats: { itemDamage: 28 } },   // itemDamage: capped attack damage
+    sword: { name: 'Iron Sword', color: 0xc0c6d0, shape: 'triangle', heroes: ['warrior', 'archer'], stats: { itemDamage: 20 } },   // itemDamage: capped attack damage
     gloves: { name: 'Swift Gloves', color: 0xf2c14e, shape: 'circle', stats: { attackSpeed: 0.3, attackCdr: 0.05 } },   // attackCdr: s off Q/W/E cooldowns per basic attack
     stalker: { name: 'Nightstalker Boots', color: 0x38bdf8, shape: 'square', stats: { speed: 25, critChance: 0.12 } },
     edge: { name: "Executioner's Edge", color: 0xfb7185, shape: 'triangle', stats: { critDamage: 0.3 } },
@@ -558,7 +558,7 @@ const CONFIG = {
   itemPickCount: 4,   // offered per pick; items whose capped stats are all at itemCaps are never offered
   itemReroll: { base: 50, growth: 1.5 },   // a new offer costs base x growth^(re-rolls already bought this run) gold
   itemPickOwnedWeight: 1,   // pick weight = 1 + item level x this (owned items show up more)
-  itemCaps: { cdr: 0.4, lifesteal: 0.5, skillLifesteal: 0.175, thorns: 0.8, critChance: 0.6, critDamage: 0.6, shield: 0.36, ward: 0.3, killHeal: 0.1, spellblade: 3, chain: 6, skillDamage: 1.5, itemDamage: 280, attackCdr: 0.15, frostfire: 4.5 },
+  itemCaps: { cdr: 0.4, lifesteal: 0.5, skillLifesteal: 0.175, thorns: 0.8, critChance: 0.6, critDamage: 0.6, shield: 0.36, ward: 0.3, killHeal: 0.1, spellblade: 3, chain: 6, skillDamage: 1.5, itemDamage: 200, attackCdr: 0.15, frostfire: 4.5 },
 
   // ---------------------------------------------------------------- FEEL
   feel: {

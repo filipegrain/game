@@ -1,7 +1,8 @@
 // Hero select + skill picks in one screen: hero tabs over a showcase of the selected hero filling the left
 // side, the selected hero's skills in a grid to its right: the regular skills, then an Ultimate section. Pick
-// CONFIG.heroCommon.skillPicks regular skills (Q/W/E in order) and one ultimate (R) and start, which goes through
-// LoadingScene to GameScene.
+// CONFIG.heroCommon.skillPicks regular skills (Q/W/E in order) and one ultimate (R), then PLAY opens LobbyScene (solo,
+// local bots or online). In bot mode (data.bot, from the lobby's HERO & SKILLS) the same screen picks a lobby bot's hero
+// and skills: DONE saves them to the lobby's bots and goes back, nothing touches the player's own saved picks.
 
 const LOADOUT_KEY = 'cd_loadouts';   // localStorage: last picks per hero, [regular ids..., ultimate id]
 
@@ -71,11 +72,15 @@ class MenuScene extends Phaser.Scene {
     try { saved = JSON.parse(localStorage.getItem(LOADOUT_KEY) || '{}'); } catch (e) { /* ignore */ }
     // skills: regular picks in Q/W/E order; ult: the R pick (a save from before ultimates gets the first one)
     this.choice = { hero: (data && data.hero) || this.choice?.hero || 'warrior', skills: {}, ult: {} };
-    for (const h in CONFIG.heroes) {
-      const picked = Hero.splitSkills(h, Array.isArray(saved[h]) ? saved[h] : []);
+    // bot mode: { index (in the lobby's bots), name (LobbyScene.botName), hero, skills, back (the lobby's own hero) }
+    this.botEdit = (data && data.bot) || null;
+    const pick = (h, ids) => {
+      const picked = Hero.splitSkills(h, Array.isArray(ids) ? ids : []);
       this.choice.skills[h] = picked.regular.slice(0, CONFIG.heroCommon.skillPicks);
       this.choice.ult[h] = picked.ults[0] || Hero.splitSkills(h).ults[0];
-    }
+    };
+    for (const h in CONFIG.heroes) pick(h, this.botEdit ? LobbyScene.botSkills(h) : saved[h]);
+    if (this.botEdit) { this.choice.hero = this.botEdit.hero; pick(this.botEdit.hero, this.botEdit.skills); }
   }
 
   create() {
@@ -91,7 +96,8 @@ class MenuScene extends Phaser.Scene {
     bg.fillStyle(0x0b1119, 0.45);
     bg.fillRect(MENU.gridX(), MENU.top, CONFIG.VIEW_W - MENU.side - MENU.gridX(), MENU.bottom - MENU.top);   // skill grid backing
 
-    this.input.keyboard.on('keydown-ENTER', () => { if (this.controlsModal) return; this.startGame(); });
+    this.input.keyboard.on('keydown-ENTER', () => { if (this.controlsModal) return; this.confirm(); });
+    this.input.keyboard.on('keydown-ESC', () => { if (!this.controlsModal && this.botEdit) this.backToLobby(); });
     this.input.keyboard.on('keydown', (e) => this.onControlsKey(e));
 
     this.buildMenu();
@@ -120,7 +126,7 @@ class MenuScene extends Phaser.Scene {
     this.buildShowcase(false);
 
     // Caption row: the hero column's title, then what a pick does and how tiers arrive above the grid.
-    L.add(this.add.text(MENU.side, MENU.captionY, 'CHOOSE YOUR HERO',
+    L.add(this.add.text(MENU.side, MENU.captionY, this.botEdit ? this.botEdit.name.toUpperCase() + ': CHOOSE ITS HERO' : 'CHOOSE YOUR HERO',
       { fontFamily: FONT, fontSize: '11px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(0, 0.5));
     L.add(this.add.text(MENU.gridX(), MENU.captionY,
       `PICK ${CONFIG.heroCommon.skillPicks} SKILLS (${REGULAR_KEYS.join(' / ')})  +  1 ULTIMATE (${ULT_KEY})`,
@@ -132,22 +138,24 @@ class MenuScene extends Phaser.Scene {
     let best = 0;
     try { best = parseInt(localStorage.getItem(CONFIG.score.bestKey) || '0', 10) || 0; } catch (e) { /* ignore */ }
     L.add(this.add.text(MENU.side, MENU.footerY, 'BEST SCORE  ' + best, { fontFamily: FONT, fontSize: '14px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0, 0.5));
-    L.add(this.add.text(CONFIG.VIEW_W - MENU.side, MENU.footerY, 'ENTER TO START',
+    L.add(this.add.text(CONFIG.VIEW_W - MENU.side, MENU.footerY, this.botEdit ? 'ENTER: DONE  ·  ESC: CANCEL' : 'ENTER TO PLAY',
       { fontFamily: FONT, fontSize: '11px', color: '#6b7280' }).setOrigin(1, 0.5));
 
-    // Equal buttons along the bottom.
-    const bw = 140, bh = 36, gap = 10, y = 652, count = 6;
+    // Equal buttons along the bottom. PLAY opens the lobby (solo, local bots, online); bot mode has CANCEL / DONE.
+    const bw = 140, bh = 36, gap = 10, y = 652, count = this.botEdit ? 3 : 5;
     const x0 = (CONFIG.VIEW_W - (bw * count + gap * (count - 1))) / 2;
     const bx = (i) => x0 + i * (bw + gap);
-    this.btn(L, bx(0), y, bw, bh, 'MAP EDITOR', () => this.scene.start('MapEditorScene'), 0x1f2937, 0x4b5563, 13);
-    this.btn(L, bx(1), y, bw, bh, 'CONTROLS', () => this.openControls(), 0x1f2937, 0x4b5563, 13);
-    this.btn(L, bx(2), y, bw, bh, 'WIKI', () => this.scene.start('WikiScene', { from: 'menu' }), 0x1f2937, 0x4b5563, 13);
-    this.btn(L, bx(3), y, bw, bh, 'RANDOM SKILLS', () => this.randomizeSkills(), 0x3a2f0a, 0xffd23f, 13);
-    // PLAY ONLINE needs the page served by the co-op server (greyed on file://); a seat saved before a reload offers REJOIN
-    const seat = NetClient.available() && NetClient.savedSeat();
-    this.onlineBtn = this.btn(L, bx(4), y, bw, bh, seat ? 'REJOIN ' + seat.code : 'PLAY ONLINE', () => this.playOnline(!!seat), 0x1e3a5f, 0x60a5fa, 13);
-    this.onlineBtn.set(NetClient.available());
-    this.startBtn = this.btn(L, bx(5), y, bw, bh, 'START', () => this.startGame(), 0x7a2a2a, 0xff6060, 13);
+    if (this.botEdit) {
+      this.btn(L, bx(0), y, bw, bh, 'CANCEL', () => this.backToLobby(), 0x1f2937, 0x4b5563, 13);
+      this.btn(L, bx(1), y, bw, bh, 'RANDOM SKILLS', () => this.randomizeSkills(), 0x3a2f0a, 0xffd23f, 13);
+      this.confirmBtn = this.btn(L, bx(2), y, bw, bh, 'DONE', () => this.confirm(), 0x24563a, 0x7cf29a, 13);
+    } else {
+      this.btn(L, bx(0), y, bw, bh, 'MAP EDITOR', () => this.scene.start('MapEditorScene'), 0x1f2937, 0x4b5563, 13);
+      this.btn(L, bx(1), y, bw, bh, 'CONTROLS', () => this.openControls(), 0x1f2937, 0x4b5563, 13);
+      this.btn(L, bx(2), y, bw, bh, 'WIKI', () => this.scene.start('WikiScene', { from: 'menu' }), 0x1f2937, 0x4b5563, 13);
+      this.btn(L, bx(3), y, bw, bh, 'RANDOM SKILLS', () => this.randomizeSkills(), 0x3a2f0a, 0xffd23f, 13);
+      this.confirmBtn = this.btn(L, bx(4), y, bw, bh, 'PLAY', () => this.confirm(), 0x7a2a2a, 0xff6060, 13);
+    }
 
     this.skillGrid = this.add.container(0, 0);
     L.add(this.skillGrid);
@@ -331,14 +339,8 @@ class MenuScene extends Phaser.Scene {
       c.badge.setText(key || '').setVisible(!!key);
     }
     const ready = picks.length === n && !!ult;
-    if (this.startBtn) { this.startBtn.r.setAlpha(ready ? 1 : 0.4); this.startBtn.t.setAlpha(ready ? 1 : 0.4); }
+    if (this.confirmBtn) { this.confirmBtn.r.setAlpha(ready ? 1 : 0.4); this.confirmBtn.t.setAlpha(ready ? 1 : 0.4); }
     this.refreshHeroes();
-  }
-
-  // The lobby with this hero (its skills are the saved picks, so save them first).
-  playOnline(rejoin) {
-    this.saveLoadouts();
-    this.scene.start('LobbyScene', { hero: this.choice.hero, rejoin });
   }
 
   saveLoadouts() {
@@ -348,12 +350,21 @@ class MenuScene extends Phaser.Scene {
     return save;
   }
 
-  startGame() {
+  // The bottom-right button (confirmBtn) and Enter. PLAY: save the picks and open the lobby with this hero (it reads its
+  // skills from the save). Bot mode, DONE: hand the picks back to the lobby, which saves them to that bot.
+  confirm() {
     const hero = this.choice.hero, skills = this.choice.skills[hero], ult = this.choice.ult[hero];
     Sfx.resume();
     if (skills.length !== CONFIG.heroCommon.skillPicks || !ult) { Sfx.play('error'); return; }
-    const save = this.saveLoadouts();
-    Sfx.play('wave');
-    this.scene.start('LoadingScene', { hero, skills: save[hero] });
+    if (this.botEdit) { this.backToLobby({ index: this.botEdit.index, hero, skills: skills.concat(ult) }); return; }
+    this.saveLoadouts();
+    this.scene.start('LobbyScene', { hero });
+  }
+
+  // Bot mode's way out: DONE with the edited bot, CANCEL or Esc without one. The lobby comes back with its own hero.
+  backToLobby(botResult = null) {
+    const back = this.botEdit.back;
+    this.botEdit = null;
+    this.scene.start('LobbyScene', { hero: back, botResult });
   }
 }

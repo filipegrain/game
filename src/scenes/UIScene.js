@@ -913,8 +913,8 @@ class UIScene extends Phaser.Scene {
       this.scene.start(scene, data);
     };
     const keys = this.button(bx(0), by, bw, bh, 'DEFAULT KEYS', () => this.controlsUI.reset(), { size: 10, depth, tip: () => 'Restore the default keys' });
-    const restart = this.button(bx(1), by, bw, bh, 'RESTART', () => leave('LoadingScene', { hero: this.me.heroKey, skills: this.me.loadout.slice() }),
-      { size: 11, depth, tip: () => 'Start this run over with the same hero and skills' });
+    const restart = this.button(bx(1), by, bw, bh, 'RESTART', () => leave('LoadingScene', { party: this.gs.players.map(p => p.entry) }),
+      { size: 11, depth, tip: () => 'Start this run over with the same heroes, skills and bots' });
     if (this.gs.online) restart.setVisible(false);   // an online room is everyone's
     const resume = this.button(bx(2), by, bw, bh, coop ? 'CLOSE' : 'RESUME', () => this.togglePauseMenu(false), { size: 12, depth, color: 0x7a2a2a, hover: 0x963a3a, stroke: 0xff6060 });
     this.muteBtn = this.button(bx(3), by, bw, bh, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Sound on/off (' + Keybinds.label('mute') + ')' });

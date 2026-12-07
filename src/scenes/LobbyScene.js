@@ -1,13 +1,21 @@
-// PLAY ONLINE (MenuScene): connects to the co-op server that served this page (NetClient), then CREATE ROOM or JOIN a
-// room by its 4-letter code with a name typed in here. In the room: the seats (name, hero, ready, online), a hero
-// change (skills: this browser's saved picks for that hero, set on the menu), READY, and START for the host once the
-// others are ready. The room's `start` goes through LoadingScene to GameScene with data.online. A drop reconnects with
-// the seat saved in sessionStorage; the menu offers REJOIN for a seat saved before a reload.
+// The lobby every game starts from (MenuScene's PLAY), solo or not. Left: your hero and its skills (the menu's picks).
+// Right, on top: the local party, you plus up to CONFIG.coop.maxPlayers - 1 bots, each with its hero and skills (HERO &
+// SKILLS opens MenuScene in bot mode) and its playstyle (a CONFIG.sim.strategies key, driving a SimBot); the bots are saved in
+// localStorage under PARTY_KEY. START plays it in this browser through LoadingScene with data.party: alone it is single
+// player, with a bot it is co-op and plays by the online rules (GameScene.coop: nothing pauses, no wave skips, gold
+// split 1/N, co-op scaling). Below: online co-op, which connects to the co-op server that served this page
+// (NetClient), then CREATE ROOM or JOIN a room by its 4-letter code with the name typed in here. In the room: the
+// seats (name, hero, ready, online), a hero change (skills: this browser's saved picks for that hero, set on the
+// menu), READY, and START for the host once the others are ready. The room's `start` goes through LoadingScene to
+// GameScene with data.online. A drop reconnects with the seat saved in sessionStorage; REJOIN takes back a seat saved
+// before a reload.
 //
-// data: { hero, skills } (the menu's picks), rejoin (take the saved seat back), error (why the last game ended).
+// data: { hero } (the menu's pick; its skills are the saved picks), botResult (MenuScene bot mode's DONE: { index,
+// hero, skills } for that bot), error (why the last online game ended).
 
-const LOBBY = { left: 60, right: 520, top: 110, fieldH: 44, nameMax: 16, codeLen: 4, codeChars: /^[A-HJKMNP-Z2-9]$/ };
+const LOBBY = { left: 60, right: 520, top: 110, width: 700, rowH: 58, rowGap: 8, fieldH: 44, nameMax: 16, codeLen: 4, codeChars: /^[A-HJKMNP-Z2-9]$/ };
 const NAME_KEY = 'cd_name';
+const PARTY_KEY = 'cd_party';   // localStorage: the local game's bots, [{ hero, skills, strategy }]
 
 class LobbyScene extends Phaser.Scene {
   constructor() { super('LobbyScene'); }
@@ -16,11 +24,14 @@ class LobbyScene extends Phaser.Scene {
     this.hero = data.hero || 'warrior';
     this.status = data.error || '';
     this.statusBad = !!data.error;
-    this.rejoining = !!data.rejoin;
     let name = '';
     try { name = localStorage.getItem(NAME_KEY) || ''; } catch (e) { /* ignore */ }
     this.name = name;
     this.code = '';
+    this.bots = LobbyScene.loadBots();
+    this.styleOpen = null;   // the bot whose STYLE select is open
+    const r = data.botResult, edited = r && this.bots[r.index];
+    if (edited) { edited.hero = r.hero; edited.skills = Hero.loadout(r.hero, r.skills); LobbyScene.saveBots(this.bots); }
     this.focus = name ? 'code' : 'name';   // the text field keys type into
     this.room = null;     // the last { t: 'lobby' } message while seated
     this.lostT = null;    // s since the connection dropped while seated
@@ -34,9 +45,24 @@ class LobbyScene extends Phaser.Scene {
     this.net = new NetClient();
     this.layer = null;
     this.input.keyboard.on('keydown', (e) => this.onKey(e));
-    if (this.rejoining) this.rejoin();
     this.render();
   }
+
+  // The local game's bots (PARTY_KEY), cleaned up: known heroes, full loadouts, known playstyles.
+  static loadBots() {
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem(PARTY_KEY) || '[]'); } catch (e) { /* ignore */ }
+    if (!Array.isArray(saved)) return [];
+    return saved.filter(b => b && CONFIG.heroes[b.hero]).slice(0, CONFIG.coop.maxPlayers - 1).map(b => ({
+      hero: b.hero, skills: Hero.loadout(b.hero, b.skills),
+      strategy: CONFIG.sim.strategies[b.strategy] ? b.strategy : CONFIG.coop.botStrategy,
+    }));
+  }
+  // A bot's name by its index in the party's bots (player 1 is you).
+  static botName(i) { return 'Bot ' + (i + 2); }
+  // A bot's default skills for a hero: its first balance-sim loadout (unknown heroes get Hero.loadout's defaults).
+  static botSkills(hero) { return Object.values(CONFIG.sim.loadouts[hero] || {})[0]; }
+  static saveBots(bots) { try { localStorage.setItem(PARTY_KEY, JSON.stringify(bots)); } catch (e) { /* ignore */ } }
 
   // The saved picks for a hero (the menu writes them).
   skillsFor(hero) {
@@ -50,9 +76,53 @@ class LobbyScene extends Phaser.Scene {
   // ---------------------------------------------------------------- actions
   hello(t, extra = {}) {
     if (!NetClient.available()) { this.say('Online play needs the page opened from the co-op server (node server/server.mjs)', true); return; }
-    try { localStorage.setItem(NAME_KEY, this.name); } catch (e) { /* ignore */ }
+    this.saveName();
     this.net.connect({ t, name: this.name || 'Player', hero: this.hero, skills: this.skillsFor(this.hero), ...extra });
     this.say('Connecting…');
+  }
+
+  saveName() { try { localStorage.setItem(NAME_KEY, this.name); } catch (e) { /* ignore */ } }
+
+  // ---------------------------------------------------------------- local party
+  // A new bot: a hero nobody in the party plays yet (else the first), its first sim loadout, the default playstyle.
+  addBot() {
+    if (this.bots.length >= CONFIG.coop.maxPlayers - 1) return;
+    const used = [this.hero, ...this.bots.map(b => b.hero)], heroes = Object.keys(CONFIG.heroes);
+    const hero = heroes.find(h => !used.includes(h)) || heroes[0];
+    this.bots.push({ hero, skills: Hero.loadout(hero, LobbyScene.botSkills(hero)), strategy: CONFIG.coop.botStrategy });
+    LobbyScene.saveBots(this.bots);
+    this.render();
+  }
+
+  removeBot(i) { this.bots.splice(i, 1); LobbyScene.saveBots(this.bots); this.render(); }
+
+  // The STYLE select: open (or close) bot i's list of playstyles, then setStyle picks one of them.
+  openStyle(i) { this.styleOpen = this.styleOpen === i ? null : i; this.render(); }
+  closeStyle() { this.styleOpen = null; this.render(); }
+  setStyle(i, key) {
+    if (!CONFIG.sim.strategies[key] || !this.bots[i]) return;
+    this.bots[i].strategy = key;
+    this.styleOpen = null;
+    LobbyScene.saveBots(this.bots);
+    this.render();
+  }
+
+  // The menu's hero and skill grid in bot mode; DONE saves the bot and comes back here.
+  editBot(i) {
+    this.saveName();
+    const b = this.bots[i];
+    this.scene.start('MenuScene', { hero: b.hero, bot: { index: i, name: LobbyScene.botName(i), hero: b.hero, skills: b.skills, back: this.hero } });
+  }
+
+  // START: this browser plays the party, you first, then the bots (co-op rules once there is one).
+  startLocal() {
+    Sfx.resume();
+    this.saveName();
+    this.net.close();
+    const party = [{ name: this.name || undefined, hero: this.hero, skills: this.skillsFor(this.hero) },
+      ...this.bots.map((b, i) => ({ name: LobbyScene.botName(i), hero: b.hero, skills: b.skills, bot: true, strategy: b.strategy }))];
+    Sfx.play('wave');
+    this.scene.start('LoadingScene', { party });
   }
 
   createRoom() { this.hello('create'); }
@@ -65,8 +135,17 @@ class LobbyScene extends Phaser.Scene {
     this.say('Rejoining…');
   }
 
-  leave() {
+  // LEAVE ROOM: give up the seat and come back to the lobby's home.
+  leaveRoom() {
     this.net.leave();
+    this.room = null; this.lostT = null;
+    this.say('');
+  }
+
+  // BACK / Esc: to the menu with this hero.
+  back() {
+    this.net.close();
+    this.saveName();
     this.scene.start('MenuScene', { hero: this.hero });
   }
 
@@ -121,8 +200,9 @@ class LobbyScene extends Phaser.Scene {
   onKey(e) {
     Sfx.resume();
     if (this.room) return;
-    if (e.key === 'Enter') { if (this.focus === 'code' && this.code) this.join(); else this.createRoom(); return; }
-    if (e.key === 'Escape') { this.leave(); return; }
+    if (this.styleOpen != null) { if (e.key === 'Escape' || e.key === 'Enter') this.closeStyle(); return; }
+    if (e.key === 'Enter') { if (this.focus === 'code' && this.code) this.join(); else this.startLocal(); return; }
+    if (e.key === 'Escape') { this.back(); return; }
     if (e.key === 'Tab') { this.focus = this.focus === 'name' ? 'code' : 'name'; this.render(); return; }
     if (e.key === 'Backspace') {
       if (this.focus === 'name') this.name = this.name.slice(0, -1); else this.code = this.code.slice(0, -1);
@@ -144,6 +224,7 @@ class LobbyScene extends Phaser.Scene {
   render() {
     if (this.layer) this.layer.destroy(true);
     const L = this.layer = this.add.container(0, 0), W = CONFIG.VIEW_W;
+    this.startBtn = null;   // the local START button (renderHome)
     const text = (x, y, s, size, color = '#ffffff', bold = true) => {
       const t = this.add.text(x, y, s, { fontFamily: FONT, fontSize: size + 'px', color, fontStyle: bold ? 'bold' : '' });
       L.add(t);
@@ -151,18 +232,41 @@ class LobbyScene extends Phaser.Scene {
     };
     const g = this.add.graphics();
     L.add(g);
-    text(W / 2, 46, 'PLAY ONLINE', 30).setOrigin(0.5);
+    text(W / 2, 46, this.room ? 'ONLINE ROOM' : 'PLAY', 30).setOrigin(0.5);
     this.renderHero(L, g, text);
     if (this.room) this.renderRoom(L, g, text);
     else this.renderHome(L, g, text);
     if (this.status) text(W / 2, 610, this.status, 14, this.statusBad ? '#ff7a7a' : '#9ca3af').setOrigin(0.5);
-    menuButton(this, L, LOBBY.left, 652, 150, 36, this.room ? 'LEAVE ROOM' : 'BACK', () => this.leave(), 0x1f2937, 0x4b5563, 13);
+    menuButton(this, L, LOBBY.left, 652, 150, 36, this.room ? 'LEAVE ROOM' : 'BACK', () => (this.room ? this.leaveRoom() : this.back()), 0x1f2937, 0x4b5563, 13);
+    if (!this.room && this.styleOpen != null && this.bots[this.styleOpen]) this.renderStyleSelect(L, text);
+  }
+
+  // The open STYLE select, drawn over everything: one row per CONFIG.sim.strategies entry (name and what it does), the
+  // bot's current one marked, hanging below its STYLE button. A click outside the list closes it.
+  renderStyleSelect(L, text) {
+    const k = this.styleOpen, cur = this.bots[k].strategy, keys = Object.keys(CONFIG.sim.strategies);
+    const w = 340, rh = 30, right = LOBBY.right + 654, x = right - w;
+    const y = LOBBY.top + (k + 1) * (LOBBY.rowH + LOBBY.rowGap) + 34;
+    const blocker = this.add.rectangle(0, 0, CONFIG.VIEW_W, CONFIG.VIEW_H, 0x000000, 0.25).setOrigin(0).setInteractive();
+    blocker.on('pointerdown', () => this.closeStyle());
+    const back = this.add.rectangle(x, y, w, keys.length * rh + 8, 0x0b1220).setOrigin(0).setStrokeStyle(2, 0xffd23f).setInteractive();
+    L.add([blocker, back]);
+    keys.forEach((key, i) => {
+      const st = CONFIG.sim.strategies[key], on = key === cur, ry = y + 4 + i * rh;
+      const r = this.add.rectangle(x + 4, ry, w - 8, rh - 2, on ? 0x3a2f0a : 0x0b1220).setOrigin(0).setInteractive({ useHandCursor: true });
+      r.on('pointerover', () => r.setFillStyle(on ? 0x4a3d12 : 0x1f2937));
+      r.on('pointerout', () => r.setFillStyle(on ? 0x3a2f0a : 0x0b1220));
+      r.on('pointerdown', () => { Sfx.resume(); Sfx.play('click'); this.setStyle(k, key); });
+      L.add(r);
+      text(x + 14, ry + rh / 2 - 1, (on ? '✓ ' : '') + st.label, 13, on ? '#ffd23f' : '#ffffff').setOrigin(0, 0.5);
+      text(x + 128, ry + rh / 2 - 1, st.desc || '', 11, '#9ca3af', false).setOrigin(0, 0.5);
+    });
   }
 
   // Left: the hero tabs, the hero standing on its ring, its skills (picked on the menu).
   renderHero(L, g, text) {
     const heroes = Object.keys(CONFIG.heroes), X = LOBBY.left, tw = 124;
-    text(X, LOBBY.top - 22, 'HERO  (skills: your menu picks)', 11, '#9ca3af');
+    text(X, LOBBY.top - 22, 'YOUR HERO  (skills: your menu picks, BACK to change them)', 11, '#9ca3af');
     heroes.forEach((key, i) => {
       const d = CONFIG.heroes[key], on = key === this.hero;
       const b = menuButton(this, L, X + i * (tw + 8), LOBBY.top, tw, 40, d.name.toUpperCase(), () => this.pickHero(key), on ? 0x2a3a5c : 0x111827, on ? d.color : 0x374151, 12);
@@ -187,15 +291,50 @@ class LobbyScene extends Phaser.Scene {
     text(x + 12, y + LOBBY.fieldH / 2, value + (on ? '_' : ''), 20, value ? '#ffffff' : '#6b7280').setOrigin(0, 0.5);
   }
 
+  // The local party (you, the bots, an ADD BOT seat) and START, then online co-op below it.
   renderHome(L, g, text) {
-    const X = LOBBY.right;
-    this.field(L, g, text, X, LOBBY.top + 20, 360, 'YOUR NAME', this.name, 'name');
-    menuButton(this, L, X, LOBBY.top + 84, 360, 48, 'CREATE ROOM', () => this.createRoom(), 0x7a2a2a, 0xff6060, 16);
-    this.field(L, g, text, X, LOBBY.top + 186, 200, 'ROOM CODE', this.code, 'code');
-    menuButton(this, L, X + 212, LOBBY.top + 186, 148, LOBBY.fieldH, 'JOIN', () => this.join(), 0x24563a, 0x7cf29a, 16);
-    const seat = NetClient.savedSeat();
-    if (seat) menuButton(this, L, X, LOBBY.top + 262, 360, 40, 'REJOIN ROOM ' + seat.code, () => this.rejoin(), 0x3a2f0a, 0xffd23f, 14);
-    text(X, LOBBY.top + 330, 'Type your name, then CREATE ROOM and share its code,\nor type a friend\'s code and JOIN. Tab switches fields.', 13, '#9ca3af', false);
+    const X = LOBBY.right, W = LOBBY.width, max = CONFIG.coop.maxPlayers, rowY = (i) => LOBBY.top + i * (LOBBY.rowH + LOBBY.rowGap);
+    text(X, LOBBY.top - 22, 'PARTY  ·  YOU + UP TO ' + (max - 1) + ' BOTS  ·  THIS COMPUTER', 11, '#9ca3af');
+    const skillLine = (hero, ids) => ids.map(id => CONFIG.skills[hero][id].name).join('  ·  ');
+    for (let i = 0; i < max; i++) {
+      const y = rowY(i), bot = i > 0 ? this.bots[i - 1] : null;
+      if (i > 0 && !bot) {
+        g.lineStyle(1, 0x374151, 1); g.strokeRect(X, y, W, LOBBY.rowH);
+        if (i - 1 === this.bots.length) {
+          text(X + 20, y + LOBBY.rowH / 2, 'open seat', 14, '#4b5563', false).setOrigin(0, 0.5);
+          menuButton(this, L, X + W - 168, y + 11, 156, 36, '+ ADD BOT', () => this.addBot(), 0x24563a, 0x7cf29a, 13);
+        }
+        continue;
+      }
+      const hero = bot ? bot.hero : this.hero, d = CONFIG.heroes[hero];
+      g.fillStyle(i === 0 ? 0x1a2433 : 0x111827, 1); g.fillRect(X, y, W, LOBBY.rowH);
+      g.lineStyle(2, i === 0 ? 0xffd23f : 0x374151, 1); g.strokeRect(X, y, W, LOBBY.rowH);
+      g.fillStyle(d.color, 1); g.fillCircle(X + 30, y + LOBBY.rowH / 2, 12);
+      text(X + 54, y + 8, (bot ? LobbyScene.botName(i - 1) : this.name ? this.name + '  (you)' : 'You') + '  ·  ' + d.name, 16);
+      text(X + 54, y + 33, skillLine(hero, bot ? bot.skills : this.skillsFor(hero)), 11, '#9ca3af', false);
+      if (!bot) continue;
+      const st = CONFIG.sim.strategies[bot.strategy], k = i - 1;
+      menuButton(this, L, X + 386, y + 6, 104, 26, 'HERO & SKILLS', () => this.editBot(k), 0x1e3a5f, 0x60a5fa, 10);
+      menuButton(this, L, X + 498, y + 6, 156, 26, 'STYLE: ' + st.label.toUpperCase() + (this.styleOpen === k ? '  ▴' : '  ▾'), () => this.openStyle(k), 0x3a2f0a, 0xffd23f, 10);
+      menuButton(this, L, X + 662, y + 6, 28, 26, 'X', () => this.removeBot(k), 0x5a2a2a, 0xff6060, 11);
+      text(X + 690, y + 38, st.desc || '', 10, '#9ca3af', false).setOrigin(1, 0);
+    }
+    const sy = rowY(max) + 2;
+    this.startBtn = menuButton(this, L, X, sy, 240, 48, 'START', () => this.startLocal(), 0x7a2a2a, 0xff6060, 18);
+    text(X + 256, sy + 24, this.bots.length ? 'co-op rules, as online: nothing pauses, no wave skips, gold split'
+      : 'single player: pause and wave skips allowed', 13, '#9ca3af', false).setOrigin(0, 0.5);
+
+    const oy = sy + 82, online = NetClient.available();
+    text(X, oy, 'ONLINE CO-OP', 11, '#9ca3af');
+    const fy = oy + 40;
+    this.field(L, g, text, X, fy, 220, 'YOUR NAME', this.name, 'name');
+    this.field(L, g, text, X + 232, fy, 120, 'ROOM CODE', this.code, 'code');
+    menuButton(this, L, X + 364, fy, 100, LOBBY.fieldH, 'JOIN', () => this.join(), 0x24563a, 0x7cf29a, 15).set(online);
+    menuButton(this, L, X + 476, fy, W - 476, LOBBY.fieldH, 'CREATE ROOM', () => this.createRoom(), 0x1e3a5f, 0x60a5fa, 15).set(online);
+    const seat = online && NetClient.savedSeat();
+    if (seat) menuButton(this, L, X, fy + 56, 360, 36, 'REJOIN ROOM ' + seat.code, () => this.rejoin(), 0x3a2f0a, 0xffd23f, 14);
+    text(X, fy + (seat ? 104 : 58), online ? 'CREATE ROOM and share its code, or type a friend\'s code and JOIN. Tab switches fields.'
+      : 'Online play needs the page opened from the co-op server (node server/server.mjs).', 12, '#6b7280', false);
   }
 
   renderRoom(L, g, text) {

@@ -1,6 +1,6 @@
 # Castle Defense
 
-A top-down 2D castle defense game built with Phaser 4. Pick a hero (Warrior, Mage or Archer), take three skills and an ultimate, and hold your Keep against 30 waves coming down three lanes. Wave 30 brings a final boss. You win by clearing it and lose if the Keep falls. Up to 3 players can play together online.
+A top-down 2D castle defense game built with Phaser 4. Pick a hero (Warrior, Mage or Archer), take three skills and an ultimate, and hold your Keep against 30 waves coming down three lanes. Wave 30 brings a final boss. You win by clearing it and lose if the Keep falls. Up to 3 players can play together online, or you can fill the party with bots.
 
 There are no asset files: the sprites are rendered by the tools in `tools/` and embedded as base64, and all sound is synthesized. That's why the game runs from a local file.
 
@@ -12,7 +12,12 @@ Open `index.html` in a browser. Phaser loads from a CDN, so you need an internet
 python -m http.server   # then open http://localhost:8000
 ```
 
-On the menu, pick a hero, 3 regular skills and 1 ultimate (or **RANDOM SKILLS**), then press **Enter** or **START**.
+On the menu, pick a hero, 3 regular skills and 1 ultimate (or **RANDOM SKILLS**), then press **Enter** or **PLAY**. That opens the lobby, where every game starts:
+
+- **START** (or **Enter**) plays. Alone, it's single player.
+- **+ ADD BOT** adds a bot teammate (up to 2). For each bot you choose its hero and skills (**HERO & SKILLS** opens the hero and skill screen, **DONE** brings you back with the picks, **CANCEL** or **Esc** without them) and its playstyle (**STYLE** opens a list to pick from: Hero only, Turtle, Economy, Keep rush, Balanced, Idle hero, each with what it does), which decides what it builds. **X** removes it. The lobby remembers your bots.
+- With bots in the party the game plays by the online co-op rules (see below).
+- **Online co-op** is below the party: type your name, then **CREATE ROOM** or **JOIN**.
 
 ## Controls
 
@@ -45,9 +50,9 @@ Needs Node 22+. There's nothing to install.
 
 1. Start the server: `node server/server.mjs` (serves on `http://localhost:8080`).
 2. Share it with a free Cloudflare quick tunnel. Install it with `winget install --id Cloudflare.cloudflared`, then run `cloudflared tunnel --url http://localhost:8080`, and send your friends the `https://….trycloudflare.com` link it prints.
-3. Everyone opens the link and clicks **PLAY ONLINE**. The host clicks **CREATE ROOM** and shares the 4-letter code, friends **JOIN** with it, everyone clicks **READY**, and the host clicks **START**.
+3. Everyone opens the link, clicks **PLAY**, and in the lobby's online section types a name. The host clicks **CREATE ROOM** and shares the 4-letter code, friends **JOIN** with it, everyone clicks **READY**, and the host clicks **START**.
 
-How co-op differs from single player:
+How co-op (online, or local with bots) differs from single player:
 - Each player has their own gold. The team earns what one solo player would: the passive trickle, bounties, wave payouts and every Gold Mine (whoever built it) are split evenly between the players.
 - Nothing pauses and the waits between waves can't be skipped.
 - Waves scale with the number of players, and a whole wave spawns within 10 s. The start is easy, and the difficulty climbs steeply toward wave 30.

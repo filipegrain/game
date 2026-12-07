@@ -3,7 +3,7 @@
 class GameScene extends Phaser.Scene {
   constructor() { super('GameScene'); }
 
-  // data.party: [{ hero, skills, bot }] (Player), at most CONFIG.coop.maxPlayers; the first entry is the local player.
+  // data.party: [{ name, hero, skills, bot, strategy }] (Player; the lobby's local game), at most CONFIG.coop.maxPlayers; the first entry is the local player.
   // Without one, the menu's data.hero / data.skills make a party of one.
   // data.server: an online room (server/room.mjs) runs it with no screen and no input; its players act through
   // the same Commands the browser input sends (act).
@@ -94,8 +94,8 @@ class GameScene extends Phaser.Scene {
       }
       return;
     }
-    // ?players=N dev teammates (LoadingScene): bot-driven heroes beside the local player
-    for (const p of this.players) if (this.party[p.id].bot) p.bot = new SimBot(this, p, CONFIG.coop.botStrategy, p.id);
+    // the lobby's local bots and the ?players=N dev teammates (LoadingScene): bot-driven heroes beside the local player
+    for (const p of this.players) if (this.party[p.id].bot) p.bot = new SimBot(this, p, p.strategy || CONFIG.coop.botStrategy, p.id);
 
     this.setupInput();
 

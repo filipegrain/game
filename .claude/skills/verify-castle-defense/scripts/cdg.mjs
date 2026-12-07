@@ -32,7 +32,7 @@ const HELP = `cdg — drive Castle Defense (headless Chrome + CDP)
                              instead (no static server: e.g. the co-op server, http://localhost:8080/)
   --as <name>                with any command: a separate named instance (its own Chrome and state file)
   doctor                     read-only health check of the instance this checkout launched
-  start <hero> [ids]         MenuScene -> GameScene (warrior|mage|archer, 3 skill ids + 1 ultimate id, comma-separated) via the menu flow
+  start <hero> [ids]         MenuScene -> LobbyScene -> GameScene (warrior|mage|archer, 3 skill ids + 1 ultimate id, comma-separated) via the menu flow
   state                      compact JSON snapshot of scenes and game state
   eval <js>                  evaluate JS in the page (globals: game, CONFIG, ...); prints JSON result
   wait <js> [timeoutMs]      poll until the JS expression is truthy (default 10000 ms)
@@ -329,8 +329,17 @@ async function main() {
         const cardAt = (id) => cells[id];
         for (const id of picked) await click(c, ...cardAt(id));
         for (const id of want) if (!ults.includes(id) || id !== ultNow) await click(c, ...cardAt(id));
-        // START: click the real button rectangle, so the button bar's layout is never mirrored here.
-        const startAt = await evaluate(c, `(() => { const r = game.scene.getScene('MenuScene').startBtn.r; return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+        // PLAY, then the lobby's START: click the real button rectangles, so neither layout is mirrored here. The
+        // lobby starts the saved local party (a fresh profile has no bots; `?players=N` still adds dev teammates).
+        const btnAt = (scene, btn) => evaluate(c, `(() => { const r = game.scene.getScene('${scene}').${btn}.r; return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+        const playAt = await btnAt('MenuScene', 'confirmBtn');
+        await click(c, playAt.x, playAt.y);
+        const tl = Date.now();
+        while (!(await evaluate(c, `game.scene.isActive('LobbyScene') && !!game.scene.getScene('LobbyScene').startBtn`))) {
+          if (Date.now() - tl > 5000) die('LobbyScene did not open');
+          await sleep(100);
+        }
+        const startAt = await btnAt('LobbyScene', 'startBtn');
         await click(c, startAt.x, startAt.y);
         // START goes through LoadingScene (about a second) before GameScene.
         const t0 = Date.now();

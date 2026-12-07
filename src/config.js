@@ -246,7 +246,7 @@ const CONFIG = {
   // too) get enemyHp × HP, bosses bossHp × HP and bossDmg × damage. With 2+ players every enemy's HP also ramps by
   // 1 + ramp.perWave × (wave - ramp.from)^ramp.pow past ramp.from (WaveManager.mods `coop`): easy early, steep late.
   // spawnWindow: a co-op wave (bosses included) spawns within this many s.
-  // botStrategy: how the ?players=N dev teammates spend their gold (a CONFIG.sim.strategies key).
+  // botStrategy: a new lobby bot's playstyle and the ?players=N dev teammates' (a CONFIG.sim.strategies key).
   // spots: each player's spawn and respawn point by player id, px from the Keep's front (player 0 stands on it).
   coop: {
     maxPlayers: 3, botStrategy: 'turtle', spots: [{ x: 0, y: 0 }, { x: -80, y: 0 }, { x: 80, y: 0 }],
@@ -666,14 +666,15 @@ const CONFIG = {
     // Spending policies. The bot runs `opening` once, then repeats `loop`, saving up for each step.
     // Steps: 'keep' | 'arrow' | 'cannon' | 'frost' (upgrade an existing one of that type if possible, else build)
     //        | 'mine' (build, else upgrade). Locked / impossible steps are skipped.
+    // `label` / `desc` name the strategy as a bot playstyle in the lobby.
     // `maxBuild: true` spends like the HUD's MAX toggle: a new building is placed at the highest level the gold covers.
     strategies: {
-      carry: { label: 'Hero only', hero: 'active', opening: [], loop: [] },
-      turtle: { label: 'Turtle', hero: 'active', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'], maxBuild: true },
-      economy: { label: 'Economy', hero: 'active', opening: ['arrow', 'keep', 'keep', 'mine', 'mine', 'mine'], loop: ['arrow', 'mine', 'cannon', 'keep', 'frost'] },
-      keepRush: { label: 'Keep rush', hero: 'active', opening: ['keep', 'keep', 'keep'], loop: ['arrow', 'cannon', 'arrow', 'frost'] },
-      balanced: { label: 'Balanced', hero: 'active', opening: ['arrow', 'keep', 'arrow'], loop: ['cannon', 'keep', 'arrow', 'frost'] },
-      idle: { label: 'Idle hero', hero: 'idle', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'] },
+      carry: { label: 'Hero only', desc: 'fights, never builds', hero: 'active', opening: [], loop: [] },
+      turtle: { label: 'Turtle', desc: 'towers and Keep levels, built at max level', hero: 'active', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'], maxBuild: true },
+      economy: { label: 'Economy', desc: 'Gold Mines early, then towers', hero: 'active', opening: ['arrow', 'keep', 'keep', 'mine', 'mine', 'mine'], loop: ['arrow', 'mine', 'cannon', 'keep', 'frost'] },
+      keepRush: { label: 'Keep rush', desc: 'Keep levels first, then towers', hero: 'active', opening: ['keep', 'keep', 'keep'], loop: ['arrow', 'cannon', 'arrow', 'frost'] },
+      balanced: { label: 'Balanced', desc: 'towers and Keep levels in turn', hero: 'active', opening: ['arrow', 'keep', 'arrow'], loop: ['cannon', 'keep', 'arrow', 'frost'] },
+      idle: { label: 'Idle hero', desc: 'stays at the Keep and builds like Turtle', hero: 'idle', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'] },
     },
 
     // Report flags

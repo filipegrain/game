@@ -14,10 +14,12 @@ const LOADING_TIPS = [
 class LoadingScene extends Phaser.Scene {
   constructor() { super('LoadingScene'); }
 
-  // data: the menu's { hero, skills }, or { online } from the lobby (GameScene.init), shown for this browser's player.
+  // data: the lobby's local { party } (you first, then the bots), { hero, skills } for a party of one, or { online } from
+  // the lobby (GameScene.init); shown for this browser's player. A party of one gets the ?players=N dev teammates.
   init(data) {
-    const me = data.online ? data.online.players[data.online.you] : { hero: data.hero, skills: Hero.loadout(data.hero, data.skills) };
-    this.startData = data.online ? { online: data.online } : { party: [me, ...LoadingScene.devTeammates(me)] };
+    const party = data.party || (data.online ? null : [{ hero: data.hero, skills: Hero.loadout(data.hero, data.skills) }]);
+    const me = data.online ? data.online.players[data.online.you] : party[0];
+    this.startData = data.online ? { online: data.online } : { party: party.length > 1 ? party : [me, ...LoadingScene.devTeammates(me)] };
     this.shown = me;
     this.elapsed = 0;
     this.frames = 0;

@@ -1,6 +1,7 @@
 // One player of the run (GameScene.players; scene.me is the one this client controls): a hero, a wallet and the
-// hero's level-up choices. Built from a party entry { name, hero, skills, bot }; `bot` puts a SimBot on the hero (every
-// player of a sim run, and the ?players=N dev teammates in the browser).
+// hero's level-up choices. Built from a party entry { name, hero, skills, bot, strategy }; `bot` puts a SimBot on the
+// hero (every player of a sim run, the lobby's local bots and the ?players=N dev teammates in the browser), spending by
+// `strategy` (a CONFIG.sim.strategies key, the lobby's playstyle; CONFIG.coop.botStrategy without one).
 
 class Player {
   constructor(scene, id, entry, x, y) {
@@ -8,6 +9,7 @@ class Player {
     this.id = id;
     this.name = entry.name || 'Player ' + (id + 1);   // an online seat's name (the building panel shows owners by it)
     this.heroKey = entry.hero;
+    this.strategy = entry.strategy || null;   // a local bot's playstyle
     this.loadout = Hero.loadout(entry.hero, entry.skills);   // skill ids in SKILL_KEYS order (Q/W/E regular, R ultimate)
     const spot = CONFIG.coop.spots[id];   // its own spot beside the Keep, at creation and on respawn
     this.hero = new Hero(scene, this.heroKey, this.loadout, x + spot.x, y + spot.y);
@@ -25,7 +27,7 @@ class Player {
   get isLocal() { return this === this.scene.me; }
 
   // The party entry that rebuilds this player (GameOverScene's retry).
-  get entry() { return { hero: this.heroKey, skills: this.loadout, bot: !!this.bot }; }
+  get entry() { return { name: this.name, hero: this.heroKey, skills: this.loadout, bot: !!this.bot, strategy: this.strategy }; }
 
   // One level per cleared wave (WaveManager.clearWave), no max: a full heal, an ascension point every
   // ascensionEvery levels, then an item pick.

@@ -102,12 +102,26 @@ class Hero extends Unit {
   }
 
   // ------------------------------------------------------------ stats
-  recalcStats() {
-    const d = this.def, pl = d.perLevel, lv = this.level - 1;
-    const s = {
+  // A hero def's stats at a level before items (attackSpeed is a multiplier of def.attackRate). The wiki reads it too.
+  static levelStats(d, level) {
+    const pl = d.perLevel, lv = level - 1;
+    return {
       maxHp: d.hp + pl.hp * lv, damage: d.damage + pl.damage * lv, armor: d.armor,
       speed: d.speed * (1 + Math.min(CONFIG.heroCommon.speedGrowthCap, pl.speed * lv)),
       attackSpeed: 1 + pl.attackSpeed * lv, hpRegen: d.hpRegen + pl.hpRegen * lv,
+    };
+  }
+
+  // Seconds dead before respawning at a level.
+  static respawnTime(level) {
+    const hc = CONFIG.heroCommon;
+    return Math.min(hc.respawnBase + hc.respawnPerLevel * level, hc.respawnMax);
+  }
+
+  recalcStats() {
+    const d = this.def;
+    const s = {
+      ...Hero.levelStats(d, this.level),
       cdr: 0, lifesteal: 0, skillLifesteal: 0, chain: 0, thorns: 0, skillDamage: 0,
       critChance: 0, critDamage: 0, shield: 0, ward: 0, killHeal: 0, spellblade: 0, frostfire: 0, itemDamage: 0, attackCdr: 0,
       acquireRange: d.acquireRange,
@@ -605,7 +619,7 @@ class Hero extends Unit {
     this.alive = false;
     this.kit.cancel();
     this.order = null; this.path = null; this.cancelWindup(); this.buffered = null; this.aiming = null;
-    this.respawnT = Math.min(CONFIG.heroCommon.respawnBase + this.level, CONFIG.heroCommon.respawnMax);
+    this.respawnT = Hero.respawnTime(this.level);
     this.gfx.setVisible(false);
     if (this.sprite) { this.sprite.die(); this.sprite.sync(); }
     Feel.burst(this.x, this.y, this.color, 30);

@@ -114,36 +114,50 @@ class WikiScene extends Phaser.Scene {
     this.pageText.setText(pages > 1 ? 'PAGE ' + (this.page + 1) + ' / ' + pages : n + ' ENTRIES');
   }
 
-  // A card: picture box on the left, name / numbers / description / extra lines on the right.
-  card(e, x, y, W, H) {
-    const C = this.content, P = WIKI.pad;
+  // The card's background, border and colour stripe.
+  frame(e, x, y, W, H) {
     const g = this.add.graphics();
     g.fillStyle(0x111827, 0.95); g.fillRect(x, y, W, H);
     g.lineStyle(2, 0x374151, 1); g.strokeRect(x, y, W, H);
     g.fillStyle(e.color != null ? e.color : 0x4b5563, 1); g.fillRect(x, y, 4, H);
-    C.add(g);
-    const box = Math.min(H - P * 2, W * 0.34, 170);
-    const bx = x + P, by = y + P;
-    g.fillStyle(0x0b1119, 1); g.fillRect(bx, by, box, box);
-    if (e.color != null) { g.fillStyle(e.color, 0.08); g.fillRect(bx, by, box, box); }
-    this.picture(g, e, bx, by, box);
+    this.content.add(g);
+    return g;
+  }
 
-    const tx = bx + box + P, tw = x + W - P - tx;
+  // A dark picture box, tinted with the entry's colour.
+  box(g, e, bx, by, bw, bh) {
+    g.fillStyle(0x0b1119, 1); g.fillRect(bx, by, bw, bh);
+    if (e.color != null) { g.fillStyle(e.color, 0.08); g.fillRect(bx, by, bw, bh); }
+  }
+
+  // A card: picture box on the left, name / numbers / description / extra lines on the right. Units and structures
+  // get a box the card's full height; skills and items a square one.
+  card(e, x, y, W, H) {
+    if (e.hero) return this.heroCard(e, x, y, W, H);
+    const C = this.content, P = WIKI.pad, g = this.frame(e, x, y, W, H);
+    const tall = !!(e.pic.unit || e.pic.prop);
+    const bh = tall ? H - P * 2 : Math.min(H - P * 2, W * 0.34, 170);
+    const bw = tall ? Math.min(bh, W * 0.4) : bh;
+    const bx = x + P + 2, by = y + P;
+    this.box(g, e, bx, by, bw, bh);
+    this.picture(g, e, bx, by, bw, bh);
+
+    const tx = bx + bw + P, tw = x + W - P - tx;
     let ty = y + P - 2;
-    const name = this.add.text(tx, ty, e.name, { fontFamily: FONT, fontSize: '16px', color: '#ffffff', fontStyle: 'bold', wordWrap: { width: tw } });
+    const name = this.add.text(tx, ty, e.name, { fontFamily: FONT, fontSize: tall ? '18px' : '16px', color: '#ffffff', fontStyle: 'bold', wordWrap: { width: tw } });
     C.add(name);
     ty += name.height + 2;
     if (e.sub) {
-      const sub = this.add.text(tx, ty, e.sub, { fontFamily: FONT, fontSize: '10px', color: '#fde68a', fontStyle: 'bold', wordWrap: { width: tw } });
+      const sub = this.add.text(tx, ty, e.sub, { fontFamily: FONT, fontSize: tall ? '11px' : '10px', color: '#fde68a', fontStyle: 'bold', wordWrap: { width: tw } });
       C.add(sub);
-      ty += sub.height + 4;
+      ty += sub.height + 6;
     }
     // Everything below the name shares what is left of the card; the extras (tiers) are anchored to the bottom.
     const extras = e.extras || [];
     const extraH = extras.length ? Math.min(46, (H - (ty - y)) / (extras.length + 2)) : 0;
     const bottom = y + H - P - extraH * extras.length;
-    const body = [e.stats, e.desc].filter(Boolean).join('\n\n');
-    this.fitText(tx, ty, body, { fontFamily: FONT, fontSize: '11px', color: '#b9c3d1', lineSpacing: 1, wordWrap: { width: tw } }, bottom - ty - 4);
+    if (tall && e.stats) this.splitBody(g, e, tx, ty, tw, bottom);
+    else this.fitText(tx, ty, [e.stats, e.desc].filter(Boolean).join('\n\n'), { fontFamily: FONT, fontSize: '11px', color: '#b9c3d1', lineSpacing: 1, wordWrap: { width: tw } }, bottom - ty - 4);
     extras.forEach((ex, i) => {
       const ly = bottom + i * extraH;
       g.lineStyle(1, 0x263244, 1); if (i === 0) g.lineBetween(tx, ly - 3, x + W - P, ly - 3);
@@ -152,6 +166,141 @@ class WikiScene extends Phaser.Scene {
       this.fitText(tx, ly + 13, ex.text, { fontFamily: FONT, fontSize: '10px', color: '#9ca3af', wordWrap: { width: tw } }, extraH - 15);
     });
   }
+
+  // A unit or structure card's body: the numbers in larger type above a rule, the description below it.
+  splitBody(g, e, tx, ty, tw, bottom) {
+    const stats = this.fitText(tx, ty, e.stats, { fontFamily: FONT, fontSize: '13px', color: '#e5e7eb', lineSpacing: 3, wordWrap: { width: tw } }, (bottom - ty) * 0.5);
+    ty += stats.height + 6;
+    g.lineStyle(1, 0x263244, 1); g.lineBetween(tx, ty, tx + tw, ty);
+    ty += 7;
+    this.fitText(tx, ty, e.desc, { fontFamily: FONT, fontSize: '13px', color: '#b9c3d1', lineSpacing: 3, wordWrap: { width: tw } }, bottom - ty - 4);
+  }
+
+  // A hero card: name, the hero drawn the box's full height with its numbers, skills and items beside it, the
+  // attack below, and the description at the bottom.
+  heroCard(e, x, y, W, H) {
+    const C = this.content, P = WIKI.pad, g = this.frame(e, x, y, W, H), h = e.hero;
+    const tx = x + P + 2, tw = x + W - P - tx;
+    let ty = y + P - 2;
+    const name = this.add.text(tx, ty, e.name, { fontFamily: FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold' });
+    C.add(name);
+    ty += name.height;
+    const sub = this.add.text(tx, ty, e.sub, { fontFamily: FONT, fontSize: '11px', color: '#fde68a', fontStyle: 'bold', wordWrap: { width: tw } });
+    C.add(sub);
+    ty += sub.height + 8;
+
+    // From the bottom up: the description, the attack and growth notes, then the box takes everything left.
+    const desc = this.add.text(tx, 0, e.desc, { fontFamily: FONT, fontSize: '12px', color: '#d1d5db', fontStyle: 'italic', lineSpacing: 2, wordWrap: { width: tw } });
+    C.add(desc);
+    desc.setY(y + H - P - desc.height);
+    g.lineStyle(1, 0x263244, 1); g.lineBetween(tx, desc.y - 7, tx + tw, desc.y - 7);
+    const info = this.add.text(tx, 0, e.info, { fontFamily: FONT, fontSize: '11px', color: '#b9c3d1', lineSpacing: 2, wordWrap: { width: tw } });
+    C.add(info);
+    info.setY(desc.y - 12 - info.height);
+    const by = ty, bh = info.y - 8 - by;
+    this.box(g, e, tx, by, tw, bh);
+
+    // The hero fills the box's height on the left: height fitted with the cast shadow (so it stays in the box),
+    // width and centring on the body alone (alpha 200 leaves the soft shadow out).
+    const artW = tw * 0.54, cx = tx + artW / 2;
+    const sheet = SPRITES.heroes[h], key = SpriteBank.heroKey(h);
+    if (sheet && this.textures.exists(key)) {
+      const anim = SpriteBank.menuAnim(this, h, 'idle');
+      const { o, scale, body } = this.fitted(key, anim, this.animFrames(anim), cx, by + bh - 6, artW - 12, bh - 14, 40, 200);
+      const footX = o.x + sheet.frameW * scale / 2, footY = o.y + sheet.frameH * SpriteBank.view(h).originY * scale;
+      this.shadowRing(g, footX, footY, Math.min(artW * 0.8, body.w * scale * 1.1), e.color);
+    } else {
+      g.save(); g.translateCanvas(cx, by + bh / 2); drawShape(g, 'circle', bh * 0.2, e.color, { line: 2, lineColor: 0xffffff, lineAlpha: 0.8 }); g.restore();
+    }
+    this.heroColumn(e, tx + artW + 6, by + 8, tw - artW - 14, by + bh - 6);
+  }
+
+  // The hero card's right column: the stat row groups, then the skill and item lists, a rule between each; every
+  // font shrinks together until the column ends above `end`.
+  heroColumn(e, sx, top, sw, end) {
+    const C = this.content, blocks = [];
+    const label = (x, s, px, color, bold) => this.add.text(x, 0, s, { fontFamily: FONT, fontSize: px + 'px', color, fontStyle: bold ? 'bold' : '' });
+    e.rowGroups.forEach((group, i) => {
+      if (i) blocks.push({ rule: true });
+      group.forEach(([name, val, grow]) => blocks.push({ stat: {
+        name: label(sx, name, 10, '#9ca3af'),
+        value: label(sx + sw * 0.4, val, 12, '#ffffff', true),
+        growth: grow ? label(sx + sw, grow, 10, '#86efac').setOrigin(1, 0) : null } }));
+    });
+    e.lists.forEach(li => blocks.push({ rule: true }, { list: {
+      head: label(sx, li.head, 9, li.color || '#ffd23f', true),
+      text: this.add.text(sx, 0, li.text, { fontFamily: FONT, fontSize: '10px', color: '#cbd5e1', lineSpacing: 1, wordWrap: { width: sw } }) } }));
+    blocks.forEach(b => Object.values(b.stat || b.list || {}).forEach(t => t && C.add(t)));
+    const rules = this.add.graphics();
+    C.add(rules);
+    const layout = (fontScale) => {
+      rules.clear(); rules.lineStyle(1, 0x263244, 1);
+      const size = (t, px) => t && t.setFontSize(px * fontScale + 'px');
+      let y = top;
+      for (const { rule, stat, list } of blocks) {
+        if (rule) {
+          rules.lineBetween(sx, y + 3 * fontScale, sx + sw, y + 3 * fontScale);
+          y += 7 * fontScale;
+        } else if (stat) {
+          size(stat.name, 10); size(stat.value, 12); size(stat.growth, 10);
+          stat.name.setY(y + 1.5 * fontScale); stat.value.setY(y); if (stat.growth) stat.growth.setY(y + 1.5 * fontScale);
+          y += 16.5 * fontScale;
+        } else {
+          size(list.head, 9); size(list.text, 10);
+          list.head.setY(y); list.text.setY(y + list.head.height + 1);
+          y = list.text.y + list.text.height + 2;
+        }
+      }
+      return y;
+    };
+    let fontScale = 1.15;
+    while (layout(fontScale) > end && fontScale > 0.7) fontScale -= 0.03;
+  }
+
+  // A dark ellipse with a coloured rim under a figure's feet.
+  shadowRing(g, x, y, w, color) {
+    g.fillStyle(0x000000, 0.4); g.fillEllipse(x, y, w, w * 0.26);
+    g.lineStyle(2, color != null ? color : 0x9ca3af, 0.8); g.strokeEllipse(x, y, w, w * 0.26);
+  }
+
+  // The bounding box (frame px) of every visible pixel over a texture's frames, so a picture can be fitted to
+  // what is drawn instead of the whole cell. Cached per id.
+  // alpha: the opacity a pixel needs to count (200 leaves out the soft cast shadow).
+  bounds(id, key, frames, alpha = 40) {
+    const cache = WikiScene.boundsCache || (WikiScene.boundsCache = {});
+    id += '@' + alpha;
+    if (cache[id]) return cache[id];
+    const tex = this.textures.get(key), b = { x0: Infinity, y0: Infinity, x1: -1, y1: -1 };
+    for (const name of frames) {
+      const f = tex.get(name), c = document.createElement('canvas');
+      c.width = f.cutWidth; c.height = f.cutHeight;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+      const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+        if (d[(y * c.width + x) * 4 + 3] < alpha) continue;
+        if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y;
+      }
+    }
+    if (b.x1 < 0) { const f = tex.get(frames[0]); Object.assign(b, { x0: 0, y0: 0, x1: f.cutWidth, y1: f.cutHeight }); }
+    b.w = b.x1 - b.x0 + 1; b.h = b.y1 - b.y0 + 1;
+    return (cache[id] = b);
+  }
+
+  // Draws an animation (or a still: anim null) scaled so its visible pixels fill a w × h area whose bottom centre is
+  // (cx, bottom). The height and bottom fit pixels of at least `alpha`; the width and centring those of at least
+  // `bodyAlpha` (default the same), so a soft shadow can stay inside the box without pulling the figure off centre.
+  // Returns the object, its scale and the body bounds.
+  fitted(key, anim, frames, cx, bottom, w, h, alpha = 40, bodyAlpha = alpha) {
+    const id = anim || key, all = this.bounds(id, key, frames, alpha), body = this.bounds(id, key, frames, bodyAlpha);
+    const scale = Math.min(h / all.h, w / body.w);
+    const o = (anim ? this.add.sprite(0, 0, key, frames[0]).play(anim) : this.add.image(0, 0, key)).setOrigin(0).setScale(scale);
+    o.setPosition(cx - (body.x0 + body.w / 2) * scale, bottom - (all.y1 + 1) * scale);
+    this.content.add(o);
+    return { o, scale, body };
+  }
+
+  animFrames(anim) { return this.anims.get(anim).frames.map(f => f.frame.name); }
 
   // Shrinks the font until the text fits maxH at its wrap width, so nothing spills off a card.
   fitText(x, y, text, style, maxH) {
@@ -162,36 +311,26 @@ class WikiScene extends Phaser.Scene {
     return t;
   }
 
-  // The entry's picture inside the box: an animated hero or unit on a ring, a structure still, or a skill/item icon.
-  picture(g, e, bx, by, box) {
-    const cx = bx + box / 2, fy = by + box * 0.84, P = e.pic;
-    const ring = () => {
-      g.fillStyle(0x000000, 0.4); g.fillEllipse(cx, fy, box * 0.62, box * 0.16);
-      g.lineStyle(2, e.color != null ? e.color : 0x9ca3af, 0.8); g.strokeEllipse(cx, fy, box * 0.62, box * 0.16);
-    };
-    const fallback = () => { g.save(); g.translateCanvas(cx, by + box / 2); drawShape(g, e.shape || 'circle', box * 0.22, e.color, { line: 2, lineColor: 0xffffff, lineAlpha: 0.8 }); g.restore(); };
-    if (P.hero) {
-      ring();
-      const sheet = SPRITES.heroes[P.hero], V = SpriteBank.view(P.hero);
-      if (!sheet || !this.textures.exists(SpriteBank.heroKey(P.hero))) return fallback();
-      const scale = box * 0.72 / (V.height / V.scale);   // the drawn hero fills ~72% of the box height
-      this.content.add(this.add.sprite(cx, fy, SpriteBank.heroKey(P.hero), 0).setOrigin(0.5, V.originY).setScale(scale)
-        .play(SpriteBank.menuAnim(this, P.hero, 'idle')));
-    } else if (P.unit) {
-      ring();
+  // The entry's picture inside the box: an animated unit on a ring, a structure still, or a skill/item icon.
+  picture(g, e, bx, by, bw, bh) {
+    const box = Math.min(bw, bh), cx = bx + bw / 2, cy = by + bh / 2, P = e.pic;
+    const fallback = () => { g.save(); g.translateCanvas(cx, cy); drawShape(g, e.shape || 'circle', box * 0.22, e.color, { line: 2, lineColor: 0xffffff, lineAlpha: 0.8 }); g.restore(); };
+    if (P.unit) {
       const s = WORLD_SPRITES.units[P.unit], key = SpriteBank.unitKey(P.unit);
-      if (!s || !this.textures.exists(key)) return fallback();
-      const scale = Math.min(box * 0.7 / s.height, box * 1.3 / s.frameW);
-      this.content.add(this.add.sprite(cx, fy, key, 0).setOrigin(s.ox / s.frameW, s.oy / s.frameH).setScale(scale).play(this.unitAnim(P.unit)));
+      if (!s || !this.textures.exists(key)) { this.shadowRing(g, cx, by + bh - box * 0.16, box * 0.62, e.color); return fallback(); }
+      // Fitted to what the walk cycle draws, with the ring at the unit's feet.
+      const anim = this.unitAnim(P.unit), m = box * 0.05;
+      const { o, scale, body } = this.fitted(key, anim, this.animFrames(anim), cx, by + bh - m, bw - m * 2, bh - m * 2);
+      this.shadowRing(g, o.x + s.ox * scale, o.y + s.oy * scale, Math.min(bw * 0.7, body.w * scale * 0.8), e.color);
     } else if (P.prop) {
-      const s = WORLD_SPRITES.props[P.prop], key = SpriteBank.propKey(P.prop);
-      if (!s || !this.textures.exists(key)) return fallback();
-      const scale = Math.min(box * 0.92 / s.w, box * 0.92 / s.h);
-      this.content.add(this.add.image(cx, by + box / 2, key).setScale(scale));
+      const key = SpriteBank.propKey(P.prop);
+      if (!WORLD_SPRITES.props[P.prop] || !this.textures.exists(key)) return fallback();
+      const m = box * 0.05;
+      this.fitted(key, null, ['__BASE'], cx, by + bh - m, bw - m * 2, bh - m * 2);
     } else if (P.skill) {
-      drawSkillIcon(g, P.skill, cx, by + box / 2, box * 0.26);
+      drawSkillIcon(g, P.skill, cx, cy, box * 0.26);
     } else if (P.item) {
-      g.save(); g.translateCanvas(cx, by + box / 2);
+      g.save(); g.translateCanvas(cx, cy);
       g.fillStyle(0x000000, 0.3); g.fillCircle(3, 3, box * 0.3);
       drawShape(g, P.item.shape, box * 0.26, P.item.color, { line: 2, lineColor: 0xffffff, lineAlpha: 0.7 });
       g.restore();
@@ -246,14 +385,41 @@ class WikiScene extends Phaser.Scene {
   }
 
   static heroEntry(k) {
-    const d = CONFIG.heroes[k], pl = d.perLevel;
-    const stats = [
-      'HP ' + d.hp + ' (+' + d.hpRegen + '/s)  ·  Damage ' + d.damage + '  ·  Attacks ' + d.attackRate + '/s',
-      'Range ' + d.range + '  ·  Armor ' + d.armor + '  ·  Speed ' + Math.round(d.speed),
-      'Per level: +' + pl.hp + ' HP, +' + pl.hpRegen + ' HP/s, +' + pl.damage + ' damage, +' + WIKI_PCT(pl.attackSpeed) +
-        ' attack speed, +' + WIKI_PCT(pl.speed) + ' speed',
+    // The last level a hero reaches: one level per cleared wave, the final wave included.
+    const d = CONFIG.heroes[k], pl = d.perLevel, hc = CONFIG.heroCommon, top = CONFIG.waves.finalWave;
+    const pct = (v) => '+' + WIKI_ROUND(v * 100) + '%';
+    const first = Hero.levelStats(d, 1), last = Hero.levelStats(d, top);
+    const dps = (s) => '' + Math.round(s.damage * d.attackRate * s.attackSpeed);
+    // Rows are [name, value, growth per level]; each group is set off by a rule.
+    const rowGroups = [[
+      ['HP', '' + first.maxHp, '+' + pl.hp],
+      ['Regen', first.hpRegen + '/s', '+' + pl.hpRegen],
+      ['Damage', '' + first.damage, '+' + pl.damage],
+      ['Attacks', d.attackRate + '/s', pct(pl.attackSpeed)],
+      ['DPS', dps(first)],
+      ['Range', '' + d.range],
+      ['Armor', '' + first.armor],
+      ['Speed', '' + Math.round(first.speed), pct(pl.speed)],
+      ['Crit', WIKI_PCT(hc.critChance) + ' ×' + hc.critMult],
+    ], [
+      ['LV ' + top + ' HP', '' + Math.round(last.maxHp)],
+      ['LV ' + top + ' DPS', dps(last)],
+    ]];
+    const attack = d.attack === 'cleave' ? d.cleaveArc + '° cone, reach ' + d.cleaveReach + ', knockback'
+      : d.attack === 'splash' ? 'explosion radius ' + d.splashRadius
+        : d.split ? d.split + ' split arrow' + (d.split > 1 ? 's' : '') + ' at ' + WIKI_PCT(d.splitMul) + ' within ' + d.splitRange : '';
+    const { regular, ults } = Hero.splitSkills(k), names = (ids) => ids.map(id => CONFIG.skills[k][id].name).join(' · ');
+    const items = CONFIG.itemOrder.filter(i => ItemPicks.heroes(i).includes(k)).map(i => CONFIG.items[i].name);
+    const info = [
+      d.attackDesc + (attack ? ' (' + attack + ').' : '.'),
+      'Green: growth per level (move speed up to +' + WIKI_PCT(hc.speedGrowthCap) + ').  Respawn: ' + hc.respawnBase + 's + ' + hc.respawnPerLevel + 's per level, up to ' + hc.respawnMax + 's.',
     ].join('\n');
-    return { name: d.name, sub: d.tagline, color: d.color, stats, desc: d.attackDesc + '.', pic: { hero: k } };
+    const lists = [
+      { head: 'SKILLS  ·  PICK ' + hc.skillPicks, text: names(regular) },
+      { head: 'ULTIMATES  ·  PICK 1', text: names(ults), color: ULT_STYLE.css },
+      { head: 'ITEMS  ·  ' + items.length + ' OF ' + CONFIG.itemOrder.length, text: items.join(' · '), color: '#93c5fd' },
+    ];
+    return { name: d.name, sub: d.tagline, color: d.color, hero: k, rowGroups, lists, info, desc: d.desc || '' };
   }
 
   static skillEntry(h, id) {

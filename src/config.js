@@ -266,6 +266,7 @@ const CONFIG = {
       speed: 255, accel: 9000, acquireRange: 220,
       perLevel: { hp: 85, hpRegen: 0.6, damage: 3.6, attackSpeed: 0.035, speed: 0.008 },
       attack: 'cleave', cleaveReach: 70, cleaveArc: 120, cleaveKnock: 60, attackDesc: 'Attack: cleaves every enemy in a cone in front',
+      desc: 'A frontline bruiser who wades into the pack. The most HP and armor of the three let the warrior hold a lane alone while every swing cleaves the whole front rank; rushes, leaps and taunts drag enemies off the towers and onto the axe.',
     },
     mage: {
       name: 'Mage', tagline: 'Ranged · fragile · fast · exploding fireballs', color: 0xa855f7, radius: 13,
@@ -274,6 +275,7 @@ const CONFIG = {
       speed: 290, accel: 9000, acquireRange: 300,
       perLevel: { hp: 52, hpRegen: 0.25, damage: 3.0, attackSpeed: 0.04, speed: 0.015 },
       attack: 'splash', splashRadius: 46, projSpeed: 820, attackDesc: 'Attack: fireball that explodes in a small area',
+      desc: 'A glass cannon. Every fireball splashes and the skills cover the ground in fire, ice and lightning, but with the lowest HP of the three the mage lives by keeping range and moving before the pack arrives.',
     },
     archer: {
       name: 'Archer', tagline: 'Ranged · rapid arrows that split to a second target', color: 0x22c55e, radius: 13,
@@ -283,13 +285,15 @@ const CONFIG = {
       perLevel: { hp: 62, hpRegen: 0.4, damage: 2.8, attackSpeed: 0.045, speed: 0.011 },
       attack: 'arrow', projSpeed: 1800, split: 1, splitMul: 0.6, splitRange: 260,
       attackDesc: 'Attack: very fast arrow; a second arrow hits an enemy near the target for 60%',
+      desc: 'The fastest attacker by far, with the longest range. Every shot splits to a second enemy, so steady fire melts packs and bosses from afar while traps, volleys and quick feet keep the archer out of reach.',
     },
   },
   heroCommon: {
     critChance: 0.12,
     critMult: 1.8,
     speedGrowthCap: 0.3,     // move speed gained from levels stops at +30%
-    respawnBase: 5,          // respawn = base + level seconds, capped at respawnMax
+    respawnBase: 5,          // respawn = base + respawnPerLevel × level seconds, capped at respawnMax (Hero.respawnTime)
+    respawnPerLevel: 1,
     respawnMax: 20,
     skillBufferTime: 0.4,    // s a skill press is remembered while the hero is busy
     skillPicks: 3,           // regular skills chosen before the run (Q/W/E in pick order), plus one ultimate on R

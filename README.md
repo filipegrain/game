@@ -15,6 +15,7 @@ python -m http.server   # then open http://localhost:8000
 On the menu, pick a hero, 3 regular skills and 1 ultimate (or **RANDOM SKILLS**), then press **Enter** or **PLAY**. That opens the lobby, where every game starts:
 
 - **START** (or **Enter**) plays. Alone, it's single player.
+- **MAP** (beside START) picks the map: **Three Roads** (the default: the Keep in the south, three paved roads meeting in a central plaza between two lakes), **The Long Road** (one big road from the east to the Keep in the west, over one bridge: its three lanes share the road, so every enemy comes down the same line), **River Crossing** (the Keep in the south, three lanes crossing the river from the north) or **Canyon Fords** (the Keep in the west, three lanes fording one river through rocky canyons). The lobby remembers your pick; in an online room the host picks the map for everyone.
 - **+ ADD BOT** adds a bot teammate (up to 2). For each bot you choose its hero and skills (**HERO & SKILLS** opens the hero and skill screen, **DONE** brings you back with the picks, **CANCEL** or **Esc** without them) and its playstyle (**STYLE** opens a list to pick from: Hero only, Turtle, Economy, Keep rush, Balanced, Idle hero, each with what it does), which decides what it builds. **X** removes it. The lobby remembers your bots.
 - With bots in the party the game plays by the online co-op rules (see below).
 - **Online co-op** is below the party: type your name, then **CREATE ROOM** or **JOIN**.
@@ -65,9 +66,12 @@ Server options: `--port N`, and `--grace S` to keep an empty room alive for S se
 
 Plain JavaScript with no build step. Scripts load in order from `index.html`, so register new files there. All balance numbers are in `src/config.js`. See `CLAUDE.md` for the architecture.
 
+The maps live in `src/map.js` (`MAPS`, the first is the default) and are edited in game with **MAP EDITOR** on the menu. The second toolbar row picks the map to edit (**◂ ▸**) and adds (**New map**, a copy of the current one), renames, describes or deletes maps; the name and description are what the lobby shows. Then paint terrain, drag the Keep, enemy spawns and lane towers, and place each lane's creep rally point (**Rally**, Tab picks the lane) and each player's hero spawn and respawn point (**Hero**, Tab picks the player). **Save** (Ctrl+S) rewrites `src/map.js` with every map.
+
 ```sh
 node tools/sim.mjs --quick                  # headless balance simulation (reports in .verify/artifacts/)
 node tools/sim.mjs --hero mage --players 2  # narrow it to a hero, or run co-op bots
+node tools/sim.mjs --quick --map canyon     # play another map (a MAPS id; default: the first)
 node server/test-clients.mjs                # co-op server tests
 node tools/hero3d/build.mjs mage            # re-render a hero sheet
 node tools/ase2sprites.mjs                  # regenerate src/sprites.js

@@ -100,10 +100,11 @@ class Ally extends Unit {
     this.steer(dx / d, dy / d, sp, dt, 1500);
   }
 
-  // Back toward the Keep on its flow field, then the last stretch to this creep's rally slot.
+  // Back toward the Keep on its flow field while farther from it than the rally slot, then straight to the slot.
   walkBack(sp, dt) {
     const r = this.rally, A = CONFIG.allies, p = this.scene.pathing;
-    const next = Math.hypot(r.x - this.x, r.y - this.y) < A.regroupNear ? null : p.flowNext(this.x, this.y, p.dist);
+    const near = Math.hypot(r.x - this.x, r.y - this.y) < A.regroupNear || p.keepDistAt(this.x, this.y) <= p.keepDistAt(r.x, r.y);
+    const next = near ? null : p.flowNext(this.x, this.y, p.dist);
     if (next) this.steerToTile(next, sp, dt);
     else this.navigateTo(r.x, r.y, sp, dt, 1500, A.regroupArrive);
   }

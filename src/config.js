@@ -99,9 +99,10 @@ const CONFIG = {
   },
 
   // ---------------------------------------------------------------- MAP
-  // Terrain and markers live in src/map.js (MAP), edited with the map editor. Buildings go on grass or dirt.
+  // Terrain and markers of the map being played live in src/map.js (MAPS, edited with the map editor); CONFIG.useMap
+  // copies one in (the first until the lobby picks another). Buildings go on grass or dirt.
   map: {
-    ...MAP,
+    ...MAPS[0],
     grassCost: 3,                   // flow-field cost of a grass tile (dirt/bridge = 1): waves keep to the lanes
     spawnClear: 4,                  // no building within this many tiles of an enemy spawn
   },
@@ -247,9 +248,8 @@ const CONFIG = {
   // 1 + ramp.perWave × (wave - ramp.from)^ramp.pow past ramp.from (WaveManager.mods `coop`): easy early, steep late.
   // spawnWindow: a co-op wave (bosses included) spawns within this many s.
   // botStrategy: a new lobby bot's playstyle and the ?players=N dev teammates' (a CONFIG.sim.strategies key).
-  // spots: each player's spawn and respawn point by player id, px from the Keep's front (player 0 stands on it).
   coop: {
-    maxPlayers: 3, botStrategy: 'turtle', spots: [{ x: 0, y: 0 }, { x: -80, y: 0 }, { x: 80, y: 0 }],
+    maxPlayers: 3, botStrategy: 'turtle',
     enemyHp: [1, 1.15, 1.25],
     bossHp: [1, 2, 3],
     bossDmg: [1, 1.3, 1.5],
@@ -504,6 +504,7 @@ const CONFIG = {
     regroupRadius: 90,   // a lane is gathered once all its creeps are this close (px) to its rally point...
     regroupWait: 10,     // ...or this many s after the wave starts, whichever comes first
     regroupNear: 160,    // px from its rally slot where a creep leaves the Keep's flow field and walks straight to it
+                         // (it also leaves once no farther from the Keep than the slot: Ally.walkBack)
     regroupArrive: 4,    // px from its rally slot that counts as arrived
     soldier: { desc: 'Melee lane creep. Spawns at the Keep each wave and marches down its lane.', name: 'Soldier', shape: 'circle', color: 0x4a8fe0, radius: 10, hp: 160, damage: 11, range: 22, rate: 1.0, armor: 3, speed: 110, aggro: 230 },
     archer: { desc: 'Ranged lane creep: one per few soldiers in a lane.', name: 'Archer', shape: 'diamond', color: 0x6fb6ff, radius: 9, hp: 90, damage: 10, range: 210, rate: 0.9, armor: 1, speed: 110, aggro: 260, ranged: true, projSpeed: 600 },
@@ -705,10 +706,31 @@ CONFIG.skills.mage.golem.speed *= CONFIG.moveSpeedScale;
 
 // Convenience tile → pixel helpers
 CONFIG.px = (t) => t * CONFIG.TILE;
-CONFIG.MAP_W = CONFIG.map.grid[0].length;
-CONFIG.MAP_H = CONFIG.map.grid.length;
-CONFIG.WORLD_W = CONFIG.MAP_W * CONFIG.TILE;
-CONFIG.WORLD_H = CONFIG.MAP_H * CONFIG.TILE;
+// The MAPS entry with this id (the saved pick, a room's map, sim --map), else the first map; isMap: is it a MAPS id.
+CONFIG.mapById = (id) => MAPS.find(m => m.id === id) || MAPS[0];
+CONFIG.isMap = (id) => MAPS.some(m => m.id === id);
+// Map `id` (a MAPS id; an unknown one picks the first) becomes CONFIG.map, the one every system reads, with its sizes.
+// The fields are the MAPS entry's own arrays and objects, so the map editor's edits reach MAPS too. → the id used.
+// A map without grid, keep, spawns or towers throws; missing rally points and hero spawns are added beside the Keep
+// (one per lane / per possible player), so no field of the previous map is left behind.
+CONFIG.useMap = (id) => {
+  const m = CONFIG.mapById(id), k = m.keep;
+  for (const f of ['grid', 'keep', 'spawns', 'towers']) if (!m[f]) throw new Error(`map '${m.id}' has no ${f}`);
+  m.desc = m.desc || '';
+  m.rally = m.rally || [];
+  m.heroes = m.heroes || [];
+  while (m.rally.length < m.spawns.length) m.rally.push({ x: k.x - 1, y: k.y + 1 + m.rally.length });
+  m.rally.length = m.spawns.length;
+  while (m.heroes.length < CONFIG.coop.maxPlayers) m.heroes.push({ x: k.x + 1 + m.heroes.length * 1.5, y: k.y + k.h + 1 });
+  m.heroes.length = CONFIG.coop.maxPlayers;
+  Object.assign(CONFIG.map, m);
+  CONFIG.MAP_W = m.grid[0].length;
+  CONFIG.MAP_H = m.grid.length;
+  CONFIG.WORLD_W = CONFIG.MAP_W * CONFIG.TILE;
+  CONFIG.WORLD_H = CONFIG.MAP_H * CONFIG.TILE;
+  return m.id;
+};
+CONFIG.useMap(MAPS[0].id);
 // Display depth of something standing at ground y: inside the 20..21 sort band, above ground effects (< 20) and
 // below overlays (particles, rings, indicators, hp bars, numbers: 29+).
 CONFIG.depthY = (y) => 20 + y / CONFIG.WORLD_H;

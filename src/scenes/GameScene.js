@@ -4,10 +4,11 @@ class GameScene extends Phaser.Scene {
   constructor() { super('GameScene'); }
 
   // data.party: [{ name, hero, skills, bot, strategy }] (Player; the lobby's local game), at most CONFIG.coop.maxPlayers; the first entry is the local player.
-  // Without one, the menu's data.hero / data.skills make a party of one.
+  // Without one, the menu's data.hero / data.skills make a party of one. data.map (online: data.online.map): the MAPS id
+  // to play (CONFIG.useMap); without one the map already in CONFIG.map, so RESTART and Retry replay the same map.
   // data.server: an online room (server/room.mjs) runs it with no screen and no input; its players act through
   // the same Commands the browser input sends (act).
-  // data.online: { net (NetClient), you (this browser's player id), players: [{ name, hero, skills }] } from the
+  // data.online: { net (NetClient), you (this browser's player id), players: [{ name, hero, skills }], map } from the
   // lobby: this browser shows an online room. It never steps the simulation: NetWorld (this.net) applies the room's
   // snapshots to the same entities, and the local player's actions go to the room as commands.
   init(data) {
@@ -16,6 +17,8 @@ class GameScene extends Phaser.Scene {
     this.online = data.online || null;
     const party = this.online ? this.online.players : data.party || [{ hero: data.hero || 'warrior', skills: data.skills }];
     this.party = party.slice(0, CONFIG.coop.maxPlayers);
+    const map = this.online ? this.online.map : data.map;
+    if (map) CONFIG.useMap(map);
   }
 
   // More than one player, or any online game: nothing pauses (level-up choices are made while the game runs) and wave
@@ -56,7 +59,7 @@ class GameScene extends Phaser.Scene {
     this.keep = new Keep(this);
     CONFIG.map.towers.forEach((lane, li) => lane.forEach((def, i) => this.towers.push(new Tower(this, li, i, def))));
     this.refreshKeepShield();   // the Keep cannot be lost while a lane tower stands
-    this.players = this.party.map((entry, i) => new Player(this, i, entry, this.keep.front.x, this.keep.front.y));
+    this.players = this.party.map((entry, i) => new Player(this, i, entry));
     this.me = this.players[this.online ? this.online.you : 0];   // the local player: input, camera, HUD, build tool
     this.heroes = this.players.map(p => p.hero);      // every hero, for anything that targets or counts heroes
     for (const p of this.players) p.matchStats = new MatchStats(this, p);   // each player's game-over numbers

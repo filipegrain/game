@@ -8,15 +8,15 @@
 //   { t: 'create', name, hero, skills }          open a room; the creator is its host
 //   { t: 'join', code, name, hero, skills }      take a seat in a lobby by its code
 //   { t: 'rejoin', code, token }                 take your seat back after a disconnect (lobby or running game)
-//   { t: 'lobby', name?, hero?, skills?, ready? }   change your own seat while in the lobby
+//   { t: 'lobby', name?, hero?, skills?, ready?, map? }   change your own seat while in the lobby (map: host only, a MAPS id)
 //   { t: 'start', setup? }                       host only, once every other seat is ready
 //   { t: 'cmd', c, ... }                         a game command (src/systems/Commands.js)
 //   { t: 'ping', n }                             answered at once with { t: 'pong', n } (the client measures its round trip)
 //   { t: 'leave' }                               give your seat up now (lobby: freed at once; running: as a disconnect)
 // Server → client:
 //   { t: 'joined', code, you, token }            you: your seat (= player id once started); keep the token to rejoin
-//   { t: 'lobby', code, state, you, host, max, players: [{ name, hero, skills, ready, online }] }   on every change
-//   { t: 'start', you, players: [{ name, hero, skills }] }   the game runs; snapshots follow
+//   { t: 'lobby', code, state, you, host, max, map, players: [{ name, hero, skills, ready, online }] }   on every change
+//   { t: 'start', you, map, players: [{ name, hero, skills }] }   the game runs on that map (a MAPS id); snapshots follow
 //   { t: 'snap', you, me, tick, ... }            CONFIG.net.snapHz per second (shape: server/room.mjs `world` and `privateState`)
 //   { t: 'end', you, won, results: [GameScene.endData per player] }
 //   { t: 'error', msg }
@@ -39,7 +39,7 @@ const GRACE_MS = Number(opts.grace) * 1000;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I/L
 const CODE_LEN = 4;
 
-loadGame(REPO, ['Hero']);   // CONFIG and Hero.loadout, to check heroes and skills in lobby messages
+loadGame(REPO, ['Hero']);   // CONFIG, MAPS and Hero.loadout, to check heroes, skills and maps in lobby messages
 const MAX_PLAYERS = CONFIG.coop.maxPlayers, S = CONFIG.server;
 const BACKLOG_MAX = S.backlog;   // a client this far behind skips snapshots until it catches up
 const PING_MS = S.pingEvery * 1000, IDLE_MS = S.idleAfter * 1000;
@@ -64,7 +64,7 @@ function serveStatic(req, res) {
 }
 
 // ------------------------------------------------------------------ rooms
-// Room: { code, state: 'lobby' | 'running', seats: [Seat], worker, emptyTimer }; seats[0] is the host.
+// Room: { code, state: 'lobby' | 'running', map, seats: [Seat], worker, emptyTimer }; seats[0] is the host, who picks map.
 // Seat: { name, hero, skills, ready, token, conn, dropTimer }. Once running, a seat's index is its player id.
 const rooms = new Map();
 
@@ -83,7 +83,7 @@ const send = (conn, msg) => { if (conn) conn.send(typeof msg === 'string' ? msg 
 
 function broadcastLobby(room) {
   const players = room.seats.map(s => ({ ...seatEntry(s), ready: s.ready, online: !!s.conn }));
-  room.seats.forEach((s, you) => send(s.conn, { t: 'lobby', code: room.code, state: room.state, you, host: 0, max: MAX_PLAYERS, players }));
+  room.seats.forEach((s, you) => send(s.conn, { t: 'lobby', code: room.code, state: room.state, you, host: 0, max: MAX_PLAYERS, map: room.map, players }));
 }
 
 // A seat's lobby fields from a client message, checked; unknown heroes and skills are refused or normalised.
@@ -121,12 +121,12 @@ function attach(conn, room, seat) {
 function start(room, setup) {
   room.state = 'running';
   const party = room.seats.map(seatEntry);
-  room.worker = new Worker(new URL('./room.mjs', import.meta.url), { workerData: { repo: REPO, party, setup } });
+  room.worker = new Worker(new URL('./room.mjs', import.meta.url), { workerData: { repo: REPO, party, map: room.map, setup } });
   room.worker.on('message', (m) => onRoomMessage(room, m));
   room.worker.on('error', (err) => { console.error(`[${room.code}] room crashed:`, err); closeRoom(room, 'The game crashed'); });
-  room.seats.forEach((s, you) => send(s.conn, { t: 'start', you, players: party }));
+  room.seats.forEach((s, you) => send(s.conn, { t: 'start', you, map: room.map, players: party }));
   broadcastLobby(room);
-  console.log(`[${room.code}] started: ${party.map(p => p.hero).join(', ')}${setup ? ' setup ' + JSON.stringify(setup) : ''}`);
+  console.log(`[${room.code}] started on ${room.map}: ${party.map(p => p.hero).join(', ')}${setup ? ' setup ' + JSON.stringify(setup) : ''}`);
 }
 
 function onRoomMessage(room, m) {
@@ -208,7 +208,7 @@ function onMessage(conn, text) {
     if (room) return send(conn, { t: 'error', msg: 'Already in a room' });
     const code = typeof m.code === 'string' ? m.code.trim().toUpperCase() : '';
     if (m.t === 'create') {
-      const r = { code: newCode(), state: 'lobby', seats: [], worker: null, emptyTimer: null };
+      const r = { code: newCode(), state: 'lobby', map: MAPS[0].id, seats: [], worker: null, emptyTimer: null };
       rooms.set(r.code, r);
       return seatUp(conn, r, m);
     }
@@ -226,7 +226,7 @@ function onMessage(conn, text) {
     attach(conn, r, s);
     if (r.state === 'running') {
       s.resync = true;   // snapshots already on their way were made for the old connection
-      send(conn, { t: 'start', you: r.seats.indexOf(s), players: r.seats.map(seatEntry) });
+      send(conn, { t: 'start', you: r.seats.indexOf(s), map: r.map, players: r.seats.map(seatEntry) });
       r.worker.postMessage({ t: 'online', pid: r.seats.indexOf(s), on: true });
     }
     return broadcastLobby(r);
@@ -236,6 +236,11 @@ function onMessage(conn, text) {
     if (room.state !== 'lobby') return;
     const f = seatFields(m, seat);
     if (!f) return send(conn, { t: 'error', msg: 'Unknown hero' });
+    if (m.map !== undefined) {   // the host's map pick
+      if (room.seats[0] !== seat) return send(conn, { t: 'error', msg: 'Only the host picks the map' });
+      if (!CONFIG.isMap(m.map)) return send(conn, { t: 'error', msg: 'Unknown map' });
+      room.map = m.map;
+    }
     Object.assign(seat, f);
     return broadcastLobby(room);
   }

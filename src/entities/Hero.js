@@ -63,7 +63,7 @@ class Hero extends Unit {
     this.buffered = null;
     this.aiming = null;      // skill key waiting for a left-click (the local player's input, GameScene.pressSkill)
     this.respawnT = 0;
-    this.spot = { x: 0, y: 0 };   // respawn point, px from the Keep's front (Player sets CONFIG.coop.spots[id])
+    this.spot = { x, y };   // respawn point in px (Player sets its player's spawn point, CONFIG.map.heroes)
     this.trailT = 0;
     this.invulnerable = false;
     this.recalcStats();
@@ -629,8 +629,7 @@ class Hero extends Unit {
   }
 
   respawn() {
-    const f = this.scene.keep.front;
-    this.x = f.x + this.spot.x; this.y = f.y + this.spot.y;
+    this.x = this.spot.x; this.y = this.spot.y;
     this.alive = true;
     this.hp = this.maxHp;
     this.status.stunT = 0; this.status.slowT = 0;

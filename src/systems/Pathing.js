@@ -90,6 +90,8 @@ class Pathing {
   idx(x, y) { return y * this.W + x; }
   inBounds(x, y) { return x >= 0 && y >= 0 && x < this.W && y < this.H; }
   tileOf(px) { return Math.floor(px / this.T); }
+  // Flow cost from the tile under px (px, py) to the Keep (`dist`); Infinity off the walkable grid.
+  keepDistAt(px, py) { const x = this.tileOf(px), y = this.tileOf(py); return this.isWalkable(x, y) ? this.dist[this.idx(x, y)] : Infinity; }
   tileType(x, y) { return this.inBounds(x, y) ? this.tiles[this.idx(x, y)] : TILE_T.ROCK; }
   isGround(x, y) { return this.tileType(x, y) <= TILE_T.BRIDGE; }   // walkable terrain, ignoring buildings
   isPath(x, y) { const t = this.tileType(x, y); return t === TILE_T.DIRT || t === TILE_T.BRIDGE; }

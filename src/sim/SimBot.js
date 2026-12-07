@@ -20,7 +20,7 @@ class SimBot {
     this.retreating = false;
     this.focus = null;
     this.laneRR = 0;
-    this.leak = [0, 0, 0];   // Keep damage taken per origin lane
+    this.leak = CONFIG.map.spawns.map(() => 0);   // Keep damage taken per origin lane (the map's lane count)
     this.keepOwed = 0;       // 'keep' steps skipped while the next Keep level was wave-locked, bought once it unlocks
     this.itemBuild = CONFIG.sim.itemBuilds[player.heroKey];
     this.ranged = this.hero.def.range > this.B.meleeRange;
@@ -346,7 +346,7 @@ class SimBot {
     const sc = this.scene, p = sc.pathing, def = CONFIG.buildings[type], T = CONFIG.TILE;
     const isTower = !!def.range;
     const maxLeak = Math.max(...this.leak);
-    const lane = maxLeak > 0 ? this.leak.indexOf(maxLeak) : (this.laneRR++ % 3);
+    const lane = maxLeak > 0 ? this.leak.indexOf(maxLeak) : (this.laneRR++ % this.leak.length);
     const anchorDef = CONFIG.map.towers[lane][0];
     const anchor = isTower ? { x: anchorDef.x, y: anchorDef.y } : { x: CONFIG.map.keep.x + 2.5, y: CONFIG.map.keep.y + 2.5 };
     const cands = [], R = 14;

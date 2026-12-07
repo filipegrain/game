@@ -12,8 +12,9 @@ description: Exhaustively checks, on the real game code, that enemies can always
 ## Run
 
 ```sh
-node .claude/skills/verify-lane-reachability/scripts/check.mjs              # ~35 s
-node .claude/skills/verify-lane-reachability/scripts/check.mjs --self-test  # ~3.5 min, also proves the check can fail
+node .claude/skills/verify-lane-reachability/scripts/check.mjs              # every map in MAPS, ~35 s each
+node .claude/skills/verify-lane-reachability/scripts/check.mjs --map river  # one map (its MAPS id)
+node .claude/skills/verify-lane-reachability/scripts/check.mjs --self-test  # ~3.5 min, also proves the check can fail (mutants run on the river map)
 ```
 
 You need Node 22+. There are no npm packages and no browser. The script loads the real `src/config.js`, `src/systems/Pathing.js`, `src/entities/Building.js`, `src/entities/Tower.js`, `src/entities/Keep.js` and `src/systems/BuildSystem.js` into a Node `vm` context in `index.html` order. Drawing (`scene.add`, `Feel`) and sound (`Sfx`) are no-op stubs. `Phaser.Math.Clamp` is the only Phaser function the code under test calls. Exit code 0 means every property holds and, with `--self-test`, every mutant was caught.

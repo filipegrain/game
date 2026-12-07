@@ -3,7 +3,8 @@
 // Loads src/map.js, src/config.js, src/systems/Pathing.js, src/entities/{Building,Tower,Keep}.js and src/systems/BuildSystem.js
 // into a Node vm the way index.html's <script> tags would, with rendering/sound stubbed out.
 //
-//   node check.mjs              run the properties against the working tree
+//   node check.mjs              run the properties against the working tree, on every map in MAPS
+//   node check.mjs --map id     only that map
 //   node check.mjs --self-test  also run each mutant and require that the check FAILS on it
 //
 // Exit code 0 = all properties hold (and, with --self-test, every mutant was caught).
@@ -25,6 +26,8 @@ const MUTANTS = {
   'bridge-waypoint-wrong-lane': { file: 'src/systems/Pathing.js', find: 'const bf = this.bridgeDist[unit.lane];', replace: 'const bf = this.bridgeDist[(unit.lane + 1) % this.bridgeDist.length];', expect: 'P2' },   // on this map a lane's direct route already passes its towers, so skipping the bridge alone is not a failure
 };
 
+const MUTANT_MAP = 'river';   // the map whose tiles and markers the MUTANTS name
+
 function load(mutant) {
   // Anything the code under test touches for drawing or sound is a no-op that returns itself.
   const noop = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : noop, apply: () => noop });
@@ -37,11 +40,13 @@ function load(mutant) {
     }
     vm.runInContext(src, ctx, { filename: f });
   }
-  return vm.runInContext('({ CONFIG, TILE_T, Pathing, Building, Tower, Keep, BuildSystem })', ctx);
+  return vm.runInContext('({ CONFIG, MAPS, TILE_T, Pathing, Building, Tower, Keep, BuildSystem })', ctx);
 }
 
-function run(mutant) {
+// mapId: the MAPS id to check (CONFIG.useMap); none: the first map. The mutants are written for 'river' (MUTANT_MAP).
+function run(mutant, mapId) {
   const { CONFIG, TILE_T, Pathing, Tower, Keep, BuildSystem } = load(mutant);
+  if (mapId) CONFIG.useMap(mapId);
   let nextId = 1;
   const scene = { buildings: [], towers: [], newId: () => nextId++ };   // stable entity ids (GameScene.newId)
   const chain = new Proxy(function () {}, { get: () => chain, apply: () => chain });
@@ -170,12 +175,18 @@ const report = (name, r) => {
   }
 };
 
-const base = run(null);
-report('working tree', base);
-let exit = base.fails.length ? 1 : 0;
+const argMap = process.argv.includes('--map') ? process.argv[process.argv.indexOf('--map') + 1] : null;
+const mapIds = load(null).MAPS.map(m => m.id).filter(id => !argMap || id === argMap);
+if (!mapIds.length) { console.error('no map with id ' + argMap); process.exit(1); }
+let exit = 0;
+for (const id of mapIds) {
+  const base = run(null, id);
+  report('working tree, map ' + id, base);
+  if (base.fails.length) exit = 1;
+}
 if (process.argv.includes('--self-test')) {
   for (const [name, mu] of Object.entries(MUTANTS)) {
-    const r = run(mu);
+    const r = run(mu, MUTANT_MAP);
     const caught = r.fails.some(f => f.prop === mu.expect);
     console.log(`mutant ${name}: ${caught ? 'caught by ' + mu.expect : 'NOT CAUGHT (expected ' + mu.expect + ')'}`);
     if (!caught) exit = 1;

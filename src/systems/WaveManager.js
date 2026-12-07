@@ -255,11 +255,10 @@ class WaveManager {
     });
   }
 
-  // Where lane `l`'s creeps gather: just outside the Keep, on the side facing the lane's first tower.
+  // Where lane `l`'s creeps gather: the map's `rally[l]` (map editor: Rally tool).
   rallyPoint(l) {
-    const k = this.scene.keep, t = CONFIG.map.towers[l][0];
-    const dx = CONFIG.px(t.x) - k.x, dy = CONFIG.px(t.y) - k.y, d = Math.hypot(dx, dy) || 1;
-    return { x: k.x + dx / d * (k.radius + 40), y: k.y + dy / d * (k.radius + 40) };
+    const r = CONFIG.map.rally[l];
+    return { x: CONFIG.px(r.x), y: CONFIG.px(r.y) };
   }
 
   // Slot `i` of a small spiral around the rally point, so the group doesn't stack.

@@ -4,21 +4,27 @@
 // `strategy` (a CONFIG.sim.strategies key, the lobby's playstyle; CONFIG.coop.botStrategy without one).
 
 class Player {
-  constructor(scene, id, entry, x, y) {
+  constructor(scene, id, entry) {
     this.scene = scene;
     this.id = id;
     this.name = entry.name || 'Player ' + (id + 1);   // an online seat's name (the building panel shows owners by it)
     this.heroKey = entry.hero;
     this.strategy = entry.strategy || null;   // a local bot's playstyle
     this.loadout = Hero.loadout(entry.hero, entry.skills);   // skill ids in SKILL_KEYS order (Q/W/E regular, R ultimate)
-    const spot = CONFIG.coop.spots[id];   // its own spot beside the Keep, at creation and on respawn
-    this.hero = new Hero(scene, this.heroKey, this.loadout, x + spot.x, y + spot.y);
+    const spot = Player.spawnPoint(id);   // its own spawn point (the map's `heroes`), at creation and on respawn
+    this.hero = new Hero(scene, this.heroKey, this.loadout, spot.x, spot.y);
     this.hero.spot = spot;
     this.economy = new Economy(scene, this, CONFIG.startGold);
     this.picks = new ItemPicks(scene, this);
     this.ascension = new Ascension(scene, this);
     this.bot = null;          // SimBot, set by GameScene once the world exists
     this.matchStats = null;   // MatchStats, set by GameScene once the players exist
+  }
+
+  // Player `id`'s hero spawn and respawn point in px: the map's `heroes[id]` (map editor: Hero tool), else the first one.
+  static spawnPoint(id) {
+    const h = CONFIG.map.heroes, s = h[id] || h[0];
+    return { x: CONFIG.px(s.x), y: CONFIG.px(s.y) };
   }
 
   // This screen's player: its feedback (sounds, gold pop-ups, refusals) plays here. On the online server that is the

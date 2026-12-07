@@ -9,6 +9,8 @@
 // menu), READY, and START for the host once the others are ready. The room's `start` goes through LoadingScene to
 // GameScene with data.online. A drop reconnects with the seat saved in sessionStorage; REJOIN takes back a seat saved
 // before a reload.
+// MAP (beside START): the map the game is played on, a MAPS id saved in localStorage under MAP_KEY. In a room the host
+// picks it for everyone (sent with { t: 'lobby', map }); the others see the host's pick.
 //
 // data: { hero } (the menu's pick; its skills are the saved picks), botResult (MenuScene bot mode's DONE: { index,
 // hero, skills } for that bot), error (why the last online game ended).
@@ -16,6 +18,7 @@
 const LOBBY = { left: 60, right: 520, top: 110, width: 700, rowH: 58, rowGap: 8, fieldH: 44, nameMax: 16, codeLen: 4, codeChars: /^[A-HJKMNP-Z2-9]$/ };
 const NAME_KEY = 'cd_name';
 const PARTY_KEY = 'cd_party';   // localStorage: the local game's bots, [{ hero, skills, strategy }]
+const MAP_KEY = 'cd_map';       // localStorage: the picked map's MAPS id
 
 class LobbyScene extends Phaser.Scene {
   constructor() { super('LobbyScene'); }
@@ -30,6 +33,8 @@ class LobbyScene extends Phaser.Scene {
     this.code = '';
     this.bots = LobbyScene.loadBots();
     this.styleOpen = null;   // the bot whose STYLE select is open
+    this.mapOpen = false;    // the MAP select is open
+    this.map = LobbyScene.loadMap();
     const r = data.botResult, edited = r && this.bots[r.index];
     if (edited) { edited.hero = r.hero; edited.skills = Hero.loadout(r.hero, r.skills); LobbyScene.saveBots(this.bots); }
     this.focus = name ? 'code' : 'name';   // the text field keys type into
@@ -63,6 +68,12 @@ class LobbyScene extends Phaser.Scene {
   // A bot's default skills for a hero: its first balance-sim loadout (unknown heroes get Hero.loadout's defaults).
   static botSkills(hero) { return Object.values(CONFIG.sim.loadouts[hero] || {})[0]; }
   static saveBots(bots) { try { localStorage.setItem(PARTY_KEY, JSON.stringify(bots)); } catch (e) { /* ignore */ } }
+  // The saved map pick (MAP_KEY) if MAPS still has it, else the first map.
+  static loadMap() {
+    let id = null;
+    try { id = localStorage.getItem(MAP_KEY); } catch (e) { /* ignore */ }
+    return CONFIG.mapById(id).id;
+  }
 
   // The saved picks for a hero (the menu writes them).
   skillsFor(hero) {
@@ -107,6 +118,16 @@ class LobbyScene extends Phaser.Scene {
     this.render();
   }
 
+  // The MAP select: open (or close) the list, then setMap picks one (in a room, only the host's pick counts).
+  openMap() { this.mapOpen = !this.mapOpen; this.render(); }
+  setMap(id) {
+    this.mapOpen = false;
+    if (!CONFIG.isMap(id)) return;
+    if (this.room) this.net.send({ t: 'lobby', map: id });
+    else { this.map = id; try { localStorage.setItem(MAP_KEY, id); } catch (e) { /* ignore */ } }
+    this.render();
+  }
+
   // The menu's hero and skill grid in bot mode; DONE saves the bot and comes back here.
   editBot(i) {
     this.saveName();
@@ -122,7 +143,7 @@ class LobbyScene extends Phaser.Scene {
     const party = [{ name: this.name || undefined, hero: this.hero, skills: this.skillsFor(this.hero) },
       ...this.bots.map((b, i) => ({ name: LobbyScene.botName(i), hero: b.hero, skills: b.skills, bot: true, strategy: b.strategy }))];
     Sfx.play('wave');
-    this.scene.start('LoadingScene', { party });
+    this.scene.start('LoadingScene', { party, map: this.map });
   }
 
   createRoom() { this.hello('create'); }
@@ -163,7 +184,7 @@ class LobbyScene extends Phaser.Scene {
     while (this.net.inbox.length) {
       const m = this.net.inbox.shift();
       if (m.t === 'start') {   // the snapshots after it stay in the inbox for NetWorld
-        this.scene.start('LoadingScene', { online: { net: this.net, you: m.you, players: m.players } });
+        this.scene.start('LoadingScene', { online: { net: this.net, you: m.you, players: m.players, map: m.map } });
         return;
       }
       this.onMessage(m);
@@ -199,6 +220,7 @@ class LobbyScene extends Phaser.Scene {
   // ---------------------------------------------------------------- keyboard
   onKey(e) {
     Sfx.resume();
+    if (this.mapOpen) { if (e.key === 'Escape' || e.key === 'Enter') this.openMap(); return; }
     if (this.room) return;
     if (this.styleOpen != null) { if (e.key === 'Escape' || e.key === 'Enter') this.closeStyle(); return; }
     if (e.key === 'Enter') { if (this.focus === 'code' && this.code) this.join(); else this.startLocal(); return; }
@@ -239,6 +261,60 @@ class LobbyScene extends Phaser.Scene {
     if (this.status) text(W / 2, 610, this.status, 14, this.statusBad ? '#ff7a7a' : '#9ca3af').setOrigin(0.5);
     menuButton(this, L, LOBBY.left, 652, 150, 36, this.room ? 'LEAVE ROOM' : 'BACK', () => (this.room ? this.leaveRoom() : this.back()), 0x1f2937, 0x4b5563, 13);
     if (!this.room && this.styleOpen != null && this.bots[this.styleOpen]) this.renderStyleSelect(L, text);
+    if (this.mapOpen) this.renderMapSelect(L, text);
+  }
+
+  // The MAP button (right-aligned at x + w, row y): the open select hangs below it. Read-only for a room's guests.
+  mapButton(L, text, right, y, h, editable) {
+    const d = CONFIG.mapById(this.room ? this.room.map : this.map), w = 300;
+    const b = menuButton(this, L, right - w, y, w, h, 'MAP: ' + d.name.toUpperCase() + (editable ? (this.mapOpen ? '  ▴' : '  ▾') : ''), () => this.openMap(), 0x1e3a2f, 0x7cf29a, 14);
+    if (!editable) b.r.disableInteractive();
+    this.mapAnchor = { right, y: y + h + 4 };
+  }
+
+  // The open MAP select, drawn over everything: one row per MAPS entry (a picture of its tiles, name, size and desc),
+  // the current one marked. A click outside the list closes it.
+  renderMapSelect(L, text) {
+    const cur = this.room ? this.room.map : this.map, w = 460, rh = 64, x = this.mapAnchor.right - w;
+    const y = Math.min(this.mapAnchor.y, CONFIG.VIEW_H - 12 - MAPS.length * rh - 8);
+    const blocker = this.add.rectangle(0, 0, CONFIG.VIEW_W, CONFIG.VIEW_H, 0x000000, 0.25).setOrigin(0).setInteractive();
+    blocker.on('pointerdown', () => this.openMap());
+    const back = this.add.rectangle(x, y, w, MAPS.length * rh + 8, 0x0b1220).setOrigin(0).setStrokeStyle(2, 0x7cf29a).setInteractive();
+    L.add([blocker, back]);
+    MAPS.forEach((m, i) => {
+      const on = m.id === cur, ry = y + 4 + i * rh;
+      const r = this.add.rectangle(x + 4, ry, w - 8, rh - 2, on ? 0x1e3a2f : 0x0b1220).setOrigin(0).setInteractive({ useHandCursor: true });
+      r.on('pointerover', () => r.setFillStyle(on ? 0x285040 : 0x1f2937));
+      r.on('pointerout', () => r.setFillStyle(on ? 0x1e3a2f : 0x0b1220));
+      r.on('pointerdown', () => { Sfx.resume(); Sfx.play('click'); this.setMap(m.id); });
+      L.add(r);
+      const g = this.add.graphics();
+      L.add(g);
+      LobbyScene.drawMapThumb(g, m, x + 10, ry + 5, 96, rh - 12);
+      text(x + 118, ry + 8, (on ? '✓ ' : '') + m.name, 14, on ? '#7cf29a' : '#ffffff');
+      text(x + w - 12, ry + 9, m.grid[0].length + '×' + m.grid.length + ' · ' + m.spawns.length + ' lanes', 10, '#6b7280', false).setOrigin(1, 0);
+      text(x + 118, ry + 30, m.desc || '', 11, '#9ca3af', false).setWordWrapWidth(w - 130);
+    });
+  }
+
+  // A small picture of map m's tiles (one rect per run of equal tiles), the Keep in gold and the spawns in red, fitted
+  // into w × h at (x, y).
+  static drawMapThumb(g, m, x, y, w, h) {
+    const W = m.grid[0].length, H = m.grid.length, s = Math.min(w / W, h / H), ox = x + (w - W * s) / 2, oy = y + (h - H * s) / 2;
+    const colors = Object.fromEntries(EDITOR_TILES.map(d => [d.ch, d.color]));   // the map editor's palette
+    m.grid.forEach((row, ty) => {
+      for (let tx = 0; tx < row.length;) {
+        let e = tx + 1;
+        while (e < row.length && row[e] === row[tx]) e++;
+        g.fillStyle(colors[row[tx]] ?? 0x3f454d, 1).fillRect(ox + tx * s, oy + ty * s, (e - tx) * s + 0.5, s + 0.5);
+        tx = e;
+      }
+    });
+    const k = m.keep;
+    g.fillStyle(0xffd23f, 1).fillRect(ox + k.x * s, oy + k.y * s, k.w * s, k.h * s);
+    g.fillStyle(0xff5050, 1);
+    for (const sp of m.spawns) g.fillCircle(ox + sp.x * s, oy + sp.y * s, 2.5);
+    g.lineStyle(1, 0x374151, 1).strokeRect(ox, oy, W * s, H * s);
   }
 
   // The open STYLE select, drawn over everything: one row per CONFIG.sim.strategies entry (name and what it does), the
@@ -321,8 +397,9 @@ class LobbyScene extends Phaser.Scene {
     }
     const sy = rowY(max) + 2;
     this.startBtn = menuButton(this, L, X, sy, 240, 48, 'START', () => this.startLocal(), 0x7a2a2a, 0xff6060, 18);
-    text(X + 256, sy + 24, this.bots.length ? 'co-op rules, as online: nothing pauses, no wave skips, gold split'
-      : 'single player: pause and wave skips allowed', 13, '#9ca3af', false).setOrigin(0, 0.5);
+    this.mapButton(L, text, X + W, sy, 48, true);
+    text(X, sy + 56, this.bots.length ? 'co-op rules, as online: nothing pauses, no wave skips, gold split'
+      : 'single player: pause and wave skips allowed', 12, '#9ca3af', false);
 
     const oy = sy + 82, online = NetClient.available();
     text(X, oy, 'ONLINE CO-OP', 11, '#9ca3af');
@@ -360,11 +437,13 @@ class LobbyScene extends Phaser.Scene {
       const ok = others.every(p => p.ready) && m.players.every(p => p.online);
       const b = menuButton(this, L, X, LOBBY.top + 284, 240, 48, 'START', () => this.net.send({ t: 'start' }), 0x7a2a2a, 0xff6060, 18);
       b.set(ok);
-      text(X + 256, LOBBY.top + 308, ok ? (others.length ? 'everyone is ready' : 'start alone, or wait for friends') : 'waiting for everyone to be READY', 13, '#9ca3af', false).setOrigin(0, 0.5);
+      this.mapButton(L, text, X + 700, LOBBY.top + 284, 48, true);
+      text(X, LOBBY.top + 346, ok ? (others.length ? 'everyone is ready' : 'start alone, or wait for friends') : 'waiting for everyone to be READY', 13, '#9ca3af', false);
     } else {
       menuButton(this, L, X, LOBBY.top + 284, 240, 48, me.ready ? 'NOT READY' : 'READY', () => this.net.send({ t: 'lobby', ready: !me.ready }),
         me.ready ? 0x1f2937 : 0x24563a, me.ready ? 0x4b5563 : 0x7cf29a, 18);
-      text(X + 256, LOBBY.top + 308, 'the host starts the game', 13, '#9ca3af', false).setOrigin(0, 0.5);
+      this.mapButton(L, text, X + 700, LOBBY.top + 284, 48, false);
+      text(X, LOBBY.top + 346, 'the host picks the map and starts the game', 13, '#9ca3af', false);
     }
   }
 }

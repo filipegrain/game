@@ -19,7 +19,8 @@ class GameScene extends Phaser.Scene {
   }
 
   // More than one player, or any online game: nothing pauses (level-up choices are made while the game runs) and wave
-  // intervals can't be skipped. Co-op scaling (N× regular enemies, creeps, boss HP and damage) reads players.length.
+  // intervals can't be skipped. Co-op scaling (CONFIG.coop: enemy counts, creeps, enemy and boss HP/damage, the HP
+  // ramp, the spawn window) reads players.length instead, so a one-seat online room plays at solo difficulty.
   get coop() { return this.players.length > 1 || !!this.online; }
 
   create() {
@@ -38,7 +39,7 @@ class GameScene extends Phaser.Scene {
     this.towers = [];
     this.projectiles = [];
     this.stats = { kills: 0, time: 0, wavesCleared: 0 };
-    this.bountyAcc = 0;          // fraction of a gold carried between kills (regular bounties are fractions)
+    this.nameTags = null;        // co-op player names above the heroes (drawNameTags); the scene object outlives a restart
     this.cursorMode = null;      // null | 'attack'
     this.camLocked = false;      // camera-lock key: follow the hero every frame (otherwise the camera is free)
     this.inspectTarget = null;   // unit shown in the selection panel (mutually exclusive with build.selected)
@@ -495,14 +496,12 @@ class GameScene extends Phaser.Scene {
     this.events.emit('buildingsChanged');
   }
 
-  // Every wallet gets the full bounty, whoever made the kill.
+  // Every wallet gets an equal share of the bounty (all of it solo, 1/N with N players), whoever made the kill.
+  // Regular bounties are fractions: each wallet carries its own remainder (Economy.addShare).
   onEnemyKilled(e, killer) {
     this.stats.kills++;
     if (killer && killer.isHero) killer.kills++;
-    this.bountyAcc += e.gold;
-    const gold = Math.floor(this.bountyAcc);
-    this.bountyAcc -= gold;
-    for (const p of this.players) p.economy.add(gold, e.x, headY(e) - 4, 'bounty');
+    for (const p of this.players) p.economy.addShare(e.gold, e.x, headY(e) - 4, 'bounty');
   }
 
   ping(x, y, color) { this.pings.push({ x, y, color, t: 2.5 }); }
@@ -628,6 +627,21 @@ class GameScene extends Phaser.Scene {
     if (this.build.selected && !this.build.selected.alive) this.build.selected = null;
   }
 
+  // Co-op: every hero's player name above its HP bar (yours gold, teammates blue). Browser only (drawOverlays).
+  drawNameTags(vis) {
+    if (!this.nameTags) {
+      this.nameTags = this.players.map(p => this.add.text(0, 0, p.name, {
+        fontFamily: FONT, fontSize: '11px', fontStyle: 'bold',
+        color: p === this.me ? '#ffd23f' : '#93c5fd', stroke: '#000000', strokeThickness: 3,
+      }).setOrigin(0.5, 1).setDepth(50));
+    }
+    this.players.forEach((p, i) => {
+      const h = p.hero, t = this.nameTags[i], show = h.alive && vis(h.x, h.y);
+      t.setVisible(show);
+      if (show) t.setPosition(h.x, headY(h) - 15);
+    });
+  }
+
   drawOverlays() {
     const g = this.hpG;
     g.clear();
@@ -667,6 +681,7 @@ class GameScene extends Phaser.Scene {
       }
       if (h.stunned) { g.fillStyle(0xffd23f, 1); g.fillCircle(h.x - 6, headY(h) - 20, 3); g.fillCircle(h.x + 6, headY(h) - 20, 3); }
     }
+    if (this.coop) this.drawNameTags(vis);
 
     // indicators
     const ig = this.indG;

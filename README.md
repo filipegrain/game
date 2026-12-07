@@ -48,9 +48,10 @@ Needs Node 22+. There's nothing to install.
 3. Everyone opens the link and clicks **PLAY ONLINE**. The host clicks **CREATE ROOM** and shares the 4-letter code, friends **JOIN** with it, everyone clicks **READY**, and the host clicks **START**.
 
 How co-op differs from single player:
-- Each player has their own gold and gets every bounty and wave payout. A Gold Mine pays only the player who built it.
+- Each player has their own gold. The team earns what one solo player would: the passive trickle, bounties, wave payouts and every Gold Mine (whoever built it) are split evenly between the players.
 - Nothing pauses and the waits between waves can't be skipped.
-- Waves scale with the number of players.
+- Waves scale with the number of players, and a whole wave spawns within 10 s. The start is easy, and the difficulty climbs steeply toward wave 30.
+- Every hero shows its player's name, and an arrow at the screen edge points to each teammate who is off screen.
 - If someone drops, they can **REJOIN** and keep their seat.
 
 Server options: `--port N`, and `--grace S` to keep an empty room alive for S seconds.

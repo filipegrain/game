@@ -170,7 +170,7 @@ const CONFIG = {
   // telegraphed skills it runs (Boss.MECHANICS: slam, enrage, summon, storm, charge, mortar), each reading its own
   // fields below; `chainCount` turns its attack into a chain bolt. A `multicast` boss keeps casting during its other
   // casts and its charge. All of it runs from Boss.update(dt) (no Phaser timers or tweens), so pause, hitstop and stun
-  // freeze it. With N players (GameScene.players.length) every boss has N× HP and damage.
+  // freeze it. With N players (GameScene.players.length) bosses get CONFIG.coop.bossHp / bossDmg (and the co-op ramp).
   // Bosses keep the normal control package: stun ×0.4, knockback ÷6, Polymorph 1s, normal slow/taunt.
   bosses: {
     warlord: {
@@ -240,14 +240,21 @@ const CONFIG = {
   },
 
   // ---------------------------------------------------------------- CO-OP
-  // N players (1..maxPlayers, GameScene.players.length): N× regular enemies per wave and creeps per lane, N× boss HP and
-  // damage. Every player gets the full bounties and wave payout, so N players build about N× the towers; to keep co-op
-  // about as hard as solo, regular enemies (boss summons too) also get enemyHp × HP, indexed by N - 1 (1 = solo).
+  // N players (1..maxPlayers, GameScene.players.length): N× regular enemies per wave and creeps per lane. Gold is split:
+  // every player gets 1/N of each team stream (passive, bounties, wave gold, every Gold Mine, whoever built it), so the
+  // team earns what one solo player would. Tables below are indexed by N - 1 (1 = solo): regular enemies (boss summons
+  // too) get enemyHp × HP, bosses bossHp × HP and bossDmg × damage. With 2+ players every enemy's HP also ramps by
+  // 1 + ramp.perWave × (wave - ramp.from)^ramp.pow past ramp.from (WaveManager.mods `coop`): easy early, steep late.
+  // spawnWindow: a co-op wave (bosses included) spawns within this many s.
   // botStrategy: how the ?players=N dev teammates spend their gold (a CONFIG.sim.strategies key).
   // spots: each player's spawn and respawn point by player id, px from the Keep's front (player 0 stands on it).
   coop: {
     maxPlayers: 3, botStrategy: 'turtle', spots: [{ x: 0, y: 0 }, { x: -80, y: 0 }, { x: 80, y: 0 }],
-    enemyHp: [1, 1.8, 2.7],
+    enemyHp: [1, 1.15, 1.25],
+    bossHp: [1, 2, 3],
+    bossDmg: [1, 1.3, 1.5],
+    ramp: { from: 5, perWave: 0.0006, pow: 2.5 },
+    spawnWindow: 10,
   },
 
   // ---------------------------------------------------------------- HEROES

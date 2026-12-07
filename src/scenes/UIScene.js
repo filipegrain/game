@@ -4,6 +4,8 @@
 // key open the same overlay as a MENU over the running game, and the level-up picks dock at the left side (DOCK).
 
 const FONT = 'Arial, Helvetica, sans-serif';
+// Off-screen arrows (spawns, teammates): inset of the arrow line from the playfield edges, and the gap between arrows.
+const EDGE = { x: 30, top: 22, bottom: 24, spread: 36 };
 const UI_DEPTH = { panel: 10, content: 20, window: 50, tooltip: 100 };
 const BUILD_TYPES = ['arrow', 'cannon', 'frost', 'mine'];
 const AUTO_OFF = 0x2a3140, AUTO_ON = 0x24563a;   // top-bar AUTO toggle fill
@@ -501,7 +503,8 @@ class UIScene extends Phaser.Scene {
     if (cost == null) return 'Max level';
     const gain = s.type === 'mine'
       ? '+' + (s.def.income[s.level] - s.def.income[s.level - 1]) + ' gold per wave, +' +
-      (CONFIG.economy.mineTick[s.level] - CONFIG.economy.mineTick[s.level - 1]).toFixed(1) + ' gold/s'
+      (CONFIG.economy.mineTick[s.level] - CONFIG.economy.mineTick[s.level - 1]).toFixed(1) + ' gold/s' +
+      (this.gs.coop ? ', shared by the team' : '')
       : '+damage, +range, +fire rate, repairs to full HP';
     return 'Upgrade ' + s.def.name + ' to level ' + (s.level + 1) + ' — ' + cost + 'g\n' + gain;
   }
@@ -543,7 +546,7 @@ class UIScene extends Phaser.Scene {
     this.setText(this.selTitle, 'selT', d.name + '  Lv ' + s.level + (this.gs.coop ? '  ·  ' + (s.owner === this.me ? 'yours' : s.owner.name) : ''));
     let info = '';
     if (d.range) info += 'DMG ' + Math.round(s.damage) + '  Range ' + s.range + '  Rate ' + s.rate.toFixed(1) + '/s';
-    if (s.type === 'mine') info += '+' + d.income[s.level - 1] + ' gold per wave\nTick +' + CONFIG.economy.mineTick[s.level - 1] + ' gold/s';
+    if (s.type === 'mine') info += '+' + d.income[s.level - 1] + ' gold per wave\nTick +' + CONFIG.economy.mineTick[s.level - 1] + ' gold/s' + (this.gs.coop ? '  (team, split)' : '');
     else info += '\nHP ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '  (+' + Math.round(s.maxHp * CONFIG.buildings.regenPct) + '/s)';
     this.setText(this.selInfo, 'selI', info);
     const uc = s.upgradeCost();
@@ -884,6 +887,7 @@ class UIScene extends Phaser.Scene {
     this.netLost = this.text(640, 380, '', 26, '#ff6b6b', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window + 6);
     this.edgeG = this.add.graphics().setDepth(UI_DEPTH.panel - 1);
     this.edgeLabels = [0, 1, 2].map(() => this.text(0, 0, '', 12, '#ff8a8a', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.panel - 1));
+    this.mateLabels = this.gs.players.map(p => this.text(0, 0, p.name, 11, '#93c5fd', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.panel - 1).setVisible(false));
     this.vigG = this.add.graphics().setDepth(UI_DEPTH.panel - 2);
 
     this.pauseLayer = this.add.container(0, 0).setDepth(UI_DEPTH.window + 20).setVisible(false);
@@ -1239,22 +1243,56 @@ class UIScene extends Phaser.Scene {
       const { x: sx, y: sy } = gs.toScreen(sp.x, sp.y);
       const label = this.edgeLabels[i];
       const name = CONFIG.map.spawns[l].name;
-      const minX = 30, maxX = 1250, minY = TOP_BAR + 22, maxY = HERO_PANEL.y - 24;
-      if (sx >= minX && sx <= maxX && sy >= minY && sy <= maxY) {
+      const edge = this.edgePoint(sx, sy);
+      if (!edge) {
         g.lineStyle(3, 0xff3030, blink); g.strokeCircle(sx, sy, 48);
         label.setPosition(sx, sy - 60).setText((gs.waves.nextIn != null ? 'NEXT: ' : '') + name).setVisible(true);
         return;
       }
-      const cx = 640, cy = (TOP_BAR + HERO_PANEL.y) / 2;
-      const dx = sx - cx, dy = sy - cy;
-      const t = Math.min((dx > 0 ? (maxX - cx) / dx : dx < 0 ? (minX - cx) / dx : Infinity), (dy > 0 ? (maxY - cy) / dy : dy < 0 ? (minY - cy) / dy : Infinity));
-      const ex = cx + dx * t, ey = cy + dy * t;
-      const a = Math.atan2(dy, dx);
-      const tip = { x: ex + Math.cos(a) * 14, y: ey + Math.sin(a) * 14 };
-      const l1 = { x: ex + Math.cos(a + 2.5) * 14, y: ey + Math.sin(a + 2.5) * 14 };
-      const l2 = { x: ex + Math.cos(a - 2.5) * 14, y: ey + Math.sin(a - 2.5) * 14 };
-      g.fillStyle(0xff3030, blink); g.fillTriangle(tip.x, tip.y, l1.x, l1.y, l2.x, l2.y);
-      label.setPosition(ex - Math.cos(a) * 26, ey - Math.sin(a) * 18).setText(name).setVisible(true);
+      this.drawEdgeArrow(g, edge, 14, 0xff3030, blink);
+      label.setPosition(edge.x - Math.cos(edge.a) * 26, edge.y - Math.sin(edge.a) * 18).setText(name).setVisible(true);
+    });
+    this.drawTeammateArrows(g);
+  }
+
+  // Where the line from the playfield centre to screen point (sx, sy) leaves the EDGE rect, with the angle `a` toward
+  // the point; null when the point is inside it (on screen).
+  edgePoint(sx, sy) {
+    const minX = EDGE.x, maxX = 1280 - EDGE.x, minY = TOP_BAR + EDGE.top, maxY = HERO_PANEL.y - EDGE.bottom;
+    if (sx >= minX && sx <= maxX && sy >= minY && sy <= maxY) return null;
+    const cx = 640, cy = (TOP_BAR + HERO_PANEL.y) / 2, dx = sx - cx, dy = sy - cy;
+    const t = Math.min((dx > 0 ? (maxX - cx) / dx : dx < 0 ? (minX - cx) / dx : Infinity), (dy > 0 ? (maxY - cy) / dy : dy < 0 ? (minY - cy) / dy : Infinity));
+    const x = cx + dx * t, y = cy + dy * t;
+    return { x, y, a: Math.atan2(dy, dx), side: x <= minX + 1 || x >= maxX - 1 };
+  }
+
+  // A triangle of radius r at `edge` pointing along edge.a.
+  drawEdgeArrow(g, edge, r, color, alpha) {
+    const pt = ang => ({ x: edge.x + Math.cos(ang) * r, y: edge.y + Math.sin(ang) * r });
+    const tip = pt(edge.a), l1 = pt(edge.a + 2.5), l2 = pt(edge.a - 2.5);
+    g.fillStyle(color, alpha); g.fillTriangle(tip.x, tip.y, l1.x, l1.y, l2.x, l2.y);
+  }
+
+  // Co-op: a blue arrow with the name at the playfield edge toward every living teammate off screen (on screen, its
+  // name tag shows instead, GameScene.drawNameTags). Arrows that would overlap are spread along their edge.
+  drawTeammateArrows(g) {
+    const gs = this.gs, placed = [];
+    this.mateLabels.forEach(t => t.setVisible(false));
+    if (!gs.coop) return;
+    gs.players.forEach((p, i) => {
+      const h = p.hero;
+      if (p === this.me || !h.alive) return;
+      const { x: sx, y: sy } = gs.toScreen(h.x, headY(h));
+      const edge = this.edgePoint(sx, sy);
+      if (!edge) return;
+      while (placed.some(q => Math.hypot(q.x - edge.x, q.y - edge.y) < EDGE.spread)) {
+        if (edge.side) edge.y += EDGE.spread; else edge.x += EDGE.spread * 1.7;
+      }
+      placed.push(edge);
+      g.fillStyle(0x000000, 0.6); g.fillCircle(edge.x, edge.y, 16);
+      this.drawEdgeArrow(g, edge, 13, 0x38bdf8, 1);
+      g.fillStyle(h.color, 1); g.fillCircle(edge.x, edge.y, 4);
+      this.mateLabels[i].setPosition(edge.x - Math.cos(edge.a) * 34, edge.y - Math.sin(edge.a) * 24).setVisible(true);
     });
   }
 }

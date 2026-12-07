@@ -1,9 +1,10 @@
 // One player's wallet (Player.economy): every player has their own gold.
 // Gold arrives from five streams: a passive tick (CONFIG.economy.passive) plus the per-second tick of every Gold Mine
-// this player owns, enemy bounties (every wallet gets the full bounty of every kill, GameScene.onEnemyKilled), the
-// wave-clear payout (wave gold to every wallet, mine income to each mine's owner) in WaveManager.payout, and skipping
-// a wave interval (single player only). The tick goes through `update`, so pause, hitstop and the level-up modals
-// freeze it with everything else.
+// (whoever built it), enemy bounties (GameScene.onEnemyKilled), the wave-clear payout (wave gold plus every mine's
+// per-wave income) in WaveManager.payout, and skipping a wave interval (single player only). With N players each of
+// those team streams is split: every wallet gets 1/N of what solo would pay (`share`), so the team earns as much as
+// one solo player. Selling refunds the seller alone. The tick goes through `update`, so pause, hitstop and the
+// level-up modals freeze it with everything else.
 
 class Economy {
   constructor(scene, player, startGold) {
@@ -11,14 +12,27 @@ class Economy {
     this.player = player;
     this.gold = startGold;
     this.totalEarned = 0;
-    this.tickAcc = 0;   // fractional gold carried between ticks (add() rounds)
+    this.tickAcc = 0;    // fractional gold carried between ticks (add() rounds)
+    this.shareAcc = {};  // fractional gold carried between shared payouts, per source (addShare)
   }
 
-  // Gold per second: the passive stream plus each living Gold Mine of this player at its level's tick.
+  // This wallet's part of every team stream: 1 solo, 1/N with N players.
+  get share() { return 1 / this.scene.players.length; }
+
+  // Gold per second: this wallet's share of the passive stream plus every living Gold Mine at its level's tick.
   get rate() {
     let r = CONFIG.economy.passive;
-    for (const b of this.scene.buildings) if (b.alive && b.type === 'mine' && b.owner === this.player) r += CONFIG.economy.mineTick[b.level - 1];
-    return r;
+    for (const b of this.scene.buildings) if (b.alive && b.type === 'mine') r += CONFIG.economy.mineTick[b.level - 1];
+    return r * this.share;
+  }
+
+  // Pay this wallet its share of `amount` (a team stream), carrying the fraction to the next payout of the same
+  // source, so the match stats credit every gold to the stream it came from.
+  addShare(amount, x, y, source) {
+    const acc = (this.shareAcc[source] || 0) + amount * this.share;
+    const whole = Math.floor(acc + 1e-9);   // 1e-9: 1/3 + 1/3 + 1/3 must pay its whole gold
+    this.shareAcc[source] = acc - whole;
+    this.add(whole, x, y, source);
   }
 
   // Called from GameScene.step: accumulate the rate and pay whole gold only.

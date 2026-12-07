@@ -29,10 +29,10 @@ function drawCircleTelegraph(g, x, y, r, prog, color) {
 
 class Boss extends Enemy {
   constructor(scene, type, x, y, mods) {
-    const d = CONFIG.bosses[type], n = scene.players.length;
+    const d = CONFIG.bosses[type], C = CONFIG.coop, i = scene.players.length - 1;
     // Boss HP scales flatter than regular enemy HP (CONFIG.waves.bossHpExp), so late waves stay killable.
-    // N players: N× HP and damage.
-    const bossMods = Object.assign({}, mods, { hp: Math.pow(mods.hp, CONFIG.waves.bossHpExp) * n, dmg: mods.dmg * n });
+    // N players: CONFIG.coop.bossHp / bossDmg, and the co-op wave ramp (mods.coop, 1 solo) on HP.
+    const bossMods = Object.assign({}, mods, { hp: Math.pow(mods.hp, CONFIG.waves.bossHpExp) * C.bossHp[i] * (mods.coop || 1), dmg: mods.dmg * C.bossDmg[i] });
     super(scene, type, x, y, bossMods, d);
     if (this.body && d.spriteScale) { this.body.img.setScale(this.body.scale * d.spriteScale); this.body.height *= d.spriteScale; }
     this.casts = [];

@@ -6,14 +6,16 @@
 // Waves 1-2 start with extra HP (earlyHp) fading out by wave 10.
 // Clearing a wave levels every hero up once, whoever killed its enemies.
 // Starting a wave tops up the creeps in every lane from the Keep (survivors walk back there to group up when a
-// wave is cleared, and each lane marches out together); clearing it pays the wave's gold to every player (plus each
-// Gold Mine's per-wave payout to its owner, see payout). Mines also tick gold every second in
+// wave is cleared, and each lane marches out together); clearing it pays the wave's gold plus each Gold
+// Mine's per-wave payout, split evenly between the players (see payout). Mines also tick gold every second in
 // Economy.update, so this lump stays on top of that. Enemy count and stats grow per wave; clearing `finalWave` wins
 // the run (GameScene.victory). With N players (scene.players.length) waves carry N× regular enemies and lanes N× creeps,
-// and regular enemies get CONFIG.coop.enemyHp[N - 1] × HP on top (regMods, boss summons included; bosses keep `mods`).
+// and regular enemies get CONFIG.coop.enemyHp[N - 1] × HP on top (regMods, boss summons included; bosses keep `mods`
+// and scale in Boss), both times the co-op wave ramp (mods.coop).
 //
 // Boss waves every `bossEvery` waves: a boss spawns first in a random lane and replaces `bossReplaces` regular
-// enemies each. With several bosses, each after the first spawns `bossStagger` s after the one before. Boss types are
+// enemies each. With several bosses, each after the first spawns `bossStagger` s after the one before. In co-op a wave
+// spawns entirely within CONFIG.coop.spawnWindow s: lane spacing and the boss stagger shrink to fit. Boss types are
 // drawn from a bag without replacement; when it empties it is reshuffled, putting the previous boss wave's types last so the next wave avoids repeating them where possible.
 // The final wave brings the `final` boss alone instead; it never enters the bag.
 
@@ -33,13 +35,14 @@ class WaveManager {
   }
 
   mods(n) {
-    const W = CONFIG.waves, e = (n - 1) * W.scaling, E = W.earlyHp;
+    const W = CONFIG.waves, e = (n - 1) * W.scaling, E = W.earlyHp, R = CONFIG.coop.ramp;
     const t = Math.max(0, Math.min(1, (E.fadeToWave - n) / (E.fadeToWave - E.holdWaves)));
     return {
       hp: (1 + E.mul * t) * W.enemyMul * (1 + W.hpLinear * e) * Math.pow(W.hpExp, e),
       dmg: W.enemyMul * (1 + W.dmgPerWave * e),
       speed: Math.min(W.speedCap, 1 + W.speedPerWave * e),
       gold: 1 + W.goldPerWaveScaling * (n - 1),
+      coop: this.scene.players.length > 1 ? 1 + R.perWave * Math.pow(Math.max(0, n - R.from), R.pow) : 1,   // co-op HP ramp (regMods, Boss)
     };
   }
 
@@ -101,7 +104,7 @@ class WaveManager {
       list.push(pick);
     }
     const mods = this.mods(n);
-    const regMods = Object.assign({}, mods, { hp: mods.hp * CONFIG.coop.enemyHp[this.scene.players.length - 1] });
+    const regMods = Object.assign({}, mods, { hp: mods.hp * CONFIG.coop.enemyHp[this.scene.players.length - 1] * mods.coop });
     return { n, list, bossList, count: regular + bossList.length, mods, regMods };
   }
 
@@ -152,13 +155,17 @@ class WaveManager {
     // enemies: round-robin over the spawns, each boss first in its own lane's queue
     const lists = this.queues.map(() => []);
     Phaser.Utils.Array.Shuffle(plan.list.slice()).forEach((t, i) => lists[i % lists.length].push(t));
+    // co-op: the whole wave lands within coop.spawnWindow s (each lane's spacing shrinks to fit), bosses included
+    const win = sc.players.length > 1 ? CONFIG.coop.spawnWindow : Infinity;
     this.queues.forEach((q, lane) => {
+      const n = lists[lane].length, every = Math.min(W.spawnInterval, n > 1 ? win / (n - 1) : Infinity);
       q.t = 0;
-      q.items = lists[lane].map((type, i) => ({ type, at: i * W.spawnInterval }));
+      q.items = lists[lane].map((type, i) => ({ type, at: i * every }));
     });
     // each boss leads its lane; the second and third come bossStagger s apart so one hero can meet them in turn
+    const stagger = Math.min(W.bossStagger, plan.bossList.length > 1 ? win / (plan.bossList.length - 1) : Infinity);
     plan.bossList.forEach((b, i) => {
-      const q = this.queues[b.lane], at = i * W.bossStagger;
+      const q = this.queues[b.lane], at = i * stagger;
       q.items.splice(q.items.filter(it => it.at <= at).length, 0, { type: b.type, at, boss: i > 0 });
     });
 
@@ -196,7 +203,7 @@ class WaveManager {
     if (this.nextIn == null || sc.coop || sc.modalOpen()) return false;
     const gold = this.skipGold();
     this.nextIn = null;
-    for (const p of sc.players) p.economy.add(gold, null, null, 'skip');
+    for (const p of sc.players) p.economy.add(gold, null, null, 'skip');   // single player only
     this.startWave();
     return true;
   }
@@ -204,21 +211,24 @@ class WaveManager {
   // What skipping right now pays: the top bar's SKIP button shows this same number.
   skipGold() { return this.nextIn == null ? 0 : Math.floor(Math.max(0, this.nextIn) * CONFIG.waves.skipGoldMul); }
 
-  // The reward for clearing a wave: the wave gold to every player, and each living Gold Mine's per-wave income to its
-  // owner. Only ever runs from clearWave, never on a timer. Returns what each player was paid, by player id.
+  // The reward for clearing a wave: the wave gold plus every living Gold Mine's per-wave income (whoever built it),
+  // split evenly between the players (Economy.addShare: solo gets it all). Only ever runs from clearWave, never on a
+  // timer. Returns what each player was paid, by player id.
   payout(wave) {
-    const W = CONFIG.waves, sc = this.scene, mines = new Map();   // owner → mine gold
+    const W = CONFIG.waves, sc = this.scene, n = sc.players.length;
+    let mines = 0;
     for (const b of sc.buildings) if (b.alive && b.type === 'mine') {
       const g = b.def.income[b.level - 1];
-      mines.set(b.owner, (mines.get(b.owner) || 0) + g);
-      Feel.floatText(b.x, b.y - 16, '+' + g + 'g', '#ffd23f', 14, 1000);
+      mines += g;
+      Feel.floatText(b.x, b.y - 16, '+' + g + 'g' + (n > 1 ? ' team' : ''), '#ffd23f', 14, 1000);   // shares are fractions
     }
     const gold = W.waveGoldBase + W.waveGoldPerWave * (wave - 1);
-    for (const p of sc.players) {
-      p.economy.add(gold, null, null, 'wave');
-      p.economy.add(mines.get(p) || 0, null, null, 'mines');
-    }
-    return sc.players.map(p => gold + (mines.get(p) || 0));
+    return sc.players.map(p => {
+      const before = p.economy.gold;
+      p.economy.addShare(gold, null, null, 'wave');
+      p.economy.addShare(mines, null, null, 'mines');
+      return p.economy.gold - before;
+    });
   }
 
   // Tops every lane up to `count` creeps (survivors count, wherever they went), 1 archer per `archerEvery`.

@@ -5,7 +5,7 @@
 //
 //   main   3 players (two on the same hero) create / join by code / ready / start, then move, attack-move and cast
 //          for --seconds; P2 builds an Arrow Tower, P1 tries to sell it, P3 builds a Gold Mine, P3 drops and rejoins
-//          with its token. Asserts ~15 Hz snapshots, the gold rules, ownership and the rejoin.
+//          with its token. Asserts ~15 Hz snapshots, the gold rules (split income, a shared mine), ownership and the rejoin.
 //   rooms  two rooms at once (different parties, different builds) for --seconds / 2: nothing leaks between them.
 //   late   3 bot-driven heroes from --late-wave (needs a server started with --setup): bytes/s at a heavy wave.
 // Prints bytes/s per client and the server's ms per tick (the snapshots' `pf`).
@@ -199,8 +199,9 @@ async function main(url) {
   check(mine[1] === 'mine' && mine[7] === 2, `P3 built Gold Mine #${mine[0]}`);
   await sleep(8000);
   const [s1c, s3c] = await sameTick(p1, p3);
-  const mineCost = Building.costFor('mine', 1), extra = s3c.me.g - (s1c.me.g - mineCost);
-  check(extra > 0 && s3c.me.gr > s1c.me.gr, `P3's mine pays only P3: +${extra}g over P1 since it was built, rate ${s3c.me.gr} vs ${s1c.me.gr} gold/s`);
+  const mineCost = Building.costFor('mine', 1), base = CONFIG.economy.passive / 3;
+  check(s1c.me.g - s3c.me.g === mineCost && s3c.me.gr === s1c.me.gr && s1c.me.gr > base + 0.01,
+    `P3's mine pays the team evenly: P1 ${s1c.me.g}g − P3 ${s3c.me.g}g = the mine's ${mineCost}g, both at ${s1c.me.gr} gold/s (passive share ${base.toFixed(2)})`);
 
   const left = Math.max(5000, stopAt - performance.now() - 15000);
   await sleep(left);

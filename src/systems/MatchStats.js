@@ -103,7 +103,7 @@ class MatchStats {
   goldIn(source, amount) {
     const g = this.d.goldIn;
     if (source === 'tick') {   // one stream in Economy: split it by the passive share of the current rate
-      const rate = this.player.economy.rate, passive = amount * Math.min(1, CONFIG.economy.passive / rate);
+      const rate = this.player.economy.rate, passive = amount * Math.min(1, CONFIG.economy.passive * this.player.economy.share / rate);
       g.passive += passive; g.mines += amount - passive;
     } else if (source in g) g[source] += amount;
     else return;

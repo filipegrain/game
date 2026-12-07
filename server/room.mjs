@@ -1,13 +1,14 @@
 // One running online room in its own worker thread (server/server.mjs starts it). It loads the game the way the
 // balance sim does (tools/sim/realm.mjs: no screen, no textures), steps GameScene in real time at CONFIG.sim.step,
-// applies the players' commands between ticks and posts one snapshot per player SNAP_HZ times a second.
+// applies the players' commands between ticks and posts one snapshot per player CONFIG.net.snapHz times a second.
 //
 // workerData: { repo, party: [{ name, hero, skills }], setup?: { wave, level, gold, bots } }   (setup: tests only)
 // in:  { t: 'cmd', pid, cmd } | { t: 'online', pid, on } | { t: 'resync', pid } (it missed a snapshot: send a full one)
 // out: { t: 'snaps', msgs: [JSON text per pid], full: [bool per pid] } | { t: 'end', won, results: [GameScene.endData per pid] }
 //      | { t: 'error', msg }
 //
-// Effects: Feel and Sfx calls, minimap pings, corpses and the scene events in eventTable are recorded as compact arrays
+// Effects: Feel and Sfx calls, minimap pings, corpses and the scene events in NetEvents (src/systems/NetProtocol.js)
+// are recorded as compact arrays
 // and sent with the next snapshot (`ev` for everyone, `me.ev` for one player), so a client can replay them:
 //   ['b', x, y, color, count]                      Feel.burst
 //   ['n', x, y, amount, opts]                      Feel.damageNumber (opts: { crit, small, color })
@@ -22,35 +23,34 @@
 //   ['p', x, y, color]                             GameScene.ping (minimap)
 //   ['d', unitId]                                  a unit's body falls (play its death where it was last seen)
 //   ['s', name]                                    Sfx.play (once per snapshot per name)
-//   ['e', name, ...args]                           a scene event (eventTable)
+//   ['e', name, ...args]                           a scene event (NetEvents)
 // While a command runs, its notices and its PRIVATE_SOUNDS (errors, purchases) go to the acting player only; the
 // rest (a skill's sounds and effects) reach everyone.
 import { parentPort, workerData } from 'node:worker_threads';
 import { loadGame } from '../tools/sim/realm.mjs';
 
-loadGame(workerData.repo, ['GameScene', 'Feel', 'Sfx', 'Hero', 'HeroKit', 'Unit', 'SimBot', 'SKILL_KEYS', 'Commands']);
+loadGame(workerData.repo, ['GameScene', 'Feel', 'Sfx', 'Hero', 'HeroKit', 'Unit', 'SimBot', 'SKILL_KEYS', 'Commands', 'NetFlags', 'NetEvents']);
 const PRIVATE_SOUNDS = new Set(['error', 'buy', 'build', 'gold', 'click', 'ready']);
 
-const SNAP_HZ = 15;
-const STEP = CONFIG.sim.step, STEP_MS = STEP * 1000, SNAP_EVERY = Math.max(1, Math.round(1 / (SNAP_HZ * STEP)));
-const MAX_BEHIND_MS = 250;   // further behind than this (a stall), the clock jumps instead of fast-forwarding
+const STEP = CONFIG.sim.step, STEP_MS = STEP * 1000, SNAP_EVERY = Math.max(1, Math.round(1 / (CONFIG.net.snapHz * STEP)));
+const MAX_BEHIND_MS = CONFIG.server.maxBehind * 1000;   // further behind (a stall), the clock jumps instead of fast-forwarding
 
 // ------------------------------------------------------------------ effects
 const fx = { all: [], to: workerData.party.map(() => []), actor: null };
-const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
+const round1 = (v) => Math.round(v * 10) / 10, round2 = (v) => Math.round(v * 100) / 100;
 // Args to JSON: units and structures become their id, other points [x, y], big numbers (positions, amounts,
 // colours) whole and small ones (angles, alphas) 2 decimals; options lose their false and empty fields.
-function ser(v) {
-  if (typeof v === 'number') return Math.abs(v) >= 100 ? Math.round(v) : r2(v);
+function wire(v) {
+  if (typeof v === 'number') return Math.abs(v) >= 100 ? Math.round(v) : round2(v);
   if (v == null || typeof v !== 'object') return v;
-  if (Array.isArray(v)) return v.map(ser);
+  if (Array.isArray(v)) return v.map(wire);
   if (typeof v.id === 'number') return v.id;
   if (typeof v.x === 'number' && typeof v.y === 'number') return [Math.round(v.x), Math.round(v.y)];
   const o = {};
-  for (const k in v) if (v[k] != null && v[k] !== false && typeof v[k] !== 'function') o[k] = ser(v[k]);
+  for (const k in v) if (v[k] != null && v[k] !== false && typeof v[k] !== 'function') o[k] = wire(v[k]);
   return o;
 }
-const rec = (code, args) => { fx.all.push([code, ...args.map(ser)]); };
+const record = (code, args) => { fx.all.push([code, ...args.map(wire)]); };
 // A sound plays once per snapshot however often it was triggered (a client replays a snapshot's events at once).
 const heard = new Set();
 function sound(name) {
@@ -61,14 +61,14 @@ function sound(name) {
 }
 
 const FEEL = { burst: 'b', damageNumber: 'n', floatText: 'f', shake: 'k', hitstop: 'h', ring: 'r', bolt: 'l', arc: 'a', afterimage: 'i', flashRect: 'x' };
-for (const [name, code] of Object.entries(FEEL)) Feel[name] = (...a) => rec(code, a);
+for (const [name, code] of Object.entries(FEEL)) Feel[name] = (...a) => record(code, a);
 Feel.popScale = Feel.fadeAway = () => { };
 Feel.enabled = false;   // nothing is drawn here (drawBody and the sprite paths stay off, as in the sim)
 Sfx.play = sound;
-Hero.prototype.afterimage = function (color = this.color, alpha = 0.5, x = this.x, y = this.y) { rec('g', [this.id, color, alpha, x, y]); };
+Hero.prototype.afterimage = function (color = this.color, alpha = 0.5, x = this.x, y = this.y) { record('g', [this.id, color, alpha, x, y]); };
 // Attack swings: a counter per unit in the snapshot, so a client starts the attack tag when it changes.
 Unit.prototype.playAttack = function () { this.atkN = ((this.atkN || 0) + 1) & 255; };
-Unit.prototype.leaveCorpse = function () { rec('d', [this.id]); };
+Unit.prototype.leaveCorpse = function () { record('d', [this.id]); };
 const performAttack = Hero.prototype.performAttack;
 Hero.prototype.performAttack = function (...a) { this.atkN = ((this.atkN || 0) + 1) & 255; return performAttack.apply(this, a); };
 // Skill zones carry the id of the skill whose cast made them (the client colours them by it).
@@ -79,41 +79,15 @@ HeroKit.prototype.cast = function (key, ...a) {
 };
 HeroKit.prototype.addEffect = function (e) { e.skill = this.casting || null; return addEffect.call(this, e); };
 
-// The scene events clients hear: name → (...args) → { to?: Player (private), a: [args] }, or null to drop it.
-// Local-UI events (selection, build mode, cursor, pause, settings) are not here and never leave the server.
-function eventTable(sc) {
-  const owner = new Map(sc.players.map(p => [p.hero, p]));
-  return {
-    notice: (msg) => ({ to: fx.actor, a: [msg] }),
-    waveStart: (n, plan) => ({ a: [n, plan.count, plan.bossList.map(b => [b.type, b.lane])] }),
-    waveCleared: (n, gold) => ({ a: [n, gold] }),
-    levelUp: (level, p) => ({ a: [level, p.id] }),
-    heroDied: (h) => ({ a: [owner.get(h).id] }),
-    heroRespawn: (h) => ({ a: [owner.get(h).id] }),
-    towerLost: (t) => ({ a: [t.id] }),
-    buildingLost: (b) => ({ a: [b.id] }),
-    buildingsChanged: () => ({ a: [] }),
-    keepHit: () => ({ a: [] }),
-    keepUpgraded: (level) => ({ a: [level] }),
-    skillCast: (key, h) => ({ a: [key, owner.get(h).id] }),
-    skillReady: (key, h) => ({ to: owner.get(h), a: [key] }),
-    skillDenied: (key, h) => ({ to: owner.get(h), a: [key] }),
-    skillAscended: (key, tier, p) => ({ to: p, a: [key, tier] }),
-    itemChoices: (choices, p) => ({ to: p, a: [choices] }),
-    ascensionChoices: (choices, p) => ({ to: p, a: [choices] }),
-    inventoryChanged: (p) => ({ to: p, a: [] }),
-    goldChanged: (amount, source, p) => (source === 'tick' ? null : { to: p, a: [amount, source] }),
-  };
-}
-
+// Scene events go out as NetEvents (src/systems/NetProtocol.js) says: to everyone, to one player, or not at all.
 function hookEvents(sc) {
-  const table = eventTable(sc), emit = sc.events.emit;
+  const emit = sc.events.emit;
   sc.events.emit = function (name, ...args) {
-    const f = table[name], out = f && f(...args);
-    if (out) (out.to ? fx.to[out.to.id] : fx.all).push(['e', name, ...out.a.map(ser)]);
+    const e = NetEvents[name], out = e && e.send({ sc, actor: fx.actor }, ...args);
+    if (out) (out.to ? fx.to[out.to.id] : fx.all).push(['e', name, ...out.a.map(wire)]);
     return emit.call(this, name, ...args);
   };
-  sc.ping = (x, y, color) => rec('p', [x, y, color]);   // GameScene.update ages pings; the server never calls it
+  sc.ping = (x, y, color) => record('p', [x, y, color]);   // GameScene.update ages pings; the server never calls it
 }
 
 // ------------------------------------------------------------------ commands
@@ -130,13 +104,6 @@ function apply(sc, pid, m) {
 
 // ------------------------------------------------------------------ snapshots
 const deg = (a) => ((Math.round(a * 180 / Math.PI) % 360) + 360) % 360;
-function flags(u) {
-  const s = u.status;
-  return (s.stunT > 0 ? 1 : 0) | (s.slowT > 0 ? 2 : 0) | (s.frozen ? 4 : 0) | (s.polyT > 0 ? 8 : 0) | (s.tauntT > 0 ? 16 : 0)
-    | (s.hasteT > 0 || u.atkSpeedMul > 1 ? 32 : 0) | (s.armorT > 0 ? 64 : 0) | (u.invulnerable ? 128 : 0)
-    | (s.vulnT > 0 || s.markT > 0 ? 256 : 0) | (u.enraged ? 512 : 0);
-}
-const heroFlags = (h) => flags(h) | (h.shieldHp > 0 ? 1024 : 0) | (h.wardHp > 0 ? 2048 : 0) | (h.kit.busy ? 4096 : 0) | (h.windupT > 0 ? 8192 : 0);
 // Rows by id, each kept as its JSON text. Units and projectiles split into a static row (what it is) and a dynamic
 // row (where it is, how it is), so a moving enemy resends only the second.
 // Static: [id, side (0 enemy, 1 player), kind, maxHp, owner, radius, look]. A creep's kind is its CONFIG.allies key, an
@@ -146,7 +113,7 @@ const SUMMON_LOOK = ['sprite', 'heroSprite', 'scale', 'tint', 'color', 'shape', 
 const summonLook = (u) => ({ ...Object.fromEntries(SUMMON_LOOK.filter(k => u.spec[k] != null).map(k => [k, u.spec[k]])), every: u.spec.interval() });
 const unitStatic = (u, side, kind) => [u.id, side, kind, Math.round(u.maxHp), u.owner ? u.owner.hero.id : 0, Math.round(u.radius),
   u.owner ? summonLook(u) : 0];
-const unitDynamic = (u) => [u.id, Math.round(u.x), Math.round(u.y), deg(u.facing), Math.ceil(u.hp), flags(u), u.atkN || 0];
+const unitDynamic = (u) => [u.id, Math.round(u.x), Math.round(u.y), deg(u.facing), Math.ceil(u.hp), NetFlags.of(u), u.atkN || 0];
 const rows = (list, row) => list.map(o => [o.id, JSON.stringify(row(o))]);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -173,25 +140,25 @@ const bases = workerData.party.map(freshBase);
 // lists the per-client deltas are taken from.
 function world(sc, perf) {
   const w = sc.waves, k = sc.keep, units = [...sc.enemies, ...sc.allies], s = {
-    tick: sc.tick, time: r1(sc.stats.time),
+    tick: sc.tick, time: round1(sc.stats.time),
     // wave, s to the next (-1: one is on), enemies alive, enraged, next wave's number (0: none) and boss count,
     // lanes still spawning (bit per spawn)
-    w: [w.wave, w.nextIn == null ? -1 : r1(w.nextIn), sc.enemies.length, w.enrageMul > 1 ? 1 : 0, w.next ? w.next.n : 0,
+    w: [w.wave, w.nextIn == null ? -1 : round1(w.nextIn), sc.enemies.length, w.enrageMul > 1 ? 1 : 0, w.next ? w.next.n : 0,
       w.next ? w.next.bossList.length : 0, w.queues.reduce((m, q, i) => m | (q.items.length ? 1 << i : 0), 0)],
     k: [k.id, Math.ceil(k.hp), Math.round(k.maxHp), k.level, k.maxLevel, k.invulnerable ? 1 : 0],
     h: sc.players.map(p => {
       const h = p.hero;
-      return [p.id, h.id, Math.round(h.x), Math.round(h.y), deg(h.facing), Math.ceil(h.hp), Math.round(h.maxHp), heroFlags(h),
-        h.level, h.alive ? 1 : 0, r1(h.respawnT), h.atkN || 0];
+      return [p.id, h.id, Math.round(h.x), Math.round(h.y), deg(h.facing), Math.ceil(h.hp), Math.round(h.maxHp), NetFlags.ofHero(h),
+        h.level, h.alive ? 1 : 0, round1(h.respawnT), h.atkN || 0];
     }),
     c: [], z: [], ev: fx.all,
   };
   for (const e of sc.enemies) if (e.casts) for (const c of e.casts) {
     const d = c.danger;
     if (!d) continue;
-    const prog = r2(1 - Math.max(0, c.t) / c.total);
+    const prog = round2(1 - Math.max(0, c.t) / c.total);
     s.c.push(d.kind === 'circle' ? [e.id, 'c', Math.round(d.x), Math.round(d.y), Math.round(d.r), prog, d.color]
-      : [e.id, 'l', Math.round(d.x), Math.round(d.y), r2(d.a), Math.round(d.len), Math.round(d.w), prog, d.color]);
+      : [e.id, 'l', Math.round(d.x), Math.round(d.y), round2(d.a), Math.round(d.len), Math.round(d.w), prog, d.color]);
   }
   for (const h of sc.heroes) for (const z of h.kit.effects) {
     if (isNum(z.x) && isNum(z.y) && isNum(z.r)) s.z.push([h.id, Math.round(z.x), Math.round(z.y), Math.round(z.r), z.skill || 0]);
@@ -208,13 +175,13 @@ function world(sc, perf) {
   return { body: JSON.stringify(s).slice(1, -1), lists };
 }
 
-// What only this player sees: its wallet, cooldowns, skill tiers, items and open choices.
-function own(p) {
+// What only this player sees: its wallet, cooldowns, skill tiers, items, open choices and re-rolls bought.
+function privateState(p) {
   const h = p.hero;
   return {
-    g: p.economy.gold, gr: r1(p.economy.rate), k: h.kills,
-    cd: SKILL_KEYS.map(k => r1(h.cooldowns[k])), cm: SKILL_KEYS.map(k => r1(h.cdMax[k])), tr: SKILL_KEYS.map(k => h.skillTiers[k]),
-    it: h.itemLevels, ic: p.picks.choices, ip: p.picks.pending, rc: p.picks.rerollCost(), ac: p.ascension.choices, ap: p.ascension.pending,
+    g: p.economy.gold, gr: round1(p.economy.rate), k: h.kills,
+    cd: SKILL_KEYS.map(k => round1(h.cooldowns[k])), cm: SKILL_KEYS.map(k => round1(h.cdMax[k])), tr: SKILL_KEYS.map(k => h.skillTiers[k]),
+    it: h.itemLevels, ic: p.picks.choices, ip: p.picks.pending, rr: p.picks.rerolls, ac: p.ascension.choices, ap: p.ascension.pending,
     ev: fx.to[p.id],
   };
 }
@@ -227,7 +194,7 @@ function snapshot(sc, perf) {
     const base = bases[p.id], d = {};
     base.full = false;
     for (const c of CHANNELS) d[c] = base[c].diff(lists[c]);
-    return `{"t":"snap","you":${p.id},"full":${full[p.id]},"me":${JSON.stringify(own(p))},${body}` +
+    return `{"t":"snap","you":${p.id},"full":${full[p.id]},"me":${JSON.stringify(privateState(p))},${body}` +
       CHANNELS.map(c => `,"${c}":${d[c].out}`).join('') +
       `,"ug":${JSON.stringify(d.u.gone)},"pg":${JSON.stringify(d.p.gone)},"bg":${JSON.stringify(d.b.gone)}}`;
   });
@@ -271,7 +238,7 @@ parentPort.on('message', (m) => {
     if (m.on) bases[m.pid] = freshBase();   // a new connection: send it everything
     else p.hero.commandStop();              // left: the hero stays where it is, idle
     const who = workerData.party[m.pid].name || 'Player ' + (m.pid + 1);
-    rec('e', ['notice', `${who} (${p.hero.def.name}) ${m.on ? 'is back' : 'disconnected'}`]);
+    record('e', ['notice', `${who} (${p.hero.def.name}) ${m.on ? 'is back' : 'disconnected'}`]);
   }
 });
 
@@ -291,7 +258,7 @@ function tick() {
   }
   if (sc.tick % SNAP_EVERY) return;
   if (perf.n >= 30) {   // once a second: mean ms per game tick and per snapshot (all players)
-    perf.last = [r2(perf.tickMs / perf.n), r2(perf.snapMs / perf.snaps)];
+    perf.last = [round2(perf.tickMs / perf.n), round2(perf.snapMs / perf.snaps)];
     perf.tickMs = 0; perf.snapMs = 0; perf.n = 0; perf.snaps = 0;
     snapshot(sc, perf.last);
   } else snapshot(sc, null);

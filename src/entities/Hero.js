@@ -160,6 +160,19 @@ class Hero extends Unit {
     return def;
   }
 
+  // Online client (NetWorld): the room's level, skill tiers (by SKILL_KEYS order) and item levels for this hero. Stats
+  // are recomputed for what the HUD reads (damage, ranges, cooldowns); HP stays the room's.
+  syncBuild(level, tiers, items) {
+    let changed = level !== this.level;
+    this.level = level;
+    if (tiers) SKILL_KEYS.forEach((k, i) => { if (this.skillTiers[k] !== tiers[i]) { this.skillTiers[k] = tiers[i]; changed = true; } });
+    if (items && JSON.stringify(items) !== JSON.stringify(this.itemLevels)) { this.itemLevels = items; changed = true; }
+    if (!changed) return;
+    const hp = this.hp, maxHp = this.maxHp;
+    this.recalcStats();
+    this.hp = hp; this.maxHp = maxHp;
+  }
+
   // Cooldown over: clears it and tells the HUD the skill is ready (kills and refunds reset skills early).
   resetCooldown(key) {
     this.cooldowns[key] = 0;

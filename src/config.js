@@ -242,7 +242,7 @@ const CONFIG = {
   // ---------------------------------------------------------------- CO-OP
   // N players (1..maxPlayers, GameScene.players.length): N× regular enemies per wave and creeps per lane, N× boss HP and
   // damage. Every player gets the full bounties and wave payout, so N players build about N× the towers; to keep co-op
-  // about as hard as solo, regular enemies also get enemyHp × HP, indexed by N - 1 (1 = solo).
+  // about as hard as solo, regular enemies (boss summons too) also get enemyHp × HP, indexed by N - 1 (1 = solo).
   // botStrategy: how the ?players=N dev teammates spend their gold (a CONFIG.sim.strategies key).
   // spots: each player's spawn and respawn point by player id, px from the Keep's front (player 0 stands on it).
   coop: {
@@ -569,12 +569,28 @@ const CONFIG = {
     historyKey: 'cd_runs', historyMax: 20
   },   // last runs' summaries, compared on the game-over screen
 
-  // ---------------------------------------------------------------- ONLINE CLIENT (NetWorld, NetClient)
+  // ---------------------------------------------------------------- ONLINE (server/, NetWorld, NetClient)
   net: {
-    interp: 0.1,        // s the world is drawn behind the newest snapshot (the room sends 15 a second)
+    snapHz: 15,         // snapshots a room sends each player per second
+    interp: 0.1,        // s the world is drawn behind the newest snapshot: keep it above 1 / snapHz
+    clockJump: 0.25,    // s a snapshot may run ahead of the client's room clock before it jumps instead of easing...
+    clockBehind: 1,     // ...or behind it
+    clockEase: 0.1,     // share of the clock error corrected per snapshot
     rejoinEvery: 2,     // s between reconnect attempts after the connection drops...
     rejoinFor: 60,      // ...for at most this long (the server's --grace), then back to the menu
+    failShow: 2.5,      // s a lost game's message stays on screen before the lobby
     pingEvery: 1,       // s between round-trip pings (the top bar shows the round trip and the snapshot rate)
+    slowRtt: 200,       // ms: the top bar's connection text turns yellow above this round trip...
+    slowHz: 10,         // ...or below this snapshot rate
+  },
+
+  // ---------------------------------------------------------------- CO-OP SERVER (server/server.mjs, server/room.mjs)
+  server: {
+    maxBehind: 0.25,     // s a room's clock may fall behind (a stall) before it jumps instead of fast-forwarding
+    backlog: 262144,     // bytes queued to a client before its snapshots are skipped until it catches up
+    pingEvery: 15,       // s between WebSocket pings to every connection...
+    idleAfter: 45,       // ...and a connection silent this long is closed
+    lobbyGrace: 30,      // s a lobby seat whose connection dropped is kept for a rejoin (a page reload)
   },
 
   // ---------------------------------------------------------------- BALANCE SIMULATION

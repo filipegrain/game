@@ -156,6 +156,14 @@ class Building {
   }
   sellValue() { return Math.floor(this.invested * CONFIG.buildings.sellRefund); }
 
+  // Online client (NetWorld): the room's level, without upgrade()'s effects (those come as the room's events).
+  setLevel(level) {
+    if (level === this.level) return;
+    this.level = level;
+    this.invested = Building.costFor(this.type, level);
+    this.redraw();
+  }
+
   die() {
     if (!this.alive) return;
     Feel.burst(this.x, this.y, 0x9ca3af, 24);

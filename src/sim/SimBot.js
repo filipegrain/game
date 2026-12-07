@@ -297,9 +297,7 @@ class SimBot {
         const spot = this.pickSpot(step);
         if (spot) {
           this.pay(step, plan.cost, 'build', step, plan.level);
-          const b = new Building(sc, step, spot.tx, spot.ty, this.player);
-          for (let lv = 1; lv < plan.level; lv++) b.upgrade();
-          sc.addBuilding(b);
+          sc.build.construct(step, spot.tx, spot.ty, this.player, plan.level);
         }
         else if (up && this.player.economy.gold >= up.upgradeCost()) doUpgrade();
       },

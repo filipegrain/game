@@ -74,7 +74,7 @@ class ItemPicks {
     h.itemLevels[key] = this.level(key) + 1;
     h.recalcStats();
     if (this.scene.recorder) this.scene.recorder.spent('items', 0, 'item', key, h.itemLevels[key]);
-    if (this.player === this.scene.me) Sfx.play('buy');
+    if (this.player.isLocal) Sfx.play('buy');
     if (h.alive) {
       Feel.burst(h.x, h.y, item.color, 10);
       Feel.floatText(h.x, h.y - 30, item.name + ' Lv ' + h.itemLevels[key], '#ffd23f', 14, 900);

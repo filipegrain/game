@@ -10,7 +10,7 @@
 // Gold Mine's per-wave payout to its owner, see payout). Mines also tick gold every second in
 // Economy.update, so this lump stays on top of that. Enemy count and stats grow per wave; clearing `finalWave` wins
 // the run (GameScene.victory). With N players (scene.players.length) waves carry N× regular enemies and lanes N× creeps,
-// and regular enemies get CONFIG.coop.enemyHp[N - 1] × HP on top (regMods; bosses and their summons keep `mods`).
+// and regular enemies get CONFIG.coop.enemyHp[N - 1] × HP on top (regMods, boss summons included; bosses keep `mods`).
 //
 // Boss waves every `bossEvery` waves: a boss spawns first in a random lane and replaces `bossReplaces` regular
 // enemies each. With several bosses, each after the first spawns `bossStagger` s after the one before. Boss types are
@@ -27,8 +27,8 @@ class WaveManager {
     this.bossBag = [];                           // undrawn boss types (fresh per run)
     this.lastBossTypes = [];                     // types of the most recently planned boss wave
     this.gatherLeft = null;                      // per lane: s until it marches anyway, 0 once it has; null between waves
-    this.curMods = this.mods(1);                 // the current wave's mods (bosses, boss summons)
-    this.regMods = this.curMods;                 // the same with co-op difficulty (regular enemies)
+    this.curMods = this.mods(1);                 // the current wave's mods (bosses)
+    this.regMods = this.curMods;                 // the same with co-op difficulty (regular enemies and boss summons)
     this.next = this.planWave(1);
   }
 
@@ -182,8 +182,8 @@ class WaveManager {
     sc.stats.wavesCleared = this.wave;
     this.gatherLeft = null;
     this.recallLanes();   // survivors walk back to the Keep to meet the next wave's creeps
-    const gold = this.payout(this.wave);
-    sc.events.emit('waveCleared', this.wave, gold);
+    const paid = this.payout(this.wave);   // by player id: each HUD shows its own
+    sc.events.emit('waveCleared', this.wave, paid);
     if (final) { sc.victory(); return; }
     this.nextIn = CONFIG.waves.clearDelay;
     for (const p of sc.players) p.levelUp();
@@ -205,7 +205,7 @@ class WaveManager {
   skipGold() { return this.nextIn == null ? 0 : Math.floor(Math.max(0, this.nextIn) * CONFIG.waves.skipGoldMul); }
 
   // The reward for clearing a wave: the wave gold to every player, and each living Gold Mine's per-wave income to its
-  // owner. Only ever runs from clearWave, never on a timer. Returns what the local player was paid.
+  // owner. Only ever runs from clearWave, never on a timer. Returns what each player was paid, by player id.
   payout(wave) {
     const W = CONFIG.waves, sc = this.scene, mines = new Map();   // owner → mine gold
     for (const b of sc.buildings) if (b.alive && b.type === 'mine') {
@@ -218,7 +218,7 @@ class WaveManager {
       p.economy.add(gold, null, null, 'wave');
       p.economy.add(mines.get(p) || 0, null, null, 'mines');
     }
-    return gold + (mines.get(sc.me) || 0);
+    return sc.players.map(p => gold + (mines.get(p) || 0));
   }
 
   // Tops every lane up to `count` creeps (survivors count, wherever they went), 1 archer per `archerEvery`.

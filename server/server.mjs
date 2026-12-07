@@ -17,7 +17,7 @@
 //   { t: 'joined', code, you, token }            you: your seat (= player id once started); keep the token to rejoin
 //   { t: 'lobby', code, state, you, host, max, players: [{ name, hero, skills, ready, online }] }   on every change
 //   { t: 'start', you, players: [{ name, hero, skills }] }   the game runs; snapshots follow
-//   { t: 'snap', you, me, tick, ... }            SNAP_HZ per second (shape: server/room.mjs `shared` and `own`)
+//   { t: 'snap', you, me, tick, ... }            CONFIG.net.snapHz per second (shape: server/room.mjs `world` and `privateState`)
 //   { t: 'end', you, won, results: [GameScene.endData per player] }
 //   { t: 'error', msg }
 import crypto from 'node:crypto';
@@ -38,12 +38,12 @@ const { values: opts } = parseArgs({
 const GRACE_MS = Number(opts.grace) * 1000;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I/L
 const CODE_LEN = 4;
-const BACKLOG_MAX = 256 * 1024;   // a client this far behind skips snapshots until it catches up
-const PING_MS = 15000, IDLE_MS = 45000;
-const LOBBY_GRACE_MS = 30000;   // a lobby seat whose connection dropped is kept this long for a rejoin (a page reload)
 
 loadGame(REPO, ['Hero']);   // CONFIG and Hero.loadout, to check heroes and skills in lobby messages
-const MAX_PLAYERS = CONFIG.coop.maxPlayers;
+const MAX_PLAYERS = CONFIG.coop.maxPlayers, S = CONFIG.server;
+const BACKLOG_MAX = S.backlog;   // a client this far behind skips snapshots until it catches up
+const PING_MS = S.pingEvery * 1000, IDLE_MS = S.idleAfter * 1000;
+const LOBBY_GRACE_MS = S.lobbyGrace * 1000;   // a lobby seat whose connection dropped is kept this long for a rejoin
 
 // ------------------------------------------------------------------ static files
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.css': 'text/css' };
@@ -76,10 +76,13 @@ function newCode() {
   }
 }
 
+// What a seat is in the game: the room's party entry and every client's view of the players.
+const seatEntry = (s) => ({ name: s.name, hero: s.hero, skills: s.skills });
+
 const send = (conn, msg) => { if (conn) conn.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); };
 
 function broadcastLobby(room) {
-  const players = room.seats.map(s => ({ name: s.name, hero: s.hero, skills: s.skills, ready: s.ready, online: !!s.conn }));
+  const players = room.seats.map(s => ({ ...seatEntry(s), ready: s.ready, online: !!s.conn }));
   room.seats.forEach((s, you) => send(s.conn, { t: 'lobby', code: room.code, state: room.state, you, host: 0, max: MAX_PLAYERS, players }));
 }
 
@@ -117,12 +120,11 @@ function attach(conn, room, seat) {
 
 function start(room, setup) {
   room.state = 'running';
-  const party = room.seats.map(s => ({ name: s.name, hero: s.hero, skills: s.skills }));
+  const party = room.seats.map(seatEntry);
   room.worker = new Worker(new URL('./room.mjs', import.meta.url), { workerData: { repo: REPO, party, setup } });
   room.worker.on('message', (m) => onRoomMessage(room, m));
   room.worker.on('error', (err) => { console.error(`[${room.code}] room crashed:`, err); closeRoom(room, 'The game crashed'); });
-  const players = room.seats.map(s => ({ name: s.name, hero: s.hero, skills: s.skills }));
-  room.seats.forEach((s, you) => send(s.conn, { t: 'start', you, players }));
+  room.seats.forEach((s, you) => send(s.conn, { t: 'start', you, players: party }));
   broadcastLobby(room);
   console.log(`[${room.code}] started: ${party.map(p => p.hero).join(', ')}${setup ? ' setup ' + JSON.stringify(setup) : ''}`);
 }
@@ -224,7 +226,7 @@ function onMessage(conn, text) {
     attach(conn, r, s);
     if (r.state === 'running') {
       s.resync = true;   // snapshots already on their way were made for the old connection
-      send(conn, { t: 'start', you: r.seats.indexOf(s), players: r.seats.map(x => ({ name: x.name, hero: x.hero, skills: x.skills })) });
+      send(conn, { t: 'start', you: r.seats.indexOf(s), players: r.seats.map(seatEntry) });
       r.worker.postMessage({ t: 'online', pid: r.seats.indexOf(s), on: true });
     }
     return broadcastLobby(r);

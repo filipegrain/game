@@ -232,7 +232,8 @@ class Boss extends Enemy {
       const kind = i % 2 ? 'runner' : 'grunt';
       const a = Math.random() * Math.PI * 2, dist = 40 + Math.random() * 24;
       const p = sc.pathing.nearestWalkable(this.x + Math.cos(a) * dist, this.y + Math.sin(a) * dist, 12);
-      const mods = Object.assign({}, sc.waves.curMods, { hp: sc.waves.curMods.hp * d.summonHpMul, gold: 0 });
+      // regular enemy types: the wave's regular mods (co-op HP included), at summonHpMul of their HP
+      const mods = Object.assign({}, sc.waves.regMods, { hp: sc.waves.regMods.hp * d.summonHpMul, gold: 0 });
       const s = sc.spawnEnemy(kind, p.x, p.y, mods);
       s.color = d.summonColor; s.redraw();
       s.isSummon = true; s.summoner = this;

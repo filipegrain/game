@@ -24,7 +24,7 @@ class NetWorld {
     this.heroTracks = scene.players.map(() => ({ s: [] }));
     this.heroIds = new Map();  // room hero id → Hero
     this.towers = null;        // room id → Tower (matched on the first snapshot)
-    this.delayed = []; this.di = 0;   // [stamp, fn], run in order once the drawn time reaches the stamp
+    this.delayed = []; this.nextDelayed = 0;   // [stamp, fn], run in order once the drawn time reaches the stamp
     this.clock = null;         // room time minus local time (s), smoothed
     this.zones = []; this.casts = [];
     this.zoneG = scene.add.graphics().setDepth(6);
@@ -33,8 +33,6 @@ class NetWorld {
     this.lost = null;          // s since the connection dropped, or null
     this.retryT = 0;
     this.dirty = false;        // a puppet left: filter the scene's lists
-    this.rerollCost = 0;
-    scene.me.picks.rerollCost = () => this.rerollCost;   // the room's price (it counts the re-rolls)
     this.out = { x: 0, y: 0, a: 0, vx: 0, vy: 0 };
     this.framed = false;       // the camera has been put on the local hero once
   }
@@ -53,8 +51,9 @@ class NetWorld {
     if ((this.hzT += dt) >= 1) { this.hz = this.hzN / this.hzT; this.hzN = 0; this.hzT = 0; }
 
     const rt = this.drawnTime();
-    while (this.di < this.delayed.length && this.delayed[this.di][0] <= rt) this.delayed[this.di++][1]();
-    if (this.di > 256) { this.delayed = this.delayed.slice(this.di); this.di = 0; }
+    const due = this.delayed;
+    while (this.nextDelayed < due.length && due[this.nextDelayed][0] <= rt) due[this.nextDelayed++][1]();
+    if (this.nextDelayed > 256) { this.delayed = due.slice(this.nextDelayed); this.nextDelayed = 0; }   // drop the run ones now and then
     if (this.dirty) {
       this.dirty = false;
       sc.enemies = sc.enemies.filter(e => e.alive);
@@ -98,7 +97,7 @@ class NetWorld {
     this.net.close();
     NetClient.clearSeat();
     sc.events.emit('netFailed', msg);
-    sc.time.delayedCall(2500, () => {
+    sc.time.delayedCall(CONFIG.net.failShow * 1000, () => {
       sc.scene.stop('UIScene');
       sc.scene.start('LobbyScene', { hero: sc.me.heroKey, skills: sc.me.loadout, error: msg });
     });
@@ -121,9 +120,9 @@ class NetWorld {
 
   // ---------------------------------------------------------------- snapshots
   onSnap(m) {
-    const sc = this.sc, T = m.tick * CONFIG.sim.step, target = T - this.now();
-    if (this.clock == null || target > this.clock + 0.25 || target < this.clock - 1) this.clock = target;   // first, or behind / far ahead
-    else this.clock += (target - this.clock) * 0.1;
+    const sc = this.sc, N = CONFIG.net, T = m.tick * CONFIG.sim.step, target = T - this.now();
+    if (this.clock == null || target > this.clock + N.clockJump || target < this.clock - N.clockBehind) this.clock = target;   // first, or far off
+    else this.clock += (target - this.clock) * N.clockEase;
     this.hzN++;
     if (m.full) this.resetTables(m);
     if (!this.towers) this.towers = new Map(m.tw.map(r => r[0]).sort((a, b) => a - b).map((id, i) => [id, sc.towers[i]]));
@@ -196,14 +195,9 @@ class NetWorld {
     const p = this.sc.me, h = p.hero;
     p.economy.gold = me.g;
     h.kills = me.k;
-    let restat = false;
-    SKILL_KEYS.forEach((k, i) => {
-      h.cooldowns[k] = me.cd[i]; h.cdMax[k] = me.cm[i] || 1;
-      if (h.skillTiers[k] !== me.tr[i]) { h.skillTiers[k] = me.tr[i]; restat = true; }
-    });
-    if (JSON.stringify(h.itemLevels) !== JSON.stringify(me.it)) { h.itemLevels = me.it; restat = true; }
-    if (restat) { const hp = h.hp, maxHp = h.maxHp; h.recalcStats(); h.hp = hp; h.maxHp = maxHp; }   // HP stays the room's
-    p.picks.choices = me.ic; p.picks.pending = me.ip; this.rerollCost = me.rc;
+    SKILL_KEYS.forEach((k, i) => { h.cooldowns[k] = me.cd[i]; h.cdMax[k] = me.cm[i] || 1; });
+    h.syncBuild(h.level, me.tr, me.it);
+    p.picks.choices = me.ic; p.picks.pending = me.ip; p.picks.rerolls = me.rr;   // rerolls: the HUD prices the next one
     p.ascension.choices = me.ac; p.ascension.pending = me.ap;
   }
 
@@ -278,17 +272,18 @@ class NetWorld {
   applyHero(r) {
     const h = this.sc.players[r[0]].hero, [, id, , , , hp, maxHp, f, level, alive, respawnT, atkN] = r;
     if (h.id !== id) { h.id = id; this.heroIds.set(id, h); }
-    if (level !== h.level) { const keep = h.hp; h.level = level; h.recalcStats(); h.hp = keep; }
+    h.syncBuild(level);
     if (hp < h.hp && alive && h.alive) {
       h.flash();
       if (h.sprite && h.hp - hp >= maxHp * CONFIG.view.heroSprite.hitPct) h.sprite.hurt();
     }
     h.maxHp = maxHp; h.hp = hp; h.respawnT = respawnT;
     this.setFlags(h, f);
-    h.shieldHp = f & 1024 ? 1 : 0;
-    h.wardHp = h.wardT = f & 2048 ? 1 : 0;
-    h.kit.motion = f & 4096 ? NET_MOTION : null;
-    const windup = !!(f & 8192);
+    const F = NetFlags;
+    h.shieldHp = f & F.SHIELD ? 1 : 0;
+    h.wardHp = h.wardT = f & F.WARD ? 1 : 0;
+    h.kit.motion = f & F.BUSY ? NET_MOTION : null;
+    const windup = !!(f & F.WINDUP);
     if (h.sprite && windup && !h.netWindup) h.sprite.attack(h.attackTiming());   // the swing starts
     h.netWindup = windup;
     if (h.atkN === undefined) h.atkN = atkN;
@@ -308,14 +303,14 @@ class NetWorld {
     }
   }
 
-  // Status bits (server/room.mjs flags) as the status fields the overlays, tints and the inspect panel read.
+  // Status bits (NetFlags) as the status fields the overlays, tints and the inspect panel read.
   setFlags(u, f) {
-    const s = u.status, look = s.frozen + '' + (s.polyT > 0);
-    s.stunT = f & 1 ? 1 : 0; s.slowT = f & 2 ? 1 : 0; s.frozen = !!(f & 4); s.polyT = f & 8 ? 1 : 0;
-    s.tauntT = f & 16 ? 1 : 0; s.hasteT = f & 32 ? 1 : 0; s.atkBuffs = f & 32 ? NET_HASTE : {};
-    s.armorT = f & 64 ? 1 : 0; s.vulnT = f & 256 ? 1 : 0;
-    u.invulnerable = !!(f & 128);
-    if (f & 512 && !u.enraged) { u.enraged = true; if (u.label) u.label.setColor('#ff8a5c'); }
+    const s = u.status, F = NetFlags, look = s.frozen + '' + (s.polyT > 0);
+    s.stunT = f & F.STUN ? 1 : 0; s.slowT = f & F.SLOW ? 1 : 0; s.frozen = !!(f & F.FROZEN); s.polyT = f & F.POLY ? 1 : 0;
+    s.tauntT = f & F.TAUNT ? 1 : 0; s.hasteT = f & F.HASTE ? 1 : 0; s.atkBuffs = f & F.HASTE ? NET_HASTE : {};
+    s.armorT = f & F.ARMOR ? 1 : 0; s.vulnT = f & F.VULNERABLE ? 1 : 0;
+    u.invulnerable = !!(f & F.INVULNERABLE);
+    if (f & F.ENRAGED && !u.enraged) { u.enraged = true; if (u.label) u.label.setColor('#ff8a5c'); }
     if (look !== s.frozen + '' + (s.polyT > 0)) u.redraw();
   }
 
@@ -362,7 +357,7 @@ class NetWorld {
       this.builds.set(r[0], b);
       sc.addBuilding(b);
     }
-    if (r[4] !== b.level) { b.level = r[4]; b.invested = Building.costFor(b.type, b.level); b.redraw(); }
+    b.setLevel(r[4]);
     if (r[5] < b.hp) b.onDamaged();
     b.hp = r[5]; b.maxHp = r[6];
   }
@@ -467,30 +462,10 @@ class NetWorld {
     return this.units.get(v) || this.heroIds.get(v) || { x: 0, y: 0, height: 0 };
   }
 
-  // A scene event with its ids turned back into this screen's objects (server/room.mjs eventTable).
+  // A scene event with its ids turned back into this screen's objects (NetEvents' recv).
   sceneEvent(name, a) {
-    const sc = this.sc, ev = sc.events, me = sc.me, P = (id) => sc.players[id];
-    switch (name) {
-      case 'waveStart': ev.emit(name, a[0], { count: a[1], bossList: a[2].map(([type, lane]) => ({ type, lane })) }); break;
-      case 'levelUp': if (P(a[1])) ev.emit(name, a[0], P(a[1])); break;
-      case 'heroDied': case 'heroRespawn': if (P(a[0])) ev.emit(name, P(a[0]).hero); break;
-      case 'skillCast': {
-        const h = P(a[1]) && P(a[1]).hero;
-        if (!h) break;
-        if (h.sprite) h.sprite.cast(h.skillDef(a[0]));
-        ev.emit(name, a[0], h);
-        break;
-      }
-      case 'skillReady': case 'skillDenied': ev.emit(name, a[0], me.hero); break;
-      case 'skillAscended': ev.emit(name, a[0], a[1], me); break;
-      case 'itemChoices': case 'ascensionChoices': ev.emit(name, a[0], me); break;
-      case 'inventoryChanged': ev.emit(name, me); break;
-      case 'goldChanged': ev.emit(name, a[0], a[1], me); break;
-      case 'towerLost': ev.emit(name, this.towers.get(a[0])); break;
-      case 'buildingLost': ev.emit(name, this.builds.get(a[0]) || null); break;
-      case 'buildingsChanged': break;   // addBuilding / removeBuilding here say it
-      default: ev.emit(name, ...a);     // notice, waveCleared, keepHit, keepUpgraded
-    }
+    const e = NetEvents[name], args = e && e.recv ? e.recv(this, a) : a;
+    if (args) this.sc.events.emit(name, ...args);
   }
 
   // The local player's order marker until the room's snapshots catch up (GameScene.act).

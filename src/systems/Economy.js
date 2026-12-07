@@ -34,7 +34,7 @@ class Economy {
   add(amount, x, y, source) {
     amount = Math.round(amount);
     if (amount <= 0) return;
-    const sc = this.scene, mine = this.player === sc.me;
+    const sc = this.scene, mine = this.player.isLocal;
     this.gold += amount;
     this.totalEarned += amount;
     if (x != null && mine) Feel.floatText(x, y, '+' + amount + 'g', '#ffd23f', 13, 700);
@@ -46,7 +46,7 @@ class Economy {
   canAfford(cost) { return this.gold >= cost; }
 
   spend(cost, kind) {
-    const sc = this.scene, mine = this.player === sc.me;
+    const sc = this.scene, mine = this.player.isLocal;
     if (this.gold < cost) {
       if (mine) { Sfx.play('error'); sc.events.emit('notice', 'Not enough gold'); }
       return false;

@@ -19,6 +19,11 @@ class Player {
     this.matchStats = null;   // MatchStats, set by GameScene once the players exist
   }
 
+  // This screen's player: its feedback (sounds, gold pop-ups, refusals) plays here. On the online server that is the
+  // player whose command is running (server/room.mjs sets scene.me), and player 0 otherwise, so feedback every player
+  // shares (a level-up, a bounty) is recorded once for everyone.
+  get isLocal() { return this === this.scene.me; }
+
   // The party entry that rebuilds this player (GameOverScene's retry).
   get entry() { return { hero: this.heroKey, skills: this.loadout, bot: !!this.bot }; }
 
@@ -36,7 +41,7 @@ class Player {
       Feel.floatText(h.x, h.y - 40, 'LEVEL ' + h.level, '#ffd23f', 22, 1200);
       Feel.popScale(h.gfx, 1.5, 140);
     }
-    if (this === sc.me) Sfx.play('levelup');
+    if (this.isLocal) Sfx.play('levelup');
     sc.events.emit('levelUp', h.level, this);
     if (h.level % CONFIG.heroCommon.ascensionEvery === 0) this.ascension.grant();
     this.picks.grant();

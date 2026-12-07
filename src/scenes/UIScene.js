@@ -75,9 +75,9 @@ class UIScene extends Phaser.Scene {
         this.banner('WAVE ' + n, plan.count + ' enemies on all lanes', '#ffffff');
       }
     });
-    on('waveCleared', (n, gold) => n >= CONFIG.waves.finalWave
+    on('waveCleared', (n, paid) => n >= CONFIG.waves.finalWave
       ? this.banner('VICTORY', 'the final wave is cleared', '#ffd23f')
-      : this.banner('WAVE ' + n + ' CLEARED', '+1 LEVEL   ·   +' + gold + 'g   ·   ' +
+      : this.banner('WAVE ' + n + ' CLEARED', '+1 LEVEL   ·   +' + paid[this.me.id] + 'g   ·   ' +
         (Settings.data.autoSkip && !this.gs.coop ? 'auto-skip on' : 'next wave in ' + CONFIG.waves.clearDelay + 's'), '#7cf29a'));
     on('levelUp', (lv, p) => { if (p === this.me) Feel.popScale(this.portraitLevel, 1.6, 150); });
     on('goldChanged', (amt, source, p) => { if (p === this.me && amt > 0 && source !== 'tick') Feel.popScale(this.goldText, 1.25, 80); });
@@ -95,7 +95,7 @@ class UIScene extends Phaser.Scene {
     on('pauseChanged', (p) => this.pauseLayer.setVisible(p));
     on('selectionChanged', () => this.refreshSelection());
     on('itemChoices', (c, p) => { if (p === this.me) this.refreshPicks(); });
-    on('ascensionChoices', (c, p) => { if (p === this.me) this.refreshAscension(); });
+    on('ascensionChoices', (c, p) => { if (p === this.me) { this.refreshAscension(); this.refreshPicks(); } });
     on('skillAscended', (k, t, p) => { if (p === this.me) { this.refreshAscension(); this.refreshPicks(); } });
     on('inventoryChanged', (p) => { if (p === this.me) this.refreshPicks(); });
     on('cursorMode', () => { });
@@ -204,7 +204,7 @@ class UIScene extends Phaser.Scene {
   updateNet() {
     const st = this.gs.net.status();
     this.setText(this.netText, 'net', st.lost != null ? 'OFFLINE' : st.hz.toFixed(0) + '/s · ' + (st.rtt == null ? '…' : Math.round(st.rtt) + ' ms'));
-    this.netText.setColor(st.lost != null ? '#ef4444' : st.rtt > 200 || st.hz < 10 ? '#eab308' : '#9ca3af');
+    this.netText.setColor(st.lost != null ? '#ef4444' : st.rtt > CONFIG.net.slowRtt || st.hz < CONFIG.net.slowHz ? '#eab308' : '#9ca3af');
     if (!this.gs.ended) this.setText(this.netLost, 'netLost', st.lost != null ? 'CONNECTION LOST\nreconnecting… ' + Math.floor(st.lost) + 's' : '');
   }
 
@@ -665,32 +665,18 @@ class UIScene extends Phaser.Scene {
   // Co-op: a compact column at the left edge while the game runs on: one row per item (icon, name, level, next-level
   // stats; hover for what it gives now), RE-ROLL under them. The hero panel already shows what is owned.
   createDockedPicks() {
-    const n = CONFIG.itemPickCount, { x: X, y: Y, w: W, row, gap } = DOCK, H = 30 + n * (row + gap) + 32;
-    this.region(X, Y, W, H, () => !!this.me.picks.choices);
-    const c = this.add.container(0, 0).setDepth(UI_DEPTH.window);
-    this.picksC = c;
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0f131a, 0.92); bg.fillRoundedRect(X, Y, W, H, 8);
-    bg.lineStyle(2, 0xffd23f, 0.8); bg.strokeRoundedRect(X, Y, W, H, 8);
-    this.picksTitle = this.add.text(X + 10, Y + 8, '', { fontFamily: FONT, fontSize: '13px', color: '#ffd23f', fontStyle: 'bold' });
-    this.picksMore = this.add.text(X + W - 10, Y + 10, '', { fontFamily: FONT, fontSize: '10px', color: '#9ca3af' }).setOrigin(1, 0);
-    c.add([bg, this.picksTitle, this.picksMore]);
-    this.pickIconG = this.add.graphics();
-    this.pickCards = [];
+    const d = this.createDock(CONFIG.itemPickCount, 32, 0xffd23f, () => this.picksShown(), (key) => this.pickItem(key), (key) => this.pickTip(key));
+    const { c, X, W, H } = d, Y = DOCK.y;
+    this.picksC = c; this.picksTitle = d.title; this.picksMore = d.more; this.pickIconG = d.iconG;
     this.pickInv = [];
-    for (let i = 0; i < n; i++) {
-      const cx = X + 6, cy = Y + 30 + i * (row + gap), cw = W - 12;
-      const r = this.add.rectangle(cx, cy, cw, row, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
-      const card = { r, key: null, sep: '  ·  ', icon: { x: cx + 22, y: cy + row / 2, r: 13 } };
-      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.pickItem(card.key); } });
-      r.on('pointerover', () => { r.setStrokeStyle(2, 0xffd23f); if (card.key) this.showTip(() => card.key && this.pickTip(card.key)); });
-      r.on('pointerout', () => { r.setStrokeStyle(2, 0x3a4252); this.hideTip(); });
+    this.pickCards = d.cards.map(({ card, cx, cy, cw }) => {
+      Object.assign(card, { sep: '  ·  ', icon: { x: cx + 22, y: cy + DOCK.row / 2, r: 13 } });
       card.name = this.add.text(cx + 44, cy + 6, '', { fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold' });
       card.lv = this.add.text(cx + cw - 8, cy + 7, '', { fontFamily: FONT, fontSize: '11px', color: '#7cf29a', fontStyle: 'bold' }).setOrigin(1, 0);
       card.stats = this.add.text(cx + 44, cy + 24, '', { fontFamily: FONT, fontSize: '10px', color: '#e5e7eb', wordWrap: { width: cw - 52 }, maxLines: 2 });
-      c.add([r, card.name, card.lv, card.stats]);
-      this.pickCards.push(card);
-    }
+      c.add([card.name, card.lv, card.stats]);
+      return card;
+    });
     c.add(this.pickIconG);
     const ry = Y + H - 30, rr = this.add.rectangle(X + 6, ry, W - 12, 24, 0x2a3140).setOrigin(0).setStrokeStyle(2, 0xffd23f).setInteractive({ useHandCursor: true });
     rr.on('pointerdown', (p) => { if (p.leftButtonDown()) { Sfx.resume(); this.hideTip(); this.gs.act({ c: 'reroll' }); } });
@@ -701,7 +687,34 @@ class UIScene extends Phaser.Scene {
     c.add([rr, rt, rc]);
     this.reroll = { r: rr, t: rt, cost: rc };
     this.rerollOk = null;
-    c.setVisible(false);
+  }
+
+  // The co-op docked column both level-up steps use (DOCK): `n` clickable rows plus `extra` px under them, framed in
+  // `color`, with a title and a "more after this" line; it owns its screen area while open() holds. A row's click
+  // calls onPick(key) and its hover shows tip(key); the caller fills each row's `card` (the refresh sets its `key`).
+  // Hidden until an offer opens.
+  createDock(n, extra, color, open, onPick, tip) {
+    const { x: X, y: Y, w: W, row, gap } = DOCK, H = 30 + n * (row + gap) + extra, css = '#' + color.toString(16).padStart(6, '0');
+    this.region(X, Y, W, H, open);
+    const c = this.add.container(0, 0).setDepth(UI_DEPTH.window).setVisible(false);
+    const bg = this.add.graphics();
+    bg.fillStyle(0x0f131a, 0.92); bg.fillRoundedRect(X, Y, W, H, 8);
+    bg.lineStyle(2, color, 0.85); bg.strokeRoundedRect(X, Y, W, H, 8);
+    const title = this.add.text(X + 10, Y + 8, '', { fontFamily: FONT, fontSize: '13px', color: css, fontStyle: 'bold' });
+    const more = this.add.text(X + W - 10, Y + 10, '', { fontFamily: FONT, fontSize: '10px', color: '#9ca3af' }).setOrigin(1, 0);
+    c.add([bg, title, more]);
+    const cards = [];
+    for (let i = 0; i < n; i++) {
+      const cx = X + 6, cy = Y + 30 + i * (row + gap), cw = W - 12;
+      const r = this.add.rectangle(cx, cy, cw, row, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
+      const card = { r, key: null };
+      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); onPick(card.key); } });
+      r.on('pointerover', () => { if (!card.key) return; r.setStrokeStyle(2, color); this.showTip(() => card.key && tip(card.key)); });
+      r.on('pointerout', () => { r.setStrokeStyle(2, 0x3a4252); this.hideTip(); });
+      c.add(r);
+      cards.push({ card, cx, cy, cw });
+    }
+    return { c, X, W, H, title, more, cards, iconG: this.add.graphics() };
   }
 
   // A pick card: the item by its place in the offer.
@@ -730,10 +743,14 @@ class UIScene extends Phaser.Scene {
     b.cost.setColor(ok ? '#ffffff' : '#ef4444');
   }
 
+  // The item offer is on screen. In co-op an offer can still be open when an ascension comes (nothing pauses): the
+  // ascension takes the docked spot, and the items come back once it is picked.
+  picksShown() { return !!this.me.picks.choices && !(this.gs.coop && this.me.ascension.choices); }
+
   refreshPicks() {
     const picks = this.me.picks, choices = picks.choices;
-    this.picksC.setVisible(!!choices);
-    if (!choices) { this.hideTip(); return; }
+    this.picksC.setVisible(this.picksShown());
+    if (!this.picksShown()) { this.hideTip(); return; }
     const g = this.pickIconG;
     g.clear();
     this.pickCards.forEach((card, i) => {
@@ -810,34 +827,19 @@ class UIScene extends Phaser.Scene {
 
   // Co-op: one row per skill (key, icon, name, tier step, upgrade name; hover for its description).
   createDockedAscension() {
-    const n = SKILL_KEYS.length, { x: X, y: Y, w: W, row, gap } = DOCK, H = 30 + n * (row + gap) + 2;
-    this.region(X, Y, W, H, () => !!this.me.ascension.choices);
-    const c = this.add.container(0, 0).setDepth(UI_DEPTH.window);
-    this.ascC = c;
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0f131a, 0.92); bg.fillRoundedRect(X, Y, W, H, 8);
-    bg.lineStyle(2, 0xc084fc, 0.85); bg.strokeRoundedRect(X, Y, W, H, 8);
-    this.ascTitle = this.add.text(X + 10, Y + 8, '', { fontFamily: FONT, fontSize: '13px', color: '#c084fc', fontStyle: 'bold' });
-    this.ascMore = this.add.text(X + W - 10, Y + 10, '', { fontFamily: FONT, fontSize: '10px', color: '#9ca3af' }).setOrigin(1, 0);
-    c.add([bg, this.ascTitle, this.ascMore]);
-    this.ascIconG = this.add.graphics();
-    this.ascCards = [];
-    for (let i = 0; i < n; i++) {
-      const cx = X + 6, cy = Y + 30 + i * (row + gap), cw = W - 12;
-      const r = this.add.rectangle(cx, cy, cw, row, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
-      const card = { r, key: null, icon: { x: cx + 32, y: cy + row / 2, r: 12 } };
-      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.gs.act({ c: 'ascend', key: card.key }); } });
-      r.on('pointerover', () => { if (!card.key) return; r.setStrokeStyle(2, 0xc084fc); this.showTip(() => card.key && this.ascTip(card.key)); });
-      r.on('pointerout', () => { r.setStrokeStyle(2, 0x3a4252); this.hideTip(); });
+    const d = this.createDock(SKILL_KEYS.length, 2, 0xc084fc, () => !!this.me.ascension.choices, (key) => this.gs.act({ c: 'ascend', key }), (key) => this.ascTip(key));
+    const c = d.c;
+    this.ascC = c; this.ascTitle = d.title; this.ascMore = d.more; this.ascIconG = d.iconG;
+    this.ascCards = d.cards.map(({ card, cx, cy, cw }) => {
+      card.icon = { x: cx + 32, y: cy + DOCK.row / 2, r: 12 };
       card.keyT = this.add.text(cx + 8, cy + 6, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', fontStyle: 'bold' });
       card.name = this.add.text(cx + 52, cy + 6, '', { fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold' });
       card.tier = this.add.text(cx + cw - 8, cy + 7, '', { fontFamily: FONT, fontSize: '11px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(1, 0);
       card.up = this.add.text(cx + 52, cy + 28, '', { fontFamily: FONT, fontSize: '12px', color: '#c084fc', fontStyle: 'bold' });
-      c.add([r, card.keyT, card.name, card.tier, card.up]);
-      this.ascCards.push(card);
-    }
+      c.add([card.keyT, card.name, card.tier, card.up]);
+      return card;
+    });
     c.add(this.ascIconG);
-    c.setVisible(false);
   }
 
   // A docked ascension row's tooltip: the upgrade's description and the skill's current tier.

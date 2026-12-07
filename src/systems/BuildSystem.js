@@ -84,11 +84,18 @@ class BuildSystem {
       return null;
     }
     if (!player.economy.spend(cost, 'build')) return null;
-    const b = new Building(this.scene, type, tx, ty, player);
-    for (let lv = 1; lv < level; lv++) b.upgrade();   // level the purchase before it joins the grid
-    this.scene.addBuilding(b);
+    const b = this.construct(type, tx, ty, player, level);
     Sfx.play('build');
     Feel.burst(b.x, b.y, 0xbbbbbb, 8);
+    return b;
+  }
+
+  // A paid-for building joins the world: `owner`'s, already at `level` (levelled before it joins the grid). place()
+  // and the sim bot's own purchases (SimBot.resolve) both end here.
+  construct(type, tx, ty, owner, level = 1) {
+    const b = new Building(this.scene, type, tx, ty, owner);
+    for (let lv = 1; lv < level; lv++) b.upgrade();
+    this.scene.addBuilding(b);
     return b;
   }
 

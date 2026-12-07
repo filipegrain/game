@@ -40,7 +40,7 @@ class Ascension {
     if (!up) return false;
     h.skillTiers[key] = this.tier(key) + 1;
     if (this.scene.recorder) this.scene.recorder.spent('skills', 0, 'ascension', h.skillIds[key], h.skillTiers[key]);
-    if (this.player === this.scene.me) Sfx.play('buy');
+    if (this.player.isLocal) Sfx.play('buy');
     if (h.alive) {
       Feel.ring(h.x, h.y, 110, 0xffd23f, { from: 10, duration: 500, width: 6, fill: true });
       Feel.burst(h.x, h.y, h.color, 18);

@@ -26,7 +26,7 @@ class MageKit extends HeroKit {
       const dot = this.hero.skillDamage(def.fieldDps) * 0.5;
       this.zone(c.x, c.y, r, h.skillDuration(def.fieldTime), def.fieldTick, (z) => {
         for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) {
-          this.hit(e, dot, def, { color: '#9fe9ff' });
+          z.hit(e, dot, def, { color: '#9fe9ff' });
           if (e.alive) e.applySlow(def.fieldSlow, def.fieldTick + 0.2);
         }
       }, (g, z, fade) => {
@@ -103,7 +103,7 @@ class MageKit extends HeroKit {
     Sfx.play('meteor');
     const burn = this.tickDmg(def, def.burnDps);
     this.zone(x, y, r * 0.8, h.skillDuration(def.burnTime), def.tick, (z) => {
-      for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) this.hit(e, burn, def, { color: '#ff9a4a' });
+      for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) z.hit(e, burn, def, { color: '#ff9a4a' });
     }, (g, z, fade) => {
       g.fillStyle(0x5a2a1a, 0.4 * fade); g.fillCircle(z.x, z.y, z.r);
       g.fillStyle(0xff7a2a, 0.15 * fade * (0.7 + 0.3 * Math.sin(this.scene.stats.time * 9))); g.fillCircle(z.x, z.y, z.r * 0.7);
@@ -205,7 +205,7 @@ class MageKit extends HeroKit {
     };
     const z = this.zone(c.x, c.y, r, h.skillDuration(def.duration), def.tick, (z) => {
       for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) {
-        this.hit(e, dmg, def, { color: '#9be86a' });
+        z.hit(e, dmg, def, { color: '#9be86a' });
         if (!e.alive) { if (def.bloom) this.poolBloom(def, e.x, e.y, z.r); continue; }   // tier III: toxic bloom
         e.applySlow(def.slow, def.tick + (def.linger || 0.15));
       }
@@ -225,7 +225,7 @@ class MageKit extends HeroKit {
     const bloomDmg = this.hero.skillDamage(def.dps) * def.tick * 0.7;
     this.zone(x, y, r * (def.bloomRadius || 0.5), this.hero.skillDuration(def.bloomTime), def.tick, (z) => {
       for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) {
-        this.hit(e, bloomDmg, def, { color: '#9be86a' });
+        z.hit(e, bloomDmg, def, { color: '#9be86a' });
         if (e.alive) e.applySlow(def.slow, def.tick + 0.1);
       }
     }, (g, z, fade) => {
@@ -265,7 +265,7 @@ class MageKit extends HeroKit {
         e.syncGfx();
         if (d < z.r * 0.45) {   // tier II: held at the centre, stunned and crushed
           if (def.holdStun) e.applyStun(h.skillDuration(def.holdStun));
-          if (def.crushDps) this.hit(e, h.skillDamage(def.crushDps) / 30, def, { color: '#d8b4fe' });
+          if (def.crushDps) z.hit(e, h.skillDamage(def.crushDps) / 30, def, { color: '#d8b4fe' });
         }
       }
     }, (g, z, fade) => {
@@ -335,14 +335,14 @@ class MageKit extends HeroKit {
 
   // ---------------------------------------------------------------- Stone Golem
   // The emergence hits the area (the mage's own hit), then a Summon fights for `life` s; its hits and slams never heal
-  // the mage. Its HP grows with hero level only, its hits with skillDamage (level and Arcane Focus).
+  // the mage. Its HP grows with hero level only, its hits with skillDamage (level and Arcane Focus, read on every hit).
   golem(def, x, y) {
     const h = this.hero, c = this.clampToRange(x, y, def.range), r = h.skillRadius(def.radius), size = def.sizeMul || 1;
     const at = this.scene.pathing.nearestWalkable(c.x, c.y, def.size * size);
     this.areaHit(at.x, at.y, r, this.dmg(def), def, { knock: def.knock });
     const g = new Summon(this.scene, this, {
       def, x: at.x, y: at.y, radius: def.size * size, armor: def.armor, speed: def.speed, range: def.reach, aggro: def.aggro,
-      hp: def.hp * size * (1 + CONFIG.heroCommon.skillScaling.damage * (h.level - 1)), damage: h.skillDamage(def.hit) * size,
+      hp: def.hp * size * (1 + CONFIG.heroCommon.skillScaling.damage * (h.level - 1)), damage: () => h.skillDamage(def.hit) * size,
       interval: () => 1 / def.rate, life: h.skillDuration(def.life), color: 0x8d9196, shape: 'hexagon', sprite: 'golem', scale: def.spriteScale * size, knock: def.hitKnock,
       every: def.slamEvery, onEvery: def.slamEvery ? (u) => {   // tier III: the earthshaker slam
         const sr = h.skillRadius(def.slamRadius);

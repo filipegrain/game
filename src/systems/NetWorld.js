@@ -132,7 +132,7 @@ class NetWorld {
     for (const st of m.us) {
       let t = this.tracks.get(st[0]);
       if (!t) { t = { kind: 'u', st, first: null, s: [], gone: false }; this.tracks.set(st[0], t); this.later(T, () => this.spawnUnit(st[0])); }
-      else { t.st = st; this.later(T, () => { const u = this.units.get(st[0]); if (u) u.maxHp = st[3]; }); }
+      else { t.st = st; this.later(T, () => { const u = this.units.get(st[0]); if (u) { u.maxHp = st[3]; if (st[6]) { u.netDamage = st[6].damage; u.netEvery = st[6].every; } } }); }
     }
     for (const r of m.u) {
       const t = this.tracks.get(r[0]);
@@ -214,7 +214,8 @@ class NetWorld {
       const h = this.heroIds.get(owner);
       if (h) {
         const { every, ...spec } = look;   // `every` here is its attack interval, not a periodic action
-        u = new Summon(sc, h.kit, Object.assign({ def: CONFIG.skills[h.heroKey][kind] || { name: 'Summon' }, x, y, radius, hp: maxHp, life: 0 }, spec, { interval: () => every || 1 }));
+        u = new Summon(sc, h.kit, Object.assign({ def: CONFIG.skills[h.heroKey][kind] || { name: 'Summon' }, x, y, radius, hp: maxHp, life: 0 }, spec, { interval: () => u.netEvery || 1, damage: () => u.netDamage }));
+        u.netDamage = spec.damage; u.netEvery = every;   // the room's live values, updated with the static row
         u.inspectNote = null;   // its time left is the room's
       }
     } else if (CONFIG.allies[kind]) u = new Ally(sc, kind, x, y, sc.keep.level, null);

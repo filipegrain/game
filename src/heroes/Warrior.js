@@ -49,7 +49,7 @@ class WarriorKit extends HeroKit {
     let first = true, carry = null;
     const finish = () => {
       if (carry && carry.alive) {   // tier II: the carried enemy is slammed down
-        this.hit(carry, dmg * (1 + (def.slamMul || 0)), def, { crit: true, knock: { x: dir.x, y: dir.y, force: def.knock } });
+        this.hit(carry, dmg * (1 + (def.slamMul || 0)), def, { knock: { x: dir.x, y: dir.y, force: def.knock } });
         if (carry.alive && def.slamStun) carry.applyStun(h.skillDuration(def.slamStun));
         Feel.ring(carry.x, carry.y, 70, 0xffb347, { from: 8, duration: 260, width: 5, fill: true });
         Feel.hitstop(CONFIG.feel.hitstop.charge);
@@ -132,7 +132,7 @@ class WarriorKit extends HeroKit {
           const cr = h.skillRadius(def.radius) * (def.craterRadius || 1), dot = this.hero.skillDamage(def.craterDps) * 0.5;
           this.zone(lx, ly, cr, h.skillDuration(def.craterTime), 0.5, (z) => {
             for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) {
-              this.hit(e, dot, def, { color: '#ffb36b' });
+              z.hit(e, dot, def, { color: '#ffb36b' });
               if (e.alive) e.applySlow(def.craterSlow, 0.7);
             }
           }, (g, z, fade) => {
@@ -184,7 +184,7 @@ class WarriorKit extends HeroKit {
     if (this.spinTick > 0) return;
     this.spinTick += def.tick;
     const dmg = this.dmg(def);
-    for (const e of Combat.enemiesInRadius(h.x, h.y, r)) this.hit(e, dmg, def, { knock: { x: e.x - h.x, y: e.y - h.y, force: def.knock } });
+    for (const e of Combat.enemiesInRadius(h.x, h.y, r)) this.hit(e, dmg, def, { dot: true, knock: { x: e.x - h.x, y: e.y - h.y, force: def.knock } });
     const a = this.scene.stats.time * 14;
     Feel.arc(h.x, h.y, r, a, Math.PI * 1.2, 0x7ee8ff, 200);
     Feel.ring(h.x, h.y, r, 0x7ee8ff, { from: h.radius, duration: 200, width: 3 });
@@ -262,7 +262,7 @@ class WarriorKit extends HeroKit {
     const dmg = this.dmg(def) + b.stored * def.reflect;
     for (const e of Combat.enemiesInRadius(h.x, h.y, def.range)) {
       if (Math.abs(Combat.angleDiff(h.facing, Math.atan2(e.y - h.y, e.x - h.x))) > def.arc / 2) continue;
-      this.hit(e, dmg, def, { crit: b.stored > 0, knock: { x: e.x - h.x, y: e.y - h.y, force: def.knock } });
+      this.hit(e, dmg, def, { knock: { x: e.x - h.x, y: e.y - h.y, force: def.knock } });
       if (e.alive && def.blastStun) e.applyStun(h.skillDuration(def.blastStun));   // tier II: perfect parry stuns
     }
     if (def.healStored && b.stored > 0) h.heal(b.stored * def.healStored);   // tier III: heal from what was stored

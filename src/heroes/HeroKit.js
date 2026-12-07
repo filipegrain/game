@@ -21,7 +21,7 @@ class HeroKit {
   onBasicHit(e) {}                     // a basic attack landed (Rapid Fire's suppressing arrows)
   onAttack(t, dmg) {}                  // a basic attack fired (Rapid Fire's multishot)
   onIncoming(amount) { return amount; }   // damage about to hit the hero (War Cry, Riposte); 0 = blocked
-  get bonusCritChance() { return 0; }  // added to the hero's crit chance and crit damage (Last Stand)
+  get bonusCritChance() { return 0; }  // added to the hero's basic-attack crit chance and crit damage (Last Stand)
   get bonusCritDamage() { return 0; }
   get bonusLifesteal() { return 0; }   // heal this share of all damage the hero deals (Last Stand tier II)
   get undying() { return false; }      // the hero's HP cannot drop below 1 (Last Stand)
@@ -42,7 +42,7 @@ class HeroKit {
   }
 
   // ---------------------------------------------------------------- helpers
-  // skill damage: level-scaled base plus a share of the hero's attack damage
+  // skill damage: level-scaled base plus a share of the hero's attack damage (both raised by skillDamage)
   dmg(def) {
     const h = this.hero;
     return h.skillDamage(def.damage || 0) + (def.adMul || 0) * h.stats.damage * (1 + h.stats.skillDamage);
@@ -51,10 +51,12 @@ class HeroKit {
   // damage per tick of a zone skill (def.dps every def.tick s)
   tickDmg(def, dps = def.dps) { return this.hero.skillDamage(dps) * def.tick; }
 
-  // Skill hits crit like basic attacks; a summon's hits (opts.summon) don't.
+  // A skill strike rolls its own crit on every enemy it hits (Hero.rollCrit). Damage over time (opts.dot: zone ticks
+  // through `z.hit`, Whirlwind's spin) never rolls: every tick deals the average crit (Hero.critAvg). A summon's hits
+  // (opts.summon) never crit.
   hit(e, amount, def, opts = {}) {
-    const critMul = opts.summon ? 1 : this.hero.rollCrit();
-    return Combat.dealDamage(e, amount * critMul, Object.assign({ source: this.hero, skill: def.id }, opts, { crit: critMul > 1 || !!opts.crit }));
+    const h = this.hero, critMul = opts.summon ? 1 : opts.dot ? h.critAvg() : h.rollCrit(false);
+    return Combat.dealDamage(e, amount * critMul, Object.assign({ source: this.hero, skill: def.id }, opts, { crit: !opts.dot && critMul > 1 }));
   }
 
   // Damages every enemy in a circle and applies common riders. `knock` is a force pushing each enemy away from the
@@ -128,6 +130,7 @@ class HeroKit {
   // visuals. hooks: { step(zone, dt) runs before each tick (chasing, creeping), onEnd(zone) runs once on expiry }.
   zone(x, y, r, duration, tick, onTick, draw, depth = 6, hooks = {}) {
     const z = { x, y, r, left: duration, tickT: 0, ended: false, g: this.scene.add.graphics().setDepth(depth) };
+    z.hit = (e, amount, def, opts) => this.hit(e, amount, def, Object.assign({}, opts, { dot: true }));   // a tick: never rolls a crit
     z.update = (dt) => {
       if (hooks.step) hooks.step(z, dt);
       z.left -= dt;

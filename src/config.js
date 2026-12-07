@@ -272,7 +272,7 @@ const CONFIG = {
       hp: 440, hpRegen: 1.5,
       damage: 24, attackRate: 0.9, windup: 0.2, range: 230, armor: 3,
       speed: 290, accel: 9000, acquireRange: 300,
-      perLevel: { hp: 46, hpRegen: 0.25, damage: 2.6, attackSpeed: 0.04, speed: 0.015 },
+      perLevel: { hp: 52, hpRegen: 0.25, damage: 3.0, attackSpeed: 0.04, speed: 0.015 },
       attack: 'splash', splashRadius: 46, projSpeed: 820, attackDesc: 'Attack: fireball that explodes in a small area',
     },
     archer: {
@@ -355,10 +355,10 @@ const CONFIG = {
       // Last Stand (ultimate): HP cannot drop below 1 for `duration` s (Hero.onDamaged); critDamage adds to the crit
       // multiplier, atkSpeed is an attack-speed buff (+2 = triple speed).
       laststand: {
-        name: 'Last Stand', ult: true, anim: 'block', cast: 'instant', cd: 60, duration: 10, critDamage: 2, atkSpeed: 2, utility: true,
-        icon: ['hexagon', 0xdc2626], desc: 'For 10s you cannot die: HP stops at 1. You deal +200% crit damage and attack 200% faster.',
+        name: 'Last Stand', ult: true, anim: 'block', cast: 'instant', cd: 60, duration: 10, critDamage: 1.5, atkSpeed: 2, utility: true,
+        icon: ['hexagon', 0xdc2626], desc: 'For 10s you cannot die: HP stops at 1. Your basic attacks deal +150% crit damage and you attack 200% faster.',
         up: [{ name: 'Blood Oath', desc: 'You heal for 25% of all damage you deal while it lasts.', lifesteal: 0.25 },
-        { name: 'Undying Rage', desc: 'Lasts 14s and adds +30% crit chance. When it ends you heal 40% of your max HP.', duration: 14, critChance: 0.3, endHeal: 0.4 }]
+        { name: 'Undying Rage', desc: 'Lasts 14s and adds +30% crit chance to your basic attacks. When it ends you heal 40% of your max HP.', duration: 14, critChance: 0.3, endHeal: 0.4 }]
       },
     },
     mage: {
@@ -449,10 +449,10 @@ const CONFIG = {
         { name: "Weaver's Web", desc: 'Leaves a web for 4s that roots anyone entering.', webTime: 4, webRadius: 120, webRoot: 1, webSlow: 0.5 }]
       },
       // Mirror Image (ultimate): `count` illusions of the archer for `life` s (Summon with the archer's sprite). Each shoots
-      // her basic attack (split arrow included) at dmgMul × her damage and attack speed, has her max HP and takes
+      // her basic attack (split arrow included) at adMul × her damage and attack speed, has her max HP and takes
       // takenMul × damage. Explode (tier III): on death or expiry, damage and a root around it.
       mirror: {
-        name: 'Mirror Image', ult: true, cast: 'instant', cd: 35, life: 12, count: 1, dmgMul: 0.5, takenMul: 3, spread: 60, follow: 140,
+        name: 'Mirror Image', ult: true, cast: 'instant', cd: 35, life: 12, count: 1, adMul: 0.5, takenMul: 3, spread: 60, follow: 140,
         icon: ['diamond', 0x93c5fd], desc: 'An illusion of you appears for 12s and shoots like you for 50% damage (raised by skill damage). Enemies can attack it, and it takes triple damage.',
         up: [{ name: 'Hall of Mirrors', desc: 'Two illusions appear.', count: 2 },
         { name: 'Shattering Images', desc: 'Illusions explode when they die or fade, damaging and rooting enemies nearby for 1.5s.', explode: true, explodeRadius: 140, explodeDamage: 200, explodeRoot: 1.5 }]
@@ -542,7 +542,7 @@ const CONFIG = {
   items: {
     sword: { name: 'Iron Sword', color: 0xc0c6d0, shape: 'triangle', stats: { damage: 28 } },
     gloves: { name: 'Swift Gloves', color: 0xf2c14e, shape: 'circle', stats: { attackSpeed: 0.3 } },
-    stalker: { name: 'Nightstalker Boots', color: 0x38bdf8, shape: 'square', heroes: ['warrior', 'mage', 'archer'], stats: { speed: 25, critChance: 0.12, critDamage: 0.3 } },
+    stalker: { name: 'Nightstalker Boots', color: 0x38bdf8, shape: 'square', stats: { speed: 25, critChance: 0.12, critDamage: 0.3 } },
     aegis: { name: 'Aegis Core', color: 0x93c5fd, shape: 'hexagon', heroes: ['warrior'], stats: { armor: 8, hp: 180, shield: 0.08, thorns: 0.2 }, effect: { recharge: 12 } },
     bloodstone: { name: 'Bloodstone', color: 0xef4444, shape: 'diamond', heroes: ['warrior'], stats: { hp: 150, hpRegen: 5, killHeal: 0.01 } },
     hourglass: { name: 'Hourglass', color: 0xe8d9a0, shape: 'hexagon', stats: { cdr: 0.18 } },

@@ -73,6 +73,6 @@ After any change to the covered code, read the diff against this table, run `--s
 | --- | --- | --- |
 | `build-allows-trees-and-rocks` | drop the `isBuildable` rejection in `BuildSystem.check` | P3 |
 | `route-rule-skipped` | `checkPlace` never calls `wouldDisconnect` | P4 |
-| `spawn-inside-rock` | MID spawn moved to the rock corner (119.5, 67) | P1 |
-| `flow-field-hole` | `fillField` never relaxes tile (60,60) | P1 |
-| `bridge-waypoint-skipped` | `laneNext` ignores `viaBridge` | P2 |
+| `spawn-inside-rock` | MID spawn moved into rock at (3.5, 38.5) | P1 |
+| `flow-field-hole` | `fillField` never relaxes mid-lane tile (71,33) | P1 |
+| `bridge-waypoint-wrong-lane` | `laneNext` routes each lane via the next lane's bridge | P2 |

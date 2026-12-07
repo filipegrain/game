@@ -473,12 +473,19 @@ class Hero extends Unit {
 
   attackInterval() { return 1 / (this.def.attackRate * this.stats.attackSpeed * this.atkSpeedMul); }
 
-  // One crit roll for a basic attack or a skill hit: the damage multiplier, 1 when it doesn't crit.
-  rollCrit() {
-    const hc = CONFIG.heroCommon;
-    if (Math.random() >= hc.critChance + this.stats.critChance + this.kit.bonusCritChance) return 1;
-    return hc.critMult + this.stats.critDamage + this.kit.bonusCritDamage;
+  // Crit chance and damage multiplier. Base and item crit stats count for basic attacks and skills alike; the kit's
+  // bonuses (Last Stand) only for basic attacks (`attack`).
+  critStats(attack) {
+    const hc = CONFIG.heroCommon, k = this.kit;
+    return {
+      chance: Math.min(1, hc.critChance + this.stats.critChance + (attack ? k.bonusCritChance : 0)),
+      mult: hc.critMult + this.stats.critDamage + (attack ? k.bonusCritDamage : 0),
+    };
   }
+  // One crit roll: the damage multiplier, 1 when it doesn't crit.
+  rollCrit(attack) { const c = this.critStats(attack); return Math.random() < c.chance ? c.mult : 1; }
+  // What crits add on average: damage over time deals this every tick instead of rolling.
+  critAvg() { const c = this.critStats(false); return 1 + c.chance * (c.mult - 1); }
 
   // `windup`: s the wind-up already ran (0 for shots fired on the move), taken off the cooldown so one attack lands
   // every attack interval.
@@ -487,7 +494,7 @@ class Hero extends Unit {
     this.windupT = 0; this.windupTarget = null;
     if (this.sprite && !this.sprite.playing('attack')) this.sprite.attack(this.attackTiming(), true);   // Rapid Fire's moving shots
     const d = this.def;
-    const critMul = this.rollCrit(), crit = critMul > 1;
+    const critMul = this.rollCrit(true), crit = critMul > 1;
     const empowered = this.spellbladeT > 0 && this.stats.spellblade > 0;
     if (empowered) { this.spellbladeT = 0; Feel.ring(this.x, this.y, 55, 0xc084fc, { from: 8, duration: 260, width: 3 }); }
     const dmg = this.stats.damage * critMul * (empowered ? 1 + this.stats.spellblade : 1);

@@ -96,7 +96,7 @@ class ArcherKit extends HeroKit {
     };
     this.zone(c.x, c.y, r, h.skillDuration(def.duration), def.tick, (z) => {
       for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) {
-        this.hit(e, dmg, def);
+        z.hit(e, dmg, def);
         if (e.alive) e.applySlow(def.slow, def.tick + 0.2);
       }
       Sfx.play('arrow');
@@ -113,7 +113,7 @@ class ArcherKit extends HeroKit {
     if (def.twin) {   // tier II: a second rain chases the nearest enemy
       const tr = this.zone(c.x, c.y, r * def.twinRadius, h.skillDuration(def.duration), def.tick, (z) => {
         for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) {
-          this.hit(e, dmg * def.twinMul, def);
+          z.hit(e, dmg * def.twinMul, def);
           if (e.alive) e.applySlow(def.slow, def.tick + 0.2);
         }
       }, (g, z, fade) => {
@@ -188,7 +188,7 @@ class ArcherKit extends HeroKit {
     if (def.scorchTime) {   // tier III: scorched ground remains
       const burn = h.skillDamage(def.scorchDps) * 0.5;
       this.zone(trap.x, trap.y, r * 0.9, h.skillDuration(def.scorchTime), 0.5, (z) => {
-        for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) this.hit(e, burn, def, { color: '#fdba74' });
+        for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) z.hit(e, burn, def, { color: '#fdba74' });
       }, (g, z, fade) => {
         g.fillStyle(0x5a2a1a, 0.4 * fade); g.fillCircle(z.x, z.y, z.r);
         g.fillStyle(0xff7a2a, 0.15 * fade); g.fillCircle(z.x, z.y, z.r * 0.7);
@@ -320,8 +320,8 @@ class ArcherKit extends HeroKit {
   }
 
   // ---------------------------------------------------------------- Mirror Image
-  // `count` illusions (Summon with a translucent archer sprite) that shoot her arrow attack at dmgMul (× her skill
-  // damage bonus), at her attack speed, and take takenMul × damage. Tier III: each explodes when it dies or fades.
+  // `count` illusions (Summon with a translucent archer sprite) that shoot her arrow attack at adMul (× her skill
+  // damage bonus, read on every shot), at her attack speed, and take takenMul × damage. Tier III: each explodes when it dies or fades.
   mirror(def) {
     const h = this.hero, n = def.count;
     const explode = def.explode ? (u) => {
@@ -335,7 +335,7 @@ class ArcherKit extends HeroKit {
       const p = this.scene.pathing.nearestWalkable(h.x + Math.cos(a) * def.spread, h.y + Math.sin(a) * def.spread, h.radius);
       const u = new Summon(this.scene, this, {
         def, x: p.x, y: p.y, radius: h.radius, armor: h.armor, speed: h.stats.speed, range: h.def.range, aggro: h.stats.acquireRange,
-        hp: h.maxHp, damage: h.stats.damage * def.dmgMul * (1 + h.stats.skillDamage), interval: () => h.attackInterval(), life: h.skillDuration(def.life),
+        hp: h.maxHp, damage: () => this.dmg(def), interval: () => h.attackInterval(), life: h.skillDuration(def.life),
         takenMul: def.takenMul, follow: def.follow, arrows: true, color: 0x93c5fd, shape: 'circle', heroSprite: 'archer', tint: 0x9fd0ff,
         onEnd: explode,
       });

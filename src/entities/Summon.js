@@ -8,7 +8,8 @@
 // (Combat.dealDamage's lifesteal); hooks that hit through the kit for it (onEvery, onEnd) pass `hitOpts` too.
 // Shared timings are in CONFIG.summon.
 //
-// spec: { def (the merged skill def), x, y, radius, hp, armor, damage, interval() (s between attacks), range, aggro,
+// spec: { def (the merged skill def), x, y, radius, hp, armor, damage() (read on every hit),
+//         interval() (s between attacks), range, aggro,
 //         speed, life, color, shape, knock, sprite (WORLD_SPRITES unit) drawn at `scale`, heroSprite (hero key: a translucent
 //         HeroSprite), tint, arrows (shoots the hero's arrow attack), takenMul (damage taken ×), follow (px),
 //         every + onEvery(summon) (a periodic action), onEnd(summon) (on death or expiry) }
@@ -22,7 +23,6 @@ class Summon extends Unit {
     this.owner = kit;
     this.spec = spec;
     this.def = spec.def;
-    this.damage = spec.damage;
     this.range = spec.range;
     this.speed = spec.speed;
     this.life = spec.life;
@@ -44,6 +44,7 @@ class Summon extends Unit {
   }
 
   get rate() { return 1 / this.spec.interval(); }
+  get damage() { return this.spec.damage(); }
   get height() { return this.sprite ? this.sprite.view.height : super.height; }
   get vulnMul() { return super.vulnMul * this.takenMul; }
   // Damage options for every hit made on this summon's behalf: no lifesteal for the hero.

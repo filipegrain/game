@@ -20,15 +20,15 @@ const FILES = ['src/map.js', 'src/config.js', 'src/systems/Pathing.js', 'src/sys
 const MUTANTS = {
   'build-allows-trees-and-rocks': { file: 'src/systems/BuildSystem.js', find: 'else if (!p.isBuildable(x, y)) terrain = true;', replace: '', expect: 'P3' },
   'route-rule-skipped': { file: 'src/systems/BuildSystem.js', find: 'if (this.scene.pathing.wouldDisconnect(tx, ty, CONFIG.buildings.footprint))', replace: 'if (false)', expect: 'P4' },
-  'spawn-inside-rock': { file: 'src/map.js', find: "{ name: 'MID', x: 109, y: 32.5 }", replace: "{ name: 'MID', x: 3.5, y: 38.5 }", expect: 'P1' },
+  'spawn-inside-rock': { file: 'src/map.js', find: "{ name: 'MID', x: 63.5, y: 5.5 }", replace: "{ name: 'MID', x: 3.5, y: 38.5 }", expect: 'P1' },
   'flow-field-hole': { file: 'src/systems/Pathing.js', find: 'if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }', replace: 'if (nd < field[ni] && ni !== 33 * W + 71) { field[ni] = nd; heap.push(ni, nd); }', expect: 'P1' },   // (71,33): mid-lane dirt
-  'bridge-waypoint-skipped': { file: 'src/systems/Pathing.js', find: 'if (unit.viaBridge) {', replace: 'if (false) {', expect: 'P2' },
+  'bridge-waypoint-wrong-lane': { file: 'src/systems/Pathing.js', find: 'const bf = this.bridgeDist[unit.lane];', replace: 'const bf = this.bridgeDist[(unit.lane + 1) % this.bridgeDist.length];', expect: 'P2' },   // on this map a lane's direct route already passes its towers, so skipping the bridge alone is not a failure
 };
 
 function load(mutant) {
   // Anything the code under test touches for drawing or sound is a no-op that returns itself.
   const noop = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : noop, apply: () => noop });
-  const ctx = vm.createContext({ Phaser: { Math: { Clamp: (v, a, b) => Math.max(a, Math.min(b, v)) } }, Feel: noop, Sfx: noop, Settings: { data: {} }, drawShadow: noop, drawFace: noop, drawRaisedTop: noop, shade: () => 0, console, Math });
+  const ctx = vm.createContext({ Phaser: { Math: { Clamp: (v, a, b) => Math.max(a, Math.min(b, v)) } }, Feel: noop, Sfx: noop, UnitSprite: { prop: () => null }, Settings: { data: {} }, drawShadow: noop, drawFace: noop, drawRaisedTop: noop, shade: () => 0, console, Math });
   for (const f of FILES) {
     let src = fs.readFileSync(path.join(REPO, f), 'utf8');
     if (mutant && mutant.file === f) {
@@ -42,7 +42,8 @@ function load(mutant) {
 
 function run(mutant) {
   const { CONFIG, TILE_T, Pathing, Tower, Keep, BuildSystem } = load(mutant);
-  const scene = { buildings: [], towers: [] };
+  let nextId = 1;
+  const scene = { buildings: [], towers: [], newId: () => nextId++ };   // stable entity ids (GameScene.newId)
   const chain = new Proxy(function () {}, { get: () => chain, apply: () => chain });
   scene.add = chain;
   scene.me = { economy: { gold: 0, canAfford: () => true } };   // the local player: gold never limits the domain

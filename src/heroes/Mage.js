@@ -297,7 +297,7 @@ class MageKit extends HeroKit {
       list.push({ e, done: false });
       Feel.burst(e.x, e.y, 0xff9ad5, 6);
     }
-    if (def.bomb && list.length) {   // tier III: sheep bomb
+    if (def.bomb && list.length) {   // the critters pop when it ends (tier III: harder, and kills spread it)
       const bombDmg = h.skillDamage(def.bombDamage);
       this.addEffect({ g: null, update: () => {
         let any = false;

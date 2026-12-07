@@ -269,10 +269,10 @@ const CONFIG = {
     },
     mage: {
       name: 'Mage', tagline: 'Ranged · fragile · fast · exploding fireballs', color: 0xa855f7, radius: 13,
-      hp: 380, hpRegen: 1.5,
-      damage: 24, attackRate: 0.9, windup: 0.2, range: 200, armor: 1,
+      hp: 440, hpRegen: 1.5,
+      damage: 24, attackRate: 0.9, windup: 0.2, range: 230, armor: 3,
       speed: 290, accel: 9000, acquireRange: 300,
-      perLevel: { hp: 34, hpRegen: 0.2, damage: 2.6, attackSpeed: 0.04, speed: 0.015 },
+      perLevel: { hp: 46, hpRegen: 0.25, damage: 2.6, attackSpeed: 0.04, speed: 0.015 },
       attack: 'splash', splashRadius: 46, projSpeed: 820, attackDesc: 'Attack: fireball that explodes in a small area',
     },
     archer: {
@@ -280,7 +280,7 @@ const CONFIG = {
       hp: 500, hpRegen: 2.5,
       damage: 22, attackRate: 1.7, windup: 0.16, range: 260, armor: 3,
       speed: 270, accel: 9000, acquireRange: 400,
-      perLevel: { hp: 50, hpRegen: 0.33, damage: 2.8, attackSpeed: 0.045, speed: 0.011 },
+      perLevel: { hp: 62, hpRegen: 0.4, damage: 2.8, attackSpeed: 0.045, speed: 0.011 },
       attack: 'arrow', projSpeed: 1800, split: 1, splitMul: 0.6, splitRange: 260,
       attackDesc: 'Attack: very fast arrow; a second arrow hits an enemy near the target for 60%',
     },
@@ -369,13 +369,13 @@ const CONFIG = {
         { name: 'Absolute Zero', desc: 'Frozen enemies that die shatter, freezing and damaging those nearby; frozen enemies take 20% more damage.', shatter: true, shatterRadius: 120, shatterStun: 0.5, bonusVuln: 0.2 }]
       },
       meteor: {
-        name: 'Meteor', ult: true, anim: 'spell2', cast: 'aim', aim: 'circle', cd: 40, range: 620, radius: 130, warn: 1, damage: 190, knock: 220, burnDps: 35, burnTime: 3, tick: 0.5,
+        name: 'Meteor', ult: true, anim: 'spell2', cast: 'aim', aim: 'circle', cd: 32, range: 620, radius: 130, warn: 1, damage: 190, knock: 220, burnDps: 35, burnTime: 3, tick: 0.5,
         icon: ['circle', 0xff5030], desc: 'One meteor, telegraphed for 1s. Huge area damage, and the ground burns for 3s.',
         up: [{ name: 'Meteor Shower', desc: 'Three meteors land in sequence around the target.', shower: 3, showerDelay: 0.3, showerMul: 0.7, showerRadius: 0.75 },
         { name: 'Extinction', desc: 'The crater erupts twice more, scorching survivors for +25% damage taken.', eruptions: 2, eruptionDelay: 0.9, scorch: 0.25, scorchTime: 3 }]
       },
       lightning: {
-        name: 'Chain Lightning', cast: 'aim', aim: 'target', cd: 6, range: 560, damage: 130, jumps: 6, jumpRange: 230, falloff: 0.9,
+        name: 'Chain Lightning', cast: 'aim', aim: 'target', cd: 6, range: 560, damage: 155, jumps: 6, jumpRange: 230, falloff: 0.9,
         icon: ['triangle', 0x7ee8ff], desc: 'A bolt that jumps between up to 7 enemies, a little weaker with each jump.',
         up: [{ name: 'Forked Storm', desc: 'Three more jumps at longer range; struck enemies are slowed.', jumps: 9, jumpRange: 320, slow: 0.7, slowTime: 1 },
         { name: 'Eye of the Storm', desc: 'A storm cloud lingers over the last target, striking nearby enemies for 3s.', cloudTime: 3, cloudRange: 220, cloudEvery: 0.4, cloudMul: 0.35 }]
@@ -393,10 +393,10 @@ const CONFIG = {
         { name: 'Supernova', desc: 'The implosion erupts twice and every kill throws a shockwave.', double: true, novaRadius: 130, novaStun: 0.3 }]
       },
       polymorph: {
-        name: 'Polymorph', cast: 'aim', aim: 'circle', cd: 16, range: 480, radius: 110, duration: 2.5, bossDuration: 1, critterSpeed: 60, vuln: 0.3, utility: true,
-        icon: ['circle', 0xff9ad5], desc: 'Turn enemies in an area into harmless critters for 2.5s (bosses 1s). Critters take 30% more damage.',
+        name: 'Polymorph', cast: 'aim', aim: 'circle', cd: 16, range: 480, radius: 110, duration: 2.5, bossDuration: 1, critterSpeed: 60, vuln: 0.3, bomb: true, bombRadius: 80, bombDamage: 60, bombStun: 0,
+        icon: ['circle', 0xff9ad5], desc: 'Turn enemies in an area into harmless critters for 2.5s (bosses 1s). Critters take 30% more damage and pop when it ends, hitting those around them.',
         up: [{ name: 'Mass Polymorph', desc: 'Bigger area, critters take +50% damage, bosses are polymorphed longer.', radius: 160, bossDuration: 1.5, vuln: 0.5 },
-        { name: 'Sheep Bomb', desc: 'Critters explode when it ends, and a critter kill spreads the polymorph.', bomb: true, bombRadius: 120, bombDamage: 160, bombStun: 0.4, spreadRange: 220 }]
+        { name: 'Sheep Bomb', desc: 'Critters explode much harder and stun when it ends, and a critter kill spreads the polymorph.', bombRadius: 120, bombDamage: 160, bombStun: 0.4, spreadRange: 220 }]
       },
       // Stone Golem (ultimate): bursts out at the target (damage + knock in `radius`), then fights as an allied unit for
       // `life` s (Summon). hp grows with hero level like skill damage (not with Arcane Focus); hits use skillDamage.
@@ -437,9 +437,9 @@ const CONFIG = {
         { name: 'Death Mark', desc: 'Marked kills explode, the mark jumps to two enemies, and the kill resets Mark.', explode: true, explodeRadius: 120, explodeDamage: 90, explodeSlow: 0.7, explodeSlowTime: 1.5, jump: 2 }]
       },
       rapid: {
-        name: 'Rapid Fire', ult: true, cast: 'instant', cd: 35, duration: 5, atkSpeed: 1, utility: true,
-        icon: ['circle', 0xfde047], desc: '5s of double attack speed, and you can shoot while moving.',
-        up: [{ name: 'Suppressive Fire', desc: 'Your arrows slow, and Rapid Fire lasts 2s longer.', duration: 7, suppress: 0.7, suppressTime: 1 },
+        name: 'Rapid Fire', ult: true, cast: 'instant', cd: 30, duration: 6, atkSpeed: 1, utility: true,
+        icon: ['circle', 0xfde047], desc: '6s of double attack speed, and you can shoot while moving.',
+        up: [{ name: 'Suppressive Fire', desc: 'Your arrows slow, and Rapid Fire lasts 2s longer.', duration: 8, suppress: 0.7, suppressTime: 1 },
         { name: 'Lead Storm', desc: 'Each attack fires at two more nearby enemies and you move 20% faster.', multi: 2, moveBoost: 0.2, multiRange: 340, multiSpeed: 1300, multiDist: 520, multiMul: 0.7 }]
       },
       net: {
@@ -452,8 +452,8 @@ const CONFIG = {
       // her basic attack (split arrow included) at dmgMul × her damage and attack speed, has her max HP and takes
       // takenMul × damage. Explode (tier III): on death or expiry, damage and a root around it.
       mirror: {
-        name: 'Mirror Image', ult: true, cast: 'instant', cd: 40, life: 10, count: 1, dmgMul: 0.4, takenMul: 4, spread: 60, follow: 140,
-        icon: ['diamond', 0x93c5fd], desc: 'An illusion of you appears for 10s and shoots like you for 40% damage. Enemies can attack it, and it takes 300% more damage.',
+        name: 'Mirror Image', ult: true, cast: 'instant', cd: 35, life: 10, count: 1, dmgMul: 0.55, takenMul: 4, spread: 60, follow: 140,
+        icon: ['diamond', 0x93c5fd], desc: 'An illusion of you appears for 10s and shoots like you for 55% damage. Enemies can attack it, and it takes 300% more damage.',
         up: [{ name: 'Hall of Mirrors', desc: 'Two illusions appear.', count: 2 },
         { name: 'Shattering Images', desc: 'Illusions explode when they die or fade, damaging and rooting enemies nearby for 1.5s.', explode: true, explodeRadius: 140, explodeDamage: 130, explodeRoot: 1.5 }]
       },
@@ -552,7 +552,7 @@ const CONFIG = {
     titan: { name: "Titan's Grip", color: 0xf97316, shape: 'diamond', heroes: ['warrior'], stats: { skillDamage: 0.3 } },
     focus: { name: 'Arcane Focus', color: 0xc77dff, shape: 'circle', heroes: ['mage', 'archer'], stats: { skillDamage: 0.3 } },
     frostfire: { name: 'Frostfire Gauntlet', color: 0x67e8f9, shape: 'circle', heroes: ['mage', 'archer'], stats: { frostfire: 70 }, effect: { every: 4, radius: 140, slow: 0.6, slowTime: 2 } },
-    ward: { name: 'Runic Ward', color: 0x818cf8, shape: 'square', heroes: ['mage'], stats: { hp: 60, ward: 0.1 }, effect: { time: 3 } },   // each skill cast: a ward x max HP shield for time s
+    ward: { name: 'Runic Ward', color: 0x818cf8, shape: 'square', heroes: ['mage', 'archer'], stats: { hp: 60, ward: 0.1 }, effect: { time: 3 } },   // each skill cast: a ward x max HP shield for time s
   },
   itemOrder: ['sword', 'gloves', 'hourglass', 'fang', 'aegis', 'bloodstone', 'stalker', 'spellblade', 'titan', 'focus', 'frostfire', 'storm', 'ward'],
   itemPickCount: 4,   // offered per pick; items whose capped stats are all at itemCaps are never offered
@@ -648,8 +648,8 @@ const CONFIG = {
     // Item pick priority per hero (only items in that hero's pool): on level-up the bot takes the first offered item in this list (else the first offered).
     itemBuilds: {
       warrior: ['sword', 'titan', 'aegis', 'bloodstone', 'gloves', 'stalker', 'fang', 'hourglass', 'spellblade'],
-      mage: ['focus', 'spellblade', 'stalker', 'gloves', 'hourglass', 'ward', 'sword', 'fang', 'frostfire'],
-      archer: ['storm', 'focus', 'gloves', 'stalker', 'sword', 'frostfire', 'fang', 'hourglass'],
+      mage: ['focus', 'spellblade', 'ward', 'stalker', 'gloves', 'hourglass', 'sword', 'fang', 'frostfire'],
+      archer: ['storm', 'focus', 'ward', 'gloves', 'stalker', 'sword', 'frostfire', 'fang', 'hourglass'],
     },
 
     // Spending policies. The bot runs `opening` once, then repeats `loop`, saving up for each step.

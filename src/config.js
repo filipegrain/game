@@ -399,7 +399,7 @@ const CONFIG = {
         { name: 'Sheep Bomb', desc: 'Critters explode much harder and stun when it ends, and a critter kill spreads the polymorph.', bombRadius: 120, bombDamage: 160, bombStun: 0.4, spreadRange: 220 }]
       },
       // Stone Golem (ultimate): bursts out at the target (damage + knock in `radius`), then fights as an allied unit for
-      // `life` s (Summon). hp grows with hero level like skill damage (not with Arcane Focus); hits use skillDamage.
+      // `life` s (Summon). hp grows with hero level like skill damage (not with Sigil of Power); hits use skillDamage.
       // Without an enemy within `aggro` it hunts the nearest one anywhere; with none left it walks back to where it rose. sizeMul (tier II) scales its radius, HP and hits;
       // spriteScale draws its sheet larger than an ogre's (the sheet can't grow past the 4096 px texture). hitKnock: its
       // own hits' knockback. slamRetry (tier III): s until the slam tries again when no enemy is in slamRadius.
@@ -540,25 +540,25 @@ const CONFIG = {
   // stats: per item level, summed by Hero.recalcStats and capped by itemCaps.
   // effect: per-item behaviour settings that do not scale with item level (read by the entity that implements it).
   items: {
-    sword: { name: 'Iron Sword', color: 0xc0c6d0, shape: 'triangle', stats: { damage: 28 } },
-    gloves: { name: 'Swift Gloves', color: 0xf2c14e, shape: 'circle', stats: { attackSpeed: 0.3 } },
-    stalker: { name: 'Nightstalker Boots', color: 0x38bdf8, shape: 'square', stats: { speed: 25, critChance: 0.12, critDamage: 0.3 } },
+    sword: { name: 'Iron Sword', color: 0xc0c6d0, shape: 'triangle', heroes: ['warrior', 'archer'], stats: { itemDamage: 28 } },   // itemDamage: capped attack damage
+    gloves: { name: 'Swift Gloves', color: 0xf2c14e, shape: 'circle', stats: { attackSpeed: 0.3, attackCdr: 0.05 } },   // attackCdr: s off Q/W/E cooldowns per basic attack
+    stalker: { name: 'Nightstalker Boots', color: 0x38bdf8, shape: 'square', stats: { speed: 25, critChance: 0.12 } },
+    edge: { name: "Executioner's Edge", color: 0xfb7185, shape: 'triangle', stats: { critDamage: 0.3 } },
     aegis: { name: 'Aegis Core', color: 0x93c5fd, shape: 'hexagon', heroes: ['warrior'], stats: { armor: 8, hp: 180, shield: 0.08, thorns: 0.2 }, effect: { recharge: 12 } },
-    bloodstone: { name: 'Bloodstone', color: 0xef4444, shape: 'diamond', heroes: ['warrior'], stats: { hp: 150, hpRegen: 5, killHeal: 0.01 } },
-    hourglass: { name: 'Hourglass', color: 0xe8d9a0, shape: 'hexagon', stats: { cdr: 0.18 } },
+    bloodstone: { name: 'Bloodstone', color: 0xef4444, shape: 'diamond', heroes: ['warrior'], stats: { hp: 150, hpRegen: 5, damage: 14, killHeal: 0.01 } },
+    hourglass: { name: 'Hourglass', color: 0xe8d9a0, shape: 'hexagon', stats: { cdr: 0.12 } },
     fang: { name: 'Vampire Fang', color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.2, skillLifesteal: 0.07 } },   // lifesteal: basic attacks; skillLifesteal: skill hits
     storm: { name: 'Storm Blade', color: 0x7ee8ff, shape: 'diamond', heroes: ['archer'], stats: { damage: 12, chain: 2 }, effect: { chainMul: 0.7 } },
     spellblade: { name: 'Spellblade', color: 0xc084fc, shape: 'triangle', heroes: ['warrior', 'mage'], stats: { spellblade: 1 }, effect: { window: 4 } },
-    titan: { name: "Titan's Grip", color: 0xf97316, shape: 'diamond', heroes: ['warrior'], stats: { skillDamage: 0.3 } },
-    focus: { name: 'Arcane Focus', color: 0xc77dff, shape: 'circle', heroes: ['mage', 'archer'], stats: { skillDamage: 0.3 } },
-    frostfire: { name: 'Frostfire Gauntlet', color: 0x67e8f9, shape: 'circle', heroes: ['mage', 'archer'], stats: { frostfire: 70 }, effect: { every: 4, radius: 140, slow: 0.6, slowTime: 2 } },
+    sigil: { name: 'Sigil of Power', color: 0xc77dff, shape: 'circle', stats: { skillDamage: 0.3 } },
+    frostfire: { name: 'Frostfire Gauntlet', color: 0x67e8f9, shape: 'circle', heroes: ['mage', 'archer'], stats: { frostfire: 1.5 }, effect: { every: 4, radius: 140, slow: 0.6, slowTime: 2 } },   // frostfire: nova damage × attack damage
     ward: { name: 'Runic Ward', color: 0x818cf8, shape: 'square', heroes: ['mage', 'archer'], stats: { hp: 60, ward: 0.1 }, effect: { time: 3 } },   // each skill cast: a ward x max HP shield for time s
   },
-  itemOrder: ['sword', 'gloves', 'hourglass', 'fang', 'aegis', 'bloodstone', 'stalker', 'spellblade', 'titan', 'focus', 'frostfire', 'storm', 'ward'],
+  itemOrder: ['sword', 'gloves', 'hourglass', 'fang', 'aegis', 'bloodstone', 'stalker', 'edge', 'spellblade', 'sigil', 'frostfire', 'storm', 'ward'],
   itemPickCount: 4,   // offered per pick; items whose capped stats are all at itemCaps are never offered
   itemReroll: { base: 50, growth: 1.5 },   // a new offer costs base x growth^(re-rolls already bought this run) gold
   itemPickOwnedWeight: 1,   // pick weight = 1 + item level x this (owned items show up more)
-  itemCaps: { cdr: 0.4, lifesteal: 0.5, skillLifesteal: 0.175, thorns: 0.8, critChance: 0.6, critDamage: 0.6, shield: 0.36, ward: 0.3, killHeal: 0.1, spellblade: 3, chain: 6, skillDamage: 3 },
+  itemCaps: { cdr: 0.4, lifesteal: 0.5, skillLifesteal: 0.175, thorns: 0.8, critChance: 0.6, critDamage: 0.6, shield: 0.36, ward: 0.3, killHeal: 0.1, spellblade: 3, chain: 6, skillDamage: 1.5, itemDamage: 280, attackCdr: 0.15, frostfire: 4.5 },
 
   // ---------------------------------------------------------------- FEEL
   feel: {
@@ -647,9 +647,9 @@ const CONFIG = {
 
     // Item pick priority per hero (only items in that hero's pool): on level-up the bot takes the first offered item in this list (else the first offered).
     itemBuilds: {
-      warrior: ['sword', 'titan', 'aegis', 'bloodstone', 'gloves', 'stalker', 'fang', 'hourglass', 'spellblade'],
-      mage: ['focus', 'spellblade', 'ward', 'stalker', 'gloves', 'hourglass', 'sword', 'fang', 'frostfire'],
-      archer: ['storm', 'focus', 'ward', 'gloves', 'stalker', 'sword', 'frostfire', 'fang', 'hourglass'],
+      warrior: ['hourglass', 'sigil', 'stalker', 'edge', 'sword', 'bloodstone', 'gloves', 'spellblade', 'aegis', 'fang'],
+      mage: ['hourglass', 'sigil', 'stalker', 'edge', 'ward', 'gloves', 'spellblade', 'frostfire', 'fang'],
+      archer: ['hourglass', 'sigil', 'stalker', 'storm', 'edge', 'ward', 'gloves', 'frostfire', 'sword', 'fang'],
     },
 
     // Spending policies. The bot runs `opening` once, then repeats `loop`, saving up for each step.

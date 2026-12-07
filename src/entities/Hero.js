@@ -109,7 +109,7 @@ class Hero extends Unit {
       speed: d.speed * (1 + Math.min(CONFIG.heroCommon.speedGrowthCap, pl.speed * lv)),
       attackSpeed: 1 + pl.attackSpeed * lv, hpRegen: d.hpRegen + pl.hpRegen * lv,
       cdr: 0, lifesteal: 0, skillLifesteal: 0, chain: 0, thorns: 0, skillDamage: 0,
-      critChance: 0, critDamage: 0, shield: 0, ward: 0, killHeal: 0, spellblade: 0, frostfire: 0,
+      critChance: 0, critDamage: 0, shield: 0, ward: 0, killHeal: 0, spellblade: 0, frostfire: 0, itemDamage: 0, attackCdr: 0,
       acquireRange: d.acquireRange,
     };
     for (const key in this.itemLevels) {
@@ -121,6 +121,7 @@ class Hero extends Unit {
       }
     }
     for (const k in CONFIG.itemCaps) s[k] = Math.min(CONFIG.itemCaps[k], s[k]);
+    s.damage += s.itemDamage;   // Iron Sword: attack damage with its own cap
     const oldMax = this.maxHp;
     this.stats = s;
     this.maxHp = Math.round(s.maxHp);
@@ -550,13 +551,16 @@ class Hero extends Unit {
     }
     this.attackCount++;
     this.kit.onAttack(t, dmg);
+    if (this.stats.attackCdr > 0) {   // Swift Gloves: every basic attack winds the regular skills' cooldowns forward
+      for (const k of REGULAR_KEYS) if (this.cooldowns[k] > 0) this.cooldowns[k] = Math.max(1e-3, this.cooldowns[k] - this.stats.attackCdr);
+    }
     if (this.stats.frostfire > 0 && this.attackCount % CONFIG.items.frostfire.effect.every === 0) this.frostfireNova(t.x, t.y);
   }
 
   frostfireNova(x, y) {
     const it = CONFIG.items.frostfire.effect;
     for (const e of Combat.enemiesInRadius(x, y, it.radius)) {
-      Combat.dealDamage(e, this.stats.frostfire, { source: this, isAttack: true, color: '#67e8f9' });
+      Combat.dealDamage(e, this.stats.frostfire * this.stats.damage, { source: this, isAttack: true, color: '#67e8f9' });
       if (e.alive) e.applySlow(it.slow, it.slowTime);
     }
     Feel.ring(x, y, it.radius, 0x67e8f9, { from: 8, duration: 320, width: 4, fill: true });

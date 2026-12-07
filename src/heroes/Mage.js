@@ -335,7 +335,7 @@ class MageKit extends HeroKit {
 
   // ---------------------------------------------------------------- Stone Golem
   // The emergence hits the area (the mage's own hit), then a Summon fights for `life` s; its hits and slams never heal
-  // the mage. Its HP grows with hero level only, its hits with skillDamage (level and Arcane Focus, read on every hit).
+  // the mage. Its HP grows with hero level only, its hits with skillDamage (level and Sigil of Power, read on every hit).
   golem(def, x, y) {
     const h = this.hero, c = this.clampToRange(x, y, def.range), r = h.skillRadius(def.radius), size = def.sizeMul || 1;
     const at = this.scene.pathing.nearestWalkable(c.x, c.y, def.size * size);

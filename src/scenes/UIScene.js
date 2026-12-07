@@ -18,8 +18,9 @@ const STAT_FMT = {
   ward: (v, it) => 'each skill cast: shield ' + PCT(v) + ' max HP for ' + it.effect.time + 's',
   killHeal: v => 'heal ' + PCT(v) + ' max HP on a kill',
   spellblade: (v, it) => '+' + PCT(v) + ' next attack damage within ' + it.effect.window + 's of a skill',
-  frostfire: (v, it) => 'every ' + it.effect.every + 'th attack: ' + v + ' area damage, ' + PCT(1 - it.effect.slow) + ' slow for ' + it.effect.slowTime + 's',
+  frostfire: (v, it) => 'every ' + it.effect.every + 'th attack: ' + +v.toFixed(2) + '× attack damage in an area, ' + PCT(1 - it.effect.slow) + ' slow for ' + it.effect.slowTime + 's',
   skillDamage: v => '+' + PCT(v) + ' skill damage',
+  itemDamage: v => '+' + v + ' damage', attackCdr: v => 'each attack: -' + +v.toFixed(2) + 's on Q/W/E cooldowns',
 };
 // The STAT_FMT stats written as a percentage of a fraction (their caps in CONFIG.itemCaps are fractions too).
 const PCT_STATS = new Set(['attackSpeed', 'cdr', 'lifesteal', 'skillLifesteal', 'thorns', 'critChance', 'critDamage', 'shield', 'ward', 'killHeal', 'spellblade', 'skillDamage']);

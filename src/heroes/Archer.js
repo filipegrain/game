@@ -320,8 +320,8 @@ class ArcherKit extends HeroKit {
   }
 
   // ---------------------------------------------------------------- Mirror Image
-  // `count` illusions (Summon with a translucent archer sprite) that shoot her arrow attack at dmgMul, at her attack
-  // speed, and take takenMul × damage. Tier III: each explodes when it dies or fades.
+  // `count` illusions (Summon with a translucent archer sprite) that shoot her arrow attack at dmgMul (× her skill
+  // damage bonus), at her attack speed, and take takenMul × damage. Tier III: each explodes when it dies or fades.
   mirror(def) {
     const h = this.hero, n = def.count;
     const explode = def.explode ? (u) => {
@@ -335,7 +335,7 @@ class ArcherKit extends HeroKit {
       const p = this.scene.pathing.nearestWalkable(h.x + Math.cos(a) * def.spread, h.y + Math.sin(a) * def.spread, h.radius);
       const u = new Summon(this.scene, this, {
         def, x: p.x, y: p.y, radius: h.radius, armor: h.armor, speed: h.stats.speed, range: h.def.range, aggro: h.stats.acquireRange,
-        hp: h.maxHp, damage: h.stats.damage * def.dmgMul, interval: () => h.attackInterval(), life: h.skillDuration(def.life),
+        hp: h.maxHp, damage: h.stats.damage * def.dmgMul * (1 + h.stats.skillDamage), interval: () => h.attackInterval(), life: h.skillDuration(def.life),
         takenMul: def.takenMul, follow: def.follow, arrows: true, color: 0x93c5fd, shape: 'circle', heroSprite: 'archer', tint: 0x9fd0ff,
         onEnd: explode,
       });

@@ -419,7 +419,7 @@ const CONFIG = {
         { name: 'Storm Ring', desc: 'Arrows leave in a full circle and pierce four enemies.', ring: true, arrows: 24, pierce: 4 }]
       },
       rain: {
-        name: 'Arrow Rain', cast: 'aim', aim: 'circle', cd: 12, range: 560, radius: 140, duration: 3, dps: 55, tick: 0.25, slow: 0.6,
+        name: 'Arrow Rain', cast: 'aim', aim: 'circle', cd: 12, range: 560, radius: 140, duration: 3, dps: 42, tick: 0.25, slow: 0.6,
         icon: ['hexagon', 0xa3e635], desc: 'Arrows rain on an area for 3s, hitting and slowing everything inside.',
         up: [{ name: 'Twin Rain', desc: 'A second, smaller rain chases the nearest enemy.', twin: true, twinRadius: 0.6, twinChase: 420, twinSpeed: 130, twinMul: 0.7 },
         { name: 'Skyfall', desc: 'The zone grows 50% and ends with a massive volley that knocks everything back.', grow: 0.5, finale: true, finaleKnock: 260, finaleRadius: 1.15, finaleMul: 4 }]
@@ -452,10 +452,10 @@ const CONFIG = {
       // her basic attack (split arrow included) at dmgMul × her damage and attack speed, has her max HP and takes
       // takenMul × damage. Explode (tier III): on death or expiry, damage and a root around it.
       mirror: {
-        name: 'Mirror Image', ult: true, cast: 'instant', cd: 35, life: 10, count: 1, dmgMul: 0.55, takenMul: 4, spread: 60, follow: 140,
-        icon: ['diamond', 0x93c5fd], desc: 'An illusion of you appears for 10s and shoots like you for 55% damage. Enemies can attack it, and it takes 300% more damage.',
+        name: 'Mirror Image', ult: true, cast: 'instant', cd: 35, life: 12, count: 1, dmgMul: 0.5, takenMul: 3, spread: 60, follow: 140,
+        icon: ['diamond', 0x93c5fd], desc: 'An illusion of you appears for 12s and shoots like you for 50% damage (raised by skill damage). Enemies can attack it, and it takes triple damage.',
         up: [{ name: 'Hall of Mirrors', desc: 'Two illusions appear.', count: 2 },
-        { name: 'Shattering Images', desc: 'Illusions explode when they die or fade, damaging and rooting enemies nearby for 1.5s.', explode: true, explodeRadius: 140, explodeDamage: 130, explodeRoot: 1.5 }]
+        { name: 'Shattering Images', desc: 'Illusions explode when they die or fade, damaging and rooting enemies nearby for 1.5s.', explode: true, explodeRadius: 140, explodeDamage: 200, explodeRoot: 1.5 }]
       },
     },
   },

@@ -288,11 +288,11 @@ class WarriorKit extends HeroKit {
         u.applyAtkSpeed(def.atkSpeed, 0.35, 'banner');
         if (def.allyHeal) u.heal(u.maxHp * def.allyHeal * 0.25);   // tier II: allies mend inside
       }
-      if (def.stompEvery) {   // tier III: the warband stomps
+      if (def.stompEvery) {   // the banner stomps (tier III: harder, farther, stuns)
         z.stompT = (z.stompT == null ? def.stompEvery : z.stompT) - 0.25;
         if (z.stompT <= 0) {
           z.stompT = def.stompEvery;
-          this.areaHit(z.x, z.y, h.skillRadius(def.stompRadius), h.skillDamage(def.stompDamage), def,
+          this.areaHit(z.x, z.y, h.skillRadius(def.stompRadius), this.dmg({ damage: def.stompDamage, adMul: def.stompAdMul }), def,
             { stun: h.skillDuration(def.stompStun), knock: def.stompKnock });
           Feel.ring(z.x, z.y, h.skillRadius(def.stompRadius), 0xffd23f, { from: 8, duration: 260, width: 6, fill: true });
           Sfx.play('thump');

@@ -473,17 +473,24 @@ class Hero extends Unit {
 
   attackInterval() { return 1 / (this.def.attackRate * this.stats.attackSpeed * this.atkSpeedMul); }
 
+  // One crit roll for a basic attack or a skill hit: the damage multiplier, 1 when it doesn't crit.
+  rollCrit() {
+    const hc = CONFIG.heroCommon;
+    if (Math.random() >= hc.critChance + this.stats.critChance + this.kit.bonusCritChance) return 1;
+    return hc.critMult + this.stats.critDamage + this.kit.bonusCritDamage;
+  }
+
   // `windup`: s the wind-up already ran (0 for shots fired on the move), taken off the cooldown so one attack lands
   // every attack interval.
   performAttack(t, windup = 0) {
     this.atkCd = this.attackInterval() - windup;
     this.windupT = 0; this.windupTarget = null;
     if (this.sprite && !this.sprite.playing('attack')) this.sprite.attack(this.attackTiming(), true);   // Rapid Fire's moving shots
-    const hc = CONFIG.heroCommon, d = this.def;
-    const crit = Math.random() < hc.critChance + this.stats.critChance + this.kit.bonusCritChance;
+    const d = this.def;
+    const critMul = this.rollCrit(), crit = critMul > 1;
     const empowered = this.spellbladeT > 0 && this.stats.spellblade > 0;
     if (empowered) { this.spellbladeT = 0; Feel.ring(this.x, this.y, 55, 0xc084fc, { from: 8, duration: 260, width: 3 }); }
-    const dmg = this.stats.damage * (crit ? hc.critMult + this.stats.critDamage + this.kit.bonusCritDamage : 1) * (empowered ? 1 + this.stats.spellblade : 1);
+    const dmg = this.stats.damage * critMul * (empowered ? 1 + this.stats.spellblade : 1);
     const struck = (e) => e.alive;
     const hit = (tgt, knock) => {
       Combat.dealDamage(tgt, dmg, { source: this, crit, isAttack: true, knock });

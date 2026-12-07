@@ -127,7 +127,7 @@ const CONFIG = {
     enemyMul: 1.3,             // flat multiplier on enemy hp and damage
     scaling: 1.02,             // how fast waves ramp: e = (wave-1) * scaling
     hpLinear: 0.12,            // hp mul = enemyMul * (1 + hpLinear*e) * hpExp^e
-    hpExp: 1.115,
+    hpExp: 1.105,
     dmgPerWave: 0.10,
     speedPerWave: 0.012,
     speedCap: 1.35,
@@ -262,10 +262,10 @@ const CONFIG = {
     warrior: {
       name: 'Warrior', tagline: 'Melee · tank · cleaves everything in front', color: 0x3b82f6, radius: 15,
       hp: 780, hpRegen: 5,
-      damage: 30, attackRate: 0.8, windup: 0.24, range: 34, armor: 6,
+      damage: 36, attackRate: 0.9, windup: 0.24, range: 34, armor: 6,
       speed: 255, accel: 9000, acquireRange: 220,
-      perLevel: { hp: 95, hpRegen: 0.6, damage: 3.4, attackSpeed: 0.03, speed: 0.008 },
-      attack: 'cleave', cleaveReach: 60, cleaveArc: 120, cleaveKnock: 60, attackDesc: 'Attack: cleaves every enemy in a cone in front',
+      perLevel: { hp: 95, hpRegen: 0.6, damage: 4.4, attackSpeed: 0.035, speed: 0.008 },
+      attack: 'cleave', cleaveReach: 70, cleaveArc: 120, cleaveKnock: 60, attackDesc: 'Attack: cleaves every enemy in a cone in front',
     },
     mage: {
       name: 'Mage', tagline: 'Ranged · fragile · fast · exploding fireballs', color: 0xa855f7, radius: 13,
@@ -313,13 +313,13 @@ const CONFIG = {
   skills: {
     warrior: {
       charge: {
-        name: 'Charge', cast: 'aim', aim: 'dash', cd: 10, range: 320, speed: 1400, width: 26, minDist: 80, damage: 30, adMul: 1, stun: 1, knock: 260, move: true,
+        name: 'Charge', cast: 'aim', aim: 'dash', cd: 8, range: 320, speed: 1400, width: 26, minDist: 80, damage: 60, adMul: 1.2, stun: 1, knock: 260, move: true,
         icon: ['triangle', 0x9cc8ff], desc: 'Rush toward the cursor. The first enemy hit is stunned for 1s; everyone in the way is hit and shoved aside.',
         up: [{ name: 'Bulldoze', desc: 'Carries the first enemy hit and slams them when the rush ends for +100% damage and a 0.8s stun.', carry: true, slamMul: 1, slamStun: 0.8, carryStun: 0.2 },
         { name: 'Juggernaut', desc: 'The rush ends in a 150px shockwave that stuns; each enemy it hits takes 0.5s off the cooldown, up to half of it.', shockRadius: 150, shockStun: 0.6, shockKnock: 240, shockMul: 0.6, cdRefund: 0.5, refundCap: 0.5 }]
       },
       leap: {
-        name: 'Leap Slam', cast: 'aim', aim: 'circle', cd: 12, range: 300, radius: 110, airTime: 0.45, damage: 50, adMul: 1.2, knock: 300, move: true,
+        name: 'Leap Slam', cast: 'aim', aim: 'circle', cd: 10, range: 300, radius: 120, airTime: 0.45, damage: 80, adMul: 1.4, knock: 300, move: true,
         icon: ['hexagon', 0xffb347], desc: 'Jump to a spot. The landing hits everything around and knocks it away.',
         up: [{ name: 'Seismic Leap', desc: 'Landing cracks a crater for 3s that slows 45% and burns; the jump is 25% faster.', airTime: 0.34, craterTime: 3, craterRadius: 0.8, craterSlow: 0.55, craterDps: 45 },
         { name: 'Echo Slam', desc: 'The crater erupts again 1.2s later for full damage and a 0.6s stun; +150 range.', range: 450, aftershock: 1.2, aftershockStun: 0.6 }]
@@ -327,7 +327,7 @@ const CONFIG = {
       // Whirlwind (ultimate): every `tick` s for `duration` s, hits every enemy within `radius` (full circle). Basic
       // attacks keep going while it spins; `pull` (tier III) drags enemies inside toward the warrior, px/s.
       whirlwind: {
-        name: 'Whirlwind', ult: true, cast: 'instant', cd: 30, radius: 110, duration: 4, tick: 0.25, adMul: 1, moveMul: 0.8, knock: 25,
+        name: 'Whirlwind', ult: true, cast: 'instant', cd: 25, radius: 120, duration: 4, tick: 0.25, adMul: 1.1, moveMul: 0.8, knock: 25,
         icon: ['circle', 0x7ee8ff], desc: 'Spin for 4s, hitting every enemy around you four times a second. Your basic attacks keep landing and you can move, a little slower.',
         up: [{ name: 'Cyclone', desc: 'The spin reaches 30% farther and lasts 6s.', radius: 145, duration: 6 },
         { name: 'Bladestorm', desc: 'The spin drags enemies inward and you move at full speed.', pull: 170, moveMul: 1 }]
@@ -340,21 +340,22 @@ const CONFIG = {
         { name: 'Iron Will', desc: 'Guard lasts 7s at 70% less damage and gives you +50% attack speed.', guardTime: 7, reduction: 0.7, atkSpeed: 0.5 }]
       },
       riposte: {
-        name: 'Riposte', anim: 'block', cast: 'instant', cd: 15, duration: 1.5, range: 190, arc: 2.1, damage: 40, adMul: 1, reflect: 2, knock: 220,
+        name: 'Riposte', anim: 'block', cast: 'instant', cd: 12, duration: 1.5, range: 190, arc: 2.1, damage: 80, adMul: 1.3, reflect: 2, knock: 220,
         icon: ['diamond', 0xe8d9a0], desc: 'Block all damage for 1.5s, then release a cone blast: base damage plus twice what you blocked.',
         up: [{ name: 'Perfect Parry', desc: 'Stores 3x the damage blocked and the blast stuns for 0.8s.', reflect: 3, blastStun: 0.8 },
         { name: 'Unbreakable Riposte', desc: 'The blast becomes a full circle, heals 40% of what you stored and half cooldown if nothing was blocked.', arc: 6.283, healStored: 0.4, cdHalf: true }]
       },
       banner: {
-        name: 'War Banner', anim: 'block', cast: 'aim', aim: 'circle', cd: 25, range: 400, radius: 190, duration: 8, atkSpeed: 0.4, vuln: 0.25, utility: true,
-        icon: ['square', 0xffd23f], desc: 'Plant a banner for 8s: you and your creeps inside attack 40% faster, enemies inside take 25% more damage.',
+        name: 'War Banner', anim: 'block', cast: 'aim', aim: 'circle', cd: 18, range: 400, radius: 190, duration: 8, atkSpeed: 0.5, vuln: 0.3,
+        stompEvery: 2, stompRadius: 160, stompDamage: 50, stompAdMul: 0.8, stompStun: 0, stompKnock: 120,
+        icon: ['square', 0xffd23f], desc: 'Plant a banner for 8s: you and your creeps inside attack 50% faster, enemies inside take 30% more damage, and it stomps the ground around it every 2s.',
         up: [{ name: 'Standard of Conquest', desc: 'Enemies inside are slowed 35%, allies heal 2% max HP per second and +25% radius.', radius: 240, slow: 0.65, allyHeal: 0.02 },
-        { name: 'Warband', desc: 'The banner marches with you as an aura and stomps the ground every 2s.', aura: true, stompEvery: 2, stompRadius: 200, stompDamage: 70, stompStun: 0.3, stompKnock: 220 }]
+        { name: 'Warband', desc: 'The banner marches with you as an aura, and it stomps every 1.5s, farther and harder, stunning for 0.3s.', aura: true, stompEvery: 1.5, stompRadius: 200, stompDamage: 80, stompAdMul: 1.1, stompStun: 0.3, stompKnock: 220 }]
       },
       // Last Stand (ultimate): HP cannot drop below 1 for `duration` s (Hero.onDamaged); critDamage adds to the crit
       // multiplier, atkSpeed is an attack-speed buff (+2 = triple speed).
       laststand: {
-        name: 'Last Stand', ult: true, anim: 'block', cast: 'instant', cd: 90, duration: 10, critDamage: 2, atkSpeed: 2, utility: true,
+        name: 'Last Stand', ult: true, anim: 'block', cast: 'instant', cd: 60, duration: 10, critDamage: 2, atkSpeed: 2, utility: true,
         icon: ['hexagon', 0xdc2626], desc: 'For 10s you cannot die: HP stops at 1. You deal +200% crit damage and attack 200% faster.',
         up: [{ name: 'Blood Oath', desc: 'You heal for 25% of all damage you deal while it lasts.', lifesteal: 0.25 },
         { name: 'Undying Rage', desc: 'Lasts 14s and adds +30% crit chance. When it ends you heal 40% of your max HP.', duration: 14, critChance: 0.3, endHeal: 0.4 }]
@@ -539,24 +540,25 @@ const CONFIG = {
   // stats: per item level, summed by Hero.recalcStats and capped by itemCaps.
   // effect: per-item behaviour settings that do not scale with item level (read by the entity that implements it).
   items: {
-    sword: { name: 'Iron Sword', color: 0xc0c6d0, shape: 'triangle', stats: { damage: 22 } },
-    gloves: { name: 'Swift Gloves', color: 0xf2c14e, shape: 'circle', stats: { attackSpeed: 0.25 } },
-    stalker: { name: 'Nightstalker Boots', color: 0x38bdf8, shape: 'square', heroes: ['warrior', 'archer'], stats: { speed: 25, critChance: 0.12, critDamage: 0.15 } },
+    sword: { name: 'Iron Sword', color: 0xc0c6d0, shape: 'triangle', stats: { damage: 28 } },
+    gloves: { name: 'Swift Gloves', color: 0xf2c14e, shape: 'circle', stats: { attackSpeed: 0.3 } },
+    stalker: { name: 'Nightstalker Boots', color: 0x38bdf8, shape: 'square', heroes: ['warrior', 'mage', 'archer'], stats: { speed: 25, critChance: 0.12, critDamage: 0.3 } },
     aegis: { name: 'Aegis Core', color: 0x93c5fd, shape: 'hexagon', heroes: ['warrior'], stats: { armor: 8, hp: 180, shield: 0.08, thorns: 0.2 }, effect: { recharge: 12 } },
     bloodstone: { name: 'Bloodstone', color: 0xef4444, shape: 'diamond', heroes: ['warrior'], stats: { hp: 150, hpRegen: 5, killHeal: 0.01 } },
     hourglass: { name: 'Hourglass', color: 0xe8d9a0, shape: 'hexagon', stats: { cdr: 0.18 } },
     fang: { name: 'Vampire Fang', color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.2, skillLifesteal: 0.07 } },   // lifesteal: basic attacks; skillLifesteal: skill hits
     storm: { name: 'Storm Blade', color: 0x7ee8ff, shape: 'diamond', heroes: ['archer'], stats: { damage: 12, chain: 2 }, effect: { chainMul: 0.7 } },
     spellblade: { name: 'Spellblade', color: 0xc084fc, shape: 'triangle', heroes: ['warrior', 'mage'], stats: { spellblade: 1 }, effect: { window: 4 } },
+    titan: { name: "Titan's Grip", color: 0xf97316, shape: 'diamond', heroes: ['warrior'], stats: { skillDamage: 0.3 } },
     focus: { name: 'Arcane Focus', color: 0xc77dff, shape: 'circle', heroes: ['mage', 'archer'], stats: { skillDamage: 0.3 } },
     frostfire: { name: 'Frostfire Gauntlet', color: 0x67e8f9, shape: 'circle', heroes: ['mage', 'archer'], stats: { frostfire: 70 }, effect: { every: 4, radius: 140, slow: 0.6, slowTime: 2 } },
     ward: { name: 'Runic Ward', color: 0x818cf8, shape: 'square', heroes: ['mage'], stats: { hp: 60, ward: 0.1 }, effect: { time: 3 } },   // each skill cast: a ward x max HP shield for time s
   },
-  itemOrder: ['sword', 'gloves', 'hourglass', 'fang', 'aegis', 'bloodstone', 'stalker', 'spellblade', 'focus', 'frostfire', 'storm', 'ward'],
+  itemOrder: ['sword', 'gloves', 'hourglass', 'fang', 'aegis', 'bloodstone', 'stalker', 'spellblade', 'titan', 'focus', 'frostfire', 'storm', 'ward'],
   itemPickCount: 4,   // offered per pick; items whose capped stats are all at itemCaps are never offered
   itemReroll: { base: 50, growth: 1.5 },   // a new offer costs base x growth^(re-rolls already bought this run) gold
   itemPickOwnedWeight: 1,   // pick weight = 1 + item level x this (owned items show up more)
-  itemCaps: { cdr: 0.4, lifesteal: 0.5, skillLifesteal: 0.175, thorns: 0.8, critChance: 0.6, shield: 0.36, ward: 0.3, killHeal: 0.1, spellblade: 3, chain: 6, skillDamage: 3 },
+  itemCaps: { cdr: 0.4, lifesteal: 0.5, skillLifesteal: 0.175, thorns: 0.8, critChance: 0.6, critDamage: 0.6, shield: 0.36, ward: 0.3, killHeal: 0.1, spellblade: 3, chain: 6, skillDamage: 3 },
 
   // ---------------------------------------------------------------- FEEL
   feel: {
@@ -645,9 +647,9 @@ const CONFIG = {
 
     // Item pick priority per hero (only items in that hero's pool): on level-up the bot takes the first offered item in this list (else the first offered).
     itemBuilds: {
-      warrior: ['sword', 'aegis', 'bloodstone', 'gloves', 'stalker', 'fang', 'hourglass', 'spellblade'],
-      mage: ['focus', 'spellblade', 'gloves', 'hourglass', 'ward', 'sword', 'fang', 'frostfire'],
-      archer: ['storm', 'gloves', 'sword', 'frostfire', 'stalker', 'fang', 'hourglass', 'focus'],
+      warrior: ['sword', 'titan', 'aegis', 'bloodstone', 'gloves', 'stalker', 'fang', 'hourglass', 'spellblade'],
+      mage: ['focus', 'spellblade', 'stalker', 'gloves', 'hourglass', 'ward', 'sword', 'fang', 'frostfire'],
+      archer: ['storm', 'focus', 'gloves', 'stalker', 'sword', 'frostfire', 'fang', 'hourglass'],
     },
 
     // Spending policies. The bot runs `opening` once, then repeats `loop`, saving up for each step.

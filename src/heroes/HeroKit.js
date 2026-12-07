@@ -51,8 +51,10 @@ class HeroKit {
   // damage per tick of a zone skill (def.dps every def.tick s)
   tickDmg(def, dps = def.dps) { return this.hero.skillDamage(dps) * def.tick; }
 
+  // Skill hits crit like basic attacks; a summon's hits (opts.summon) don't.
   hit(e, amount, def, opts = {}) {
-    return Combat.dealDamage(e, amount, Object.assign({ source: this.hero, skill: def.id }, opts));
+    const critMul = opts.summon ? 1 : this.hero.rollCrit();
+    return Combat.dealDamage(e, amount * critMul, Object.assign({ source: this.hero, skill: def.id }, opts, { crit: critMul > 1 || !!opts.crit }));
   }
 
   // Damages every enemy in a circle and applies common riders. `knock` is a force pushing each enemy away from the

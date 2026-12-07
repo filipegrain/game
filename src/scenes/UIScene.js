@@ -13,7 +13,7 @@ const STAT_FMT = {
   hpRegen: v => '+' + v + ' HP/s', attackSpeed: v => '+' + PCT(v) + ' attack speed', cdr: v => '-' + PCT(v) + ' cooldowns',
   lifesteal: v => PCT(v) + ' lifesteal on attacks', skillLifesteal: v => PCT(v) + ' lifesteal on skill hits', thorns: v => 'reflect ' + PCT(v) + ' melee damage',
   chain: (v, it) => 'attacks chain to ' + v + ' more enemies (' + PCT(it.effect.chainMul) + ' damage)',
-  critChance: v => '+' + PCT(v) + ' crit chance', critDamage: v => '+' + PCT(v) + ' crit damage',
+  critChance: v => '+' + PCT(v) + ' crit chance on attacks and skills', critDamage: v => '+' + PCT(v) + ' crit damage on attacks and skills',
   shield: (v, it) => 'shield ' + PCT(v) + ' max HP, recharges ' + it.effect.recharge + 's after it breaks',
   ward: (v, it) => 'each skill cast: shield ' + PCT(v) + ' max HP for ' + it.effect.time + 's',
   killHeal: v => 'heal ' + PCT(v) + ' max HP on a kill',

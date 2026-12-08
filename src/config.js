@@ -212,7 +212,6 @@ const CONFIG = {
   difficulty: {
     normal: { name: 'Normal', desc: 'Bot teams fall before wave 20. Getting further takes skill.', ramp: 1, elite: 1 },
     hard: { name: 'Hard', desc: 'Enemies toughen faster and elites come more often.', ramp: 1.8, elite: 1.6 },
-    nightmare: { name: 'Nightmare', desc: 'For the best teams only.', ramp: 3, elite: 2.5 },
   },
 
   // ---------------------------------------------------------------- BOSSES

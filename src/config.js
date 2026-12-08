@@ -748,7 +748,7 @@ const CONFIG = {
     strategies: {
       carry: { label: 'Hero only', desc: 'fights, never builds', hero: 'active', opening: [], loop: [] },
       turtle: { label: 'Turtle', desc: 'towers and Keep levels, built at max level', hero: 'active', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'], maxBuild: true },
-      economy: { label: 'Economy', desc: 'Gold Mines early, then towers', hero: 'active', opening: ['arrow', 'keep', 'keep', 'mine', 'mine', 'mine'], loop: ['arrow', 'mine', 'cannon', 'keep', 'frost'] },
+      economy: { label: 'Economy', desc: 'four Gold Mines first, then towers at max level', hero: 'active', opening: ['mine', 'mine', 'mine', 'mine'], loop: ['arrow', 'cannon', 'keep', 'frost'], maxBuild: true },
       keepRush: { label: 'Keep rush', desc: 'Keep levels first, then towers', hero: 'active', opening: ['keep', 'keep', 'keep'], loop: ['arrow', 'cannon', 'arrow', 'frost'] },
       balanced: { label: 'Balanced', desc: 'towers and Keep levels in turn', hero: 'active', opening: ['arrow', 'keep', 'arrow'], loop: ['cannon', 'keep', 'arrow', 'frost'] },
       idle: { label: 'Idle hero', desc: 'stays at the Keep and builds like Turtle', hero: 'idle', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'] },

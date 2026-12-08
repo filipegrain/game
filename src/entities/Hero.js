@@ -112,10 +112,10 @@ class Hero extends Unit {
     };
   }
 
-  // Seconds dead before respawning at a level.
-  static respawnTime(level) {
+  // Seconds dead before respawning at a level on a wave: the level part is capped, the late-wave part is not.
+  static respawnTime(level, wave) {
     const hc = CONFIG.heroCommon;
-    return Math.min(hc.respawnBase + hc.respawnPerLevel * level, hc.respawnMax);
+    return Math.min(hc.respawnBase + hc.respawnPerLevel * level, hc.respawnMax) + hc.respawnPerWave * Math.max(0, wave - hc.respawnWaveFrom);
   }
 
   recalcStats() {
@@ -619,7 +619,7 @@ class Hero extends Unit {
     this.alive = false;
     this.kit.cancel();
     this.order = null; this.path = null; this.cancelWindup(); this.buffered = null; this.aiming = null;
-    this.respawnT = Hero.respawnTime(this.level);
+    this.respawnT = Hero.respawnTime(this.level, this.scene.waves.wave);
     this.gfx.setVisible(false);
     if (this.sprite) { this.sprite.die(); this.sprite.sync(); }
     Feel.burst(this.x, this.y, this.color, 30);

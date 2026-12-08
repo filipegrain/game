@@ -44,7 +44,7 @@ You can rebind everything except the skills under **CONTROLS** on the menu or th
 - **Lanes:** each lane has allied towers and creeps that march out of the Keep. After a wave the surviving creeps hold in front of their lane's outermost standing tower, and the next wave's creeps walk out to join them before the lane marches. While any lane tower stands, the Keep can't be damaged.
 - **Gold** comes from a passive trickle, kills, wave clears and Gold Mines. You spend it on buildings, building upgrades, Keep levels and item re-rolls. Buildings block enemies, but you can't place one that would wall off the route to the Keep. Your heroes, creeps and summons walk straight through buildings.
 - **Keep levels:** one unlocks every 5 waves. Each level strengthens the Keep, your creeps and the lane towers.
-- **Hero:** clearing a wave levels your hero up. Each level-up offers an item choice, and every 5th level also upgrades one of your skills (two upgrades per skill). There's no mana, only cooldowns.
+- **Hero:** a dead hero respawns at its spawn point after 5 s plus 1 s per level (at most 20 s), plus 0.75 s for every wave past 10. Clearing a wave levels your hero up. Each level-up offers an item choice, and every 5th level also upgrades one of your skills (two upgrades per skill). There's no mana, only cooldowns.
 - **Score:** your best score is saved in the browser.
 
 ## Online co-op

@@ -309,6 +309,8 @@ const CONFIG = {
     respawnBase: 5,          // respawn = base + respawnPerLevel × level seconds, capped at respawnMax (Hero.respawnTime)
     respawnPerLevel: 1,
     respawnMax: 20,
+    respawnPerWave: 0.75,    // ...plus this many s per wave past respawnWaveFrom (uncapped): a late death costs a lane
+    respawnWaveFrom: 10,
     skillBufferTime: 0.4,    // s a skill press is remembered while the hero is busy
     skillPicks: 3,           // regular skills chosen before the run (Q/W/E in pick order), plus one ultimate on R
     // Ascensions: every N levels the hero takes one picked skill one tier up; each skill has two tiers (CONFIG.skills[hero][id].up)

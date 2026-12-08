@@ -41,6 +41,7 @@ You can rebind everything except the skills under **CONTROLS** on the menu or th
 ## How it plays
 
 - **Waves:** a new wave comes 20 s after the last one is cleared. Clicking **SKIP** starts it right away and pays gold for the time left, and **AUTO** skips every wait for you. Every 5th wave brings a boss (there are five types, each with telegraphed attacks; the Ravager's charge smashes straight through your buildings). A red arrow at the screen edge points to each boss that is off screen. A wave still alive after 150 s starts dealing more damage over time.
+- **Enemy roles:** enemy Archers back away from heroes and creeps that get close, Sappers go for Gold Mines first, and Shamans hang back behind the front line.
 - **Lanes:** each lane has allied towers and creeps that march out of the Keep. After a wave the surviving creeps hold in front of their lane's outermost standing tower, and the next wave's creeps walk out to join them before the lane marches. While any lane tower stands, the Keep can't be damaged.
 - **Gold** comes from a passive trickle, kills, wave clears and Gold Mines. You spend it on buildings, building upgrades, Keep levels and item re-rolls. Buildings block enemies, but you can't place one that would wall off the route to the Keep. Your heroes, creeps and summons walk straight through buildings.
 - **Keep levels:** one unlocks every 5 waves. Each level strengthens the Keep, your creeps and the lane towers.

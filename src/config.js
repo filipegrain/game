@@ -162,11 +162,13 @@ const CONFIG = {
     grunt: { desc: 'Basic melee foot soldier. Comes in numbers.', name: 'Grunt', shape: 'circle', color: 0xd94040, radius: 11, hp: 35, speed: 138, damage: 3, range: 22, rate: 1.0, armor: 0, aggro: 160, gold: 2 / 3 },
     runner: { desc: 'Fast and fragile: the first to reach the lanes.', name: 'Runner', shape: 'triangle', color: 0xff5a5a, radius: 9, hp: 20, speed: 233, damage: 2, range: 20, rate: 1.4, armor: 0, aggro: 140, gold: 1 / 3 },
     brute: { desc: 'Slow, armored bruiser that hits hard.', name: 'Brute', shape: 'square', color: 0x8b1a1a, radius: 16, hp: 140, speed: 87, damage: 9, range: 24, rate: 0.7, armor: 6, aggro: 150, gold: 5 / 3 },
-    archer: { desc: 'Shoots from range behind the front line.', name: 'Archer', shape: 'diamond', color: 0xe0505a, radius: 10, hp: 28, speed: 126, damage: 3, range: 220, rate: 0.8, armor: 0, aggro: 240, gold: 2 / 3, ranged: true, projSpeed: 520 },
-    sapper: { desc: 'Ignores heroes and creeps, rushes towers and buildings and deals extra damage to them.', name: 'Sapper', shape: 'square', color: 0xe0802a, radius: 11, hp: 48, speed: 129, damage: 4, range: 24, rate: 1.0, armor: 2, aggro: 120, gold: 1, structureMul: 4, structureBreaker: 520 },   // ignores hero/creeps, rushes structures within this range (else the Keep)
+    archer: { desc: 'Shoots from range behind the front line.', name: 'Archer', shape: 'diamond', color: 0xe0505a, radius: 10, hp: 28, speed: 126, damage: 3, range: 220, rate: 0.8, armor: 0, aggro: 240, gold: 2 / 3, ranged: true, projSpeed: 520, keepRange: 110, kiteMul: 0.8 },   // backs away from units inside keepRange px, still shooting
+    sapper: { desc: 'Ignores heroes and creeps, rushes towers and buildings and deals extra damage to them.', name: 'Sapper', shape: 'square', color: 0xe0802a, radius: 11, hp: 48, speed: 129, damage: 4, range: 24, rate: 1.0, armor: 2, aggro: 120, gold: 1, structureMul: 4, structureBreaker: 520, prefers: 'mine' },   // ignores hero/creeps, rushes structures within this range (else the Keep), a Gold Mine in range first
     shaman: {
       desc: 'Ranged caster that heals and hastes the enemies around it.', name: 'Shaman', shape: 'circle', color: 0x9b4dca, radius: 12, hp: 60, speed: 105, damage: 3, range: 180, rate: 0.7, armor: 1, aggro: 200, gold: 4 / 3, ranged: true, projSpeed: 420,
-      healEvery: 2.5, healRadius: 170, healPct: 0.08, hasteMul: 1.25, hasteTime: 3
+      healEvery: 2.5, healRadius: 170, healPct: 0.08, hasteMul: 1.25, hasteTime: 3,
+      holdBehind: 260,   // with no target, waits while it is ahead of the nearest fighting enemy within this many px
+      holdCheck: 0.4,    // s between those checks
     },
   },
 

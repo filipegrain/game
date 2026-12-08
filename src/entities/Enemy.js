@@ -26,6 +26,8 @@ class Enemy extends Unit {
     this.healT = 0;          // shaman heals do not stack: one heal per enemy per healEvery
     if (this.isBoss) this.stunResist = 0.5;
     this.progT = 1.5; this.lastFd = Infinity;
+    this.holdT = 0;          // holdBack: s to the next check
+    this.holding = false;    // holdBack: waiting behind the front line
   }
 
   applyStun(t, freeze) { super.applyStun(this.isBoss ? t * 0.4 : t, freeze); }
@@ -54,6 +56,10 @@ class Enemy extends Unit {
     };
     const near = this.range + this.radius + 16;
     if (d.structureBreaker) {
+      if (d.prefers) {   // Sappers: a Gold Mine in range before anything else
+        for (const b of sc.buildings) if (b.type === d.prefers) consider(b, d.structureBreaker);
+        if (best) return best;
+      }
       for (const t of sc.towers) consider(t, d.structureBreaker);
       for (const b of sc.buildings) consider(b, d.structureBreaker);
     } else {
@@ -120,7 +126,7 @@ class Enemy extends Unit {
     }
 
     const t = this.target;
-    if (!t) { this.followFlow(sp, dt); return; }
+    if (!t) { if (!this.holdBack(dt)) this.followFlow(sp, dt); return; }
     const dist = t.edgeDist(this.x, this.y) - this.radius;
     if (d.keepRange && !t.isStructure && dist < d.keepRange) {
       // kite: back off from the unit, still firing when the cooldown is up
@@ -149,6 +155,28 @@ class Enemy extends Unit {
     this.wanderT = (this.wanderT || 0) - dt;
     if (this.wanderT <= 0) { this.wanderT = 0.4 + Math.random() * 0.4; this.wanderA = Math.random() * Math.PI * 2; }
     this.steer(Math.cos(this.wanderA), Math.sin(this.wanderA), CONFIG.skills.mage.polymorph.critterSpeed, dt, 1500);
+  }
+
+  // Shamans (`holdBehind`): with nothing to shoot, wait while ahead of the nearest fighting enemy within holdBehind px
+  // (closer to the Keep by flow distance), so they come in behind the front line. → true while holding.
+  holdBack(dt) {
+    const d = this.def;
+    if (!d.holdBehind) return false;
+    this.holdT -= dt;
+    if (this.holdT <= 0) {
+      this.holdT = d.holdCheck;
+      const p = this.scene.pathing, field = this.viaBridge ? p.bridgeDist[this.lane] : p.dist;
+      let pack = null, best = d.holdBehind;
+      for (const e of this.scene.enemies) {
+        if (e === this || !e.alive || e.def.holdBehind || e.isBoss) continue;
+        const dd = Math.hypot(e.x - this.x, e.y - this.y);
+        if (dd < best) { best = dd; pack = e; }
+      }
+      this.holding = !!pack && p.flowDistAt(this.x, this.y, field) < p.flowDistAt(pack.x, pack.y, field) - 1;
+    }
+    if (!this.holding) return false;
+    this.vx = 0; this.vy = 0;
+    return true;
   }
 
   followFlow(sp, dt) {

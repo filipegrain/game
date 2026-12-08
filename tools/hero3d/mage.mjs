@@ -1,5 +1,5 @@
 // Mage: an old man in a long dark blue robe and wide-brimmed pointed hat, long white hair and beard, casting through
-// a gnarled wooden cane with a glowing gem. Rest-pose coordinates are the approved concept (feet at y=0, facing +z,
+// a wooden cane with a glowing gem. Kept simple: flat colour blocks, no small trims. Rest-pose coordinates are the approved concept (feet at y=0, facing +z,
 // left hand on +x).
 import { sphere, ellipsoid, roundCone, capsule, chain, mirror, hex, add, sub, mul, norm, lerp3, apply, cross, unapplyDir, IDENT } from './sdf.mjs';
 import { scene, solid, skeleton, keys, wave, springTracks } from './rig.mjs';
@@ -35,11 +35,7 @@ function build(pose, sec) {
   const hem = [avg[0] * 0.7, floor + 0.12, (avg[2] - 0.1) * 0.6 - 0.02], flare = x.flare || 0;
   const bell = roundCone(hem, top, 0.34 + flare, 0.17);
   limb.push({ f: (px, py, pz) => Math.max(bell(px, py, pz), floor - py),
-    color: (q) => {
-      if (q[1] < floor + 0.08) return { rgb: C.trim };
-      const front = q[2] - hem[2] > 0.1 && Math.abs(q[0] - hem[0]) < 0.028 && q[1] < 0.95;
-      return { rgb: front ? C.trim : q[2] - hem[2] < -0.07 ? C.robeDark : C.robe };
-    } });
+    color: (q) => ({ rgb: q[1] < floor + 0.08 ? C.trim : C.robe }) });
   // sleeves bell out toward the wrists; hands peek out
   for (const s of [sk.L, sk.R]) {
     const wrist = lerp3(s.elbow, s.hand, 0.82);
@@ -51,7 +47,7 @@ function build(pose, sec) {
   const grip = sk.R.hand, bottom = add(grip, mul(dir, -1.03)), tip = add(grip, mul(dir, 0.69));
   const at = (o) => add(add(add(tip, mul(side, o[0])), mul(dir, o[1])), mul(fwd, o[2]));
   limb.push({ f: chain([bottom, lerp3(bottom, tip, 0.35), lerp3(bottom, tip, 0.7), tip], [0.024, 0.026, 0.028, 0.03]), color: solid(C.wood) });
-  limb.push({ f: chain([tip, at([0.06, 0.1, 0]), at([0.04, 0.2, -0.02]), at([-0.04, 0.18, -0.02]), at([-0.05, 0.1, 0])], [0.03, 0.028, 0.026, 0.022, 0.018]), color: solid(C.wood) });
+  limb.push({ f: chain([tip, at([0.06, 0.1, 0]), at([0.03, 0.2, -0.02])], [0.03, 0.028, 0.024]), color: solid(C.wood) });
   const glow = x.glow ?? 0.3, gem = at([0.005, 0.115, -0.005]);
   limb.push({ f: sphere(gem, 0.042 * (1 + 0.6 * glow)), color: GLOW(lerp3(C.gem, C.gemHot, glow)) });
   if (x.orb > 0.005) limb.push({ f: sphere(add(sk.L.hand, [0, 0.03, 0.08]), x.orb), color: GLOW(C.orb) });
@@ -66,21 +62,15 @@ function build(pose, sec) {
 
   groups.push([sk.pelvis, [
     { f: ellipsoid([0, 0.98, 0.02], [0.215, 0.03, 0.175]), color: solid(C.rope) },
-    { f: capsule([0.06, 0.97, 0.17], [0.09, 0.72, 0.19], 0.014), color: solid(C.rope) },
   ]]);
   groups.push([sk.chest, [
-    { f: ellipsoid([0, 1.3, 0.01], [0.24, 0.13, 0.15]), color: (q) => {
-      const v = Math.abs(q[0]) - (1.38 - q[1]) * 0.35;
-      return { rgb: q[1] < 1.4 && q[2] > 0.08 && Math.abs(v) < 0.02 ? C.trim : C.robe };
-    } },
+    { f: ellipsoid([0, 1.3, 0.01], [0.24, 0.13, 0.15]), color: solid(C.robe) },
   ]]);
   // head: nose, moustache, brows, side hair, the hat with its bent tip on a spring
   const hatTip = add(HAT_TIP, unapplyDir(sk.head, sec.hat.off));
   groups.push([sk.head, [
     { f: sphere([0, 1.52, 0.09], 0.1), color: solid(C.skin) },
     { f: sphere([0, 1.51, 0.195], 0.028), color: solid(C.skin) },
-    { f: ellipsoid([0, 1.475, 0.18], [0.085, 0.028, 0.04]), color: solid(C.hair) },
-    { f: mirror(ellipsoid([0.04, 1.56, 0.17], [0.04, 0.016, 0.03])), color: solid(C.hair) },
     { f: mirror(roundCone([0.085, 1.53, 0.05], [0.14, 1.22, 0.02], 0.05, 0.03)), color: solid(C.hair) },
     { f: ellipsoid([0, 1.615, 0.06], [0.235, 0.02, 0.235]), color: solid(C.hat) },
     { f: chain([[0, 1.61, 0.05], [0, 1.84, 0], [0.03, 1.96, -0.1], hatTip], [0.125, 0.07, 0.033, 0.012]),

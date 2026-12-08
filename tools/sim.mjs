@@ -15,6 +15,7 @@
 //   --quick           the CONFIG.sim.quick preset, for a fast check after a change
 //   --workers N       worker threads (default: one per logical core)
 //   --profile         run serially on this thread under the V8 profiler; print the top self-time functions
+//   --set path=value  override a CONFIG number for this sweep (repeatable), e.g. --set sim.bot.retreatHp=0.3
 // Every run is seeded by its job alone, so results do not depend on the worker count or job order.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -22,7 +23,7 @@ import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { loadGame } from './sim/realm.mjs';
+import { loadGame, applyOverrides } from './sim/realm.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(REPO, '.verify/artifacts');
@@ -30,12 +31,18 @@ const { values: a } = parseArgs({
   options: {
     hero: { type: 'string' }, loadout: { type: 'string' }, strategy: { type: 'string' }, seeds: { type: 'string' },
     waves: { type: 'string' }, quick: { type: 'boolean' }, workers: { type: 'string' }, profile: { type: 'boolean' },
-    players: { type: 'string' }, map: { type: 'string' },
+    players: { type: 'string' }, map: { type: 'string' }, set: { type: 'string', multiple: true },
   },
+});
+const overrides = (a.set || []).map(s => {
+  const i = s.indexOf('='), key = i > 0 ? s.slice(0, i) : '', value = i > 0 ? s.slice(i + 1) : undefined;
+  if (!key || value === undefined || !Number.isFinite(+value)) throw new Error(`--set wants path=number, got '${s}'`);
+  return [key, +value];
 });
 const list = (s) => s.split(',').map(x => x.trim()).filter(Boolean);
 
 loadGame(REPO);
+applyOverrides(CONFIG, overrides);
 const S = CONFIG.sim, preset = a.quick ? S.quick : {};
 const heroes = a.hero ? list(a.hero) : Object.keys(CONFIG.heroes);
 const settings = {
@@ -80,7 +87,7 @@ async function pooled(jobs, n) {
   const slots = new Array(jobs.length);
   let next = 0, done = 0;
   await Promise.all(Array.from({ length: n }, () => new Promise((resolve, reject) => {
-    const w = new Worker(new URL('./sim/worker.mjs', import.meta.url), { workerData: { repo: REPO } });
+    const w = new Worker(new URL('./sim/worker.mjs', import.meta.url), { workerData: { repo: REPO, overrides } });
     let k = -1;
     const feed = () => { if ((k = next++) < jobs.length) w.postMessage(jobs[k]); else w.terminate().then(resolve); };
     w.on('message', (r) => { slots[k] = r; progress(++done); feed(); });

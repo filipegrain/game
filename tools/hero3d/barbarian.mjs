@@ -1,9 +1,10 @@
-// Barbarian (the warrior): a big auburn-haired fighter with blue woad paint, a fur mantle and cape, a leather strip
-// kilt and fur boots, swinging a double-bitted great axe with a woad-blue rune. Rest-pose coordinates are the
-// approved concept (feet at y=0, facing +z, left hand on +x).
+// Barbarian (the warrior): a big auburn-haired fighter with a fur mantle and cape, a leather kilt and fur boots,
+// swinging a double-bitted great axe. Kept simple: flat colour blocks and smooth shapes that read at sprite size
+// (no noise textures, paint stripes or small trims). Rest-pose coordinates are the approved concept (feet at y=0,
+// facing +z, left hand on +x).
 import { sphere, ellipsoid, roundCone, capsule, chain, mirror, hex, lerp3, add, sub, mul, norm, cross, dot, IDENT } from './sdf.mjs';
 import { skeleton, keys, wave } from './rig.mjs';
-import { model, box, smin, bumpy, tint, furry, flat, vnoise3, hash } from '../world3d/lib.mjs';
+import { model, smin, flat } from '../world3d/lib.mjs';
 
 const C = {
   tan: hex('#c48660'), tanDark: hex('#9c6444'), woad: hex('#2f6fd0'), furDark: hex('#5e4a36'), fur: hex('#8b7354'),
@@ -27,10 +28,9 @@ function axe(parts, grip, dir, edgeDir) {
   const bottom = add(grip, mul(d, -0.42)), top = add(grip, mul(d, 1.02)), head = add(grip, mul(d, 0.86));
   const L = (x, y, z) => { const p = [x - head[0], y - head[1], z - head[2]]; return [dot(p, d), dot(p, b), dot(p, w)]; };
   parts.push({ f: capsule(bottom, top, 0.03), color: (q) => {
-    const t = dot(sub(q, grip), d), wrap = (t > -0.3 && t < 0.25) || (t > 0.6 && t < 0.72);
-    return wrap ? { rgb: Math.floor(t * 28) % 2 ? C.leather : C.leatherDark } : { rgb: C.wood };
+    const t = dot(sub(q, grip), d);
+    return { rgb: t > -0.3 && t < 0.25 ? C.leather : C.wood };
   } });
-  parts.push({ f: sphere(bottom, 0.045), color: flat(C.iron, 0.5) });
   // double-bitted head: two crescents flaring from the socket, an edge that sweeps 0.56 m
   const bit = (u, v) => {
     const av = Math.abs(v), disc = circ2(u, av, 0, 0.1, 0.27), inner = Math.min(circ2(u, av, 0.36, 0, 0.25), circ2(u, av, -0.36, 0, 0.25));
@@ -42,63 +42,42 @@ function axe(parts, grip, dir, edgeDir) {
   }, color: (q) => {
     const [u, v] = L(...q), av = Math.abs(v);
     if (av > 0.28 || circ2(u, av, 0, 0.1, 0.27) > -0.035) return { rgb: C.edge, spec: 0.9 };
-    if (Math.abs(av - 0.17) < 0.012 && Math.abs(u) < 0.12) return { rgb: C.woad, glow: true };
     return { rgb: C.iron, spec: 0.5 };
   } });
-  parts.push({ f: roundCone(head, add(head, mul(d, 0.2)), 0.04, 0.004), color: flat(C.iron, 0.6) });
 }
 
 function build(pose) {
   const sk = skeleton(REST, pose), x = pose.x || {};
   const root = [], pelvis = [], chest = [], head = [];
-  const furC = furry(C.furDark, C.furLight);
+  const furC = flat(C.fur);
   for (const s of [sk.L, sk.R]) {
     root.push({ f: chain([s.hip, s.knee, s.foot], [0.105, 0.082, 0.068]), color: flat(C.leatherDark) });
-    root.push({ f: roundCone(lerp3(s.knee, s.foot, 0.4), s.foot, 0.095, 0.08), color: furC });
-    root.push({ f: roundCone(add(s.foot, [0, -0.025, -0.02]), add(s.foot, [0, -0.035, 0.15]), 0.076, 0.06), color: furC });
-    for (const t of [0.55, 0.72, 0.88]) root.push({ f: capsule(lerp3(s.knee, s.foot, t - 0.01), lerp3(s.knee, s.foot, t + 0.01), 0.094 - t * 0.02), color: flat(C.leather) });
-    root.push({ f: roundCone(s.sh, s.elbow, 0.092, 0.075), color: flat(C.tan) });
-    root.push({ f: roundCone(s.elbow, s.hand, 0.075, 0.062), color: flat(C.tan) });
-    root.push({ f: sphere(s.hand, 0.062), color: flat(C.tan) });
-    root.push({ f: roundCone(lerp3(s.elbow, s.hand, 0.35), lerp3(s.elbow, s.hand, 0.9), 0.074, 0.067), color: (q) => (vnoise3(q[0] * 90, q[1] * 90, q[2] * 90) > 0.82 ? { rgb: C.steel, spec: 0.8 } : { rgb: C.leather }) });
-    root.push({ f: ellipsoid(add(s.sh, [0, 0.03, 0]), [0.11, 0.08, 0.11]), color: flat(C.tan) });
+    root.push({ f: smin(0.04, roundCone(lerp3(s.knee, s.foot, 0.4), s.foot, 0.095, 0.08),
+      roundCone(add(s.foot, [0, -0.025, -0.02]), add(s.foot, [0, -0.035, 0.15]), 0.076, 0.06)), color: furC });
+    root.push({ f: smin(0.04, roundCone(s.sh, s.elbow, 0.092, 0.075), roundCone(s.elbow, s.hand, 0.075, 0.062), sphere(s.hand, 0.062),
+      ellipsoid(add(s.sh, [0, 0.03, 0]), [0.11, 0.08, 0.11])), color: flat(C.tan) });
+    root.push({ f: roundCone(lerp3(s.elbow, s.hand, 0.35), lerp3(s.elbow, s.hand, 0.9), 0.074, 0.067), color: flat(C.leather) });
   }
   axe(root, sk.R.hand, x.axeDir || AXE_REST.dir, x.axeEdge || AXE_REST.edge);
 
-  pelvis.push({ f: (px, py, pz) => Math.max(roundCone([0, 1.0, 0], [0, 0.72, 0], 0.19, 0.225)(px, py, pz), py - 1.0), color: (q) => {
-    const a = Math.atan2(q[0], q[2]) * 6 / Math.PI, f = a - Math.floor(a);
-    if (q[1] < 0.76) return { rgb: C.furLight };
-    return { rgb: f < 0.1 ? C.leatherDark : tint(C.leather, 0.9 + 0.2 * hash(Math.floor(a), 1)) };
-  } });
+  pelvis.push({ f: (px, py, pz) => Math.max(roundCone([0, 1.0, 0], [0, 0.72, 0], 0.19, 0.225)(px, py, pz), py - 1.0),
+    color: (q) => ({ rgb: q[1] < 0.76 ? C.furLight : C.leather }) });
   pelvis.push({ f: ellipsoid([0, 1.0, 0], [0.24, 0.065, 0.185]), color: flat(C.leatherDark) });
-  pelvis.push({ f: box([0, 1.0, 0.18], [0.07, 0.055, 0.02], 0.01), color: flat(C.iron, 0.7) });
 
-  chest.push({ f: smin(0.08, ellipsoid([0, 1.33, 0.02], [0.29, 0.21, 0.17]), ellipsoid([0, 1.13, 0.02], [0.22, 0.15, 0.14]), mirror(ellipsoid([0.11, 1.37, 0.1], [0.12, 0.09, 0.08]))), color: (q) => {
-    const [px, py, pz] = q;
-    if (pz > 0.06 && px > 0.02 && (Math.abs(py + 0.55 * px - 1.47) < 0.016 || Math.abs(py + 0.55 * px - 1.41) < 0.016)) return { rgb: C.woad };
-    if (pz > 0.1 && ((Math.abs(px) < 0.007 && py < 1.3) || (Math.abs(px) < 0.09 && (Math.abs(py - 1.16) < 0.006 || Math.abs(py - 1.22) < 0.006)))) return { rgb: C.tanDark };
-    return { rgb: C.tan };
-  } });
-  chest.push({ f: chain([[0.26, 1.49, 0.12], [0.02, 1.25, 0.2], [-0.21, 1.03, 0.16]], [0.024, 0.024, 0.024]), color: flat(C.leather) });
-  chest.push({ f: bumpy(ellipsoid([0, 1.51, -0.04], [0.4, 0.12, 0.25]), 0.03, 28), color: furC, b: [0, 1.51, -0.04, 0.45] });
-  chest.push({ f: bumpy(ellipsoid([0, 1.12, -0.2], [0.32, 0.4, 0.07]), 0.025, 24, 3), color: furry(C.furDark, C.fur), b: [0, 1.12, -0.2, 0.45] });
-  chest.push({ f: capsule([0, 1.48, 0], [0, 1.6, 0.03], 0.08), color: flat(C.tan) });
+  chest.push({ f: smin(0.08, ellipsoid([0, 1.33, 0.02], [0.29, 0.21, 0.17]), ellipsoid([0, 1.13, 0.02], [0.22, 0.15, 0.14]),
+    mirror(ellipsoid([0.11, 1.37, 0.1], [0.12, 0.09, 0.08])), capsule([0, 1.48, 0], [0, 1.6, 0.03], 0.08)), color: flat(C.tan) });
+  chest.push({ f: ellipsoid([0, 1.51, -0.04], [0.4, 0.12, 0.25]), color: flat(C.furLight) });
+  chest.push({ f: ellipsoid([0, 1.12, -0.2], [0.32, 0.4, 0.07]), color: flat(C.furDark) });
 
   const hc = [0, 1.68, 0.05];
-  head.push({ f: sphere(hc, 0.105), color: (q) => {
+  head.push({ f: smin(0.03, sphere(hc, 0.105), ellipsoid([0, 1.62, 0.08], [0.088, 0.065, 0.085])), color: (q) => {
     const dx = q[0] - hc[0], dy = q[1] - hc[1], dz = q[2] - hc[2];
     if (dz > 0.058 && dy > -0.002 && dy < 0.021 && Math.abs(dx) > 0.018 && Math.abs(dx) < 0.055) return { rgb: C.black };
-    return { rgb: dz > 0.03 && dy > -0.02 && dy < 0.035 ? C.woad : C.tan };
+    return { rgb: C.tan };
   } });
-  head.push({ f: ellipsoid([0, 1.62, 0.08], [0.088, 0.065, 0.085]), color: flat(C.tan) });
-  head.push({ f: ellipsoid([0, 1.715, 0.125], [0.085, 0.02, 0.035]), color: flat(C.tanDark) });
-  head.push({ f: roundCone([0, 1.69, 0.15], [0, 1.65, 0.175], 0.016, 0.022), color: flat(C.tan) });
-  const hairC = (q) => ({ rgb: vnoise3(q[0] * 70, q[1] * 70, q[2] * 70) > 0.55 ? C.auburn : C.auburnDark });
-  head.push({ f: bumpy(ellipsoid([0, 1.74, -0.03], [0.135, 0.11, 0.13]), 0.035, 30), color: hairC, b: [0, 1.74, -0.03, 0.17] });
-  head.push({ f: bumpy(chain([[0, 1.72, -0.08], [0, 1.5, -0.17], [0, 1.3, -0.2]], [0.12, 0.11, 0.07]), 0.03, 26), color: hairC, b: [0, 1.51, -0.15, 0.36] });
-  head.push({ f: (px, py, pz) => Math.max(Math.abs(Math.hypot(px, pz - 0.03) - 0.118) - 0.012, Math.abs(py - 1.735) - 0.015), color: flat(C.leather) });
-  head.push({ f: chain([[0, 1.6, 0.13], [0, 1.5, 0.175], [0, 1.38, 0.17]], [0.078, 0.048, 0.025]), color: (q) => ({ rgb: (q[1] * 32) % 1 < 0.3 ? C.auburnDark : C.auburn }) });
-  head.push({ f: mirror(roundCone([0, 1.645, 0.15], [0.055, 1.6, 0.14], 0.02, 0.012)), color: flat(C.auburn) });
+  head.push({ f: smin(0.05, ellipsoid([0, 1.74, -0.03], [0.135, 0.11, 0.13]), chain([[0, 1.72, -0.08], [0, 1.5, -0.17], [0, 1.3, -0.2]], [0.12, 0.11, 0.07])),
+    color: flat(C.auburn) });
+  head.push({ f: chain([[0, 1.6, 0.13], [0, 1.5, 0.175], [0, 1.38, 0.17]], [0.078, 0.048, 0.025]), color: flat(C.auburnDark) });
 
   return model(sk.rootM, [[IDENT, root], [sk.pelvis, pelvis], [sk.chest, chest], [sk.head, head]]);
 }

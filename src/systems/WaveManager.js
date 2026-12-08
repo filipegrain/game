@@ -23,6 +23,7 @@ class WaveManager {
   constructor(scene) {
     this.scene = scene;
     this.wave = 0;                               // last wave started
+    this.holdCache = [];                         // per lane: { tower, pt } of holdPoint
     this.nextIn = CONFIG.waves.firstDelay;       // s until the next wave, or null while a wave is on
     this.waveT = 0;                              // s the current wave has been running (enrage)
     this.queues = CONFIG.map.spawns.map(() => ({ items: [], t: 0 }));   // per spawn: pending { type, at }
@@ -42,7 +43,7 @@ class WaveManager {
       dmg: W.enemyMul * (1 + W.dmgPerWave * e),
       speed: Math.min(W.speedCap, 1 + W.speedPerWave * e),
       gold: 1 + W.goldPerWaveScaling * (n - 1),
-      coop: this.scene.players.length > 1 ? 1 + R.perWave * Math.pow(Math.max(0, n - R.from), R.pow) : 1,   // co-op HP ramp (regMods, Boss)
+      coop: 1 + R.perWave[this.scene.players.length - 1] * Math.pow(Math.max(0, n - R.from), R.pow),   // co-op HP ramp (regMods, Boss)
     };
   }
 
@@ -188,7 +189,7 @@ class WaveManager {
     const sc = this.scene, final = this.wave >= CONFIG.waves.finalWave;
     sc.stats.wavesCleared = this.wave;
     this.gatherLeft = null;
-    this.recallLanes();   // survivors walk back to the Keep to meet the next wave's creeps
+    this.recallLanes();   // survivors hold in front of their lane's outermost tower to meet the next wave's creeps
     const paid = this.payout(this.wave);   // by player id: each HUD shows its own
     sc.events.emit('waveCleared', this.wave, paid);
     if (final) { sc.victory(); return; }
@@ -233,8 +234,9 @@ class WaveManager {
 
   // Tops every lane up to `count` creeps (survivors count, wherever they went), 1 archer per `archerEvery`.
   // They spawn at the lane's rally point just outside the Keep; the count grows every `perLaneEvery` waves, up to
-  // `perLaneMax`, all × players. Lanes get creeps even after their towers fall. Survivors walked back there when the last wave was
-  // cleared (recallLanes); the lane holds until everyone has gathered (or `regroupWait` s pass), then marches together.
+  // `perLaneMax`, all × players. Lanes get creeps even after their towers fall. The new ones walk out to the lane's hold
+  // point, where the survivors went when the last wave was cleared (recallLanes); the lane holds until everyone has
+  // gathered (or `regroupWait` s pass), then marches together.
   spawnCreeps(wave) {
     const sc = this.scene, A = CONFIG.allies, level = sc.keep.level;
     const count = Math.min(A.perLaneMax, A.perLane + Math.floor((wave - 1) / A.perLaneEvery)) * sc.players.length;
@@ -246,7 +248,7 @@ class WaveManager {
       for (const kind of ['soldier', 'archer']) {
         const have = creeps.filter(a => a.kind === kind).length;
         for (let n = have; n < want[kind]; n++, i++) {
-          const s = this.rallySlot(r, i);
+          const s = this.slotAround(r, i);
           sc.spawnAlly(kind, s.x, s.y, level, l);
         }
       }
@@ -261,32 +263,55 @@ class WaveManager {
     return { x: CONFIG.px(r.x), y: CONFIG.px(r.y) };
   }
 
-  // Slot `i` of a small spiral around the rally point, so the group doesn't stack.
-  rallySlot(r, i) {
+  // Where lane `l`'s creeps (and its co-op bot, SimBot.waitPoint) hold between waves and gather before marching:
+  // `allies.holdAhead` tiles in front of the lane's outermost standing tower, down the lane toward its enemy spawn;
+  // the rally point once the lane has no tower left. Walked on the building-free layer, as the creeps walk (ghosts).
+  // Cached per lane by its outermost tower (that layer never changes), so the per-frame gather check doesn't re-walk
+  // the flow field.
+  holdPoint(l) {
+    const sc = this.scene, p = sc.pathing, T = CONFIG.TILE, free = p.layer(true);
+    let out = null;
+    for (const t of sc.towers) if (t.alive && t.lane === l && (!out || t.order > out.order)) out = t;
+    if (!out) return this.rallyPoint(l);
+    const hit = this.holdCache[l];
+    if (hit && hit.tower === out) return hit.pt;
+    let pt = p.nearestWalkable(out.x, out.y, CONFIG.allies.slotSnap, true);
+    for (let i = 0; i < CONFIG.allies.holdAhead; i++) {
+      const n = p.flowNext(pt.x, pt.y, free.spawnDist[l]);
+      if (!n) break;
+      pt = { x: n.tx * T + T / 2, y: n.ty * T + T / 2 };
+    }
+    this.holdCache[l] = { tower: out, pt };
+    return pt;
+  }
+
+  // Slot `i` of a small spiral around point `r` (a rally or hold point), so the group doesn't stack (moved onto
+  // walkable terrain: creeps stand inside buildings as they walk through them).
+  slotAround(r, i) {
     const a = i * 2.4;
-    return { x: r.x + Math.cos(a) * (8 + i * 3), y: r.y + Math.sin(a) * (8 + i * 3) };
+    return this.scene.pathing.nearestWalkable(r.x + Math.cos(a) * (8 + i * 3), r.y + Math.sin(a) * (8 + i * 3), CONFIG.allies.slotSnap, true);
   }
 
   // Living creeps of lane `l`.
   laneCreeps(l) { return this.scene.allies.filter(a => a.alive && a.lane === l); }
 
-  // Send every living creep of lane `l` (or of every lane) back to its rally slot.
+  // Send every living creep of lane `l` (or of every lane) to its slot around the lane's hold point.
   recallLanes(l) {
     const lanes = l == null ? CONFIG.map.towers.map((_, i) => i) : [l];
     for (const lane of lanes) {
-      const r = this.rallyPoint(lane);
-      this.laneCreeps(lane).forEach((a, i) => a.holdAt(this.rallySlot(r, i)));
+      const r = this.holdPoint(lane);
+      this.laneCreeps(lane).forEach((a, i) => a.holdAt(this.slotAround(r, i)));
     }
   }
 
-  // After a wave starts, each lane marches once all its creeps are near the rally point or regroupWait runs out.
+  // After a wave starts, each lane marches once all its creeps are near its hold point or regroupWait runs out.
   updateGather(dt) {
     if (!this.gatherLeft) return;
     const A = CONFIG.allies;
     this.gatherLeft.forEach((t, l) => {
       if (t <= 0) return;
       this.gatherLeft[l] = t - dt;
-      const r = this.rallyPoint(l), creeps = this.laneCreeps(l);
+      const r = this.holdPoint(l), creeps = this.laneCreeps(l);
       const ready = creeps.every(a => Math.hypot(a.x - r.x, a.y - r.y) <= A.regroupRadius);
       if (ready || this.gatherLeft[l] <= 0) {
         this.gatherLeft[l] = 0;

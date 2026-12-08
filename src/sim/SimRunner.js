@@ -50,6 +50,7 @@ const SimRunner = {
     try {
       while (!scene.ended) {
         scene.step(dt);   // the bots play first thing in each step
+        scene.recorder.tick(dt);
         if (!scene.ended) this.checkRunEnd(scene);
       }
     } catch (err) {

@@ -101,7 +101,7 @@ class WarriorKit extends HeroKit {
   // ---------------------------------------------------------------- Leap Slam
   leap(def, x, y) {
     const h = this.hero, c = this.clampToRange(x, y, def.range);
-    const land = this.scene.pathing.nearestWalkable(c.x, c.y, h.radius);
+    const land = this.scene.pathing.nearestWalkable(c.x, c.y, h.radius, h.ghost);
     const sx = h.x, sy = h.y, T = def.airTime;
     let t = 0;
     h.invulnerable = true;

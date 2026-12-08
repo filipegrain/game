@@ -15,9 +15,10 @@ python -m http.server   # then open http://localhost:8000
 On the menu, pick a hero, 3 regular skills and 1 ultimate (or **RANDOM SKILLS**), then press **Enter** or **PLAY**. That opens the lobby, where every game starts:
 
 - **START** (or **Enter**) plays. Alone, it's single player.
-- **MAP** (beside START) picks the map: **Three Roads** (the default: the Keep in the south, three paved roads meeting in a central plaza between two lakes), **The Long Road** (one big road from the east to the Keep in the west, over one bridge: its three lanes share the road, so every enemy comes down the same line), **River Crossing** (the Keep in the south, three lanes crossing the river from the north) or **Canyon Fords** (the Keep in the west, three lanes fording one river through rocky canyons). The lobby remembers your pick; in an online room the host picks the map for everyone.
+- **START** sits in the bottom-right corner, with **MAP** on its left. **MAP** picks the map: **Three Roads** (the default: the Keep in the south, three paved roads meeting in a central plaza between two lakes), **The Long Road** (one big road from the east to the Keep in the west, over one bridge: its three lanes share the road, so every enemy comes down the same line), **River Crossing** (the Keep in the south, three lanes crossing the river from the north) or **Canyon Fords** (the Keep in the west, three lanes fording one river through rocky canyons). The lobby remembers your pick; in an online room the host picks the map for everyone.
 - **+ ADD BOT** adds a bot teammate (up to 2). For each bot you choose its hero and skills (**HERO & SKILLS** opens the hero and skill screen, **DONE** brings you back with the picks, **CANCEL** or **Esc** without them) and its playstyle (**STYLE** opens a list to pick from: Hero only, Turtle, Economy, Keep rush, Balanced, Idle hero, each with what it does), which decides what it builds. **X** removes it. The lobby remembers your bots.
 - With bots in the party the game plays by the online co-op rules (see below).
+- Each bot holds its own lane and keeps away from the lane you are in. While a boss is alive the bots team up on it, unless enemies in their own lane are attacking a structure or getting close to the Keep. Between waves they wait with their lane's creeps, in front of the lane's outermost standing tower.
 - **Online co-op** is below the party: type your name, then **CREATE ROOM** or **JOIN**.
 
 ## Controls
@@ -29,6 +30,7 @@ On the menu, pick a hero, 3 regular skills and 1 ultimate (or **RANDOM SKILLS**)
 | S | Stop |
 | Q / W / E / R | Skills (R is the ultimate). Aimed skills: press the key, then left-click to cast. |
 | Space | Lock or unlock the camera on the hero. When unlocked, pan with the screen edges, middle-drag or the minimap. |
+| Mouse wheel | Zoom in and out (about the cursor) |
 | V, 1–4 | Build panel. Arrow Tower / Cannon / Frost Tower / Gold Mine |
 | Left-click | Select a building or the Keep (upgrade or sell), or inspect a unit |
 | U | Upgrade the Keep |
@@ -38,9 +40,9 @@ You can rebind everything except the skills under **CONTROLS** on the menu or th
 
 ## How it plays
 
-- **Waves:** a new wave comes 20 s after the last one is cleared. Clicking **SKIP** starts it right away and pays gold for the time left, and **AUTO** skips every wait for you. Every 5th wave brings a boss (there are five types, each with telegraphed attacks). A wave still alive after 150 s starts dealing more damage over time.
-- **Lanes:** each lane has allied towers and creeps that march out of the Keep. While any lane tower stands, the Keep can't be damaged.
-- **Gold** comes from a passive trickle, kills, wave clears and Gold Mines. You spend it on buildings, building upgrades, Keep levels and item re-rolls. Buildings block movement, but you can't place one that would wall off the route to the Keep.
+- **Waves:** a new wave comes 20 s after the last one is cleared. Clicking **SKIP** starts it right away and pays gold for the time left, and **AUTO** skips every wait for you. Every 5th wave brings a boss (there are five types, each with telegraphed attacks). A red arrow at the screen edge points to each boss that is off screen. A wave still alive after 150 s starts dealing more damage over time.
+- **Lanes:** each lane has allied towers and creeps that march out of the Keep. After a wave the surviving creeps hold in front of their lane's outermost standing tower, and the next wave's creeps walk out to join them before the lane marches. While any lane tower stands, the Keep can't be damaged.
+- **Gold** comes from a passive trickle, kills, wave clears and Gold Mines. You spend it on buildings, building upgrades, Keep levels and item re-rolls. Buildings block enemies, but you can't place one that would wall off the route to the Keep. Your heroes, creeps and summons walk straight through buildings.
 - **Keep levels:** one unlocks every 5 waves. Each level strengthens the Keep, your creeps and the lane towers.
 - **Hero:** clearing a wave levels your hero up. Each level-up offers an item choice, and every 5th level also upgrades one of your skills (two upgrades per skill). There's no mana, only cooldowns.
 - **Score:** your best score is saved in the browser.
@@ -66,12 +68,15 @@ Server options: `--port N`, and `--grace S` to keep an empty room alive for S se
 
 Plain JavaScript with no build step. Scripts load in order from `index.html`, so register new files there. All balance numbers are in `src/config.js`. See `CLAUDE.md` for the architecture.
 
-The maps live in `src/map.js` (`MAPS`, the first is the default) and are edited in game with **MAP EDITOR** on the menu. The second toolbar row picks the map to edit (**◂ ▸**) and adds (**New map**, a copy of the current one), renames, describes or deletes maps; the name and description are what the lobby shows. Then paint terrain, drag the Keep, enemy spawns and lane towers, and place each lane's creep rally point (**Rally**, Tab picks the lane) and each player's hero spawn and respawn point (**Hero**, Tab picks the player). **Save** (Ctrl+S) rewrites `src/map.js` with every map.
+The maps live in `src/map.js` (`MAPS`, the first is the default) and are edited in game with **MAP EDITOR** on the menu. The second toolbar row picks the map to edit (**◂ ▸**) and adds (**New map**, a copy of the current one), renames, describes or deletes maps; the name and description are what the lobby shows. Then paint terrain, drag the Keep, enemy spawns and lane towers, and place each lane's creep rally point (**Rally**, Tab picks the lane) and each player's hero spawn and respawn point (**Hero**, Tab picks the player). **Save** (Ctrl+S) rewrites `src/map.js` with every map. When the game is served by `node server/server.mjs` and opened on the same computer, Save writes the file directly with no prompt. Otherwise (opened from `file://` or another server) it asks for `src/map.js` once in Chrome or Edge and saves there after that, and in other browsers it downloads `map.js` for you to copy over. **Ctrl+Shift+S** always asks for the file.
 
 ```sh
-node tools/sim.mjs --quick                  # headless balance simulation (reports in .verify/artifacts/)
+node tools/sim.mjs --quick                  # headless balance simulation (reports in .verify/artifacts/), with an
+                                            # "ai:" column: wasted skill casts, idle hero time, boss telegraph damage
+                                            # taken, enemy retargets per minute, creeps off their lane
 node tools/sim.mjs --hero mage --players 2  # narrow it to a hero, or run co-op bots
 node tools/sim.mjs --quick --map canyon     # play another map (a MAPS id; default: the first)
+node tools/sim.mjs --quick --set sim.bot.retreatHp=0.3   # try a different CONFIG number without editing the file
 node server/test-clients.mjs                # co-op server tests
 node tools/hero3d/build.mjs mage            # re-render a hero sheet
 node tools/ase2sprites.mjs                  # regenerate src/sprites.js

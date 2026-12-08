@@ -59,27 +59,42 @@ class Pathing {
     this.building = new Array(n).fill(null);
     this.walk = new Uint8Array(n);                                      // 1 = walkable: ground without a building
     this.open = new Uint8Array(n);                                      // 1 = this tile and its 8 neighbours are walkable
+    // Player-team units (heroes, creeps, summons: `unit.ghost`) walk through buildings: they move on the terrain-only
+    // masks below and follow the `free*` flow fields, which only depend on the map and are filled once.
+    this.ground = new Uint8Array(n);                                    // 1 = walkable terrain, buildings ignored
+    this.groundOpen = new Uint8Array(n);                                // `open` over `ground`
     this.cost = new Float32Array(n);                                    // flow-field step cost per tile (tileCost)
     this.heap = new MinHeap(9 * n);                                     // fillField's queue
     this.pathHeap = new MinHeap(1024);                                  // findPath's own queue, so neither can corrupt the other
     this.dist = new Float32Array(n);                                    // flow distance to the Keep
     this.spawnDist = CONFIG.map.spawns.map(() => new Float32Array(n));  // flow distance to each enemy spawn
     this.bridgeDist = CONFIG.map.spawns.map(() => new Float32Array(n)); // flow distance to each lane's bridge (its outermost tower)
+    this.freeDist = new Float32Array(n);                                // the same three, ignoring buildings (ghost units)
+    this.freeSpawnDist = CONFIG.map.spawns.map(() => new Float32Array(n));
+    this.freeBridgeDist = CONFIG.map.spawns.map(() => new Float32Array(n));
+    // The two movement layers, picked by `layer(ghost)`: every `ghost` flag below resolves through it.
+    this.solid = { walk: this.walk, open: this.open, dist: this.dist, spawnDist: this.spawnDist, bridgeDist: this.bridgeDist };
+    this.free = { walk: this.ground, open: this.groundOpen, dist: this.freeDist, spawnDist: this.freeSpawnDist, bridgeDist: this.freeBridgeDist };
+    this.freeFields = new Set([this.freeDist, ...this.freeSpawnDist, ...this.freeBridgeDist]);
     this.flowStep = new Map();                                          // field → Int32Array: flowNext's tile per tile (see flowNext)
     this.gScore = new Float32Array(n);
     this.cameFrom = new Int32Array(n);
     this.closed = new Uint8Array(n);
     this.buildMap();
+    this.fillFields(this.free);
     this.computeFlowField();
   }
+
+  // The `solid` (building-aware) or `free` (ghost: terrain only) masks and flow fields.
+  layer(ghost) { return ghost ? this.free : this.solid; }
 
   buildMap() {
     const m = CONFIG.map;
     m.grid.forEach((row, y) => { for (let x = 0; x < this.W; x++) this.tiles[this.idx(x, y)] = TILE_CHARS[row[x]] ?? TILE_T.ROCK; });
     const k = m.keep;
     for (let y = k.y; y < k.y + k.h; y++) for (let x = k.x; x < k.x + k.w; x++) this.tiles[this.idx(x, y)] = TILE_T.KEEP;
-    for (let i = 0; i < this.tiles.length; i++) { this.refreshWalk(i); this.cost[i] = this.tileCost(i); }
-    for (let i = 0; i < this.tiles.length; i++) this.refreshOpen(i);
+    for (let i = 0; i < this.tiles.length; i++) { this.refreshWalk(i); this.ground[i] = this.tiles[i] <= TILE_T.BRIDGE ? 1 : 0; this.cost[i] = this.tileCost(i); }
+    for (let i = 0; i < this.tiles.length; i++) { this.refreshOpen(i); this.refreshOpen(i, true); }
     this.keepGoals = [];   // walkable tiles touching the Keep
     for (let y = k.y - 1; y <= k.y + k.h; y++) for (let x = k.x - 1; x <= k.x + k.w; x++)
       if (this.inBounds(x, y) && this.tiles[this.idx(x, y)] <= TILE_T.BRIDGE) this.keepGoals.push(this.idx(x, y));
@@ -91,7 +106,8 @@ class Pathing {
   inBounds(x, y) { return x >= 0 && y >= 0 && x < this.W && y < this.H; }
   tileOf(px) { return Math.floor(px / this.T); }
   // Flow cost from the tile under px (px, py) to the Keep (`dist`); Infinity off the walkable grid.
-  keepDistAt(px, py) { const x = this.tileOf(px), y = this.tileOf(py); return this.isWalkable(x, y) ? this.dist[this.idx(x, y)] : Infinity; }
+  // `ghost`: measured for a unit that walks through buildings (the building-free field).
+  keepDistAt(px, py, ghost = false) { const x = this.tileOf(px), y = this.tileOf(py); return this.isWalkable(x, y, ghost) ? this.layer(ghost).dist[this.idx(x, y)] : Infinity; }
   tileType(x, y) { return this.inBounds(x, y) ? this.tiles[this.idx(x, y)] : TILE_T.ROCK; }
   isGround(x, y) { return this.tileType(x, y) <= TILE_T.BRIDGE; }   // walkable terrain, ignoring buildings
   isPath(x, y) { const t = this.tileType(x, y); return t === TILE_T.DIRT || t === TILE_T.BRIDGE; }
@@ -103,12 +119,13 @@ class Pathing {
     const x = i % this.W, y = (i / this.W) | 0;
     for (let ny = y - 1; ny <= y + 1; ny++) for (let nx = x - 1; nx <= x + 1; nx++) if (this.inBounds(nx, ny)) this.refreshOpen(this.idx(nx, ny));
   }
-  // The only writer of `open`, which lets circleBlocked skip the tile scan for a small circle in open ground.
-  refreshOpen(i) {
+  // The only writer of `open` (`groundOpen` with `ghost`), which lets circleBlocked skip the tile scan for a small circle
+  // in open ground.
+  refreshOpen(i, ghost = false) {
     const x = i % this.W, y = (i / this.W) | 0;
     let open = 1;
-    for (let ny = y - 1; ny <= y + 1; ny++) for (let nx = x - 1; nx <= x + 1; nx++) if (!this.isWalkable(nx, ny)) open = 0;
-    this.open[i] = open;
+    for (let ny = y - 1; ny <= y + 1; ny++) for (let nx = x - 1; nx <= x + 1; nx++) if (!this.isWalkable(nx, ny, ghost)) open = 0;
+    this.layer(ghost).open[i] = open;
   }
   tileCost(i) { return this.tiles[i] === TILE_T.GRASS ? CONFIG.map.grassCost : 1; }
   buildingAt(x, y) { return this.inBounds(x, y) ? this.building[this.idx(x, y)] : null; }
@@ -127,7 +144,8 @@ class Pathing {
     });
     this.computeFlowField();
   }
-  isWalkable(x, y) { return x >= 0 && y >= 0 && x < this.W && y < this.H && this.walk[y * this.W + x] === 1; }
+  // `ghost`: for a unit that walks through buildings (terrain only).
+  isWalkable(x, y, ghost = false) { return x >= 0 && y >= 0 && x < this.W && y < this.H && this.layer(ghost).walk[y * this.W + x] === 1; }
 
   // Would a footprint at (tx, ty) cut any enemy spawn off from the Keep?
   wouldDisconnect(tx, ty, fp) {
@@ -149,17 +167,17 @@ class Pathing {
   }
 
   // ---------------------------------------------------------- collision
-  circleBlocked(x, y, r) {
+  circleBlocked(x, y, r, ghost = false) {
     const T = this.T;
     if (r < T) {   // the circle's tile box is within the 3×3 around its centre's tile: clear if those are all open
       const cx = Math.floor(x / T), cy = Math.floor(y / T);
-      if (cx >= 0 && cy >= 0 && cx < this.W && cy < this.H && this.open[cy * this.W + cx] === 1) return false;
+      if (cx >= 0 && cy >= 0 && cx < this.W && cy < this.H && this.layer(ghost).open[cy * this.W + cx] === 1) return false;
     }
     const x0 = Math.floor((x - r) / T), x1 = Math.floor((x + r) / T);
     const y0 = Math.floor((y - r) / T), y1 = Math.floor((y + r) / T);
     for (let ty = y0; ty <= y1; ty++) {
       for (let tx = x0; tx <= x1; tx++) {
-        if (this.isWalkable(tx, ty)) continue;
+        if (this.isWalkable(tx, ty, ghost)) continue;
         const cx = Math.max(tx * T, Math.min(x, tx * T + T));
         const cy = Math.max(ty * T, Math.min(y, ty * T + T));
         const dx = x - cx, dy = y - cy;
@@ -170,13 +188,14 @@ class Pathing {
   }
 
   // Moves a unit with axis-separated sliding. Returns true if it bumped into something.
+  // Player-team units (`u.ghost`) pass through buildings.
   moveUnit(u, dx, dy) {
-    const r = u.radius * 0.75;
+    const r = u.radius * 0.75, g = !!u.ghost;
     if (dx === 0 && dy === 0) return false;
-    if (this.circleBlocked(u.x, u.y, r)) {
+    if (this.circleBlocked(u.x, u.y, r, g)) {
       // Stuck inside something: walk out toward the nearest open ground at the requested speed, whatever the
       // requested direction (a kiting boss once backed itself deep into the map-edge rock, out of every reach).
-      const p = this.nearestWalkable(u.x, u.y), ox = p.x - u.x, oy = p.y - u.y, d = Math.hypot(ox, oy);
+      const p = this.nearestWalkable(u.x, u.y, 10, g), ox = p.x - u.x, oy = p.y - u.y, d = Math.hypot(ox, oy);
       if (d >= 1) { const s = Math.min(d, Math.hypot(dx, dy)) / d; dx = ox * s; dy = oy * s; }
       u.x = Phaser.Math.Clamp(u.x + dx, r, CONFIG.WORLD_W - r);
       u.y = Phaser.Math.Clamp(u.y + dy, r, CONFIG.WORLD_H - r);
@@ -188,10 +207,10 @@ class Pathing {
     for (let i = 0; i < steps; i++) {
       let movedX = false, movedY = false;
       if (sx !== 0) {
-        if (!this.circleBlocked(u.x + sx, u.y, r)) { u.x += sx; movedX = true; } else bumped = true;
+        if (!this.circleBlocked(u.x + sx, u.y, r, g)) { u.x += sx; movedX = true; } else bumped = true;
       }
       if (sy !== 0) {
-        if (!this.circleBlocked(u.x, u.y + sy, r)) { u.y += sy; movedY = true; } else bumped = true;
+        if (!this.circleBlocked(u.x, u.y + sy, r, g)) { u.y += sy; movedY = true; } else bumped = true;
       }
       // Corner slide: a straight move blocked by a tile corner nudges sideways around it
       // (otherwise big units pushed against a lane/connector corner stay wedged forever).
@@ -200,7 +219,7 @@ class Pathing {
         const a = Math.max(Math.abs(sx), Math.abs(sy));
         const opts = xMain ? [[sx, a], [sx, -a]] : [[a, sy], [-a, sy]];
         for (const [mx, my] of opts) {
-          if (!this.circleBlocked(u.x + mx, u.y + my, r)) { u.x += mx; u.y += my; break; }
+          if (!this.circleBlocked(u.x + mx, u.y + my, r, g)) { u.x += mx; u.y += my; break; }
         }
       }
     }
@@ -208,7 +227,7 @@ class Pathing {
   }
 
   // Thick line of sight for a circle of radius r.
-  los(x0, y0, x1, y1, r = 0) {
+  los(x0, y0, x1, y1, r = 0, ghost = false) {
     const dx = x1 - x0, dy = y1 - y0;
     const len = Math.hypot(dx, dy);
     if (len < 1) return true;
@@ -218,20 +237,20 @@ class Pathing {
     for (let i = 1; i <= n; i++) {
       const t = i / n;
       const x = x0 + dx * t, y = y0 + dy * t;
-      if (rr > 0 ? this.circleBlocked(x, y, rr) : !this.isWalkable(this.tileOf(x), this.tileOf(y))) return false;
+      if (rr > 0 ? this.circleBlocked(x, y, rr, ghost) : !this.isWalkable(this.tileOf(x), this.tileOf(y), ghost)) return false;
     }
     return true;
   }
 
-  nearestWalkable(px, py, r = 10) {
+  nearestWalkable(px, py, r = 10, ghost = false) {
     let tx = this.tileOf(px), ty = this.tileOf(py);
-    if (this.isWalkable(tx, ty) && !this.circleBlocked(px, py, r * 0.75)) return { x: px, y: py };
+    if (this.isWalkable(tx, ty, ghost) && !this.circleBlocked(px, py, r * 0.75, ghost)) return { x: px, y: py };
     let best = null, bestD = Infinity;
     for (let rad = 1; rad <= 12 && !best; rad++) {
       for (let y = ty - rad; y <= ty + rad; y++) {
         for (let x = tx - rad; x <= tx + rad; x++) {
           if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== rad) continue;
-          if (!this.isWalkable(x, y)) continue;
+          if (!this.isWalkable(x, y, ghost)) continue;
           // closest point of that tile, pushed in by r
           const cx = Phaser.Math.Clamp(px, x * this.T + r, x * this.T + this.T - r);
           const cy = Phaser.Math.Clamp(py, y * this.T + r, y * this.T + this.T - r);
@@ -244,21 +263,22 @@ class Pathing {
   }
 
   // ---------------------------------------------------------- flow fields
-  canStepDiag(x, y, dx, dy) {
-    return this.isWalkable(x + dx, y) && this.isWalkable(x, y + dy);
+  canStepDiag(x, y, dx, dy, ghost = false) {
+    return this.isWalkable(x + dx, y, ghost) && this.isWalkable(x, y + dy, ghost);
   }
 
   // Dijkstra from seed tiles over walkable tiles; grass costs more than dirt so units keep to the lanes.
   // Hot (7 fields per building change): typed-array heap, the walk mask, neighbours unrolled in DIRS8 order.
-  fillField(field, seeds) {
-    const W = this.W, H = this.H, walk = this.walk, cost = this.cost, D = Math.SQRT2, heap = this.heap;
+  // `walk`: the mask to fill over (default the building-aware one).
+  fillField(field, seeds, walk = this.walk) {
+    const W = this.W, H = this.H, cost = this.cost, D = Math.SQRT2, heap = this.heap;
     const relax = (ni, d, c) => {
       const nd = d + c * cost[ni];
       if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }
     };
     heap.clear();
     field.fill(Infinity);
-    for (const i of seeds) { if (this.building[i]) continue; field[i] = 0; heap.push(i, 0); }
+    for (const i of seeds) { if (!walk[i]) continue; field[i] = 0; heap.push(i, 0); }
     while (heap.size) {
       const i = heap.pop();
       const d = field[i];
@@ -277,12 +297,17 @@ class Pathing {
     }
   }
 
+  // A layer's three fields over its own mask.
+  fillFields(L) {
+    this.fillField(L.dist, this.keepGoals, L.walk);
+    L.spawnDist.forEach((f, i) => this.fillField(f, [this.spawnTiles[i]], L.walk));
+    L.bridgeDist.forEach((f, i) => this.fillField(f, [this.bridgeTiles[i]], L.walk));
+  }
+
+  // Refill the building-aware fields (the `free` ones never change) and forget their flowNext memos.
   computeFlowField() {
-    this.fillField(this.dist, this.keepGoals);
-    this.spawnDist.forEach((f, i) => this.fillField(f, [this.spawnTiles[i]]));
-    this.bridgeDist.forEach((f, i) => this.fillField(f, [this.bridgeTiles[i]]));
-    this.flowVersion = (this.flowVersion || 0) + 1;
-    this.flowStep.clear();
+    this.fillFields(this.solid);
+    for (const f of [this.dist, ...this.spawnDist, ...this.bridgeDist]) this.flowStep.delete(f);
   }
 
   // Next tile a unit at pixel (px,py) should walk to down `field` (default: toward the Keep), or null at the goal.
@@ -291,26 +316,27 @@ class Pathing {
     if (!this.inBounds(x, y)) return null;
     const i = this.idx(x, y);
     if (field[i] === 0) return null;
-    if (!this.isWalkable(x, y) || field[i] === Infinity) {
+    const ghost = this.freeFields.has(field);
+    if (!this.isWalkable(x, y, ghost) || field[i] === Infinity) {
       // off the field (knocked into a building, cut-off pocket): head to the nearest walkable tile
-      const p = this.nearestWalkable(px, py, 8);
+      const p = this.nearestWalkable(px, py, 8, ghost);
       return { tx: this.tileOf(p.x), ty: this.tileOf(p.y) };
     }
     // From a walkable tile on the field the answer depends on the tile alone: memoised per field until the fields
     // are recomputed (-2 = not yet known, -1 = no lower neighbour).
     let memo = this.flowStep.get(field);
     if (!memo) { memo = new Int32Array(field.length).fill(-2); this.flowStep.set(field, memo); }
-    if (memo[i] === -2) memo[i] = this.lowestNeighbour(x, y, field);
+    if (memo[i] === -2) memo[i] = this.lowestNeighbour(x, y, field, ghost);
     const b = memo[i];
     return b < 0 ? null : { tx: b % this.W, ty: (b / this.W) | 0 };
   }
 
-  lowestNeighbour(x, y, field) {
+  lowestNeighbour(x, y, field, ghost = false) {
     let best = -1, bestD = field[this.idx(x, y)];
     for (const [dx, dy] of DIRS8) {
       const nx = x + dx, ny = y + dy;
-      if (!this.isWalkable(nx, ny)) continue;
-      if (dx !== 0 && dy !== 0 && !this.canStepDiag(x, y, dx, dy)) continue;
+      if (!this.isWalkable(nx, ny, ghost)) continue;
+      if (dx !== 0 && dy !== 0 && !this.canStepDiag(x, y, dx, dy, ghost)) continue;
       const d = field[this.idx(nx, ny)];
       if (d < bestD) { bestD = d; best = this.idx(nx, ny); }
     }
@@ -321,7 +347,7 @@ class Pathing {
   // unit.viaBridge is cleared once the bridge is reached.
   laneNext(unit, field) {
     if (unit.viaBridge) {
-      const bf = this.bridgeDist[unit.lane];
+      const bf = this.layer(unit.ghost).bridgeDist[unit.lane];
       const bd = this.flowDistAt(unit.x, unit.y, bf);
       if (bd > 3 && bd !== Infinity) return this.flowNext(unit.x, unit.y, bf);
       // reached the bridge, or the lane's bridge route is cut off: head for the Keep instead of standing at spawn
@@ -337,13 +363,13 @@ class Pathing {
   }
 
   // ---------------------------------------------------------- A*
-  findPath(sx, sy, ex, ey, r = 12) {
+  findPath(sx, sy, ex, ey, r = 12, ghost = false) {
     const W = this.W;
     let stx = this.tileOf(sx), sty = this.tileOf(sy);
-    const goal = this.nearestWalkable(ex, ey, r);
+    const goal = this.nearestWalkable(ex, ey, r, ghost);
     const gtx = this.tileOf(goal.x), gty = this.tileOf(goal.y);
-    if (!this.isWalkable(stx, sty)) {
-      const s = this.nearestWalkable(sx, sy, r);
+    if (!this.isWalkable(stx, sty, ghost)) {
+      const s = this.nearestWalkable(sx, sy, r, ghost);
       stx = this.tileOf(s.x); sty = this.tileOf(s.y);
     }
     const start = this.idx(stx, sty), end = this.idx(gtx, gty);
@@ -366,8 +392,8 @@ class Pathing {
       const x = i % W, y = (i / W) | 0;
       for (const [dx, dy, c] of DIRS8) {
         const nx = x + dx, ny = y + dy;
-        if (!this.isWalkable(nx, ny)) continue;
-        if (dx !== 0 && dy !== 0 && !this.canStepDiag(x, y, dx, dy)) continue;
+        if (!this.isWalkable(nx, ny, ghost)) continue;
+        if (dx !== 0 && dy !== 0 && !this.canStepDiag(x, y, dx, dy, ghost)) continue;
         const ni = this.idx(nx, ny);
         if (closed[ni]) continue;
         const ng = g[i] + c;
@@ -386,7 +412,7 @@ class Pathing {
     while (k < pts.length) {
       let far = k;
       for (let j = pts.length - 1; j > k; j--) {
-        if (this.los(cx, cy, pts[j].x, pts[j].y, r)) { far = j; break; }
+        if (this.los(cx, cy, pts[j].x, pts[j].y, r, ghost)) { far = j; break; }
       }
       out.push(pts[far]);
       cx = pts[far].x; cy = pts[far].y;

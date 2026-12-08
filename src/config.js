@@ -10,7 +10,13 @@ const CONFIG = {
     edgeBand: 80,       // px inside the playfield rect where edge pan starts
     edgeSpeed: 1100,    // px/s at the outer edge (ramps up from 0 at the inner edge)
     smoothing: 16,      // higher = snappier camera follow
-    zoom: 1,            // world px → screen px; the view shows VIEW_W/zoom × VIEW_H/zoom of the world
+    zoom: 1,            // starting world px → screen px; the view shows VIEW_W/zoom × VIEW_H/zoom of the world
+    minZoom: 0.6,       // mouse wheel zoom range (never wider than the whole world)
+    maxZoom: 1.8,
+    zoomStep: 1.15,     // zoom factor per wheel notch
+    wheelNotch: 100,    // wheel deltaY that counts as one notch...
+    wheelMaxNotches: 3, // ...and the most notches one wheel event applies
+    zoomSmoothing: 14,  // higher = snappier wheel zoom
   },
 
   // Screen layout the camera shares with the HUD (UIScene derives its bars from the same numbers).
@@ -244,8 +250,9 @@ const CONFIG = {
   // N players (1..maxPlayers, GameScene.players.length): N× regular enemies per wave and creeps per lane. Gold is split:
   // every player gets 1/N of each team stream (passive, bounties, wave gold, every Gold Mine, whoever built it), so the
   // team earns what one solo player would. Tables below are indexed by N - 1 (1 = solo): regular enemies (boss summons
-  // too) get enemyHp × HP, bosses bossHp × HP and bossDmg × damage. With 2+ players every enemy's HP also ramps by
-  // 1 + ramp.perWave × (wave - ramp.from)^ramp.pow past ramp.from (WaveManager.mods `coop`): easy early, steep late.
+  // too) get enemyHp × HP, bosses bossHp × HP and bossDmg × damage. Every enemy's HP also ramps by
+  // 1 + ramp.perWave[N - 1] × (wave - ramp.from)^ramp.pow past ramp.from (WaveManager.mods `coop`): easy early, steep late.
+  // Only 3 players ramp for now (the 1 and 2 player entries are 0).
   // spawnWindow: a co-op wave (bosses included) spawns within this many s.
   // botStrategy: a new lobby bot's playstyle and the ?players=N dev teammates' (a CONFIG.sim.strategies key).
   coop: {
@@ -253,7 +260,7 @@ const CONFIG = {
     enemyHp: [1, 1.15, 1.25],
     bossHp: [1, 2, 3],
     bossDmg: [1, 1.3, 1.5],
-    ramp: { from: 5, perWave: 0.0006, pow: 2.5 },
+    ramp: { from: 5, perWave: [0, 0, 0.0012], pow: 2.5 },   // perWave by N - 1, tuned with tools/sim.mjs --players 2 / 3
     spawnWindow: 10,
   },
 
@@ -415,7 +422,7 @@ const CONFIG = {
       // spriteScale draws its sheet larger than an ogre's (the sheet can't grow past the 4096 px texture). hitKnock: its
       // own hits' knockback. slamRetry (tier III): s until the slam tries again when no enemy is in slamRadius.
       golem: {
-        name: 'Stone Golem', ult: true, anim: 'spell2', cast: 'aim', aim: 'circle', cd: 45, range: 480, radius: 120, damage: 140, knock: 280,
+        name: 'Stone Golem', ult: true, summon: true, anim: 'spell2', cast: 'aim', aim: 'circle', cd: 45, range: 480, radius: 120, damage: 140, knock: 280,
         life: 20, hp: 900, hit: 45, hitKnock: 120, rate: 0.8, reach: 30, size: 22, armor: 8, speed: 150, aggro: 280, spriteScale: 1.35,
         icon: ['hexagon', 0x9ca3af], desc: 'A stone golem bursts from the ground at the target, hitting and knocking back everything around, then fights for you for 20s.',
         up: [{ name: 'Mountain Heart', desc: 'Its emergence taunts enemies nearby for 3s, and the golem is 50% bigger, tougher and stronger.', taunt: 3, tauntRadius: 220, sizeMul: 1.5 },
@@ -463,7 +470,7 @@ const CONFIG = {
       // her basic attack (split arrow included) at adMul × her damage and attack speed, has her max HP and takes
       // takenMul × damage. Explode (tier III): on death or expiry, damage and a root around it.
       mirror: {
-        name: 'Mirror Image', ult: true, cast: 'instant', cd: 35, life: 12, count: 1, adMul: 0.5, takenMul: 3, spread: 60, follow: 140,
+        name: 'Mirror Image', ult: true, summon: true, cast: 'instant', cd: 35, life: 12, count: 1, adMul: 0.5, takenMul: 3, spread: 60, follow: 140,
         icon: ['diamond', 0x93c5fd], desc: 'An illusion of you appears for 12s and shoots like you for 50% damage (raised by skill damage). Enemies can attack it, and it takes triple damage.',
         up: [{ name: 'Hall of Mirrors', desc: 'Two illusions appear.', count: 2 },
         { name: 'Shattering Images', desc: 'Illusions explode when they die or fade, damaging and rooting enemies nearby for 1.5s.', explode: true, explodeRadius: 140, explodeDamage: 200, explodeRoot: 1.5 }]
@@ -499,13 +506,18 @@ const CONFIG = {
     perLaneEvery: 3,     // +1 per lane every this many waves...
     perLaneMax: 12,      // ...up to this many
     archerEvery: 4,      // 1 archer per this many creeps in a lane (at least 1)
-    // When a wave is cleared the survivors walk back to their lane's rally point by the Keep; when the next one starts
-    // each lane holds there and marches together once gathered.
-    regroupRadius: 90,   // a lane is gathered once all its creeps are this close (px) to its rally point...
+    // When a wave is cleared the survivors walk to their lane's hold point, just in front (enemy side) of the lane's
+    // outermost standing tower (WaveManager.holdPoint; the rally point by the Keep once the lane has no tower left).
+    // When the next wave starts its new creeps spawn at the rally point and walk out to it, and the lane marches
+    // together once gathered there.
+    holdAhead: 3,        // tiles in front of the outermost standing tower, down the lane toward the enemy spawn
+    regroupRadius: 90,   // a lane is gathered once all its creeps are this close (px) to its hold point...
     regroupWait: 10,     // ...or this many s after the wave starts, whichever comes first
-    regroupNear: 160,    // px from its rally slot where a creep leaves the Keep's flow field and walks straight to it
-                         // (it also leaves once no farther from the Keep than the slot: Ally.walkBack)
-    regroupArrive: 4,    // px from its rally slot that counts as arrived
+    regroupNear: 160,    // px from its hold slot where a creep leaves the Keep's flow field and walks straight to it
+    regroupFlowSlack: 4, // (Ally.walkBack: it also leaves once no more than this much farther from the Keep, in flow
+                         // distance, than the slot, and paths to it from there)
+    slotSnap: 12,        // px radius a hold or rally slot is moved by onto walkable ground (WaveManager.holdPoint/slotAround)
+    regroupArrive: 4,    // px from its hold slot that counts as arrived
     soldier: { desc: 'Melee lane creep. Spawns at the Keep each wave and marches down its lane.', name: 'Soldier', shape: 'circle', color: 0x4a8fe0, radius: 10, hp: 160, damage: 11, range: 22, rate: 1.0, armor: 3, speed: 110, aggro: 230 },
     archer: { desc: 'Ranged lane creep: one per few soldiers in a lane.', name: 'Archer', shape: 'diamond', color: 0x6fb6ff, radius: 9, hp: 90, damage: 10, range: 210, rate: 0.9, armor: 1, speed: 110, aggro: 260, ranged: true, projSpeed: 600 },
   },
@@ -616,6 +628,12 @@ const CONFIG = {
     defaultWaveCap: 30,      // a run that clears this many waves ends as "cap"
     quick: { strategies: ['turtle'], seeds: 3 },   // tools/sim.mjs --quick: every loadout, these strategies and seeds
     baseSeed: 1000,          // seed index i uses baseSeed + i (same seeds for every combination)
+    // SimRecorder behaviour numbers
+    castWindow: 4,           // s after a cast whose skill hits count toward it (casts that hit 0 or 1 enemies)
+    idleSpeed: 5,            // px/s under which a hero counts as standing still...
+    idleHitGap: 1,           // ...and as idle once it has dealt no damage for this many s
+    laneSampleEvery: 0.5,    // s between creep off-lane samples
+    offLaneMargin: 1,        // px a creep must be nearer another lane than its own to count as off lane
     stallTime: 3600,         // s a wave may stay alive before the run ends as "stalled". Boss waves with the Keep
     // shield legitimately run long; from wave 25 they field two bosses, and wave 30 the final boss.
 
@@ -623,8 +641,11 @@ const CONFIG = {
       thinkEvery: 0.25,      // s between movement decisions
       skillEvery: 0.1,       // s between skill checks
       skipsIntervals: true,  // bot skips every wave interval (collecting the same skip gold) so runs are not 20 s idle
-      retreatHp: 0.3,        // fall back to the Keep below this HP fraction...
-      resumeHp: 0.65,        // ...and return to the fight above this one
+      retreatHp: 0.2,        // fall back to the Keep below this HP fraction...
+      homeRadius: 70,        // px from the Keep's front where a retreating hero counts as home
+      resumeHp: 0.65,        // ...and return to the fight above this one,
+      retreatWait: 6,        // or once it has stood this many s at the Keep...
+      retreatReady: 0.35,    // ...with at least this HP fraction (waiting for resumeHp left heroes idle ~60 s per retreat)
       clusterMin: 3,         // area skills wait for this many enemies (or a boss)
       scanRange: 900,        // skill rules consider hostiles within this many px
       lineCluster: 3,        // line skills wait for this many enemies in a lane (or a boss, or the focus in range)
@@ -639,7 +660,12 @@ const CONFIG = {
       trapLead: 0.6,         // s of the lead enemy's movement to place a trap ahead of it
       bossFocusRange: 650,   // fight a boss that is already targeting the hero within this range...
       bossKeepFd: 45,        // ...unless a regular enemy is already this close to the Keep
-      telegraphDodge: 170,   // step this far out of a pending boss telegraph
+      engageMargin: 100,     // px past acquire range within which the hero attack-moves (or attacks a co-op boss) instead of travelling
+      telegraphDodge: 170,   // step this far from a pending boss telegraph when no clear spot is in reach
+      dodgeRings: [60, 110, 170, 240],   // px rings searched for the nearest spot clear of every telegraph...
+      dodgeDirs: 16,         // ...in this many directions per ring...
+      dodgePad: 8,           // ...counting the hero's body plus this margin...
+      dodgeHomeBias: 25,     // ...preferring, by up to this many px, spots toward the Keep
       telegraphReorder: 40,  // only re-issue the dodge move when the target point moved this far
       focusStick: 15,        // keep fighting on the current lane unless another lane's enemy is this much closer to the Keep (flow distance)
       aimError: 0.06,        // aimed skills land off the intended point by a normal error of this × the cast distance
@@ -647,6 +673,12 @@ const CONFIG = {
       kiteThreat: 110,       // ...a melee enemy targeting the hero this close (edge to edge) makes it step back...
       kiteStep: 80,          // ...this far (toward the Keep)...
       kiteMinCd: 0.3,        // ...only while the next shot is at least this many s away
+      kiteOutrange: 20,      // ranged enemies targeting the hero are kited too when the hero outranges them by this many px,
+      kiteRangedPad: 15,     // ...until it stands this far past their range
+      // co-op lanes (SimBot.coopFocus): each bot holds a lane no human is in and all bots group on a living boss
+      laneKeepRadius: 320,   // a human hero this close to the Keep (px) is in no lane
+      laneSwitch: 0.75,      // a human's lane changes once another lane is this fraction of the current one's distance
+      helpHumanFd: 30,       // a bot with a clear lane helps in a human's lane only against enemies this close to the Keep (flow distance)
     },
 
     // Skill loadouts the bot plays (every job runs once per loadout). Skill ids from CONFIG.skills[hero], Q/W/E/R in
@@ -659,7 +691,7 @@ const CONFIG = {
 
     // Item pick priority per hero (only items in that hero's pool): on level-up the bot takes the first offered item in this list (else the first offered).
     itemBuilds: {
-      warrior: ['hourglass', 'sigil', 'stalker', 'edge', 'sword', 'bloodstone', 'gloves', 'spellblade', 'aegis', 'fang'],
+      warrior: ['hourglass', 'sigil', 'fang', 'stalker', 'edge', 'sword', 'bloodstone', 'gloves', 'spellblade', 'aegis'],
       mage: ['hourglass', 'sigil', 'stalker', 'edge', 'ward', 'gloves', 'spellblade', 'frostfire', 'fang'],
       archer: ['hourglass', 'sigil', 'stalker', 'storm', 'edge', 'ward', 'gloves', 'frostfire', 'sword', 'fang'],
     },

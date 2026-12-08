@@ -130,14 +130,14 @@ class Boss extends Enemy {
 
   // Pending telegraphs under a point: the sim bot steps out of these. A cast's `danger` is its area ({ kind: 'circle',
   // x, y, r } or { kind: 'line', x, y, a, len, w: half width }) and the colour it is drawn in (online clients draw it).
-  dangerAt(x, y) {
+  dangerAt(x, y, pad = 0) {
     for (const c of this.casts) {
       const z = c.danger;
       if (!z) continue;
       if (z.kind === 'circle') {
-        if (Math.hypot(x - z.x, y - z.y) <= z.r) return true;
+        if (Math.hypot(x - z.x, y - z.y) <= z.r + pad) return true;
       } else if (z.kind === 'line') {
-        if (segDist(x, y, z.x, z.y, z.x + Math.cos(z.a) * z.len, z.y + Math.sin(z.a) * z.len) <= z.w) return true;
+        if (segDist(x, y, z.x, z.y, z.x + Math.cos(z.a) * z.len, z.y + Math.sin(z.a) * z.len) <= z.w + pad) return true;
       }
     }
     return false;
@@ -197,7 +197,7 @@ class Boss extends Enemy {
       drawCircleTelegraph(g, cx, cy, d.slamRadius, prog, 0xff3030);
     }, () => {
       for (const u of Combat.playerUnitsInRadius(cx, cy, d.slamRadius)) {
-        Combat.dealDamage(u, d.slamDamage * this.dmgMul, { source: this, knock: { x: u.x - cx, y: u.y - cy, force: d.slamKnock } });
+        Combat.dealDamage(u, d.slamDamage * this.dmgMul, { source: this, telegraph: true, knock: { x: u.x - cx, y: u.y - cy, force: d.slamKnock } });
         if (u.alive) u.applyStun(d.slamStun);
       }
       for (const s of Combat.structuresInRadius(cx, cy, d.slamRadius)) {
@@ -272,7 +272,7 @@ class Boss extends Enemy {
         drawCircleTelegraph(g, p.x, p.y, d.stormRadius, prog, 0x7ee8ff);
       }, () => {
         for (const u of Combat.playerUnitsInRadius(p.x, p.y, d.stormRadius)) {
-          Combat.dealDamage(u, d.stormDamage * this.dmgMul, { source: this, color: '#7ee8ff' });
+          Combat.dealDamage(u, d.stormDamage * this.dmgMul, { source: this, telegraph: true, color: '#7ee8ff' });
           if (u.alive) u.applySlow(d.stormSlow, d.stormSlowTime);
         }
         Feel.ring(p.x, p.y, d.stormRadius, 0x7ee8ff, { duration: 350, width: 5, fill: true });
@@ -359,7 +359,7 @@ class Boss extends Enemy {
         if (c.hit.has(u)) continue;
         c.hit.add(u); c.hitAny = true;
         Combat.dealDamage(u, d.chargeDamage * this.dmgMul, {
-          source: this, knock: { x: u.x - this.x, y: u.y - this.y, force: d.chargeKnock },
+          source: this, telegraph: true, knock: { x: u.x - this.x, y: u.y - this.y, force: d.chargeKnock },
         });
         Sfx.play('hit');
       }
@@ -428,7 +428,7 @@ class Boss extends Enemy {
         Combat.dealDamage(s, s.maxHp * d.mortarStructurePct, { source: this });   // a share of max HP: no wave scaling
       }
       for (const u of Combat.playerUnitsInRadius(tx, ty, d.mortarRadius)) {
-        Combat.dealDamage(u, d.mortarUnitDamage * this.dmgMul, { source: this, color: '#ffb347' });
+        Combat.dealDamage(u, d.mortarUnitDamage * this.dmgMul, { source: this, telegraph: true, color: '#ffb347' });
       }
       Feel.ring(tx, ty, d.mortarRadius, 0xff9a3c, { duration: 400, width: 6, fill: true });
       Feel.burst(tx, ty, 0xff9a3c, 18);

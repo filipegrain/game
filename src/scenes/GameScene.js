@@ -62,6 +62,7 @@ class GameScene extends Phaser.Scene {
     this.players = this.party.map((entry, i) => new Player(this, i, entry));
     this.me = this.players[this.online ? this.online.you : 0];   // the local player: input, camera, HUD, build tool
     this.heroes = this.players.map(p => p.hero);      // every hero, for anything that targets or counts heroes
+    this.laneGuess = new Map();                       // Player → the lane SimBot.heroLane last put its hero in
     for (const p of this.players) p.matchStats = new MatchStats(this, p);   // each player's game-over numbers
     this.build = new BuildSystem(this);
     this.waves = new WaveManager(this);
@@ -74,10 +75,11 @@ class GameScene extends Phaser.Scene {
     cam.setBounds(0, 0, CONFIG.WORLD_W, CONFIG.WORLD_H);
     // Zoomed in (CONFIG.camera.zoom): the view shows viewW × viewH world px. camTarget is the view's top-left in the
     // world; Phaser zooms about the centre, so its scroll is that minus camOff.
-    const z = this.simJob ? 1 : CONFIG.camera.zoom;
-    cam.setZoom(z);
-    this.zoom = z; this.viewW = CONFIG.VIEW_W / z; this.viewH = CONFIG.VIEW_H / z;
-    this.camOff = { x: (CONFIG.VIEW_W - this.viewW) / 2, y: (CONFIG.VIEW_H - this.viewH) / 2 };
+    // The mouse wheel changes it (zoomTarget, eased in by updateZoom about the cursor).
+    const z = this.simJob ? 1 : this.clampZoom(CONFIG.camera.zoom);
+    this.applyZoom(z);
+    this.zoomTarget = z;
+    this.zoomAnchor = { x: CONFIG.VIEW_W / 2, y: CONFIG.VIEW_H / 2 };   // screen point kept still while zooming
     cam.setBackgroundColor('#1b2a1a');
     this.camTarget = { x: 0, y: 0 };
     this.jumpCameraTo(this.keep.x + 300, this.keep.y);
@@ -197,6 +199,14 @@ class GameScene extends Phaser.Scene {
       }
     });
 
+    // mouse wheel: zoom in (up) and out (down) about the cursor
+    this.input.on('wheel', (pointer, over, dx, dy) => {
+      if (this.ended || !dy || (this.ui && this.ui.isOverUI(pointer.x, pointer.y))) return;
+      const C = CONFIG.camera, notches = Phaser.Math.Clamp(dy / C.wheelNotch, -C.wheelMaxNotches, C.wheelMaxNotches);
+      this.zoomTarget = this.clampZoom(this.zoomTarget * Math.pow(C.zoomStep, -notches));
+      this.zoomAnchor = { x: pointer.x, y: pointer.y };
+    });
+
     this.input.on('pointerup', (pointer) => {
       if (!pointer.rightButtonDown()) this.rightHeld = false;
       if (!pointer.middleButtonDown()) this.dragPan = null;
@@ -213,7 +223,7 @@ class GameScene extends Phaser.Scene {
   enemyAt(wx, wy) { return this.unitAt(wx, wy, true); }
 
   // Where a move order to (wx, wy) ends (Hero.planPath's destination): the click ring goes there.
-  walkTarget(wx, wy) { return this.pathing.nearestWalkable(wx, wy, this.me.hero.radius); }
+  walkTarget(wx, wy) { return this.pathing.nearestWalkable(wx, wy, this.me.hero.radius, this.me.hero.ghost); }
 
   // Everything the local player does (input, HUD buttons) is a command (Commands): run here for a local game, sent
   // to the room online, where the same command runs for this player. Returns the method's result locally.
@@ -369,6 +379,32 @@ class GameScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- camera
+  clampZoom(z) {
+    const C = CONFIG.camera, fit = Math.max(CONFIG.VIEW_W / CONFIG.WORLD_W, CONFIG.VIEW_H / CONFIG.WORLD_H);
+    return Phaser.Math.Clamp(z, Math.max(C.minZoom, fit), Math.max(C.maxZoom, fit));
+  }
+
+  // Set the camera zoom and the view size it implies (viewW × viewH world px; camOff: Phaser zooms about the centre).
+  applyZoom(z) {
+    this.zoom = z; this.viewW = CONFIG.VIEW_W / z; this.viewH = CONFIG.VIEW_H / z;
+    this.camOff = { x: (CONFIG.VIEW_W - this.viewW) / 2, y: (CONFIG.VIEW_H - this.viewH) / 2 };
+    this.cameras.main.setZoom(z);
+  }
+
+  // Ease the zoom toward zoomTarget, keeping the world point under zoomAnchor (a screen point) where it is.
+  updateZoom(dt) {
+    if (Math.abs(this.zoomTarget - this.zoom) < 0.001) return;
+    const v = this.view(), a = this.zoomAnchor, old = this.zoom;
+    const k = Math.min(1, dt * CONFIG.camera.zoomSmoothing);
+    const z = Math.abs(this.zoomTarget - old) < 0.002 ? this.zoomTarget : old + (this.zoomTarget - old) * k;
+    const wx = v.x + a.x / old, wy = v.y + a.y / old;   // the anchored world point
+    this.applyZoom(z);
+    const nx = wx - a.x / z, ny = wy - a.y / z;
+    this.camTarget.x += nx - v.x; this.camTarget.y += ny - v.y;
+    this.clampCamTarget();
+    this.scrollTo(Phaser.Math.Clamp(nx, 0, Math.max(0, CONFIG.WORLD_W - this.viewW)), Phaser.Math.Clamp(ny, 0, Math.max(0, CONFIG.WORLD_H - this.viewH)));
+  }
+
   clampCamTarget() {
     this.camTarget.x = Phaser.Math.Clamp(this.camTarget.x, 0, CONFIG.WORLD_W - this.viewW);
     this.camTarget.y = Phaser.Math.Clamp(this.camTarget.y, 0, CONFIG.WORLD_H - this.viewH);
@@ -417,6 +453,7 @@ class GameScene extends Phaser.Scene {
 
   updateCamera(dt) {
     const C = CONFIG.camera, cam = this.cameras.main;
+    this.updateZoom(dt);
     if (this.camLocked) {
       this.jumpToHero();   // follow every frame (the Keep while the hero is dead)
     } else if (!this.dragPan && !this.paused && !this.modalOpen() && !this.ended) {

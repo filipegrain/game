@@ -18,6 +18,9 @@ class SimBot {
     this.stepIdx = 0;
     this.thinkT = 0; this.skillT = 0; this.spendT = 0; this.buildT = 0;
     this.retreating = false;
+    this.homeT = 0;          // s the retreating hero has stood at the Keep
+    this.dodgeTo = null;     // the move order of the current telegraph dodge
+    this.lane = null;        // co-op: the lane this bot holds (laneAssignment)
     this.focus = null;
     this.laneRR = 0;
     this.leak = CONFIG.map.spawns.map(() => 0);   // Keep damage taken per origin lane (the map's lane count)
@@ -51,30 +54,78 @@ class SimBot {
   think() {
     const h = this.hero, sc = this.scene, B = this.B;
     const frac = h.hp / h.maxHp;
-    if (this.retreating && (frac >= B.resumeHp || h.kit.undying)) this.retreating = false;   // Last Stand: fight on
-    if (!this.retreating && frac < B.retreatHp && !this.idle && !h.kit.undying) this.retreating = true;
     const home = this.home();
-    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const dist = SimBot.dist;
+    this.homeT = this.retreating && dist(h, home) <= B.homeRadius ? this.homeT + B.thinkEvery : 0;
+    const rested = frac >= B.resumeHp || (this.homeT >= B.retreatWait && frac >= B.retreatReady);
+    if (this.retreating && (rested || h.kit.undying)) this.retreating = false;   // Last Stand: fight on
+    if (!this.retreating && frac < B.retreatHp && !this.idle && !h.kit.undying) this.retreating = true;
 
     if (this.idle) {
       if (dist(h, home) > 160 && (!h.order || h.order.type !== 'move')) h.commandMove(home.x, home.y);
       return;
     }
+
+    // step out of a telegraphed boss slam / storm / charge / mortar under the hero (retreating or not)
+    if (this.inDanger(h.x, h.y)) {
+      const o = h.order;
+      const dodging = o && o.type === 'move' && o === this.dodgeTo;
+      if (dodging && !this.inDanger(o.x, o.y)) return;   // already walking to a safe spot
+      const spot = this.escapeSpot();
+      if (!(dodging && dist(o, spot) < B.telegraphReorder)) { h.commandMove(spot.x, spot.y); this.dodgeTo = h.order; }
+      return;
+    }
     if (this.retreating) {
-      if (dist(h, home) > 70 && (!h.order || h.order.type !== 'move')) h.commandMove(home.x, home.y);
+      if (dist(h, home) > B.homeRadius && (!h.order || h.order.type !== 'move')) h.commandMove(home.x, home.y);
       return;
     }
 
-    // step out of a telegraphed boss slam / storm / charge / mortar under the hero
-    if (this.inBossTelegraph()) {
-      const spot = this.awayFrom(this.telegraphWarnings(), this.B.telegraphDodge);
-      if (!(h.order && h.order.type === 'move' && dist(h.order, spot) < this.B.telegraphReorder)) h.commandMove(spot.x, spot.y);
+    // Co-op: each bot holds its own lane, away from the human players' lanes, and every bot groups up on a living
+    // boss (coopFocus). Solo: the most threatening enemy anywhere (soloFocus).
+    const p = sc.pathing, coop = sc.coop;
+    const lanes = coop ? SimBot.laneAssignment(sc) : null;
+    this.lane = lanes ? lanes.bots.get(this.player) : null;
+    const focus = coop ? this.coopFocus(this.lane, lanes.human) : this.soloFocus();
+    const fd = focus ? p.flowDistAt(focus.x, focus.y) : Infinity;
+    this.focus = focus;
+
+    if (!focus) {
+      // co-op: in front of the lane's outermost standing tower; solo: in front of the Keep, by the mid lane
+      const post = coop ? this.waitPoint() : this.post();
+      const o = h.order;
+      if (dist(h, post) > 50 && !(o && o.type === 'move' && dist(o, post) < 50)) h.commandMove(post.x, post.y);
       return;
     }
 
-    // most threatening enemy: closest to the Keep along the flow field. Like a player, stay on the lane being cleared
-    // unless another lane's enemy is clearly closer to the Keep (no running back and forth between lanes).
-    const p = sc.pathing, lane = this.focus ? this.focus.lane : undefined;
+    if (this.ranged && this.kite()) return;
+
+    const t = h.autoTarget;
+    // a leftover move order (a retreat or dodge) keeps the hero walking, not fighting, even with a target in range
+    const engaged = h.windupT > 0 || (h.order && h.order.type === 'attack' && h.order.target.alive) ||
+      (t && t.alive && t.edgeDist(h.x, h.y) <= h.stats.acquireRange && !(h.order && h.order.type === 'move'));
+    // override a local fight only if the focus is much closer to the Keep, or to join the others on the boss
+    const override = engaged && t && t.alive && (coop && focus.isBoss ? t !== focus : p.flowDistAt(t.x, t.y) - fd > 12);
+    if (engaged && !override) return;
+
+    const dF = dist(h, focus), o = h.order;
+    const reach = h.stats.acquireRange + B.engageMargin;
+    if (coop && focus.isBoss && dF <= reach) {
+      if (!(o && o.type === 'attack' && o.target === focus)) h.commandAttack(focus);
+      return;
+    }
+    if (dF > reach) {
+      // travel (ignoring enemies on the way) toward the threat
+      if (!(o && o.type === 'move' && dist(o, focus) < 120)) h.commandMove(focus.x, focus.y);
+    } else if (!(o && o.type === 'amove' && dist(o, focus) < 120)) {
+      h.commandAttackMove(focus.x, focus.y);
+    }
+  }
+
+  // Solo focus: the enemy closest to the Keep along the flow field. Like a player, stay on the lane being cleared unless
+  // another lane's enemy is clearly closer to the Keep (no running back and forth between lanes).
+  soloFocus() {
+    const sc = this.scene, p = sc.pathing, h = this.hero, B = this.B, dist = SimBot.dist;
+    const lane = this.focus ? this.focus.lane : undefined;
     let focus = null, fd = Infinity, own = null, ownFd = Infinity;
     for (const e of sc.enemies) {
       if (!e.alive) continue;
@@ -92,47 +143,95 @@ class SimBot {
       if (e.target === h && d <= B.bossFocusRange && d < bossD) { bossD = d; boss = e; }
       if (e.target && e.target.isStructure && d < raiderD) { raiderD = d; raider = e; }
     }
-    if (boss && fd > B.bossKeepFd) { focus = boss; fd = p.flowDistAt(boss.x, boss.y); }
+    if (boss && fd > B.bossKeepFd) return boss;
     // A boss breaking towers or the Keep is the emergency: a player rotates to it from anywhere.
-    else if (raider) { focus = raider; fd = p.flowDistAt(raider.x, raider.y); }
-    this.focus = focus;
-
-    if (!focus) {
-      // wait in front of the Keep, by the mid lane
-      const post = this.post();
-      const o = h.order;
-      if (dist(h, post) > 50 && !(o && o.type === 'move' && dist(o, post) < 50)) h.commandMove(post.x, post.y);
-      return;
-    }
-
-    if (this.ranged && this.kite()) return;
-
-    const t = h.autoTarget;
-    // a leftover move order (a retreat or dodge) keeps the hero walking, not fighting, even with a target in range
-    const engaged = h.windupT > 0 || (h.order && h.order.type === 'attack' && h.order.target.alive) ||
-      (t && t.alive && t.edgeDist(h.x, h.y) <= h.stats.acquireRange && !(h.order && h.order.type === 'move'));
-    // override a local fight only if the focus is much closer to the Keep
-    const override = engaged && t && t.alive && p.flowDistAt(t.x, t.y) - fd > 12;
-    if (engaged && !override) return;
-
-    const dF = dist(h, focus), o = h.order;
-    if (dF > h.stats.acquireRange + 100) {
-      // travel (ignoring enemies on the way) toward the threat
-      if (!(o && o.type === 'move' && dist(o, focus) < 120)) h.commandMove(focus.x, focus.y);
-    } else if (!(o && o.type === 'amove' && dist(o, focus) < 120)) {
-      h.commandAttackMove(focus.x, focus.y);
-    }
+    return raider || focus;
   }
 
   post() { const k = this.scene.keep; return { x: k.rx + k.rw + 200, y: k.y + 110 }; }
 
-  // Ranged heroes stutter-step: while the next shot is still recharging, back off from melee enemies that are on the hero.
+  // ================================================================ co-op lanes
+  // Co-op focus: a living boss first (every bot picks the same one, the oldest, so they fight it together), unless an
+  // enemy of the bot's own lane is breaking a structure or nearing the Keep; else the enemy of its lane closest to the
+  // Keep; while that lane is still spawning, nothing (hold the lane); once it is clear, the most threatening enemy of
+  // another bot's lane, and of a human's lane only when it nears the Keep.
+  // human: the lanes the human players are in (laneAssignment).
+  coopFocus(lane, human) {
+    const sc = this.scene, p = sc.pathing, B = this.B;
+    let own = null, ownFd = Infinity, help = null, helpFd = Infinity, boss = null, urgent = false;
+    for (const e of sc.enemies) {
+      if (!e.alive) continue;
+      if (e.isBoss) { boss = boss || e; continue; }
+      const d = p.flowDistAt(e.x, e.y);
+      if (e.lane === lane) {
+        if (d < ownFd) { ownFd = d; own = e; }
+        if (d <= B.bossKeepFd || (e.target && e.target.isStructure)) urgent = true;
+        continue;
+      }
+      if (human.has(e.lane) && d > B.helpHumanFd) continue;
+      if (d < helpFd) { helpFd = d; help = e; }
+    }
+    if (boss && !urgent) return boss;
+    if (own) return own;
+    const q = sc.waves.queues[lane];
+    if (q && q.items.length) return null;
+    return help;
+  }
+
+  // Where a co-op bot waits with nothing to fight, during a wave and between waves: its lane's hold point, in front of
+  // the lane's outermost standing tower with the lane's creeps (WaveManager.holdPoint).
+  waitPoint() {
+    return this.lane == null ? this.hero.spot : this.scene.waves.holdPoint(this.lane);
+  }
+
+  // The lane each bot holds: the lanes no human player is in, mid first, handed out in player order (wrapping when
+  // there are more bots than free lanes). human = the lanes the human players are in.
+  static laneAssignment(scene) {
+    const n = CONFIG.map.spawns.length, human = new Set(), bots = new Map();
+    for (const pl of scene.players) if (!pl.bot) { const l = SimBot.heroLane(scene, pl); if (l != null) human.add(l); }
+    const order = [...Array(n).keys()].sort((a, b) => Math.abs(a - (n - 1) / 2) - Math.abs(b - (n - 1) / 2) || a - b);
+    const free = order.filter(l => !human.has(l)), pool = free.length ? free : order;
+    let k = 0;
+    for (const pl of scene.players) if (pl.bot) bots.set(pl, pool[k++ % pool.length]);
+    return { human, bots };
+  }
+
+  // The lane a player's hero is in (laneDistances); none near the Keep. Sticky (scene.laneGuess): it switches only
+  // when another lane is clearly nearer, and a dead hero keeps it.
+  static heroLane(scene, pl) {
+    const h = pl.hero, k = scene.keep, B = CONFIG.sim.bot, guess = scene.laneGuess;
+    const cur = guess.has(pl) ? guess.get(pl) : null;
+    if (!h.alive) return cur;
+    if (Math.hypot(h.x - k.x, h.y - k.y) < B.laneKeepRadius) { guess.set(pl, null); return null; }
+    const ds = SimBot.laneDistances(h.x, h.y), best = ds.indexOf(Math.min(...ds));
+    const lane = cur == null || ds[best] < ds[cur] * B.laneSwitch ? best : cur;
+    guess.set(pl, lane);
+    return lane;
+  }
+
+  // Each lane's distance (px) from (x, y): to its nearest lane tower (the one by the Keep excepted) or its spawn.
+  static laneDistances(x, y) {
+    return CONFIG.map.spawns.map((s, l) => {
+      let d = Math.hypot(x - CONFIG.px(s.x), y - CONFIG.px(s.y));
+      CONFIG.map.towers[l].forEach((t, i) => { if (i > 0) d = Math.min(d, Math.hypot(x - CONFIG.px(t.x), y - CONFIG.px(t.y))); });
+      return d;
+    });
+  }
+
+  // Ranged heroes stutter-step: while the next shot is still recharging, back off from melee enemies that are on the
+  // hero, and from ranged ones it outranges (enemy Archers) until it stands just outside their reach.
   kite() {
     const h = this.hero, B = this.B;
-    if (h.windupT > 0 || h.atkCd < B.kiteMinCd) return false;
+    if (h.windupT > 0) return false;
+    const shotRecharging = h.atkCd >= B.kiteMinCd;   // melee threats are kited only between shots
+    const shotReady = h.atkCd <= 0;                   // outranged ones whenever the shot isn't ready
     const threats = [];
     for (const e of this.scene.enemies) {
-      if (e.alive && !e.def.ranged && e.target === h && !e.stunned && e.edgeDist(h.x, h.y) - h.radius <= B.kiteThreat) threats.push(e);
+      if (!e.alive || e.target !== h || e.stunned) continue;
+      const gap = e.edgeDist(h.x, h.y) - h.radius;
+      if (!e.def.ranged) { if (shotRecharging && gap <= B.kiteThreat) threats.push(e); continue; }
+      const outranged = e.range < h.def.range - B.kiteOutrange;
+      if (!shotReady && outranged && gap <= e.range + B.kiteRangedPad) threats.push(e);
     }
     if (!threats.length) return false;
     const spot = this.awayFrom(threats, B.kiteStep);
@@ -220,22 +319,33 @@ class SimBot {
     return best;
   }
 
-  // Is the hero standing in a pending boss telegraph? (Boss.dangerAt covers circles and charge lines.)
-  inBossTelegraph() {
-    const h = this.hero;
+  // Would the hero's body at (x, y) be hit by a pending boss telegraph? (Boss.dangerAt: circles and charge lines.)
+  inDanger(x, y) {
+    const pad = this.hero.radius + this.B.dodgePad;
     for (const e of this.scene.enemies) {
-      if (e.alive && e.isBoss && e.dangerAt && e.dangerAt(h.x, h.y)) return true;
+      if (e.alive && e.isBoss && e.dangerAt(x, y, pad)) return true;
     }
     return false;
   }
 
-  // Points to step away from: the pending telegraph centres (Boss.dangerCentres knows the geometry).
-  telegraphWarnings() {
-    const out = [];
-    for (const e of this.scene.enemies) {
-      if (e.alive && e.dangerCentres) out.push(...e.dangerCentres());
+  // The nearest spot in a straight walkable line clear of every pending telegraph (rings of B.dodgeRings px, slightly toward the Keep);
+  // none in reach: straight away from the telegraphs.
+  escapeSpot() {
+    const h = this.hero, B = this.B, p = this.scene.pathing, home = this.home();
+    const ha = Math.atan2(home.y - h.y, home.x - h.x);
+    let best = null, bestS = Infinity;
+    for (const r of B.dodgeRings) {
+      for (let i = 0; i < B.dodgeDirs; i++) {
+        const a = i / B.dodgeDirs * Math.PI * 2, x = h.x + Math.cos(a) * r, y = h.y + Math.sin(a) * r;
+        if (p.circleBlocked(x, y, h.radius, h.ghost) || this.inDanger(x, y) || !p.los(h.x, h.y, x, y, h.radius, h.ghost)) continue;
+        const s = r - Math.cos(a - ha) * B.dodgeHomeBias;
+        if (s < bestS) { bestS = s; best = { x, y }; }
+      }
+      if (best) return best;
     }
-    return out;
+    const out = [];
+    for (const e of this.scene.enemies) if (e.alive && e.isBoss) out.push(...e.dangerCentres());
+    return this.awayFrom(out, B.telegraphDodge);
   }
 
   // ================================================================ spending
@@ -430,3 +540,5 @@ SimBot.SKILL_AI = {
     return t.length ? t[0] : this.retreating ? null : this.lineAt(def, near);
   },
 };
+
+SimBot.dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

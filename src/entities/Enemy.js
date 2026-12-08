@@ -114,7 +114,9 @@ class Enemy extends Unit {
     // a lost target re-picks at once; with none, wait for the timer (a target-less pick every tick dominated the sim)
     if (this.retargetT <= 0 || (this.target && !this.validTarget(this.target))) {
       this.retargetT = 0.25 + Math.random() * 0.1;
-      this.target = this.pickTarget();
+      const old = this.target, nt = this.pickTarget();
+      if (old && nt && nt !== old) this.scene.events.emit('enemyRetarget', this, old, nt);   // SimRecorder counts these
+      this.target = nt;
     }
 
     const t = this.target;

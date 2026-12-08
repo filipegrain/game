@@ -93,6 +93,29 @@ const SimReport = {
       goldEarned: Math.round(this.mean(R.map(r => r.goldEarned))),
       goldUnspent: Math.round(this.mean(R.map(r => r.goldUnspent))),
       damage: dmg, kills, keepDamage: keepDmg, heroDamage: heroDmg, casts, goldIn, goldOut, keepHpAt, firstItem,
+      behaviour: this.behaviour(R),
+    };
+  },
+
+  // Mean of each run's SimRecorder behaviour; wasted = share of damaging-skill casts that hit no enemy.
+  behaviour(R) {
+    const B = R.map(r => r.behaviour).filter(Boolean);
+    if (!B.length) return null;
+    const m = (f) => Math.round(this.mean(B.map(f)) * 1000) / 1000;
+    const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+    let none = 0, all = 0;
+    R.forEach((r) => {
+      const b = r.behaviour;
+      if (!b) return;
+      none += sum(b.castsNoHit);
+      for (const id in b.castsNoHit) all += r.casts[id] || 0;
+    });
+    return {
+      wastedCasts: all ? Math.round(none / all * 1000) / 1000 : 0,
+      idleShare: m(b => b.hostileTime ? b.idleHostile / b.hostileTime : 0),
+      telegraphDamage: Math.round(m(b => b.telegraphDamage)),
+      retargetsPerMin: m(b => b.retargetsPerMin),
+      creepOffLane: m(b => b.creepOffLane),
     };
   },
 
@@ -211,6 +234,12 @@ const SimReport = {
 
   // ------------------------------------------------------------------ summary
   // One line per build × strategy, for the terminal: waves cleared, how runs ended, what hit the Keep, who dealt damage.
+  behaviourLine(b) {
+    if (!b) return '';
+    const pc = (x) => Math.round(x * 100) + '%';
+    return `ai: wasted ${pc(b.wastedCasts)} idle ${pc(b.idleShare)} telegraph ${b.telegraphDamage} retarget ${b.retargetsPerMin}/min offlane ${pc(b.creepOffLane)}`;
+  },
+
   summary(rep) {
     const pad = (x, n) => String(x).padEnd(n);
     const share = (o, n) => {
@@ -232,11 +261,11 @@ const SimReport = {
       for (const r of rep.runs) if (r.hero + '/' + r.loadout === c.build && r.strategy === c.strategy) n[r.end] = (n[r.end] || 0) + 1;
       return Object.entries(n).map(([k, v]) => (k === 'keep' ? 'Keep lost' : k) + ' ' + v).join(', ');
     };
-    const L = [`Waves cleared (cap ${rep.settings.waveCap}, ${rep.settings.players || 1} player(s)): mean [min-max] · run ends · hero deaths per run · Keep damage by enemy · damage dealt by source`];
+    const L = [`Waves cleared (cap ${rep.settings.waveCap}, ${rep.settings.players || 1} player(s)): mean [min-max] · run ends · hero deaths per run · AI behaviour (wasted skill casts, idle hero, boss telegraph damage taken, enemy retargets, creeps off lane) · Keep damage by enemy · damage dealt by source`];
     for (const c of rep.combos) {
       const w = c.waves;
       L.push(`${pad(this.heroName(c.build), 18)} ${pad(this.stratName(c.strategy), 10)} ${pad(`${w.mean} [${w.min}-${w.max}]`, 13)} ${pad(ends(c), 20)} `
-        + `${pad('deaths ' + c.heroDeaths, 11)} Keep hit by ${pad(share(Object.fromEntries(Object.entries(c.keepDamage).map(([k, v]) => [this.enemyName(k), v])), 2), 26)} ${sources(c.damage)}`);
+        + `${pad('deaths ' + c.heroDeaths, 11)} ${pad(this.behaviourLine(c.behaviour), 60)} Keep hit by ${pad(share(Object.fromEntries(Object.entries(c.keepDamage).map(([k, v]) => [this.enemyName(k), v])), 2), 26)} ${sources(c.damage)}`);
       if (c.errors) L.push(`  ${c.errors} run(s) crashed: ${c.errorText}`);
     }
     return L.join('\n');

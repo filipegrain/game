@@ -4,8 +4,13 @@
 // key open the same overlay as a MENU over the running game, and the level-up picks dock at the left side (DOCK).
 
 const FONT = 'Arial, Helvetica, sans-serif';
-// Off-screen arrows (spawns, teammates): inset of the arrow line from the playfield edges, and the gap between arrows.
+// Off-screen arrows (bosses, teammates): inset of the arrow line from the playfield edges, and the gap between arrows.
 const EDGE = { x: 30, top: 22, bottom: 24, spread: 36 };
+// Edge marker looks: disc radius r, arrow colour, unit-colour dot radius dr, label set back from the edge by (lx, ly).
+const EDGE_MARK = {
+  boss: { r: 18, color: 0xff3030, dr: 5, lx: 38, ly: 26 },
+  mate: { r: 16, color: 0x38bdf8, dr: 4, lx: 34, ly: 24 },
+};
 const UI_DEPTH = { panel: 10, content: 20, window: 50, tooltip: 100 };
 const BUILD_TYPES = ['arrow', 'cannon', 'frost', 'mine'];
 const AUTO_OFF = 0x2a3140, AUTO_ON = 0x24563a;   // top-bar AUTO toggle fill
@@ -1232,27 +1237,41 @@ class UIScene extends Phaser.Scene {
     return CONFIG.map.spawns.map((s, i) => i).filter(i => (wv.nextIn != null && wv.nextIn < 8) || wv.queues[i].items.length > 0);
   }
 
+  // Off-screen arrows: a red one with the name toward every living boss (on screen its own name label shows), then
+  // the teammates'.
   drawEdgeIndicators() {
-    const g = this.edgeG, gs = this.gs;
+    const g = this.edgeG, gs = this.gs, placed = [];
     g.clear();
     this.edgeLabels.forEach(t => t.setVisible(false));
-    const lanes = this.activeSpawns();
     const blink = 0.55 + 0.45 * Math.sin(this.time.now / 160);
-    lanes.forEach((l, i) => {
-      const sp = gs.waves.spawnPoint(l);
-      const { x: sx, y: sy } = gs.toScreen(sp.x, sp.y);
-      const label = this.edgeLabels[i];
-      const name = CONFIG.map.spawns[l].name;
+    let n = 0;
+    for (const e of gs.enemies) {
+      if (!e.alive || !e.isBoss || n >= this.edgeLabels.length) continue;
+      const { x: sx, y: sy } = gs.toScreen(e.x, headY(e));
       const edge = this.edgePoint(sx, sy);
-      if (!edge) {
-        g.lineStyle(3, 0xff3030, blink); g.strokeCircle(sx, sy, 48);
-        label.setPosition(sx, sy - 60).setText((gs.waves.nextIn != null ? 'NEXT: ' : '') + name).setVisible(true);
-        return;
-      }
-      this.drawEdgeArrow(g, edge, 14, 0xff3030, blink);
-      label.setPosition(edge.x - Math.cos(edge.a) * 26, edge.y - Math.sin(edge.a) * 18).setText(name).setVisible(true);
-    });
-    this.drawTeammateArrows(g);
+      if (!edge) continue;
+      this.drawEdgeMarker(g, edge, placed, EDGE_MARK.boss, blink, e.color, this.edgeLabels[n++].setText(e.def.name || 'BOSS'));
+    }
+    this.drawTeammateArrows(g, placed);
+  }
+
+  // One edge marker in an EDGE_MARK `look`: spread clear of the `placed` ones, a dark disc, the arrow at `alpha`, a
+  // `dot` of the unit's colour and its `label` set back from the edge.
+  drawEdgeMarker(g, edge, placed, look, alpha, dot, label) {
+    const { r, color, dr, lx, ly } = look;
+    this.spreadEdge(edge, placed);
+    g.fillStyle(0x000000, 0.6); g.fillCircle(edge.x, edge.y, r);
+    this.drawEdgeArrow(g, edge, r - 3, color, alpha);
+    g.fillStyle(dot, 1); g.fillCircle(edge.x, edge.y, dr);
+    label.setPosition(edge.x - Math.cos(edge.a) * lx, edge.y - Math.sin(edge.a) * ly).setVisible(true);
+  }
+
+  // Moves an edge arrow along its edge until it clears the ones already placed, and records it.
+  spreadEdge(edge, placed) {
+    while (placed.some(q => Math.hypot(q.x - edge.x, q.y - edge.y) < EDGE.spread)) {
+      if (edge.side) edge.y += EDGE.spread; else edge.x += EDGE.spread * 1.7;
+    }
+    placed.push(edge);
   }
 
   // Where the line from the playfield centre to screen point (sx, sy) leaves the EDGE rect, with the angle `a` toward
@@ -1275,8 +1294,8 @@ class UIScene extends Phaser.Scene {
 
   // Co-op: a blue arrow with the name at the playfield edge toward every living teammate off screen (on screen, its
   // name tag shows instead, GameScene.drawNameTags). Arrows that would overlap are spread along their edge.
-  drawTeammateArrows(g) {
-    const gs = this.gs, placed = [];
+  drawTeammateArrows(g, placed = []) {
+    const gs = this.gs;
     this.mateLabels.forEach(t => t.setVisible(false));
     if (!gs.coop) return;
     gs.players.forEach((p, i) => {
@@ -1285,14 +1304,7 @@ class UIScene extends Phaser.Scene {
       const { x: sx, y: sy } = gs.toScreen(h.x, headY(h));
       const edge = this.edgePoint(sx, sy);
       if (!edge) return;
-      while (placed.some(q => Math.hypot(q.x - edge.x, q.y - edge.y) < EDGE.spread)) {
-        if (edge.side) edge.y += EDGE.spread; else edge.x += EDGE.spread * 1.7;
-      }
-      placed.push(edge);
-      g.fillStyle(0x000000, 0.6); g.fillCircle(edge.x, edge.y, 16);
-      this.drawEdgeArrow(g, edge, 13, 0x38bdf8, 1);
-      g.fillStyle(h.color, 1); g.fillCircle(edge.x, edge.y, 4);
-      this.mateLabels[i].setPosition(edge.x - Math.cos(edge.a) * 34, edge.y - Math.sin(edge.a) * 24).setVisible(true);
+      this.drawEdgeMarker(g, edge, placed, EDGE_MARK.mate, 1, h.color, this.mateLabels[i]);
     });
   }
 }

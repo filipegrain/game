@@ -9,13 +9,13 @@
 // menu), READY, and START for the host once the others are ready. The room's `start` goes through LoadingScene to
 // GameScene with data.online. A drop reconnects with the seat saved in sessionStorage; REJOIN takes back a seat saved
 // before a reload.
-// MAP (beside START): the map the game is played on, a MAPS id saved in localStorage under MAP_KEY. In a room the host
+// MAP (left of START, both bottom right): the map the game is played on, a MAPS id saved in localStorage under MAP_KEY. In a room the host
 // picks it for everyone (sent with { t: 'lobby', map }); the others see the host's pick.
 //
 // data: { hero } (the menu's pick; its skills are the saved picks), botResult (MenuScene bot mode's DONE: { index,
 // hero, skills } for that bot), error (why the last online game ended).
 
-const LOBBY = { left: 60, right: 520, top: 110, width: 700, rowH: 58, rowGap: 8, fieldH: 44, nameMax: 16, codeLen: 4, codeChars: /^[A-HJKMNP-Z2-9]$/ };
+const LOBBY = { left: 60, right: 520, top: 110, width: 700, actionW: 240, actionH: 48, actionY: 640, rowH: 58, rowGap: 8, fieldH: 44, nameMax: 16, codeLen: 4, codeChars: /^[A-HJKMNP-Z2-9]$/ };
 const NAME_KEY = 'cd_name';
 const PARTY_KEY = 'cd_party';   // localStorage: the local game's bots, [{ hero, skills, strategy }]
 const MAP_KEY = 'cd_map';       // localStorage: the picked map's MAPS id
@@ -264,19 +264,28 @@ class LobbyScene extends Phaser.Scene {
     if (this.mapOpen) this.renderMapSelect(L, text);
   }
 
-  // The MAP button (right-aligned at x + w, row y): the open select hangs below it. Read-only for a room's guests.
+  // The bottom-right action row: the main button (START, or READY for a room's guest) in the corner and the MAP button
+  // on its left. → the main button.
+  actionRow(L, text, label, fn, fill, stroke, mapEditable) {
+    const A = LOBBY, x = A.right + A.width - A.actionW;
+    const b = menuButton(this, L, x, A.actionY, A.actionW, A.actionH, label, fn, fill, stroke, 18);
+    this.mapButton(L, text, x - 12, A.actionY, A.actionH, mapEditable);
+    return b;
+  }
+
+  // The MAP button (right-aligned at `right`, row y): the open select opens above it. Read-only for a room's guests.
   mapButton(L, text, right, y, h, editable) {
     const d = CONFIG.mapById(this.room ? this.room.map : this.map), w = 300;
-    const b = menuButton(this, L, right - w, y, w, h, 'MAP: ' + d.name.toUpperCase() + (editable ? (this.mapOpen ? '  ▴' : '  ▾') : ''), () => this.openMap(), 0x1e3a2f, 0x7cf29a, 14);
+    const b = menuButton(this, L, right - w, y, w, h, 'MAP: ' + d.name.toUpperCase() + (editable ? (this.mapOpen ? '  ▾' : '  ▴') : ''), () => this.openMap(), 0x1e3a2f, 0x7cf29a, 14);
     if (!editable) b.r.disableInteractive();
-    this.mapAnchor = { right, y: y + h + 4 };
+    this.mapAnchor = { right, top: y - 4 };
   }
 
   // The open MAP select, drawn over everything: one row per MAPS entry (a picture of its tiles, name, size and desc),
   // the current one marked. A click outside the list closes it.
   renderMapSelect(L, text) {
     const cur = this.room ? this.room.map : this.map, w = 460, rh = 64, x = this.mapAnchor.right - w;
-    const y = Math.min(this.mapAnchor.y, CONFIG.VIEW_H - 12 - MAPS.length * rh - 8);
+    const y = Math.max(12, this.mapAnchor.top - MAPS.length * rh - 8);
     const blocker = this.add.rectangle(0, 0, CONFIG.VIEW_W, CONFIG.VIEW_H, 0x000000, 0.25).setOrigin(0).setInteractive();
     blocker.on('pointerdown', () => this.openMap());
     const back = this.add.rectangle(x, y, w, MAPS.length * rh + 8, 0x0b1220).setOrigin(0).setStrokeStyle(2, 0x7cf29a).setInteractive();
@@ -396,12 +405,11 @@ class LobbyScene extends Phaser.Scene {
       text(X + 690, y + 38, st.desc || '', 10, '#9ca3af', false).setOrigin(1, 0);
     }
     const sy = rowY(max) + 2;
-    this.startBtn = menuButton(this, L, X, sy, 240, 48, 'START', () => this.startLocal(), 0x7a2a2a, 0xff6060, 18);
-    this.mapButton(L, text, X + W, sy, 48, true);
-    text(X, sy + 56, this.bots.length ? 'co-op rules, as online: nothing pauses, no wave skips, gold split'
+    this.startBtn = this.actionRow(L, text, 'START', () => this.startLocal(), 0x7a2a2a, 0xff6060, true);
+    text(X, sy + 4, this.bots.length ? 'co-op rules, as online: nothing pauses, no wave skips, gold split'
       : 'single player: pause and wave skips allowed', 12, '#9ca3af', false);
 
-    const oy = sy + 82, online = NetClient.available();
+    const oy = sy + 34, online = NetClient.available();
     text(X, oy, 'ONLINE CO-OP', 11, '#9ca3af');
     const fy = oy + 40;
     this.field(L, g, text, X, fy, 220, 'YOUR NAME', this.name, 'name');
@@ -435,15 +443,12 @@ class LobbyScene extends Phaser.Scene {
     const others = m.players.filter((p, i) => i !== m.host);
     if (host) {
       const ok = others.every(p => p.ready) && m.players.every(p => p.online);
-      const b = menuButton(this, L, X, LOBBY.top + 284, 240, 48, 'START', () => this.net.send({ t: 'start' }), 0x7a2a2a, 0xff6060, 18);
-      b.set(ok);
-      this.mapButton(L, text, X + 700, LOBBY.top + 284, 48, true);
-      text(X, LOBBY.top + 346, ok ? (others.length ? 'everyone is ready' : 'start alone, or wait for friends') : 'waiting for everyone to be READY', 13, '#9ca3af', false);
+      this.actionRow(L, text, 'START', () => this.net.send({ t: 'start' }), 0x7a2a2a, 0xff6060, true).set(ok);
+      text(X, LOBBY.top + 290, ok ? (others.length ? 'everyone is ready' : 'start alone, or wait for friends') : 'waiting for everyone to be READY', 13, '#9ca3af', false);
     } else {
-      menuButton(this, L, X, LOBBY.top + 284, 240, 48, me.ready ? 'NOT READY' : 'READY', () => this.net.send({ t: 'lobby', ready: !me.ready }),
-        me.ready ? 0x1f2937 : 0x24563a, me.ready ? 0x4b5563 : 0x7cf29a, 18);
-      this.mapButton(L, text, X + 700, LOBBY.top + 284, 48, false);
-      text(X, LOBBY.top + 346, 'the host picks the map and starts the game', 13, '#9ca3af', false);
+      this.actionRow(L, text, me.ready ? 'NOT READY' : 'READY', () => this.net.send({ t: 'lobby', ready: !me.ready }),
+        me.ready ? 0x1f2937 : 0x24563a, me.ready ? 0x4b5563 : 0x7cf29a, false);
+      text(X, LOBBY.top + 290, 'the host picks the map and starts the game', 13, '#9ca3af', false);
     }
   }
 }

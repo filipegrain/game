@@ -4,8 +4,10 @@
 // Edits CONFIG.map in place, which shares its arrays with the MAPS entry, so a game started afterwards plays the edited
 // map; Save rewrites src/map.js with every map.
 
-// src/map.js on disk: text format plus a File System Access API writer (Chrome/Edge). The chosen file handle is kept
-// in IndexedDB so later saves go straight to it. Without the API (Firefox, Safari) Save downloads map.js instead.
+// src/map.js on disk: text format plus its writers. Served by `node server/server.mjs` (on this machine), Save PUTs the
+// file to the server, which rewrites src/map.js with no prompt. Otherwise (file://, another server) it uses the File
+// System Access API (Chrome/Edge): the chosen file handle is kept in IndexedDB so later saves go straight to it.
+// Without either (Firefox, Safari on file://) Save downloads map.js instead.
 const MapFile = {
   saved: null,       // text of every map as last loaded or saved: the "unsaved changes" baseline
   savedData: null,   // ...and the same maps as data (JSON of MAPS), for Revert
@@ -63,7 +65,23 @@ const MapFile = {
     });
   },
 
-  // → name of the file written, or null when it fell back to a download. `pick` asks for the file again.
+  // PUT to the game server's map endpoint (server/server.mjs saveMap). → true once src/map.js is written.
+  async saveToServer(text) {
+    if (!/^https?:$/.test(location.protocol)) return false;
+    try {
+      const r = await fetch('/editor/map', { method: 'PUT', headers: { 'content-type': 'text/javascript', 'x-map-editor': '1' }, body: text });
+      return r.ok;
+    } catch { return false; }
+  },
+
+  // Does a save need the file picker first (no server, no remembered file)?
+  async needsPick() {
+    if (!window.showSaveFilePicker) return false;
+    try { return !(await this.idb('readonly', s => s.get('mapFile'))); } catch { return true; }
+  },
+
+  // File System Access writer. → name of the file written, or null when it fell back to a download.
+  // `pick` asks for the file again.
   async save(text, pick) {
     if (!window.showSaveFilePicker) {
       const a = document.createElement('a');
@@ -468,9 +486,14 @@ class MapEditorScene extends Phaser.Scene {
     if (this.saving) return;
     this.saving = true;
     const text = MapFile.serialize(MAPS);
-    if (!MapFile.saved || pick || !window.showSaveFilePicker) this.notice('Choose src/map.js in the game folder');
+    this.notice('Saving…');
     try {
-      const name = await MapFile.save(text, pick);
+      // the game server writes src/map.js directly; Ctrl+Shift+S (pick) always goes to the file picker
+      let name = !pick && await MapFile.saveToServer(text) ? 'map.js' : undefined;
+      if (name === undefined) {
+        if (pick || await MapFile.needsPick()) this.notice('Choose src/map.js in the game folder');
+        name = await MapFile.save(text, pick);
+      }
       MapFile.saved = text;
       MapFile.savedData = JSON.stringify(MAPS);
       const warn = this.issues.length ? ` (with ${this.issues.length} problem${this.issues.length > 1 ? 's' : ''})` : '';

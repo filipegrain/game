@@ -11,6 +11,7 @@ class Unit {
     this.maxHp = o.hp; this.hp = o.hp;
     this.armor = o.armor || 0;
     this.team = o.team;
+    this.ghost = o.team === 'player';   // heroes, creeps and summons walk through buildings (Pathing)
     this.color = o.color;
     this.baseColor = o.color;   // `color` may be changed (Necromancer skeletons); a sprite body tints by the difference
     this.shape = o.shape || 'circle';
@@ -173,8 +174,8 @@ class Unit {
       n.goal = { x: tx, y: ty };
       n.repath = 0.7 + Math.random() * 0.3;
       const p = this.scene.pathing;
-      if (p.los(this.x, this.y, tx, ty, this.radius)) n.path = [{ x: tx, y: ty }];
-      else n.path = p.findPath(this.x, this.y, tx, ty, this.radius) || [{ x: tx, y: ty }];
+      if (p.los(this.x, this.y, tx, ty, this.radius, this.ghost)) n.path = [{ x: tx, y: ty }];
+      else n.path = p.findPath(this.x, this.y, tx, ty, this.radius, this.ghost) || [{ x: tx, y: ty }];
       n.idx = 0;
     } else if (n.path.length) {
       n.path[n.path.length - 1] = { x: tx, y: ty };

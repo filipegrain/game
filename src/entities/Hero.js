@@ -197,9 +197,9 @@ class Hero extends Unit {
   // ------------------------------------------------------------ orders
   planPath(x, y) {
     const p = this.scene.pathing;
-    const dest = p.nearestWalkable(x, y, this.radius);
-    if (p.los(this.x, this.y, dest.x, dest.y, this.radius)) this.path = [dest];
-    else this.path = p.findPath(this.x, this.y, dest.x, dest.y, this.radius) || [dest];
+    const dest = p.nearestWalkable(x, y, this.radius, this.ghost);
+    if (p.los(this.x, this.y, dest.x, dest.y, this.radius, this.ghost)) this.path = [dest];
+    else this.path = p.findPath(this.x, this.y, dest.x, dest.y, this.radius, this.ghost) || [dest];
     this.pathIdx = 0;
     this.stuckT = 0;
     return dest;

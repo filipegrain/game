@@ -38,6 +38,93 @@ class SimRecorder {
     on('keepUpgraded', (level) => { this.keepLevels.push([this.wave(), level]); });
     this.buildingsLost = 0;
     on('buildingLost', () => { this.buildingsLost++; });
+    // Behaviour (how well the AI plays, not how far it got). Shape of `behaviour` in result():
+    //   castsNoHit / castsOneHit: { skill id: casts whose window hit 0 / 1 enemies } (only skills that dealt damage)
+    //   idleHostile: hero-s a living hero stood still, dealing no damage, while enemies were alive; hostileTime: living
+    //   hero-s while enemies were alive (both summed over heroes)
+    //   telegraphDamage: damage heroes took from boss telegraphs (slam, storm, charge, mortar)
+    //   retargetsPerMin: enemy target switches (one unit to another) per enemy-minute
+    //   creepOffLane: share of creep samples standing nearer another lane than their own (SimBot.laneDistances;
+    //   meaningless on a single-route map, where the lanes share one road)
+    this.openCasts = [];     // [{ hero, id, born, until, cast, hits: Map<enemy, time> }]: opens on a cast, or on a hit with none open
+    this.castHits = {};      // skill id -> { def, counts: [casts with 0 hits, casts with 1 hit] }
+    this.lastHeroHit = new Map();
+    this.idleHostile = 0; this.hostileTime = 0; this.telegraphDamage = 0;
+    this.retargets = 0; this.enemySeconds = 0;
+    this.creepSamples = 0; this.creepOff = 0; this.sampleT = 0;
+    // skillCast fires after the kit ran, so an instant skill's hits arrive first and open a window themselves, which
+    // this cast then claims. Otherwise the cast opens its own, taking this tick's hits from an older window of the skill.
+    on('skillCast', (k, h) => {
+      const id = h.skillIds[k], now = scene.stats.time, o = this.findWindow(h, id);
+      if (o && !o.cast && o.born === now) { o.cast = true; return; }
+      const w = this.openWindow(h, id, true);
+      if (o) for (const [e, t] of o.hits) if (t === now) { o.hits.delete(e); w.hits.set(e, t); }
+    });
+    on('enemyRetarget', (e, old, nt) => { if (old.alive && !old.isStructure && !nt.isStructure) this.retargets++; });
+  }
+
+  // The newest open window of this hero's skill, or null.
+  findWindow(hero, id) {
+    for (let i = this.openCasts.length - 1; i >= 0; i--) {
+      const o = this.openCasts[i];
+      if (o.hero === hero && o.id === id) return o;
+    }
+    return null;
+  }
+
+  // A new window of this hero's skill: `cast` once a skillCast claims it (hits alone don't count as a cast).
+  openWindow(hero, id, cast) {
+    const now = this.scene.stats.time;
+    const o = { hero, id, born: now, until: now + CONFIG.sim.castWindow, cast, hits: new Map() };
+    this.openCasts.push(o);
+    return o;
+  }
+
+  // SimRunner, after every step.
+  tick(dt) {
+    const sc = this.scene, now = sc.stats.time, S = CONFIG.sim;
+    this.openCasts = this.openCasts.filter(c => {
+      if (c.until > now) return true;
+      const n = Math.min(c.hits.size, 2);
+      if (c.cast && n < 2) {
+        const o = this.castHits[c.id] = this.castHits[c.id] || { def: CONFIG.skills[c.hero.heroKey][c.id], counts: [0, 0] };
+        o.counts[n]++;
+      }
+      return false;
+    });
+    const alive = sc.enemies.filter(e => e.alive).length;
+    this.enemySeconds += alive * dt;
+    if (!alive) return;
+    for (const h of sc.heroes) {
+      if (h.alive) this.hostileTime += dt;
+      if (!h.alive || h.stunned || h.windupT > 0 || Math.hypot(h.vx, h.vy) > S.idleSpeed) continue;
+      if (now - (this.lastHeroHit.get(h) || -Infinity) > S.idleHitGap) this.idleHostile += dt;
+    }
+    this.sampleT -= dt;
+    if (this.sampleT > 0) return;
+    this.sampleT = S.laneSampleEvery;
+    for (const a of sc.allies) {
+      if (!a.alive || !a.isCreep) continue;
+      const ds = SimBot.laneDistances(a.x, a.y);
+      this.creepSamples++;
+      if (ds[a.lane] > Math.min(...ds) + S.offLaneMargin) this.creepOff++;
+    }
+  }
+
+  behaviour() {
+    const noHit = {}, oneHit = {};
+    for (const id in this.castHits) {
+      const { def, counts } = this.castHits[id];
+      if (!this.damage['hero:' + id] || def.utility || def.summon) continue;   // buffs, marks and summons: not a miss
+      noHit[id] = counts[0]; oneHit[id] = counts[1];
+    }
+    return {
+      castsNoHit: noHit, castsOneHit: oneHit,
+      idleHostile: Math.round(this.idleHostile), hostileTime: Math.round(this.hostileTime),
+      telegraphDamage: Math.round(this.telegraphDamage),
+      retargetsPerMin: this.enemySeconds ? +(this.retargets / this.enemySeconds * 60).toFixed(2) : 0,
+      creepOffLane: this.creepSamples ? +(this.creepOff / this.creepSamples).toFixed(3) : 0,
+    };
   }
 
   wave() { return this.scene.waves ? this.scene.waves.wave : 0; }
@@ -62,6 +149,10 @@ class SimRecorder {
   onDamage(target, dmg, opts, killed) {
     if (target.team === 'enemy') {
       const c = this.category(opts);
+      if (opts.source && opts.source.isHero) {
+        this.lastHeroHit.set(opts.source, this.scene.stats.time);
+        if (opts.skill) (this.findWindow(opts.source, opts.skill) || this.openWindow(opts.source, opts.skill, false)).hits.set(target, this.scene.stats.time);
+      }
       this.damage[c] = (this.damage[c] || 0) + dmg;
       if (target.isBoss) {
         if (!this.bossBorn.has(target)) this.bossBorn.set(target, this.scene.stats.time);
@@ -78,7 +169,10 @@ class SimRecorder {
       this.keepDamage[type] = (this.keepDamage[type] || 0) + dmg;
       if (opts.source) for (const p of this.scene.players) p.bot.onKeepDamage(opts.source.lane, dmg);
     }
-    else if (target.isHero) this.heroDamage[type] = (this.heroDamage[type] || 0) + dmg;
+    else if (target.isHero) {
+      this.heroDamage[type] = (this.heroDamage[type] || 0) + dmg;
+      if (opts.telegraph) this.telegraphDamage += dmg;
+    }
     else if (target.isStructure) this.structureDamage[type] = (this.structureDamage[type] || 0) + dmg;
     else this.allyDamageTaken += dmg;
   }
@@ -113,7 +207,7 @@ class SimRecorder {
       casts: this.casts, heroDeaths: this.heroDeaths,
       goldIn: this.goldIn, goldOut: this.goldOut, purchases: this.purchases,
       items: Object.assign({}, h.itemLevels), ascensions: Object.assign({}, h.skillTiers), towers, keepLevels: this.keepLevels, waves: this.waves,
-      bossWaves: this.bossWaves, bossFights: this.bossFights,
+      bossWaves: this.bossWaves, bossFights: this.bossFights, behaviour: this.behaviour(),
       players: sc.players.map(p => ({
         hero: p.heroKey, level: p.hero.level, kills: p.hero.kills, goldEarned: p.economy.totalEarned, goldUnspent: p.economy.gold,
         goldIn: this.walletIn[p.id], buildings: sc.buildings.filter(b => b.owner === p).map(b => b.type),

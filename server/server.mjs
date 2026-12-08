@@ -27,6 +27,7 @@ import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import vm from 'node:vm';
 import { accept } from './ws.mjs';
 import { loadGame } from '../tools/sim/realm.mjs';
 
@@ -50,6 +51,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 
 function serveStatic(req, res) {
   const fail = (code) => { res.writeHead(code, { 'content-type': 'text/plain' }); res.end(String(code)); };
+  if (req.method === 'PUT' && req.url === MAP_URL) return saveMap(req, res, fail);
   if (req.method !== 'GET' && req.method !== 'HEAD') return fail(405);
   let rel;
   try { rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).slice(1) || 'index.html'; } catch { return fail(400); }
@@ -60,6 +62,43 @@ function serveStatic(req, res) {
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'content-length': st.size, 'cache-control': 'no-cache' });
     if (req.method === 'HEAD') return res.end();
     fs.createReadStream(file).pipe(res);
+  });
+}
+
+// ------------------------------------------------------------------ map editor save
+// The map editor's Save PUTs the whole src/map.js here (MapFile.save), so a game served by this server updates its map
+// file with no file picker. Only from this machine: a request that came through a tunnel or proxy (forwarding headers)
+// is refused, and the custom header makes a cross-origin page's request fail its CORS preflight.
+const MAP_URL = '/editor/map', MAP_FILE = path.join(SRC, 'map.js'), MAP_MAX = 2 * 1024 * 1024;
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+function saveMap(req, res, fail) {
+  const h = req.headers;
+  if (!LOOPBACK.has(req.socket.remoteAddress) || h['x-forwarded-for'] || h['cf-connecting-ip'] || h['forwarded']) return fail(403);
+  if (h['x-map-editor'] !== '1') return fail(403);
+  const parts = [];
+  let size = 0;
+  req.on('data', (c) => { size += c.length; if (size > MAP_MAX) { fail(413); req.destroy(); } else parts.push(c); });
+  req.on('end', () => {
+    if (size > MAP_MAX) return;
+    const text = Buffer.concat(parts).toString('utf8');
+    // it must be a map file: run it alone and find a non-empty MAPS array whose entries have a grid
+    let ok = false;
+    try {
+      const maps = vm.runInNewContext(text + '\n;MAPS', {}, { timeout: 500 });
+      ok = Array.isArray(maps) && maps.length > 0 && maps.every(m => m && typeof m.id === 'string' && Array.isArray(m.grid));
+    } catch { ok = false; }
+    if (!ok) return fail(400);
+    const tmp = MAP_FILE + '.tmp';
+    fs.writeFile(tmp, text, (err) => {
+      if (err) return fail(500);
+      fs.rename(tmp, MAP_FILE, (err2) => {
+        if (err2) return fail(500);
+        console.log('map editor: saved src/map.js');
+        res.writeHead(200, { 'content-type': 'text/plain' });
+        res.end('saved');
+      });
+    });
   });
 }
 

@@ -332,7 +332,7 @@ class ArcherKit extends HeroKit {
     } : null;
     for (let i = 0; i < n; i++) {
       const a = h.facing + Math.PI / 2 + i * Math.PI * 2 / Math.max(2, n);   // beside her, on opposite sides for two
-      const p = this.scene.pathing.nearestWalkable(h.x + Math.cos(a) * def.spread, h.y + Math.sin(a) * def.spread, h.radius);
+      const p = this.scene.pathing.nearestWalkable(h.x + Math.cos(a) * def.spread, h.y + Math.sin(a) * def.spread, h.radius, h.ghost);
       const u = new Summon(this.scene, this, {
         def, x: p.x, y: p.y, radius: h.radius, armor: h.armor, speed: h.stats.speed, range: h.def.range, aggro: h.stats.acquireRange,
         hp: h.maxHp, damage: () => this.dmg(def), interval: () => h.attackInterval(), life: h.skillDuration(def.life),

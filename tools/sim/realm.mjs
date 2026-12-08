@@ -96,3 +96,15 @@ export function loadGame(repo, names = []) {
   for (const f of files) vm.runInThisContext(fs.readFileSync(path.join(repo, f), 'utf8'), { filename: path.join(repo, f) });
   vm.runInThisContext(`Object.assign(globalThis, { ${['CONFIG', 'MAPS', 'SimRunner', 'SimReport', ...names].join(', ')} })`);
 }
+
+// tools/sim.mjs --set: [['sim.bot.retreatHp', 0.3], ...] written into CONFIG. Only existing numbers, so a typo fails.
+// Applied after config.js ran, so a value config.js derives at load (e.g. the moveSpeedScale pass over speeds) is not
+// redone: set the derived number itself.
+export function applyOverrides(config, overrides = []) {
+  for (const [key, value] of overrides) {
+    const parts = key.split('.'), last = parts.pop();
+    const obj = parts.reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), config);
+    if (!obj || typeof obj[last] !== 'number') throw new Error(`--set: CONFIG.${key} is not a number`);
+    obj[last] = value;
+  }
+}

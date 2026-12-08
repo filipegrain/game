@@ -1,4 +1,5 @@
-// Archer: a female elf in dark green and gold, long white hair, wooden recurve bow in the left hand.
+// Archer: a female elf in a dark green tunic, long white hair, wooden recurve bow in the left hand. Kept simple:
+// flat colour blocks and a plain tunic torso, few trims.
 // Rest-pose coordinates are the approved concept (feet at y=0, facing +z, left hand on +x).
 import { sphere, ellipsoid, roundCone, capsule, clipBelow, chain, mirror, arc, hex, add, sub, mul, norm, lerp3, apply, IDENT } from './sdf.mjs';
 import { scene, solid, skeleton, keys, wave, springTracks } from './rig.mjs';
@@ -16,7 +17,6 @@ const REST = {
   shoulders: [[0.16, 1.32, 0], [-0.16, 1.32, 0]], hands: [[0.31, 1.04, 0.2], [-0.22, 0.92, 0.05]],
   leg: [0.4, 0.41], arm: [0.27, 0.26],
 };
-const BREAST = [[0.072, 1.235, 0.095], [-0.072, 1.235, 0.095]], BREAST_R = 0.1;
 const HAIR_MID = [0, 1.25, -0.13], HAIR_TIP = [0, 0.95, -0.12];
 const BOW_AX = norm([0.24, 0.97, 0]), BOW_OUT = norm([0.97, -0.24, 0]);
 
@@ -29,16 +29,11 @@ function build(pose, sec) {
   const limb = [];
   for (const s of [sk.L, sk.R]) {
     const cuff = lerp3(s.knee, s.foot, 0.12);
-    limb.push({ f: chain([s.hip, s.knee, cuff], [0.078, 0.05, 0.047]), color: solid(C.skin) });
-    limb.push({ f: capsule(lerp3(s.knee, s.foot, 0.1), lerp3(s.knee, s.foot, 0.15), 0.054), color: GOLD });
+    limb.push({ f: chain([s.hip, s.knee, cuff], [0.078, 0.05, 0.047]), color: solid(C.greenDark) });
     limb.push({ f: roundCone(cuff, s.foot, 0.05, 0.042), color: solid(C.boot) });
     limb.push({ f: roundCone(add(s.foot, [0, -0.03, -0.02]), add(s.foot, [0, -0.04, 0.13]), 0.042, 0.035), color: solid(C.boot) });
-    // arm with a green bracer and gold cuffs on the forearm
-    limb.push({ f: chain([s.sh, s.elbow, s.hand], [0.04, 0.034, 0.03]), color: solid(C.skin) });
-    const b0 = lerp3(s.elbow, s.hand, 0.15), b1 = lerp3(s.elbow, s.hand, 0.85);
-    limb.push({ f: roundCone(b0, b1, 0.04, 0.035), color: solid(C.green) });
-    limb.push({ f: capsule(lerp3(s.elbow, s.hand, 0.12), lerp3(s.elbow, s.hand, 0.18), 0.043), color: GOLD });
-    limb.push({ f: capsule(lerp3(s.elbow, s.hand, 0.82), lerp3(s.elbow, s.hand, 0.88), 0.038), color: GOLD });
+    // sleeved arm, bare hand
+    limb.push({ f: chain([s.sh, s.elbow, lerp3(s.elbow, s.hand, 0.85)], [0.044, 0.038, 0.035]), color: solid(C.green) });
     limb.push({ f: sphere(s.hand, 0.032), color: solid(C.skin) });
   }
   // bow through the left hand: axis up the limbs, belly away from the string; the string meets the nock when drawn
@@ -61,34 +56,21 @@ function build(pose, sec) {
   limb.push({ f: chain([hb, hm, ht], [0.097, 0.085, 0.058]), color: solid(C.hair, 0.05) });
   groups.push([IDENT, limb]);
 
-  // hips: short flared skirt (gold hem), gold belt, bare midriff
+  // hips: the tunic's flared skirt over a gold belt
   groups.push([sk.pelvis, [
     { f: (px, py, pz) => Math.max(clipBelow(roundCone([0, 0.985, 0], [0, 0.89, 0.01], 0.13, 0.175 + (x.skirtFlare || 0)), 0.85)(px, py, pz), py - 0.975),
-      color: (q) => q[1] < 0.875 ? { rgb: C.gold, spec: 0.5 } : { rgb: q[2] < -0.05 ? C.greenDark : C.green } },
+      color: solid(C.green) },
     { f: ellipsoid([0, 0.965, 0], [0.15, 0.03, 0.12]), color: GOLD },
-    { f: ellipsoid([0, 1.06, 0], [0.105, 0.1, 0.08]), color: solid(C.skin) },
+    { f: ellipsoid([0, 1.06, 0], [0.105, 0.1, 0.08]), color: solid(C.green) },
   ]]);
-  // chest: band under the bust, shoulders, gold shoulder guard and straps, neck, quiver on the back
+  // chest: one tunic torso up to the shoulders, neck, quiver on the back
   groups.push([sk.chest, [
-    { f: ellipsoid([0, 1.2, 0], [0.135, 0.12, 0.095]), color: (q) => ({ rgb: q[1] > 1.17 ? C.green : C.skin }) },
-    { f: ellipsoid([0, 1.33, -0.01], [0.165, 0.05, 0.075]), color: solid(C.skin) },
-    { f: mirror(capsule([0.1, 1.27, 0.07], [0.1, 1.37, -0.02], 0.014)), color: GOLD },
-    { f: ellipsoid([0.17, 1.345, -0.005], [0.075, 0.045, 0.075]), color: GOLD },
+    { f: ellipsoid([0, 1.22, 0.01], [0.14, 0.15, 0.1]), color: solid(C.green) },
+    { f: ellipsoid([0, 1.33, -0.01], [0.165, 0.05, 0.075]), color: solid(C.green) },
     { f: capsule([0, 1.35, 0], [0, 1.45, 0.02], 0.035), color: solid(C.skin) },
     { f: roundCone([-0.1, 1.4, -0.13], [0.08, 0.93, -0.12], 0.048, 0.055), color: solid(C.quiver) },
-    { f: capsule([-0.1, 1.42, -0.13], [-0.14, 1.53, -0.13], 0.02), color: solid(C.fletch) },
-    { f: capsule([-0.07, 1.42, -0.14], [-0.08, 1.55, -0.15], 0.018), color: solid(C.fletch) },
+    { f: capsule([-0.09, 1.42, -0.135], [-0.12, 1.54, -0.14], 0.03), color: solid(C.fletch) },
   ]]);
-  // each breast rides the chest on its own spring and stretches along its motion like a balloon
-  BREAST.forEach((c, i) => {
-    const s = sec.breast[i], st = Math.max(-0.22, Math.min(0.22, s.vel[1] * 0.12));
-    const Mb = { R: sk.chest.R, t: add(sk.chest.t, s.off) };
-    groups.push([Mb, [{
-      f: ellipsoid(c, [BREAST_R * (1 - st * 0.45), BREAST_R * (1 + st), BREAST_R * (1 - st * 0.45)]),
-      // the top covers the lower half of each breast, with a gold edge
-      color: (q) => { const dy = q[1] - c[1]; return dy < 0.01 ? { rgb: C.green } : dy < 0.023 ? { rgb: C.gold, spec: 0.5 } : { rgb: C.skin }; },
-    }]]);
-  });
   // head: face under a white fringe, long pointed ears, locks behind the ears
   groups.push([sk.head, [
     { f: sphere([0, 1.54, 0.03], 0.09), color: (q) => {
@@ -197,11 +179,10 @@ function shot(t, release, high) {
 
 export default { name: 'archer', file: 'Archer.aseprite', TAGS, REST, build, secondary: secondaryOf };
 
-// springs over a whole tag: each breast and the hair tip lag behind the body (world space, so flips and falls swing
-// them too), applied as root-space offsets and capped so they never leave the body
+// springs over a whole tag: the hair tip lags behind the body (world space, so flips and falls swing it too),
+// applied as a root-space offset and capped so it never leaves the body
 function secondaryOf(poses, dt, loop) {
   const track = springTracks(poses.map((p) => skeleton(REST, p)), dt, loop);
-  const br = [track('chest', BREAST[0], { k: 42, c: 1.6 }, 0.085, 1.8), track('chest', BREAST[1], { k: 48, c: 1.5 }, 0.085, 1.8)];
   const hair = track('chest', HAIR_TIP, { k: 40, c: 5 }, 0.18);
-  return poses.map((_, i) => ({ breast: [br[0][i], br[1][i]], hair: hair[i] }));
+  return poses.map((_, i) => ({ hair: hair[i] }));
 }

@@ -210,7 +210,7 @@ const CONFIG = {
       stormFallbackR: 90, stormFallbackVar: 80,
     },
     ravager: {
-      desc: 'Charges in a line, knocking aside everything it hits. Left exposed after a miss.',
+      desc: 'Charges in a line through your buildings, knocking aside everything it hits. Left exposed after a miss.',
       name: 'Ravager', shape: 'triangle', color: 0xe0552b, radius: 28, hp: 2600, speed: 112, damage: 90, range: 32, rate: 0.8,
       armor: 4, aggro: 260, gold: 225, boss: true, structureMul: 1.2,
       hint: 'step off the charge line — punish the miss',

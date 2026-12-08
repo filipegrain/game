@@ -314,8 +314,8 @@ class Boss extends Enemy {
     });
   }
 
-  // Charge: a telegraphed line charge every chargeEvery s. Stops at the first structure, cannot cross blocking
-  // terrain; a charge that hits nothing leaves it exposed. Never starts while another is winding up or running.
+  // Charge: a telegraphed line charge every chargeEvery s. Smashes through buildings (damaging each once), stops at
+  // the first lane tower or the Keep, cannot cross blocking terrain; a charge that hits nothing leaves it exposed. Never starts while another is winding up or running.
   tickCharge(dt) {
     const d = this.def;
     if (this.charge || this.casts.some(c => c.charge)) return;
@@ -353,7 +353,8 @@ class Boss extends Enemy {
     const step = d.chargeSpeed * dt, sub = Math.max(1, Math.ceil(step / d.chargeSubstep));
     for (let i = 0; i < sub && this.charge; i++) {
       const px = this.x, py = this.y;
-      const bumped = this.scene.pathing.moveUnit(this, c.dx * step / sub, c.dy * step / sub);
+      // the charge runs through buildings (ghost); terrain still stops it
+      const bumped = this.scene.pathing.moveUnit(this, c.dx * step / sub, c.dy * step / sub, true);
       c.traveled += Math.hypot(this.x - px, this.y - py);
       for (const u of Combat.playerUnitsInRadius(this.x, this.y, this.radius + d.chargeHitPad)) {
         if (c.hit.has(u)) continue;
@@ -363,31 +364,32 @@ class Boss extends Enemy {
         });
         Sfx.play('hit');
       }
-      const s = this.structureAt();
+      const s = this.structureAt(c.hit);
       if (s) {
-        c.hitAny = true;   // a structure is a hit, not a miss: no EXPOSED
+        c.hit.add(s); c.hitAny = true;   // a structure is a hit, not a miss: no EXPOSED
         Combat.dealDamage(s, d.chargeDamage * this.dmgMul, { source: this, structureMul: d.structureMul });
         Feel.burst(this.x, this.y, 0xffa060, 14);
-        this.finishCharge();
-        return;
+        if (!s.isBuilding) { this.finishCharge(); return; }   // smashes through buildings, stops at towers and the Keep
       }
       if (bumped || c.traveled >= d.chargeRange) { this.finishCharge(); return; }
     }
     Feel.burst(this.x, this.y, this.color, 1);
   }
 
-  structureAt() {
+  structureAt(skip) {
     const sc = this.scene, r = this.radius + 6;
-    for (const s of sc.towers) if (s.alive && s.edgeDist(this.x, this.y) <= r) return s;
-    for (const s of sc.buildings) if (s.alive && s.edgeDist(this.x, this.y) <= r) return s;
-    if (sc.keep.alive && sc.keep.edgeDist(this.x, this.y) <= r) return sc.keep;
-    return null;
+    const near = s => s.alive && !skip.has(s) && s.edgeDist(this.x, this.y) <= r;
+    return sc.towers.find(near) || sc.buildings.find(near) || (near(sc.keep) ? sc.keep : null);
   }
 
   finishCharge() {
     const c = this.charge;
     this.charge = null;
     this.vx = 0; this.vy = 0;
+    // a charge that ends inside a building's footprint steps out to the nearest open ground
+    // (a tile's worth of radius: Pathing.moveUnit's stuck rule walks the big body the rest of the way out)
+    const s = this.scene.pathing.nearestWalkable(this.x, this.y, CONFIG.TILE / 2 - 2, this.ghost);
+    this.x = s.x; this.y = s.y;
     if (c && !c.hitAny) {
       this.status.stunT = Math.max(this.status.stunT, this.def.chargeExposed);
       Feel.floatText(this.x, headY(this) - 20, 'EXPOSED', '#ffb347', 13, 900);

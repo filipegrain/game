@@ -188,9 +188,10 @@ class Pathing {
   }
 
   // Moves a unit with axis-separated sliding. Returns true if it bumped into something.
-  // Player-team units (`u.ghost`) pass through buildings.
-  moveUnit(u, dx, dy) {
-    const r = u.radius * 0.75, g = !!u.ghost;
+  // Player-team units (`u.ghost`) pass through buildings; `ghost` overrides the unit's own flag for this move (a
+  // Ravager charge smashes through buildings).
+  moveUnit(u, dx, dy, ghost = u.ghost) {
+    const r = u.radius * 0.75, g = !!ghost;
     if (dx === 0 && dy === 0) return false;
     if (this.circleBlocked(u.x, u.y, r, g)) {
       // Stuck inside something: walk out toward the nearest open ground at the requested speed, whatever the

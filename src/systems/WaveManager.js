@@ -18,6 +18,10 @@
 // spawns entirely within CONFIG.coop.spawnWindow s: lane spacing and the boss stagger shrink to fit. Boss types are
 // drawn from a bag without replacement; when it empties it is reshuffled, putting the previous boss wave's types last so the next wave avoids repeating them where possible.
 // The final wave brings the `final` boss alone instead; it never enters the bag.
+// Wave modifiers (CONFIG.waves.modifiers): some waves without a boss get one (plan.modifier), folded into regMods and
+// the enemy count. Elites (CONFIG.elites): each regular enemy may roll elite affixes, and late waves without a boss
+// bring a lieutenant leading a random lane; both are rolled in planWave, so the sim stays deterministic. The
+// difficulty (CONFIG.diff) scales the late-game ramp and the elite chance.
 
 class WaveManager {
   constructor(scene) {
@@ -96,19 +100,34 @@ class WaveManager {
       for (let i = 0; i < count; i++) bossList.push({ type: types[i], lane: lanes[i] });
     }
     if (n === W.finalWave) bossList.push({ type: WaveManager.finalBoss(), lane: Phaser.Math.Between(0, CONFIG.map.spawns.length - 1) });
-    const regular = Math.max(0, W.baseCount + W.countPerWave * (n - 1) - bossList.length * W.bossReplaces) * this.scene.players.length;
+    const M = W.modifiers, EL = CONFIG.elites;
+    const modifier = !bossList.length && n >= M.from && n % M.every === 0 ? WaveManager.pick(Object.keys(M.types)) : null;
+    const mod = modifier ? M.types[modifier] : {};
+    const regular = Math.round(Math.max(0, W.baseCount + W.countPerWave * (n - 1) - bossList.length * W.bossReplaces) * this.scene.players.length * (mod.count || 1));
     const pool = Object.keys(W.weights).filter(t => n >= W.unlocks[t]);
     const totalW = pool.reduce((s, t) => s + W.weights[t], 0);
-    const list = [];
+    const eliteChance = n >= EL.from ? Math.min(EL.max, EL.chance + EL.perWave * (n - EL.from)) * CONFIG.diff.elite : 0;
+    const list = [];   // regular enemies: { type, elite?: [affixes] }
     for (let i = 0; i < regular; i++) {
       let r = Math.random() * totalW, pick = pool[0];
       for (const t of pool) { r -= W.weights[t]; if (r <= 0) { pick = t; break; } }
-      list.push(pick);
+      list.push(Math.random() < eliteChance ? { type: pick, elite: this.rollAffixes(EL.affixes) } : { type: pick });
     }
+    const L = EL.lieutenant, lieutenant = !bossList.length && n >= L.from
+      ? { type: WaveManager.pick(L.types), lane: Phaser.Math.Between(0, CONFIG.map.spawns.length - 1), elite: this.rollAffixes(L.affixes), lt: true }
+      : null;
     const mods = this.mods(n);
-    const regMods = Object.assign({}, mods, { hp: mods.hp * CONFIG.coop.enemyHp[this.scene.players.length - 1] * mods.ramp });
-    return { n, list, bossList, count: regular + bossList.length, mods, regMods };
+    const regMods = Object.assign({}, mods, {
+      hp: mods.hp * CONFIG.coop.enemyHp[this.scene.players.length - 1] * mods.ramp * (mod.hp || 1),
+      gold: mods.gold * (mod.gold || 1), speed: mods.speed * (mod.speed || 1), rate: mod.rate || 1, armor: mod.armor || 0,
+    });
+    return { n, list, bossList, lieutenant, count: regular + bossList.length + (lieutenant ? 1 : 0), mods, regMods, modifier };
   }
+
+  static pick(list) { return list[Phaser.Math.Between(0, list.length - 1)]; }
+
+  // `count` distinct random elite affixes (CONFIG.elites.types keys).
+  rollAffixes(count) { return Phaser.Utils.Array.Shuffle(Object.keys(CONFIG.elites.types)).slice(0, count); }
 
   // Enemy damage multiplier: 1 until a wave has run enrage.after s, then +enrage.perSec per s (no endless stalemates).
   get enrageMul() {
@@ -136,6 +155,7 @@ class WaveManager {
         const sp = this.spawnPoint(lane);
         const p = this.scene.pathing.nearestWalkable(sp.x + (Math.random() - 0.5) * 60, sp.y + (Math.random() - 0.5) * 60, 14);
         const e = this.scene.spawnEnemy(it.type, p.x, p.y, CONFIG.bosses[it.type] ? this.curMods : this.regMods);
+        if (it.elite) e.makeElite(it.elite, it.lt);
         if (it.boss) { this.scene.ping(sp.x, sp.y, 0xff2020); Sfx.play('boss'); }   // a staggered boss arrives
         e.lane = lane;
         e.viaBridge = true;
@@ -162,7 +182,7 @@ class WaveManager {
     this.queues.forEach((q, lane) => {
       const n = lists[lane].length, every = Math.min(W.spawnInterval, n > 1 ? win / (n - 1) : Infinity);
       q.t = 0;
-      q.items = lists[lane].map((type, i) => ({ type, at: i * every }));
+      q.items = lists[lane].map((it, i) => ({ ...it, at: i * every }));
     });
     // each boss leads its lane; the second and third come bossStagger s apart so one hero can meet them in turn
     const stagger = Math.min(W.bossStagger, plan.bossList.length > 1 ? win / (plan.bossList.length - 1) : Infinity);
@@ -170,6 +190,8 @@ class WaveManager {
       const q = this.queues[b.lane], at = i * stagger;
       q.items.splice(q.items.filter(it => it.at <= at).length, 0, { type: b.type, at, boss: i > 0 });
     });
+    const lt = plan.lieutenant;   // leads its lane
+    if (lt) this.queues[lt.lane].items.unshift({ type: lt.type, at: 0, elite: lt.elite, lt: true });
 
     // creeps land together with the wave's first enemies (the wave's gold is paid when it is cleared)
     this.spawnCreeps(plan.n);
@@ -180,6 +202,11 @@ class WaveManager {
 
     Sfx.play('wave');
     if (plan.bossList.length) Sfx.play('boss');
+    if (plan.modifier) {
+      const m = W.modifiers.types[plan.modifier];
+      sc.events.emit('notice', m.name.toUpperCase() + ' WAVE: ' + m.desc);
+    }
+    if (lt) sc.events.emit('notice', 'A LIEUTENANT leads the ' + (CONFIG.map.spawns[lt.lane].name || 'lane ' + (lt.lane + 1)) + ' lane');
     sc.events.emit('waveStart', this.wave, plan);
     for (let l = 0; l < this.queues.length; l++) sc.ping(this.spawnPoint(l).x, this.spawnPoint(l).y, 0xff4040);
     for (const b of plan.bossList) sc.ping(this.spawnPoint(b.lane).x, this.spawnPoint(b.lane).y, 0xff2020);

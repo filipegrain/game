@@ -692,7 +692,13 @@ class GameScene extends Phaser.Scene {
     const vis = (x, y) => x > v.x - 60 && x < v.x + v.w + 60 && y > v.y - 60 && y < v.y + v.h + 60;
     for (const e of this.enemies) {
       if (!e.alive || !vis(e.x, e.y)) continue;
-      if (e.hp < e.maxHp || e.isBoss) bar(e.x, headY(e) - 8, e.isBoss ? 84 : Math.max(20, e.radius * 2.2), e.isBoss ? 6 : 4, e.hp / e.maxHp, e.isBoss ? 0xff3030 : 0xe04040);
+      if (e.elite) {   // elite ring in its first affix's colour; a lieutenant's is double
+        const c = CONFIG.elites.types[e.elite.affixes[0]].color;
+        g.lineStyle(2, c, 0.9); g.strokeEllipse(e.x, e.y, (e.radius + 5) * 2, (e.radius + 5) * 1.2);
+        if (e.elite.lt) g.strokeEllipse(e.x, e.y, (e.radius + 10) * 2, (e.radius + 10) * 1.2);
+        if (e.shieldHp > 0) { g.lineStyle(2, CONFIG.elites.types.shielded.color, 0.8); g.strokeCircle(e.x, bodyY(e), e.radius + 3); }
+      }
+      if (e.hp < e.maxHp || e.isBoss || (e.elite && e.elite.lt)) bar(e.x, headY(e) - 8, e.isBoss ? 84 : Math.max(20, e.radius * 2.2), e.isBoss ? 6 : 4, e.hp / e.maxHp, e.isBoss ? 0xff3030 : 0xe04040);
       if (e.stunned) { g.fillStyle(e.status.frozen ? 0x9fe9ff : 0xffd23f, 1); g.fillCircle(e.x - 5, headY(e) - 14, 2.5); g.fillCircle(e.x + 5, headY(e) - 14, 2.5); }
       if (e.status.tauntT > 0) { g.fillStyle(0xffb347, 1); g.fillRect(e.x - 1.5, headY(e) - 20, 3, 7); g.fillRect(e.x - 1.5, headY(e) - 11, 3, 2.5); }
     }

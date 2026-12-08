@@ -53,12 +53,6 @@ class Boss extends Enemy {
     }
   }
 
-  // World-space name above the HP bar (GameScene draws the bar).
-  syncGfx() {
-    super.syncGfx();
-    if (this.label) this.label.setPosition(this.x, headY(this) - 15);
-  }
-
   update(dt) {
     if (!this.alive) return;
     this.updateStatus(dt);
@@ -453,8 +447,7 @@ class Boss extends Enemy {
   destroy() {
     this.clearCasts();
     this.charge = null;
-    if (this.label) { this.label.destroy(); this.label = null; }
-    super.destroy();
+    super.destroy();   // Enemy.destroy removes the name label
   }
 }
 

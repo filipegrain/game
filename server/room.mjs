@@ -107,12 +107,12 @@ const deg = (a) => ((Math.round(a * 180 / Math.PI) % 360) + 360) % 360;
 // Rows by id, each kept as its JSON text. Units and projectiles split into a static row (what it is) and a dynamic
 // row (where it is, how it is), so a moving enemy resends only the second.
 // Static: [id, side (0 enemy, 1 player), kind, maxHp, owner, radius, look]. A creep's kind is its CONFIG.allies key, an
-// enemy's its type; a summon's (owner: its hero's id) is its skill id and `look` the spec fields it is drawn from and
+// enemy's its type (`look`: its elite affixes and lieutenant flag, `{ elite, lt }`, else 0); a summon's (owner: its hero's id) is its skill id and `look` the spec fields it is drawn from and
 // the inspect panel shows (`damage` per hit and `every`, s between attacks, are live: a change re-sends the row).
 const SUMMON_LOOK = ['sprite', 'heroSprite', 'scale', 'tint', 'color', 'shape', 'range', 'speed', 'armor'];
 const summonLook = (u) => ({ ...Object.fromEntries(SUMMON_LOOK.filter(k => u.spec[k] != null).map(k => [k, u.spec[k]])), damage: Math.round(u.damage), every: u.spec.interval() });
 const unitStatic = (u, side, kind) => [u.id, side, kind, Math.round(u.maxHp), u.owner ? u.owner.hero.id : 0, Math.round(u.radius),
-  u.owner ? summonLook(u) : 0];
+  u.owner ? summonLook(u) : u.elite ? { elite: u.elite.affixes, lt: u.elite.lt ? 1 : 0 } : 0];
 const unitDynamic = (u) => [u.id, Math.round(u.x), Math.round(u.y), deg(u.facing), Math.ceil(u.hp), NetFlags.of(u), u.atkN || 0];
 const rows = (list, row) => list.map(o => [o.id, JSON.stringify(row(o))]);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);

@@ -1,11 +1,13 @@
 // Enemy unit: flow-field toward the Keep, aggro on the hero, creeps and lane towers; attacks buildings that are
-// in the way. Bosses are the `Boss` subclass (Boss.js) and pass their def explicitly.
+// in the way. Bosses are the `Boss` subclass (Boss.js) and pass their def explicitly. `mods` (WaveManager) scale hp,
+// dmg, speed and gold, and a wave modifier adds `rate` (attack speed) and flat `armor`. makeElite turns one into an
+// elite or a lieutenant (CONFIG.elites).
 
 class Enemy extends Unit {
   constructor(scene, type, x, y, mods, def = null) {
     const d = def || CONFIG.enemies[type];
     super(scene, x, y, {
-      radius: d.radius, hp: Math.round(d.hp * mods.hp), armor: d.armor, team: 'enemy',
+      radius: d.radius, hp: Math.round(d.hp * mods.hp), armor: d.armor + (mods.armor || 0), team: 'enemy',
       color: d.color, shape: d.shape, sprite: type,
     });
     this.type = type;
@@ -14,7 +16,7 @@ class Enemy extends Unit {
     this.damage = d.damage * mods.dmg;
     this.speed = d.speed * mods.speed;
     this.range = d.range;
-    this.rate = d.rate;
+    this.rate = d.rate * (mods.rate || 1);
     this.gold = d.gold * mods.gold;   // fractional: GameScene.onEnemyKilled carries the remainder between kills
     this.atkCd = Math.random() * 0.5;
     this.retargetT = 0;
@@ -24,13 +26,67 @@ class Enemy extends Unit {
     this.knockResist = this.isBoss ? 6 : type === 'brute' ? 2 : 1;
     this.specialT = (d.healEvery || 0) * (0.5 + Math.random() * 0.5);
     this.healT = 0;          // shaman heals do not stack: one heal per enemy per healEvery
-    if (this.isBoss) this.stunResist = 0.5;
     this.progT = 1.5; this.lastFd = Infinity;
+    this.elite = null;       // makeElite: { affixes: [CONFIG.elites.types keys], lt: lieutenant }
+    this.shieldHp = 0;       // Shielded affix
+    this.lifesteal = 0;      // Vampiric affix
     this.holdT = 0;          // holdBack: s to the next check
     this.holding = false;    // holdBack: waiting behind the front line
   }
 
-  applyStun(t, freeze) { super.applyStun(this.isBoss ? t * 0.4 : t, freeze); }
+  // Elite or lieutenant (`lt`) with these affixes: CONFIG.elites multipliers, a bigger body, a label with the affix
+  // names (browser only). Online puppets get the same look from the room's static row (NetWorld).
+  makeElite(affixes, lt) {
+    const E = CONFIG.elites, m = lt ? E.lieutenant : E;
+    this.elite = { affixes, lt: !!lt };
+    Combat.setMaxHp(this, Math.round(this.maxHp * m.hp));
+    this.hp = this.maxHp;
+    this.damage *= m.dmg; this.dmgMul *= m.dmg; this.gold *= m.gold;
+    this.radius = Math.round(this.radius * m.scale);
+    this.knockResist *= m.knockResist;
+    for (const a of affixes) {
+      const A = E.types[a];
+      if (A.speed) this.speed *= A.speed;
+      if (A.rate) this.rate *= A.rate;
+      if (A.shield) this.shieldHp = this.maxHp * A.shield;   // a Shielded elite
+      if (A.lifesteal) this.lifesteal += A.lifesteal;
+    }
+    if (this.body) { this.body.img.setScale(this.body.scale * m.scale); this.body.height *= m.scale; }
+    if (this.gfx && !this.body) this.redraw();
+    if (!this.scene.simJob) {
+      const name = affixes.map(a => E.types[a].name).join(' ') + (lt ? ' Lieutenant' : '');
+      this.label = this.scene.add.text(this.x, this.y, name, {
+        fontFamily: 'Arial Black, Arial', fontSize: lt ? '12px' : '10px', color: lt ? '#ffd0d0' : '#ffe2b0', stroke: '#000000', strokeThickness: 3,
+      }).setOrigin(0.5, 1).setDepth(51);
+    }
+  }
+
+  // Shielded: the shield soaks hits before HP (Combat.dealDamage).
+  absorb(dmg) {
+    if (this.shieldHp <= 0) return 0;
+    const a = Math.min(this.shieldHp, dmg);
+    this.shieldHp -= a;
+    if (this.shieldHp <= 0) Feel.ring(this.x, this.y, this.radius + 10, CONFIG.elites.types.shielded.color, { duration: 300, width: 3 });
+    return a;
+  }
+
+  syncGfx() {
+    super.syncGfx();
+    if (this.label) this.label.setPosition(this.x, headY(this) - 15);
+  }
+
+  destroy() {
+    if (this.label) { this.label.destroy(); this.label = null; }
+    super.destroy();
+  }
+
+  // This enemy's attack hitting `t` (through Combat.dealDamage): Vampiric heals a share of the HP it took.
+  strike(t, amount, opts) {
+    const hp = Combat.dealDamage(t, amount, opts);
+    if (this.lifesteal > 0 && hp > 0 && this.alive) this.heal(hp * this.lifesteal);
+  }
+
+  applyStun(t, freeze) { super.applyStun(this.isBoss ? t * 0.4 : this.elite && this.elite.lt ? t * CONFIG.elites.lieutenant.stunMul : t, freeze); }
 
   validTarget(t) {
     if (!t || !t.alive) return false;
@@ -202,10 +258,10 @@ class Enemy extends Unit {
         x: this.x, y: this.y, target: t, speed: d.projSpeed,
         color: d.projColor || (this.type === 'shaman' ? 0xc77dff : 0xff8080),
         kind: d.projKind || (this.type === 'shaman' ? 'ball' : 'arrow'), radius: 4,
-        onHit: (pr, tgt) => { if (tgt) Combat.dealDamage(tgt, this.damage, { source: this, structureMul: structMul }); },
+        onHit: (pr, tgt) => { if (tgt) this.strike(tgt, this.damage, { source: this, structureMul: structMul }); },
       });
     } else {
-      Combat.dealDamage(t, this.damage, { source: this, melee: true, structureMul: structMul });
+      this.strike(t, this.damage, { source: this, melee: true, structureMul: structMul });
       // lunge (shape bodies; a sprite body plays its attack)
       if (this.gfx && !this.body) {
         const ox = Math.cos(this.facing) * 5, oy = Math.sin(this.facing) * 5;
@@ -244,10 +300,25 @@ class Enemy extends Unit {
     this.alive = false;
     const sc = this.scene;
     sc.onEnemyKilled(this, killer);
+    if (this.elite && this.elite.affixes.includes('explosive')) this.explode();
     Feel.burst(this.x, this.y, this.color, this.isBoss ? 40 : 10);
     if (this.isBoss) { Feel.shake(0.01, 300); Feel.hitstop(0.08); }
     Sfx.play('death');
     this.leaveCorpse();
     this.destroy();
+  }
+
+  // Explosive: a warning ring where it died, then damage to every player unit still inside (scene.timers, so pause
+  // and hitstop hold it). Tagged as a telegraph for the sim's behaviour report.
+  explode() {
+    const A = CONFIG.elites.types.explosive, x = this.x, y = this.y, dmg = A.damage * this.dmgMul, sc = this.scene;
+    Feel.ring(x, y, A.radius, A.color, { duration: A.delay * 1000, width: 3 });
+    sc.timers.push({ t: A.delay, fn: () => {
+      Feel.ring(x, y, A.radius, A.color, { duration: 250, width: 6 });
+      Feel.burst(x, y, A.color, 18);
+      Feel.shake(0.004, 150);
+      Sfx.play('explode');
+      for (const u of Combat.playerUnitsInRadius(x, y, A.radius)) Combat.dealDamage(u, dmg, { source: this, telegraph: true });
+    } });
   }
 }

@@ -209,7 +209,10 @@ class NetWorld {
     let u = null;
     if (side === 0) {
       if (CONFIG.bosses[kind]) u = new Boss(sc, kind, x, y, NET_MODS);
-      else if (CONFIG.enemies[kind]) u = new Enemy(sc, kind, x, y, NET_MODS);
+      else if (CONFIG.enemies[kind]) {
+        u = new Enemy(sc, kind, x, y, NET_MODS);
+        if (look && look.elite) u.makeElite(look.elite, !!look.lt);   // the look; HP and radius are the room's below
+      }
     } else if (owner) {
       const h = this.heroIds.get(owner);
       if (h) {
@@ -220,7 +223,7 @@ class NetWorld {
       }
     } else if (CONFIG.allies[kind]) u = new Ally(sc, kind, x, y, sc.keep.level, null);
     if (!u) return;
-    u.id = id; u.maxHp = maxHp; u.hp = d[4]; u.facing = d[3] * Math.PI / 180; u.atkN = d[6];
+    u.id = id; u.maxHp = maxHp; u.hp = d[4]; u.radius = radius; u.facing = d[3] * Math.PI / 180; u.atkN = d[6];
     this.setFlags(u, d[5]);
     (side === 0 ? sc.enemies : sc.allies).push(u);
     this.units.set(id, u);
@@ -306,13 +309,14 @@ class NetWorld {
 
   // Status bits (NetFlags) as the status fields the overlays, tints and the inspect panel read.
   setFlags(u, f) {
-    const s = u.status, F = NetFlags, look = s.frozen + '' + (s.polyT > 0);
+    const s = u.status, F = NetFlags, bodyKey = () => s.frozen + '' + (s.polyT > 0), before = bodyKey();   // frozen/polymorph change the body
     s.stunT = f & F.STUN ? 1 : 0; s.slowT = f & F.SLOW ? 1 : 0; s.frozen = !!(f & F.FROZEN); s.polyT = f & F.POLY ? 1 : 0;
     s.tauntT = f & F.TAUNT ? 1 : 0; s.hasteT = f & F.HASTE ? 1 : 0; s.atkBuffs = f & F.HASTE ? NET_HASTE : {};
     s.armorT = f & F.ARMOR ? 1 : 0; s.vulnT = f & F.VULNERABLE ? 1 : 0;
     u.invulnerable = !!(f & F.INVULNERABLE);
+    if (u.elite) u.shieldHp = f & F.SHIELD ? 1 : 0;   // a Shielded elite's ring
     if (f & F.ENRAGED && !u.enraged) { u.enraged = true; if (u.label) u.label.setColor('#ff8a5c'); }
-    if (look !== s.frozen + '' + (s.polyT > 0)) u.redraw();
+    if (before !== bodyKey()) u.redraw();
   }
 
   // [id, hp, maxHp, level, maxLevel, shielded]

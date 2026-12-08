@@ -130,6 +130,17 @@ const CONFIG = {
     // same × damage (N players; WaveManager.mods `ramp` and `dmg`). Easy early, a wall late: tuned with
     // tools/sim.mjs --quick --players N so bot teams fall by wave 20 and only skilled players get further.
     ramp: { from: 5, pow: 4, hp: [0.000018, 0.0000516, 0.000042], dmg: [0.000018, 0.0000102, 0.000096] },
+    // Wave modifiers: from wave `from`, every `every`th wave that brings no boss gets one of `types` (random), announced at
+    // its start (WaveManager.planWave → plan.modifier). They change regular enemies only: `count` × enemies, and
+    // `hp`, `gold`, `speed`, `rate` (attack speed) multipliers and flat `armor` on their mods.
+    modifiers: {
+      from: 6, every: 3,
+      types: {
+        frenzied: { name: 'Frenzied', desc: 'enemies attack and move faster', rate: 1.35, speed: 1.12 },
+        armored: { name: 'Armored', desc: 'enemies wear heavy armor', armor: 6 },
+        swarm: { name: 'Swarm', desc: 'twice the enemies at half the health', count: 2, hp: 0.5, gold: 0.5 },
+      },
+    },
     enrage: { after: 150, perSec: 0.02 },   // a wave still alive after 150 s hits harder: +2% enemy damage per s past it
     skipGoldMul: 2,            // manual skip pays this × the seconds left on the interval
     earlyHp: { mul: 0.5, holdWaves: 2, fadeToWave: 10 },   // waves 1-2 have +50% HP, fading linearly to +0% at wave 10
@@ -173,6 +184,25 @@ const CONFIG = {
       healEvery: 2.5, healRadius: 170, healPct: 0.08, hasteMul: 1.25, hasteTime: 3,
       holdBehind: 260,   // with no target, waits while it is ahead of the nearest fighting enemy within this many px
       holdCheck: 0.4,    // s between those checks
+    },
+  },
+
+  // ---------------------------------------------------------------- ELITES
+  // From wave `from`, each regular enemy of a wave rolls `chance` + `perWave` × (wave - from) (at most `max`, × the
+  // difficulty's `elite`) to come as an elite (Enemy.makeElite): `hp`/`dmg`/`gold` × its stats, drawn `scale` × larger
+  // with a ring in its first affix's colour and the affix names above it, plus `affixes` random affixes. From wave
+  // `lieutenant.from`, every wave without a boss also brings one lieutenant: a mini-boss elite of a `types` enemy with
+  // its own multipliers and `affixes` affixes, leading a random lane. Rolled when the wave is planned (WaveManager).
+  // `knockResist` × the enemy's knockback resistance; a lieutenant also takes `stunMul` × stun durations.
+  elites: {
+    from: 8, chance: 0.02, perWave: 0.004, max: 0.1, affixes: 1,
+    hp: 3, dmg: 1.5, gold: 4, scale: 1.3, knockResist: 2,
+    lieutenant: { from: 11, types: ['brute', 'grunt'], hp: 14, dmg: 2.5, gold: 25, scale: 1.8, affixes: 2, knockResist: 4, stunMul: 0.6 },
+    types: {
+      hasted: { name: 'Hasted', color: 0xffd23f, speed: 1.35, rate: 1.35 },
+      shielded: { name: 'Shielded', color: 0x60a5fa, shield: 0.6 },                 // a shield of this share of max HP soaks hits first
+      vampiric: { name: 'Vampiric', color: 0xb91c1c, lifesteal: 0.6 },              // heals this share of the damage it deals
+      explosive: { name: 'Explosive', color: 0xff7a1a, radius: 85, delay: 0.7, damage: 30 },   // on death: a ring, then damage × its damage mul to player units inside
     },
   },
 

@@ -364,6 +364,7 @@ class WikiScene extends Phaser.Scene {
       entries: CONFIG.itemOrder.map(k => WikiScene.itemEntry(k)) });
     tabs.push({ label: 'ENEMIES', caption: 'Regular enemies. Their HP, damage and speed grow every wave.',
       entries: Object.keys(CONFIG.enemies).map(k => WikiScene.enemyEntry(k)) });
+    tabs.push({ label: 'ELITES', caption: WikiScene.eliteCaption(), entries: WikiScene.eliteEntries() });
     tabs.push({ label: 'BOSSES', caption: `A boss wave every ${W.bossEvery} waves; each boss leads its own lane. Wave ${W.finalWave}, the last, brings the final boss alone.`,
       entries: Object.keys(CONFIG.bosses).map(k => WikiScene.bossEntry(k)) });
     tabs.push({ label: 'ALLIES', caption: 'Your side of the lanes: the Keep, the lane towers and the creeps that march with every wave.',
@@ -462,6 +463,31 @@ class WikiScene extends Phaser.Scene {
       name: d.name, color: d.color, shape: d.shape, sub: (unlock ? 'From wave ' + unlock : '') + '  ·  Bounty ' + WIKI_ROUND(d.gold, 2) + ' gold',
       stats: WikiScene.unitStats(d), desc: d.desc + (extra.length ? '\n' + extra.join('; ') + '.' : ''), pic: { unit: k },
     };
+  }
+
+  static eliteCaption() {
+    const E = CONFIG.elites, M = CONFIG.waves.modifiers;
+    return `From wave ${E.from} some enemies come as elites (×${E.hp} HP, ×${E.dmg} damage, a coloured ring). From wave ${E.lieutenant.from} every wave without a boss brings a lieutenant, and from wave ${M.from}, every ${M.every} waves, a wave without a boss gets a modifier.`;
+  }
+
+  // Elite affixes, the lieutenant and the wave modifiers (CONFIG.elites, CONFIG.waves.modifiers).
+  static eliteEntries() {
+    const E = CONFIG.elites, L = E.lieutenant, M = CONFIG.waves.modifiers.types;
+    const affix = {
+      hasted: A => `Moves and attacks ${WIKI_PCT(A.speed - 1)} faster.`,
+      shielded: A => `A shield of ${WIKI_PCT(A.shield)} of its max HP soaks hits before its HP.`,
+      vampiric: A => `Heals ${WIKI_PCT(A.lifesteal)} of the damage it deals.`,
+      explosive: A => `Explodes ${A.delay}s after it dies: get out of the ring (${A.radius} px).`,
+    };
+    return [
+      ...Object.keys(E.types).map(k => {
+        const A = E.types[k];
+        return { name: A.name, color: A.color, sub: 'Elite affix', desc: affix[k] ? affix[k](A) : '', pic: { item: { shape: 'hexagon', color: A.color } } };
+      }),
+      { name: 'Lieutenant', color: 0xff4040, shape: 'square', sub: 'From wave ' + L.from + '  ·  ' + L.types.map(t => CONFIG.enemies[t].name).join(' or '),
+        desc: `A mini-boss elite leading one lane: ×${L.hp} HP, ×${L.dmg} damage, ${L.affixes} affixes, ×${L.gold} bounty. Shrugs off stuns and knockback.`, pic: { unit: L.types[0] } },
+      ...Object.keys(M).map(k => ({ name: M[k].name + ' wave', color: 0xff7ab0, sub: 'Wave modifier', desc: M[k].desc[0].toUpperCase() + M[k].desc.slice(1) + '.', pic: { item: { shape: 'diamond', color: 0xff7ab0 } } })),
+    ];
   }
 
   static bossEntry(k) {

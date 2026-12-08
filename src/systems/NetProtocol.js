@@ -5,13 +5,14 @@
 
 const NetFlags = {
   STUN: 1, SLOW: 2, FROZEN: 4, POLY: 8, TAUNT: 16, HASTE: 32, ARMOR: 64, INVULNERABLE: 128, VULNERABLE: 256, ENRAGED: 512,
-  SHIELD: 1024, WARD: 2048, BUSY: 4096, WINDUP: 8192,   // heroes only: an Aegis shield, a Runic Ward, a kit motion, a wind-up
+  SHIELD: 1024, WARD: 2048, BUSY: 4096, WINDUP: 8192,   // heroes: an Aegis shield, a Runic Ward, a kit motion, a wind-up; SHIELD also a Shielded elite's
 
   of(u) {
     const s = u.status, F = NetFlags;
     return (s.stunT > 0 ? F.STUN : 0) | (s.slowT > 0 ? F.SLOW : 0) | (s.frozen ? F.FROZEN : 0) | (s.polyT > 0 ? F.POLY : 0)
       | (s.tauntT > 0 ? F.TAUNT : 0) | (s.hasteT > 0 || u.atkSpeedMul > 1 ? F.HASTE : 0) | (s.armorT > 0 ? F.ARMOR : 0)
-      | (u.invulnerable ? F.INVULNERABLE : 0) | (s.vulnT > 0 || s.markT > 0 ? F.VULNERABLE : 0) | (u.enraged ? F.ENRAGED : 0);
+      | (u.invulnerable ? F.INVULNERABLE : 0) | (s.vulnT > 0 || s.markT > 0 ? F.VULNERABLE : 0) | (u.enraged ? F.ENRAGED : 0)
+      | (u.elite && u.shieldHp > 0 ? F.SHIELD : 0);
   },
 
   ofHero(h) {

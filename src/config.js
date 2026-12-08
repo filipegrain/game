@@ -125,7 +125,11 @@ const CONFIG = {
   // from the Keep; clearing it pays wave gold plus Gold Mine income.
   waves: {
     firstDelay: 10,
-    clearDelay: 20,            // s between a cleared wave and the next one
+    clearDelay: 8,             // s between a cleared wave and the next one
+    // Late-game ramp: past wave `from` every enemy gets 1 + hp[N - 1] × (wave - from)^pow × HP and 1 + dmg[N - 1] × the
+    // same × damage (N players; WaveManager.mods `ramp` and `dmg`). Easy early, a wall late: tuned with
+    // tools/sim.mjs --quick --players N so bot teams fall by wave 20 and only skilled players get further.
+    ramp: { from: 5, pow: 4, hp: [0.000018, 0.0000516, 0.000042], dmg: [0.000018, 0.0000102, 0.000096] },
     enrage: { after: 150, perSec: 0.02 },   // a wave still alive after 150 s hits harder: +2% enemy damage per s past it
     skipGoldMul: 2,            // manual skip pays this × the seconds left on the interval
     earlyHp: { mul: 0.5, holdWaves: 2, fadeToWave: 10 },   // waves 1-2 have +50% HP, fading linearly to +0% at wave 10
@@ -170,6 +174,15 @@ const CONFIG = {
       holdBehind: 260,   // with no target, waits while it is ahead of the nearest fighting enemy within this many px
       holdCheck: 0.4,    // s between those checks
     },
+  },
+
+  // ---------------------------------------------------------------- DIFFICULTY
+  // Picked in the lobby (saved under `cd_difficulty`; in a room the host's pick), sim --difficulty. `ramp` scales
+  // CONFIG.waves.ramp's hp and dmg coefficients, `elite` the elite chance. Normal is tuned so bot teams fall by wave 20.
+  difficulty: {
+    normal: { name: 'Normal', desc: 'Bot teams fall before wave 20. Getting further takes skill.', ramp: 1, elite: 1 },
+    hard: { name: 'Hard', desc: 'Enemies toughen faster and elites come more often.', ramp: 1.8, elite: 1.6 },
+    nightmare: { name: 'Nightmare', desc: 'For the best teams only.', ramp: 3, elite: 2.5 },
   },
 
   // ---------------------------------------------------------------- BOSSES
@@ -252,9 +265,7 @@ const CONFIG = {
   // N players (1..maxPlayers, GameScene.players.length): N× regular enemies per wave and creeps per lane. Gold is split:
   // every player gets 1/N of each team stream (passive, bounties, wave gold, every Gold Mine, whoever built it), so the
   // team earns what one solo player would. Tables below are indexed by N - 1 (1 = solo): regular enemies (boss summons
-  // too) get enemyHp × HP, bosses bossHp × HP and bossDmg × damage. Every enemy's HP also ramps by
-  // 1 + ramp.perWave[N - 1] × (wave - ramp.from)^ramp.pow past ramp.from (WaveManager.mods `coop`): easy early, steep late.
-  // Only 3 players ramp for now (the 1 and 2 player entries are 0).
+  // too) get enemyHp × HP, bosses bossHp × HP and bossDmg × damage. The late-game ramp is CONFIG.waves.ramp.
   // spawnWindow: a co-op wave (bosses included) spawns within this many s.
   // botStrategy: a new lobby bot's playstyle and the ?players=N dev teammates' (a CONFIG.sim.strategies key).
   coop: {
@@ -262,7 +273,6 @@ const CONFIG = {
     enemyHp: [1, 1.15, 1.25],
     bossHp: [1, 2, 3],
     bossDmg: [1, 1.3, 1.5],
-    ramp: { from: 5, perWave: [0, 0, 0.0012], pow: 2.5 },   // perWave by N - 1, tuned with tools/sim.mjs --players 2 / 3
     spawnWindow: 10,
   },
 
@@ -767,6 +777,24 @@ CONFIG.useMap = (id) => {
   return m.id;
 };
 CONFIG.useMap(MAPS[0].id);
+// The difficulty being played (a CONFIG.difficulty key; an unknown one picks the default, the first): CONFIG.diff is
+// its def, which WaveManager reads.
+CONFIG.defaultDifficulty = Object.keys(CONFIG.difficulty)[0];
+CONFIG.isDifficulty = (id) => Object.prototype.hasOwnProperty.call(CONFIG.difficulty, id);
+CONFIG.useDifficulty = (id) => {
+  CONFIG.difficultyId = CONFIG.isDifficulty(id) ? id : CONFIG.defaultDifficulty;
+  CONFIG.diff = CONFIG.difficulty[CONFIG.difficultyId];
+  return CONFIG.difficultyId;
+};
+CONFIG.useDifficulty(CONFIG.defaultDifficulty);
+// A match's settings, `{ map, difficulty }` (a MAPS id, a CONFIG.difficulty key): what the lobby picks, a room plays
+// and the sim runs. GameScene.init applies it; a missing field keeps the current one, so RESTART and Retry replay it.
+CONFIG.useMatch = (match) => {
+  if (!match) return;
+  if (match.map) CONFIG.useMap(match.map);
+  if (match.difficulty) CONFIG.useDifficulty(match.difficulty);
+};
+CONFIG.defaultMatch = () => ({ map: MAPS[0].id, difficulty: CONFIG.defaultDifficulty });
 // Display depth of something standing at ground y: inside the 20..21 sort band, above ground effects (< 20) and
 // below overlays (particles, rings, indicators, hp bars, numbers: 29+).
 CONFIG.depthY = (y) => 20 + y / CONFIG.WORLD_H;

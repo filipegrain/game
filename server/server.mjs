@@ -8,15 +8,15 @@
 //   { t: 'create', name, hero, skills }          open a room; the creator is its host
 //   { t: 'join', code, name, hero, skills }      take a seat in a lobby by its code
 //   { t: 'rejoin', code, token }                 take your seat back after a disconnect (lobby or running game)
-//   { t: 'lobby', name?, hero?, skills?, ready?, map? }   change your own seat while in the lobby (map: host only, a MAPS id)
+//   { t: 'lobby', name?, hero?, skills?, ready?, map?, difficulty? }   change your own seat while in the lobby (map, difficulty: host only; a MAPS id, a CONFIG.difficulty key)
 //   { t: 'start', setup? }                       host only, once every other seat is ready
 //   { t: 'cmd', c, ... }                         a game command (src/systems/Commands.js)
 //   { t: 'ping', n }                             answered at once with { t: 'pong', n } (the client measures its round trip)
 //   { t: 'leave' }                               give your seat up now (lobby: freed at once; running: as a disconnect)
 // Server → client:
 //   { t: 'joined', code, you, token }            you: your seat (= player id once started); keep the token to rejoin
-//   { t: 'lobby', code, state, you, host, max, map, players: [{ name, hero, skills, ready, online }] }   on every change
-//   { t: 'start', you, map, players: [{ name, hero, skills }] }   the game runs on that map (a MAPS id); snapshots follow
+//   { t: 'lobby', code, state, you, host, max, match: { map, difficulty }, players: [{ name, hero, skills, ready, online }] }   on every change
+//   { t: 'start', you, match: { map, difficulty }, players: [{ name, hero, skills }] }   the game runs that match (CONFIG.useMatch); snapshots follow
 //   { t: 'snap', you, me, tick, ... }            CONFIG.net.snapHz per second (shape: server/room.mjs `world` and `privateState`)
 //   { t: 'end', you, won, results: [GameScene.endData per player] }
 //   { t: 'error', msg }
@@ -103,7 +103,7 @@ function saveMap(req, res, fail) {
 }
 
 // ------------------------------------------------------------------ rooms
-// Room: { code, state: 'lobby' | 'running', map, seats: [Seat], worker, emptyTimer }; seats[0] is the host, who picks map.
+// Room: { code, state: 'lobby' | 'running', match: { map, difficulty }, seats: [Seat], worker, emptyTimer }; seats[0] is the host, who picks the match.
 // Seat: { name, hero, skills, ready, token, conn, dropTimer }. Once running, a seat's index is its player id.
 const rooms = new Map();
 
@@ -122,7 +122,7 @@ const send = (conn, msg) => { if (conn) conn.send(typeof msg === 'string' ? msg 
 
 function broadcastLobby(room) {
   const players = room.seats.map(s => ({ ...seatEntry(s), ready: s.ready, online: !!s.conn }));
-  room.seats.forEach((s, you) => send(s.conn, { t: 'lobby', code: room.code, state: room.state, you, host: 0, max: MAX_PLAYERS, map: room.map, players }));
+  room.seats.forEach((s, you) => send(s.conn, { t: 'lobby', code: room.code, state: room.state, you, host: 0, max: MAX_PLAYERS, match: room.match, players }));
 }
 
 // A seat's lobby fields from a client message, checked; unknown heroes and skills are refused or normalised.
@@ -160,12 +160,12 @@ function attach(conn, room, seat) {
 function start(room, setup) {
   room.state = 'running';
   const party = room.seats.map(seatEntry);
-  room.worker = new Worker(new URL('./room.mjs', import.meta.url), { workerData: { repo: REPO, party, map: room.map, setup } });
+  room.worker = new Worker(new URL('./room.mjs', import.meta.url), { workerData: { repo: REPO, party, match: room.match, setup } });
   room.worker.on('message', (m) => onRoomMessage(room, m));
   room.worker.on('error', (err) => { console.error(`[${room.code}] room crashed:`, err); closeRoom(room, 'The game crashed'); });
-  room.seats.forEach((s, you) => send(s.conn, { t: 'start', you, map: room.map, players: party }));
+  room.seats.forEach((s, you) => send(s.conn, { t: 'start', you, match: room.match, players: party }));
   broadcastLobby(room);
-  console.log(`[${room.code}] started on ${room.map}: ${party.map(p => p.hero).join(', ')}${setup ? ' setup ' + JSON.stringify(setup) : ''}`);
+  console.log(`[${room.code}] started on ${room.match.map} (${room.match.difficulty}): ${party.map(p => p.hero).join(', ')}${setup ? ' setup ' + JSON.stringify(setup) : ''}`);
 }
 
 function onRoomMessage(room, m) {
@@ -247,7 +247,7 @@ function onMessage(conn, text) {
     if (room) return send(conn, { t: 'error', msg: 'Already in a room' });
     const code = typeof m.code === 'string' ? m.code.trim().toUpperCase() : '';
     if (m.t === 'create') {
-      const r = { code: newCode(), state: 'lobby', map: MAPS[0].id, seats: [], worker: null, emptyTimer: null };
+      const r = { code: newCode(), state: 'lobby', match: CONFIG.defaultMatch(), seats: [], worker: null, emptyTimer: null };
       rooms.set(r.code, r);
       return seatUp(conn, r, m);
     }
@@ -265,7 +265,7 @@ function onMessage(conn, text) {
     attach(conn, r, s);
     if (r.state === 'running') {
       s.resync = true;   // snapshots already on their way were made for the old connection
-      send(conn, { t: 'start', you: r.seats.indexOf(s), map: r.map, players: r.seats.map(seatEntry) });
+      send(conn, { t: 'start', you: r.seats.indexOf(s), match: r.match, players: r.seats.map(seatEntry) });
       r.worker.postMessage({ t: 'online', pid: r.seats.indexOf(s), on: true });
     }
     return broadcastLobby(r);
@@ -278,7 +278,12 @@ function onMessage(conn, text) {
     if (m.map !== undefined) {   // the host's map pick
       if (room.seats[0] !== seat) return send(conn, { t: 'error', msg: 'Only the host picks the map' });
       if (!CONFIG.isMap(m.map)) return send(conn, { t: 'error', msg: 'Unknown map' });
-      room.map = m.map;
+      room.match.map = m.map;
+    }
+    if (m.difficulty !== undefined) {   // the host's difficulty pick
+      if (room.seats[0] !== seat) return send(conn, { t: 'error', msg: 'Only the host picks the difficulty' });
+      if (!CONFIG.isDifficulty(m.difficulty)) return send(conn, { t: 'error', msg: 'Unknown difficulty' });
+      room.match.difficulty = m.difficulty;
     }
     Object.assign(seat, f);
     return broadcastLobby(room);

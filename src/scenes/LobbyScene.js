@@ -11,14 +11,17 @@
 // before a reload.
 // MAP (left of START, both bottom right): the map the game is played on, a MAPS id saved in localStorage under MAP_KEY. In a room the host
 // picks it for everyone (sent with { t: 'lobby', map }); the others see the host's pick.
+// DIFFICULTY (left of MAP): a CONFIG.difficulty key, cycled by a click and saved under DIFF_KEY; in a room the host's
+// pick (sent with { t: 'lobby', difficulty }).
 //
 // data: { hero } (the menu's pick; its skills are the saved picks), botResult (MenuScene bot mode's DONE: { index,
 // hero, skills } for that bot), error (why the last online game ended).
 
-const LOBBY = { left: 60, right: 520, top: 110, width: 700, actionW: 240, actionH: 48, actionY: 640, rowH: 58, rowGap: 8, fieldH: 44, nameMax: 16, codeLen: 4, codeChars: /^[A-HJKMNP-Z2-9]$/ };
+const LOBBY = { left: 60, right: 520, top: 110, width: 700, actionW: 240, mapW: 260, actionGap: 12, actionH: 48, actionY: 640, rowH: 58, rowGap: 8, fieldH: 44, nameMax: 16, codeLen: 4, codeChars: /^[A-HJKMNP-Z2-9]$/ };
 const NAME_KEY = 'cd_name';
 const PARTY_KEY = 'cd_party';   // localStorage: the local game's bots, [{ hero, skills, strategy }]
 const MAP_KEY = 'cd_map';       // localStorage: the picked map's MAPS id
+const DIFF_KEY = 'cd_difficulty';   // localStorage: the picked CONFIG.difficulty key
 
 class LobbyScene extends Phaser.Scene {
   constructor() { super('LobbyScene'); }
@@ -34,7 +37,7 @@ class LobbyScene extends Phaser.Scene {
     this.bots = LobbyScene.loadBots();
     this.styleOpen = null;   // the bot whose STYLE select is open
     this.mapOpen = false;    // the MAP select is open
-    this.map = LobbyScene.loadMap();
+    this.local = { map: LobbyScene.loadMap(), difficulty: LobbyScene.loadDifficulty() };   // the local game's match
     const r = data.botResult, edited = r && this.bots[r.index];
     if (edited) { edited.hero = r.hero; edited.skills = Hero.loadout(r.hero, r.skills); LobbyScene.saveBots(this.bots); }
     this.focus = name ? 'code' : 'name';   // the text field keys type into
@@ -74,6 +77,15 @@ class LobbyScene extends Phaser.Scene {
     try { id = localStorage.getItem(MAP_KEY); } catch (e) { /* ignore */ }
     return CONFIG.mapById(id).id;
   }
+  // The saved difficulty pick (DIFF_KEY) if CONFIG.difficulty still has it, else the default.
+  static loadDifficulty() {
+    let id = null;
+    try { id = localStorage.getItem(DIFF_KEY); } catch (e) { /* ignore */ }
+    return CONFIG.isDifficulty(id) ? id : CONFIG.defaultDifficulty;
+  }
+
+  // The { map, difficulty } on show: the room's (the host's pick) while seated, else the local game's.
+  get match() { return this.room ? this.room.match : this.local; }
 
   // The saved picks for a hero (the menu writes them).
   skillsFor(hero) {
@@ -124,7 +136,15 @@ class LobbyScene extends Phaser.Scene {
     this.mapOpen = false;
     if (!CONFIG.isMap(id)) return;
     if (this.room) this.net.send({ t: 'lobby', map: id });
-    else { this.map = id; try { localStorage.setItem(MAP_KEY, id); } catch (e) { /* ignore */ } }
+    else { this.local.map = id; try { localStorage.setItem(MAP_KEY, id); } catch (e) { /* ignore */ } }
+    this.render();
+  }
+
+  // DIFFICULTY: the next CONFIG.difficulty level (in a room, only the host's pick counts).
+  cycleDifficulty() {
+    const ids = Object.keys(CONFIG.difficulty), id = ids[(ids.indexOf(this.match.difficulty) + 1) % ids.length];
+    if (this.room) this.net.send({ t: 'lobby', difficulty: id });
+    else { this.local.difficulty = id; try { localStorage.setItem(DIFF_KEY, id); } catch (e) { /* ignore */ } }
     this.render();
   }
 
@@ -143,7 +163,7 @@ class LobbyScene extends Phaser.Scene {
     const party = [{ name: this.name || undefined, hero: this.hero, skills: this.skillsFor(this.hero) },
       ...this.bots.map((b, i) => ({ name: LobbyScene.botName(i), hero: b.hero, skills: b.skills, bot: true, strategy: b.strategy }))];
     Sfx.play('wave');
-    this.scene.start('LoadingScene', { party, map: this.map });
+    this.scene.start('LoadingScene', { party, match: { ...this.local } });
   }
 
   createRoom() { this.hello('create'); }
@@ -184,7 +204,7 @@ class LobbyScene extends Phaser.Scene {
     while (this.net.inbox.length) {
       const m = this.net.inbox.shift();
       if (m.t === 'start') {   // the snapshots after it stay in the inbox for NetWorld
-        this.scene.start('LoadingScene', { online: { net: this.net, you: m.you, players: m.players, map: m.map } });
+        this.scene.start('LoadingScene', { online: { net: this.net, you: m.you, players: m.players, match: m.match } });
         return;
       }
       this.onMessage(m);
@@ -264,18 +284,23 @@ class LobbyScene extends Phaser.Scene {
     if (this.mapOpen) this.renderMapSelect(L, text);
   }
 
-  // The bottom-right action row: the main button (START, or READY for a room's guest) in the corner and the MAP button
-  // on its left. → the main button.
+  // The bottom-right action row: the main button (START, or READY for a room's guest) in the corner, the MAP button
+  // on its left and the DIFFICULTY button left of that. → the main button.
   actionRow(L, text, label, fn, fill, stroke, mapEditable) {
     const A = LOBBY, x = A.right + A.width - A.actionW;
     const b = menuButton(this, L, x, A.actionY, A.actionW, A.actionH, label, fn, fill, stroke, 18);
-    this.mapButton(L, text, x - 12, A.actionY, A.actionH, mapEditable);
+    const mapRight = x - A.actionGap;
+    this.mapButton(L, text, mapRight, A.actionY, A.actionH, mapEditable);
+    const dx = A.right, dw = mapRight - A.mapW - A.actionGap - dx, d = CONFIG.difficulty[this.match.difficulty] || CONFIG.diff;
+    const db = menuButton(this, L, dx, A.actionY, dw, A.actionH, d.name.toUpperCase() + (mapEditable ? '  ⟳' : ''), () => this.cycleDifficulty(), 0x3a1a2a, 0xff7ab0, 14);
+    if (!mapEditable) db.r.disableInteractive();
+    text(dx, A.actionY - 16, 'DIFFICULTY · ' + d.desc, 11, '#9ca3af', false);
     return b;
   }
 
   // The MAP button (right-aligned at `right`, row y): the open select opens above it. Read-only for a room's guests.
   mapButton(L, text, right, y, h, editable) {
-    const d = CONFIG.mapById(this.room ? this.room.map : this.map), w = 300;
+    const d = CONFIG.mapById(this.match.map), w = LOBBY.mapW;
     const b = menuButton(this, L, right - w, y, w, h, 'MAP: ' + d.name.toUpperCase() + (editable ? (this.mapOpen ? '  ▾' : '  ▴') : ''), () => this.openMap(), 0x1e3a2f, 0x7cf29a, 14);
     if (!editable) b.r.disableInteractive();
     this.mapAnchor = { right, top: y - 4 };
@@ -284,7 +309,7 @@ class LobbyScene extends Phaser.Scene {
   // The open MAP select, drawn over everything: one row per MAPS entry (a picture of its tiles, name, size and desc),
   // the current one marked. A click outside the list closes it.
   renderMapSelect(L, text) {
-    const cur = this.room ? this.room.map : this.map, w = 460, rh = 64, x = this.mapAnchor.right - w;
+    const cur = this.match.map, w = 460, rh = 64, x = this.mapAnchor.right - w;
     const y = Math.max(12, this.mapAnchor.top - MAPS.length * rh - 8);
     const blocker = this.add.rectangle(0, 0, CONFIG.VIEW_W, CONFIG.VIEW_H, 0x000000, 0.25).setOrigin(0).setInteractive();
     blocker.on('pointerdown', () => this.openMap());
@@ -448,7 +473,7 @@ class LobbyScene extends Phaser.Scene {
     } else {
       this.actionRow(L, text, me.ready ? 'NOT READY' : 'READY', () => this.net.send({ t: 'lobby', ready: !me.ready }),
         me.ready ? 0x1f2937 : 0x24563a, me.ready ? 0x4b5563 : 0x7cf29a, false);
-      text(X, LOBBY.top + 290, 'the host picks the map and starts the game', 13, '#9ca3af', false);
+      text(X, LOBBY.top + 290, 'the host picks the map and difficulty and starts the game', 13, '#9ca3af', false);
     }
   }
 }

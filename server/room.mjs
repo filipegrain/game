@@ -2,7 +2,7 @@
 // balance sim does (tools/sim/realm.mjs: no screen, no textures), steps GameScene in real time at CONFIG.sim.step,
 // applies the players' commands between ticks and posts one snapshot per player CONFIG.net.snapHz times a second.
 //
-// workerData: { repo, party: [{ name, hero, skills }], map (a MAPS id), setup?: { wave, level, gold, bots } }   (setup: tests only)
+// workerData: { repo, party: [{ name, hero, skills }], match: { map, difficulty } (CONFIG.useMatch), setup?: { wave, level, gold, bots } }   (setup: tests only)
 // in:  { t: 'cmd', pid, cmd } | { t: 'online', pid, on } | { t: 'resync', pid } (it missed a snapshot: send a full one)
 // out: { t: 'snaps', msgs: [JSON text per pid], full: [bool per pid] } | { t: 'end', won, results: [GameScene.endData per pid] }
 //      | { t: 'error', msg }
@@ -204,7 +204,7 @@ function snapshot(sc, perf) {
 
 // ------------------------------------------------------------------ the room
 const sc = new GameScene();
-sc.init({ party: workerData.party, server: true, map: workerData.map });
+sc.init({ party: workerData.party, server: true, match: workerData.match });
 sc.textures = { exists: () => false, remove() { } };   // no textures on a server: no hero or unit sprites
 sc.create();
 sc.tick = 0;

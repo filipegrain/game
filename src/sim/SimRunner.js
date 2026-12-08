@@ -14,13 +14,16 @@ function mulberry32(seed) {
 }
 
 const SimRunner = {
-  // settings: { heroes: [], loadouts?: { hero: [names] }, strategies: [], seeds, waveCap, players, map? (a MAPS id) }
+  // settings: { heroes: [], loadouts?: { hero: [names] }, strategies: [], seeds, waveCap, players, match?: { map?, difficulty? } }
+  // (match: a MAPS id and a CONFIG.difficulty key; missing fields get CONFIG.defaultMatch's).
   // Loadouts default to every one in CONFIG.sim.loadouts[hero].
   // Throws on an unknown hero, loadout or strategy: a bad name would crash GameScene.create.
   jobsFor(settings) {
     const unknown = (kind, name) => { throw new Error(`SimRunner: unknown ${kind} '${name}'`); };
     for (const s of settings.strategies) if (!CONFIG.sim.strategies[s]) unknown('strategy', s);
-    if (settings.map && !CONFIG.isMap(settings.map)) unknown('map', settings.map);
+    const D = CONFIG.defaultMatch(), m = settings.match || {}, match = { map: m.map || D.map, difficulty: m.difficulty || D.difficulty };
+    if (!CONFIG.isMap(match.map)) unknown('map', match.map);
+    if (!CONFIG.isDifficulty(match.difficulty)) unknown('difficulty', match.difficulty);
     for (const hero of settings.heroes) {
       if (!CONFIG.sim.loadouts[hero]) unknown('hero', hero);
       for (const l of SimRunner.loadoutsOf(settings, hero)) if (!CONFIG.sim.loadouts[hero][l]) unknown(`${hero} loadout`, l);
@@ -30,7 +33,7 @@ const SimRunner = {
       for (const loadout of SimRunner.loadoutsOf(settings, hero))
         for (const strategy of settings.strategies)
           for (let i = 0; i < settings.seeds; i++)
-            jobs.push({ hero, loadout, strategy, seed: CONFIG.sim.baseSeed + i, waveCap: settings.waveCap, players: settings.players || 1, map: settings.map || MAPS[0].id });
+            jobs.push({ hero, loadout, strategy, seed: CONFIG.sim.baseSeed + i, waveCap: settings.waveCap, players: settings.players || 1, match });
     return jobs;
   },
 
@@ -44,7 +47,7 @@ const SimRunner = {
     Sfx.suppressed = true;
     const scene = new GameScene();
     const entry = { hero: job.hero, skills: CONFIG.sim.loadouts[job.hero][job.loadout] };
-    scene.init({ party: Array.from({ length: job.players }, () => entry), sim: job, map: job.map });
+    scene.init({ party: Array.from({ length: job.players }, () => entry), sim: job, match: job.match });
     scene.create();
     const dt = CONFIG.sim.step;
     try {

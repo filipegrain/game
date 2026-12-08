@@ -36,7 +36,7 @@ class SimBot {
     this.spendT -= dt;
     if (this.spendT <= 0) { this.spendT = 0.5; this.spend(); }
     const h = this.hero;
-    // Skip every interval after wave 1 (same gold the top bar pays) so runs are not 20 s of waiting per wave. In
+    // Skip every interval after wave 1 (same gold the top bar pays) so runs are not 8 s of waiting per wave. In
     // co-op WaveManager.skip refuses, so co-op runs wait out each interval like the players do.
     if (CONFIG.sim.bot.skipsIntervals && this.scene.waves.wave >= 1) this.scene.waves.skip();
     if (!h.alive) return;

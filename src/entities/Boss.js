@@ -31,8 +31,8 @@ class Boss extends Enemy {
   constructor(scene, type, x, y, mods) {
     const d = CONFIG.bosses[type], C = CONFIG.coop, i = scene.players.length - 1;
     // Boss HP scales flatter than regular enemy HP (CONFIG.waves.bossHpExp), so late waves stay killable.
-    // N players: CONFIG.coop.bossHp / bossDmg, and the co-op wave ramp (mods.coop, 1 solo) on HP.
-    const bossMods = Object.assign({}, mods, { hp: Math.pow(mods.hp, CONFIG.waves.bossHpExp) * C.bossHp[i] * (mods.coop || 1), dmg: mods.dmg * C.bossDmg[i] });
+    // N players: CONFIG.coop.bossHp / bossDmg, and the late-game HP ramp (mods.ramp) on HP.
+    const bossMods = Object.assign({}, mods, { hp: Math.pow(mods.hp, CONFIG.waves.bossHpExp) * C.bossHp[i] * (mods.ramp || 1), dmg: mods.dmg * C.bossDmg[i] });
     super(scene, type, x, y, bossMods, d);
     if (this.body && d.spriteScale) { this.body.img.setScale(this.body.scale * d.spriteScale); this.body.height *= d.spriteScale; }
     this.casts = [];

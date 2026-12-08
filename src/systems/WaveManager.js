@@ -11,7 +11,7 @@
 // Economy.update, so this lump stays on top of that. Enemy count and stats grow per wave; clearing `finalWave` wins
 // the run (GameScene.victory). With N players (scene.players.length) waves carry N× regular enemies and lanes N× creeps,
 // and regular enemies get CONFIG.coop.enemyHp[N - 1] × HP on top (regMods, boss summons included; bosses keep `mods`
-// and scale in Boss), both times the co-op wave ramp (mods.coop).
+// and scale in Boss), both times the late-game HP ramp (mods.ramp, CONFIG.waves.ramp; its damage half is in mods.dmg).
 //
 // Boss waves every `bossEvery` waves: a boss spawns first in a random lane and replaces `bossReplaces` regular
 // enemies each. With several bosses, each after the first spawns `bossStagger` s after the one before. In co-op a wave
@@ -36,14 +36,15 @@ class WaveManager {
   }
 
   mods(n) {
-    const W = CONFIG.waves, e = (n - 1) * W.scaling, E = W.earlyHp, R = CONFIG.coop.ramp;
+    const W = CONFIG.waves, e = (n - 1) * W.scaling, E = W.earlyHp, R = CONFIG.waves.ramp, i = this.scene.players.length - 1;
+    const late = Math.pow(Math.max(0, n - R.from), R.pow) * CONFIG.diff.ramp;
     const t = Math.max(0, Math.min(1, (E.fadeToWave - n) / (E.fadeToWave - E.holdWaves)));
     return {
       hp: (1 + E.mul * t) * W.enemyMul * (1 + W.hpLinear * e) * Math.pow(W.hpExp, e),
-      dmg: W.enemyMul * (1 + W.dmgPerWave * e),
+      dmg: W.enemyMul * (1 + W.dmgPerWave * e) * (1 + R.dmg[i] * late),
       speed: Math.min(W.speedCap, 1 + W.speedPerWave * e),
       gold: 1 + W.goldPerWaveScaling * (n - 1),
-      coop: 1 + R.perWave[this.scene.players.length - 1] * Math.pow(Math.max(0, n - R.from), R.pow),   // co-op HP ramp (regMods, Boss)
+      ramp: 1 + R.hp[i] * late,   // late-game HP ramp (regMods, Boss)
     };
   }
 
@@ -105,7 +106,7 @@ class WaveManager {
       list.push(pick);
     }
     const mods = this.mods(n);
-    const regMods = Object.assign({}, mods, { hp: mods.hp * CONFIG.coop.enemyHp[this.scene.players.length - 1] * mods.coop });
+    const regMods = Object.assign({}, mods, { hp: mods.hp * CONFIG.coop.enemyHp[this.scene.players.length - 1] * mods.ramp });
     return { n, list, bossList, count: regular + bossList.length, mods, regMods };
   }
 

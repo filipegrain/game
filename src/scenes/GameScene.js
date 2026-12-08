@@ -4,11 +4,11 @@ class GameScene extends Phaser.Scene {
   constructor() { super('GameScene'); }
 
   // data.party: [{ name, hero, skills, bot, strategy }] (Player; the lobby's local game), at most CONFIG.coop.maxPlayers; the first entry is the local player.
-  // Without one, the menu's data.hero / data.skills make a party of one. data.map (online: data.online.map): the MAPS id
-  // to play (CONFIG.useMap); without one the map already in CONFIG.map, so RESTART and Retry replay the same map.
+  // Without one, the menu's data.hero / data.skills make a party of one. data.match (online: data.online.match): the
+  // { map, difficulty } to play (CONFIG.useMatch); without one the current ones stay, so RESTART and Retry replay them.
   // data.server: an online room (server/room.mjs) runs it with no screen and no input; its players act through
   // the same Commands the browser input sends (act).
-  // data.online: { net (NetClient), you (this browser's player id), players: [{ name, hero, skills }], map } from the
+  // data.online: { net (NetClient), you (this browser's player id), players: [{ name, hero, skills }], match } from the
   // lobby: this browser shows an online room. It never steps the simulation: NetWorld (this.net) applies the room's
   // snapshots to the same entities, and the local player's actions go to the room as commands.
   init(data) {
@@ -17,8 +17,7 @@ class GameScene extends Phaser.Scene {
     this.online = data.online || null;
     const party = this.online ? this.online.players : data.party || [{ hero: data.hero || 'warrior', skills: data.skills }];
     this.party = party.slice(0, CONFIG.coop.maxPlayers);
-    const map = this.online ? this.online.map : data.map;
-    if (map) CONFIG.useMap(map);
+    CONFIG.useMatch(this.online ? this.online.match : data.match);
   }
 
   // More than one player, or any online game: nothing pauses (level-up choices are made while the game runs) and wave

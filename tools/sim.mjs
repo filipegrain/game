@@ -12,6 +12,7 @@
 //   --players N       co-op: N heroes in one game (1..CONFIG.coop.maxPlayers, default 1), each playing the job's hero and
 //                     loadout with its own SimBot and wallet. Waves scale with N; nobody skips wave intervals
 //   --map id          the map to play (a MAPS id in src/map.js; default: the first)
+//   --difficulty d    a CONFIG.difficulty key (default: the first, normal)
 //   --quick           the CONFIG.sim.quick preset, for a fast check after a change
 //   --workers N       worker threads (default: one per logical core)
 //   --profile         run serially on this thread under the V8 profiler; print the top self-time functions
@@ -31,7 +32,7 @@ const { values: a } = parseArgs({
   options: {
     hero: { type: 'string' }, loadout: { type: 'string' }, strategy: { type: 'string' }, seeds: { type: 'string' },
     waves: { type: 'string' }, quick: { type: 'boolean' }, workers: { type: 'string' }, profile: { type: 'boolean' },
-    players: { type: 'string' }, map: { type: 'string' }, set: { type: 'string', multiple: true },
+    players: { type: 'string' }, map: { type: 'string' }, difficulty: { type: 'string' }, set: { type: 'string', multiple: true },
   },
 });
 const overrides = (a.set || []).map(s => {
@@ -51,7 +52,7 @@ const settings = {
   seeds: Number(a.seeds || preset.seeds || S.defaultSeeds),
   waveCap: Number(a.waves || S.defaultWaveCap),
   players: Number(a.players || 1),
-  map: a.map || MAPS[0].id,
+  match: { map: a.map, difficulty: a.difficulty },   // unset fields: CONFIG.defaultMatch
 };
 if (a.loadout) {
   const want = list(a.loadout);

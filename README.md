@@ -15,6 +15,7 @@ python -m http.server   # then open http://localhost:8000
 On the menu, pick a hero, 3 regular skills and 1 ultimate (or **RANDOM SKILLS**), then press **Enter** or **PLAY**. That opens the lobby, where every game starts:
 
 - **START** (or **Enter**) plays. Alone, it's single player.
+- **DIFFICULTY** (left of **MAP**) cycles **Normal**, **Hard** and **Nightmare** on each click. Normal is tuned so bot teams fall before wave 20. Hard and Nightmare make enemies toughen faster and bring elites more often. Your pick is saved, and in an online room the host's pick counts.
 - **START** sits in the bottom-right corner, with **MAP** on its left. **MAP** picks the map: **Three Roads** (the default: the Keep in the south, three paved roads meeting in a central plaza between two lakes), **The Long Road** (one big road from the east to the Keep in the west, over one bridge: its three lanes share the road, so every enemy comes down the same line), **River Crossing** (the Keep in the south, three lanes crossing the river from the north) or **Canyon Fords** (the Keep in the west, three lanes fording one river through rocky canyons). The lobby remembers your pick; in an online room the host picks the map for everyone.
 - **+ ADD BOT** adds a bot teammate (up to 2). For each bot you choose its hero and skills (**HERO & SKILLS** opens the hero and skill screen, **DONE** brings you back with the picks, **CANCEL** or **Esc** without them) and its playstyle (**STYLE** opens a list to pick from: Hero only, Turtle, Economy, Keep rush, Balanced, Idle hero, each with what it does), which decides what it builds. **X** removes it. The lobby remembers your bots.
 - With bots in the party the game plays by the online co-op rules (see below).
@@ -40,7 +41,7 @@ You can rebind everything except the skills under **CONTROLS** on the menu or th
 
 ## How it plays
 
-- **Waves:** a new wave comes 20 s after the last one is cleared. Clicking **SKIP** starts it right away and pays gold for the time left, and **AUTO** skips every wait for you. Every 5th wave brings a boss (there are five types, each with telegraphed attacks; the Ravager's charge smashes straight through your buildings). A red arrow at the screen edge points to each boss that is off screen. A wave still alive after 150 s starts dealing more damage over time.
+- **Waves:** a new wave comes 8 s after the last one is cleared. Clicking **SKIP** starts it right away and pays gold for the time left, and **AUTO** skips every wait for you. Every 5th wave brings a boss (there are five types, each with telegraphed attacks; the Ravager's charge smashes straight through your buildings). Past wave 5 every enemy gets steadily tougher, and from about wave 15 the climb is steep: bot teams fall before wave 20, and getting further takes skilled play. A red arrow at the screen edge points to each boss that is off screen. A wave still alive after 150 s starts dealing more damage over time.
 - **Enemy roles:** enemy Archers back away from heroes and creeps that get close, Sappers go for Gold Mines first, and Shamans hang back behind the front line.
 - **Lanes:** each lane has allied towers and creeps that march out of the Keep. After a wave the surviving creeps hold in front of their lane's outermost standing tower, and the next wave's creeps walk out to join them before the lane marches. While any lane tower stands, the Keep can't be damaged.
 - **Gold** comes from a passive trickle, kills, wave clears and Gold Mines. You spend it on buildings, building upgrades, Keep levels and item re-rolls. Buildings block enemies, but you can't place one that would wall off the route to the Keep. Your heroes, creeps and summons walk straight through buildings.
@@ -77,6 +78,7 @@ node tools/sim.mjs --quick                  # headless balance simulation (repor
                                             # taken, enemy retargets per minute, creeps off their lane
 node tools/sim.mjs --hero mage --players 2  # narrow it to a hero, or run co-op bots
 node tools/sim.mjs --quick --map canyon     # play another map (a MAPS id; default: the first)
+node tools/sim.mjs --quick --difficulty hard   # play another difficulty (default: normal)
 node tools/sim.mjs --quick --set sim.bot.retreatHp=0.3   # try a different CONFIG number without editing the file
 node server/test-clients.mjs                # co-op server tests
 node tools/hero3d/build.mjs mage            # re-render a hero sheet

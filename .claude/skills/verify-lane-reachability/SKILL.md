@@ -25,7 +25,7 @@ You need Node 22+. There are no npm packages and no browser. The script loads th
 | --- | --- | --- |
 | P1 | Every spawn and lane tower stands on walkable ground with a route to the Keep. Every tile connected to the Keep has a flow route, and following `Pathing.flowNext` from any tile strictly descends to a goal next to the Keep | All ~5,000 walkable tiles: a 4-neighbour BFS from the Keep goals must find no tile with `dist = Infinity`, and each `flowNext` walk must strictly decrease with no loop |
 | P2 | Enemies from spawn *i*, routed by `Pathing.laneNext` (to lane *i*'s bridge, then the Keep field), reach the Keep and pass within 3 tiles (96 px, the radius at which `laneNext` counts the bridge as reached) of every tower of lane *i*. Creeps from lane *i*'s first tower reach spawn *i* the same way, past the same towers | One walk per spawn and one per lane |
-| P3 | For every building type and every tile (including off-map offsets), `checkPlace` accepts only grass/dirt footprints, and an accepted footprint leaves every spawn with a route to the Keep | Exhaustive: each accepted footprint is occupied and the Keep field is recomputed |
+| P3 | For every building type and every tile (including off-map offsets), every `checkPlace`-accepted footprint leaves every spawn with a route to the Keep | Exhaustive: each accepted footprint is occupied and the Keep field is recomputed |
 | P4 | Buildings piling up on the route never wall a spawn off | An adversarial builder places up to 400 buildings, each on the current enemy route of some spawn (`checkPlace` then `occupyBuilding`, as the game does). After each one, every spawn must still reach the Keep |
 
 **Scope and assumptions.**
@@ -40,7 +40,6 @@ You need Node 22+. There are no npm packages and no browser. The script loads th
 
 ## Reading a result
 
-- **`FAIL P3 … on rock, trees, water or a bridge`** means `check` stopped rejecting non-buildable terrain (`isBuildable`), or `Building.fp` drifted from `CONFIG.buildings.footprint`.
 - **`FAIL P3 … cuts X off` / `FAIL P4`** means the route rule (`checkPlace` → `wouldDisconnect`) is skipped or disagrees with the flow field, for example if one uses different walkability or goal tiles than `fillField`.
 - **`FAIL P1 … no route` / `not walkable`** means a map edit (regenerated grid, moved marker) isolated a spawn or tower. **`connected … but has no flow route`** or **`is not closer`** means `fillField` and `flowNext` disagree, usually on the diagonal corner-cutting rule.
 - **`FAIL P2`** means a lane now crosses another lane's bridge or skips one of its towers. Check `CONFIG.map.towers` order (outermost = bridge waypoint) and `Pathing.laneNext`.
@@ -57,7 +56,7 @@ If a design change legitimately alters the promise (for example, a lane without 
 | --- | --- |
 | P1 | `src/map.js` `grid`, `keep`, `spawns`, `towers`; `src/config.js` `map.grassCost`; `src/systems/Pathing.js` `buildMap`, `isWalkable`, `fillField`, `computeFlowField`, `flowNext`, `nearestWalkable` |
 | P2 | `src/systems/Pathing.js` `laneNext`, `bridgeDist`, `spawnDist`; `src/entities/Tower.js` position; `src/map.js` `towers` order |
-| P3 | `src/systems/BuildSystem.js` `check`, `checkPlace`; `src/entities/Building.js` (`fp`); `src/config.js` `buildings`, `map.spawnClear`; `src/systems/Pathing.js` `isBuildable`, `forEachFootprint`, `wouldDisconnect` |
+| P3 | `src/systems/BuildSystem.js` `check`, `checkPlace`; `src/entities/Building.js` (`fp`); `src/config.js` `buildings`, `map.spawnClear`; `src/systems/Pathing.js` `forEachFootprint`, `wouldDisconnect` |
 | P4 | as P3, plus `src/systems/Pathing.js` `occupyBuilding` |
 
 **Sync commit: the commit that introduced the sketch map (`f2d27ba`).** To see whether the check needs another look:
@@ -72,7 +71,6 @@ After any change to the covered code, read the diff against this table, run `--s
 
 | Mutant | Edit | Caught by |
 | --- | --- | --- |
-| `build-allows-trees-and-rocks` | drop the `isBuildable` rejection in `BuildSystem.check` | P3 |
 | `route-rule-skipped` | `checkPlace` never calls `wouldDisconnect` | P4 |
 | `spawn-inside-rock` | MID spawn moved into rock at (3.5, 38.5) | P1 |
 | `flow-field-hole` | `fillField` never relaxes mid-lane tile (71,33) | P1 |

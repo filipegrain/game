@@ -19,7 +19,6 @@ const FILES = ['src/map.js', 'src/config.js', 'src/systems/Pathing.js', 'src/sys
 
 // Broken variants used to prove the check can fail. Each is a literal text edit on one real source file.
 const MUTANTS = {
-  'build-allows-trees-and-rocks': { file: 'src/systems/BuildSystem.js', find: 'else if (!p.isBuildable(x, y)) terrain = true;', replace: '', expect: 'P3' },
   'route-rule-skipped': { file: 'src/systems/BuildSystem.js', find: 'if (this.scene.pathing.wouldDisconnect(tx, ty, CONFIG.buildings.footprint))', replace: 'if (false)', expect: 'P4' },
   'spawn-inside-rock': { file: 'src/map.js', find: "{ name: 'MID', x: 63.5, y: 5.5 }", replace: "{ name: 'MID', x: 3.5, y: 38.5 }", expect: 'P1' },
   'flow-field-hole': { file: 'src/systems/Pathing.js', find: 'if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }', replace: 'if (nd < field[ni] && ni !== 33 * W + 71) { field[ni] = nd; heap.push(ni, nd); }', expect: 'P1' },   // (71,33): mid-lane dirt
@@ -121,8 +120,8 @@ function run(mutant, mapId) {
     else if (c.near.size !== n) fail('P2', `creeps of lane ${s.name} pass only ${c.near.size}/${n} of their lane's towers`);
   });
 
-  // P3: for every building type and tile, BuildSystem.checkPlace accepts only grass/dirt footprints, and an
-  // accepted footprint leaves every spawn with a route to the Keep. Keep levels gate no building, so level 1 covers all.
+  // P3: for every building type and tile, every BuildSystem.checkPlace-accepted footprint leaves every spawn with
+  // a route to the Keep. Keep levels gate no building, so level 1 covers all.
   const fp = CONFIG.buildings.footprint;
   const types = Object.keys(CONFIG.buildings).filter(k => CONFIG.buildings[k] && CONFIG.buildings[k].cost);
   let accepted = 0;
@@ -130,9 +129,6 @@ function run(mutant, mapId) {
     const ok = types.filter(t => build.checkPlace(t, tx, ty).ok);
     if (!ok.length) continue;
     accepted++;
-    let terrain = true;
-    p.forEachFootprint(tx, ty, fp, (x, y) => { if (!p.isBuildable(x, y)) terrain = false; });
-    if (!terrain) { fail('P3', `${ok[0]} accepted at (${tx},${ty}) on rock, trees, water or a bridge`); continue; }
     const idx = [];
     p.forEachFootprint(tx, ty, fp, (x, y) => { const i = p.idx(x, y); idx.push(i); p.setBuilding(i, true); });
     p.fillField(p.dist, p.keepGoals);

@@ -118,7 +118,7 @@ const CONFIG = {
 
   // ---------------------------------------------------------------- MAP
   // Terrain and markers of the map being played live in src/map.js (MAPS, edited with the map editor); CONFIG.useMap
-  // copies one in (the first until the lobby picks another). Buildings go on grass or dirt.
+  // copies one in (the first until the lobby picks another). Buildings go on any terrain tile.
   map: {
     ...MAPS[0],
     grassCost: 3,                   // flow-field cost of a grass tile (dirt/bridge = 1): waves keep to the lanes

@@ -111,7 +111,6 @@ class Pathing {
   tileType(x, y) { return this.inBounds(x, y) ? this.tiles[this.idx(x, y)] : TILE_T.ROCK; }
   isGround(x, y) { return this.tileType(x, y) <= TILE_T.BRIDGE; }   // walkable terrain, ignoring buildings
   isPath(x, y) { const t = this.tileType(x, y); return t === TILE_T.DIRT || t === TILE_T.BRIDGE; }
-  isBuildable(x, y) { const t = this.tileType(x, y); return t === TILE_T.GRASS || t === TILE_T.DIRT; }
   refreshWalk(i) { this.walk[i] = this.tiles[i] <= TILE_T.BRIDGE && !this.building[i] ? 1 : 0; }   // the only writer of `walk`
   // The only writer of `building`: keeps the `walk` mask in step. Does not recompute the flow fields.
   setBuilding(i, b) {

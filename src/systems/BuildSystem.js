@@ -34,16 +34,14 @@ class BuildSystem {
   check(type, tx, ty, player = this.scene.me, cost = this.plan(type, player).cost) {
     const p = this.scene.pathing, m = CONFIG.map, def = CONFIG.buildings[type], k = m.keep, T = CONFIG.TILE;
     const fp = CONFIG.buildings.footprint;
-    let oob = false, occupied = false, terrain = false, nearKeep = false;
+    let oob = false, occupied = false, nearKeep = false;
     p.forEachFootprint(tx, ty, fp, (x, y) => {
       if (!p.inBounds(x, y)) { oob = true; return; }
       if (p.buildingAt(x, y) || p.tileType(x, y) === TILE_T.KEEP) occupied = true;
-      else if (!p.isBuildable(x, y)) terrain = true;
       if (x >= k.x - 1 && x <= k.x + k.w && y >= k.y - 1 && y <= k.y + k.h) nearKeep = true;
     });
     if (oob) return { ok: false, reason: 'Fora do mapa' };
     if (occupied) return { ok: false, reason: 'Espaço ocupado' };
-    if (terrain) return { ok: false, reason: 'Construa em praça, areia ou avenida' };
     if (nearKeep) return { ok: false, reason: 'Muito perto da Base' };
     const cx = tx + fp / 2, cy = ty + fp / 2;
     if (this.scene.towers.some(t => t.alive && Math.abs(t.x / T - cx) < fp && Math.abs(t.y / T - cy) < fp)) return { ok: false, reason: 'Espaço ocupado' };

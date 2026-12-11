@@ -48,7 +48,7 @@ class LobbyScene extends Phaser.Scene {
 
   create() {
     SpriteBank.install(this);
-    this.cameras.main.setBackgroundColor('#0f1a12');
+    this.cameras.main.setBackgroundColor('#0b1622');
     this.input.mouse.disableContextMenu();
     this.net = new NetClient();
     this.layer = null;
@@ -98,10 +98,10 @@ class LobbyScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- actions
   hello(t, extra = {}) {
-    if (!NetClient.available()) { this.say('Online play needs the page opened from the co-op server (node server/server.mjs)', true); return; }
+    if (!NetClient.available()) { this.say('O modo online exige abrir a página pelo servidor co-op (node server/server.mjs)', true); return; }
     this.saveName();
-    this.net.connect({ t, name: this.name || 'Player', hero: this.hero, skills: this.skillsFor(this.hero), ...extra });
-    this.say('Connecting…');
+    this.net.connect({ t, name: this.name || 'Jogador', hero: this.hero, skills: this.skillsFor(this.hero), ...extra });
+    this.say('Conectando…');
   }
 
   saveName() { try { localStorage.setItem(NAME_KEY, this.name); } catch (e) { /* ignore */ } }
@@ -168,12 +168,12 @@ class LobbyScene extends Phaser.Scene {
 
   createRoom() { this.hello('create'); }
   join() {
-    if (this.code.length !== LOBBY.codeLen) { this.say('Type the ' + LOBBY.codeLen + '-letter room code', true); return; }
+    if (this.code.length !== LOBBY.codeLen) { this.say('Digite o código da sala com ' + LOBBY.codeLen + ' letras', true); return; }
     this.hello('join', { code: this.code });
   }
   rejoin() {
-    if (!NetClient.available() || !this.net.rejoin()) { this.say('No game to rejoin', true); return; }
-    this.say('Rejoining…');
+    if (!NetClient.available() || !this.net.rejoin()) { this.say('Nenhuma partida para reconectar', true); return; }
+    this.say('Reconectando…');
   }
 
   // LEAVE ROOM: give up the seat and come back to the lobby's home.
@@ -211,7 +211,7 @@ class LobbyScene extends Phaser.Scene {
     }
     if (this.lostT != null) {   // seated and dropped: take the seat back
       this.lostT += dt;
-      if (this.lostT > CONFIG.net.rejoinFor) { this.lostT = null; this.room = null; NetClient.clearSeat(); this.say('Lost the connection to the room', true); }
+      if (this.lostT > CONFIG.net.rejoinFor) { this.lostT = null; this.room = null; NetClient.clearSeat(); this.say('Conexão perdida com a sala', true); }
       else if (this.net.state === 'closed' && (this.retryT -= dt) <= 0) { this.retryT = CONFIG.net.rejoinEvery; this.net.rejoin(); }
     }
   }
@@ -219,8 +219,8 @@ class LobbyScene extends Phaser.Scene {
   onMessage(m) {
     if (m.t === 'lobby') {
       this.room = m;
-      if (this.lostT != null) { this.lostT = null; this.status = 'Reconnected'; this.statusBad = false; }
-      else if (this.status === 'Connecting…' || this.status === 'Rejoining…') this.status = '';
+      if (this.lostT != null) { this.lostT = null; this.status = 'Reconectado'; this.statusBad = false; }
+      else if (this.status === 'Conectando…' || this.status === 'Reconectando…') this.status = '';
       const mine = m.players[m.you];
       if (mine) this.hero = mine.hero;
       this.render();
@@ -232,8 +232,8 @@ class LobbyScene extends Phaser.Scene {
       }
       this.say(m.msg, true);
     } else if (m.t === 'closed') {
-      if (this.room) { this.lostT = 0; this.retryT = CONFIG.net.rejoinEvery; this.say('Connection lost — reconnecting…', true); }
-      else this.say('Could not reach the server', true);
+      if (this.room) { this.lostT = 0; this.retryT = CONFIG.net.rejoinEvery; this.say('Conexão perdida — reconectando…', true); }
+      else this.say('Não foi possível conectar ao servidor', true);
     }
   }
 
@@ -274,12 +274,14 @@ class LobbyScene extends Phaser.Scene {
     };
     const g = this.add.graphics();
     L.add(g);
-    text(W / 2, 46, this.room ? 'ONLINE ROOM' : 'PLAY', 30).setOrigin(0.5);
+    g.fillStyle(0x102033, 0.85); g.fillRect(0, 636, W, 84);
+    g.lineStyle(2, 0x1e3a5f, 1); g.lineBetween(0, 636, W, 636);
+    text(W / 2, 46, this.room ? 'SALA ONLINE' : 'JOGAR', 30, '#38bdf8').setOrigin(0.5);
     this.renderHero(L, g, text);
     if (this.room) this.renderRoom(L, g, text);
     else this.renderHome(L, g, text);
     if (this.status) text(W / 2, 610, this.status, 14, this.statusBad ? '#ff7a7a' : '#9ca3af').setOrigin(0.5);
-    menuButton(this, L, LOBBY.left, 652, 150, 36, this.room ? 'LEAVE ROOM' : 'BACK', () => (this.room ? this.leaveRoom() : this.back()), 0x1f2937, 0x4b5563, 13);
+    menuButton(this, L, LOBBY.left, 652, 150, 36, this.room ? 'SAIR DA SALA' : 'VOLTAR', () => (this.room ? this.leaveRoom() : this.back()), 0x102033, 0x1e3a5f, 13);
     if (!this.room && this.styleOpen != null && this.bots[this.styleOpen]) this.renderStyleSelect(L, text);
     if (this.mapOpen) this.renderMapSelect(L, text);
   }
@@ -294,14 +296,14 @@ class LobbyScene extends Phaser.Scene {
     const dx = A.right, dw = mapRight - A.mapW - A.actionGap - dx, d = CONFIG.difficulty[this.match.difficulty] || CONFIG.diff;
     const db = menuButton(this, L, dx, A.actionY, dw, A.actionH, d.name.toUpperCase() + (mapEditable ? '  ⟳' : ''), () => this.cycleDifficulty(), 0x3a1a2a, 0xff7ab0, 14);
     if (!mapEditable) db.r.disableInteractive();
-    text(dx, A.actionY - 16, 'DIFFICULTY · ' + d.desc, 11, '#9ca3af', false);
+    text(dx, A.actionY - 22, 'DIFICULDADE · ' + d.desc, 11, '#9ca3af', false);
     return b;
   }
 
   // The MAP button (right-aligned at `right`, row y): the open select opens above it. Read-only for a room's guests.
   mapButton(L, text, right, y, h, editable) {
     const d = CONFIG.mapById(this.match.map), w = LOBBY.mapW;
-    const b = menuButton(this, L, right - w, y, w, h, 'MAP: ' + d.name.toUpperCase() + (editable ? (this.mapOpen ? '  ▾' : '  ▴') : ''), () => this.openMap(), 0x1e3a2f, 0x7cf29a, 14);
+    const b = menuButton(this, L, right - w, y, w, h, 'MAPA: ' + d.name.toUpperCase() + (editable ? (this.mapOpen ? '  ▾' : '  ▴') : ''), () => this.openMap(), 0x102033, 0x38bdf8, 14);
     if (!editable) b.r.disableInteractive();
     this.mapAnchor = { right, top: y - 4 };
   }
@@ -325,8 +327,8 @@ class LobbyScene extends Phaser.Scene {
       const g = this.add.graphics();
       L.add(g);
       LobbyScene.drawMapThumb(g, m, x + 10, ry + 5, 96, rh - 12);
-      text(x + 118, ry + 8, (on ? '✓ ' : '') + m.name, 14, on ? '#7cf29a' : '#ffffff');
-      text(x + w - 12, ry + 9, m.grid[0].length + '×' + m.grid.length + ' · ' + m.spawns.length + ' lanes', 10, '#6b7280', false).setOrigin(1, 0);
+      text(x + 118, ry + 8, (on ? '✓ ' : '') + m.name, 14, on ? '#38bdf8' : '#ffffff');
+      text(x + w - 12, ry + 9, m.grid[0].length + '×' + m.grid.length + ' · ' + m.spawns.length + ' rotas', 10, '#6b7280', false).setOrigin(1, 0);
       text(x + 118, ry + 30, m.desc || '', 11, '#9ca3af', false).setWordWrapWidth(w - 130);
     });
   }
@@ -376,10 +378,10 @@ class LobbyScene extends Phaser.Scene {
   // Left: the hero tabs, the hero standing on its ring, its skills (picked on the menu).
   renderHero(L, g, text) {
     const heroes = Object.keys(CONFIG.heroes), X = LOBBY.left, tw = 124;
-    text(X, LOBBY.top - 22, 'YOUR HERO  (skills: your menu picks, BACK to change them)', 11, '#9ca3af');
+    text(X, LOBBY.top - 22, 'SEU MECH  (habilidades salvas do menu, VOLTAR para mudar)', 11, '#9ca3af');
     heroes.forEach((key, i) => {
       const d = CONFIG.heroes[key], on = key === this.hero;
-      const b = menuButton(this, L, X + i * (tw + 8), LOBBY.top, tw, 40, d.name.toUpperCase(), () => this.pickHero(key), on ? 0x2a3a5c : 0x111827, on ? d.color : 0x374151, 12);
+      const b = menuButton(this, L, X + i * (tw + 8), LOBBY.top, tw, 40, d.name.toUpperCase(), () => this.pickHero(key), on ? 0x1e3a5f : 0x102033, on ? d.color : 0x1e3a5f, 12);
       b.r.setStrokeStyle(on ? 3 : 2, on ? d.color : 0x374151);
     });
     const ring = addHeroOnRing(this, g, this.hero, X + 196, 400, 150, SpriteBank.view(this.hero).loadingScale * 0.8);
@@ -404,76 +406,76 @@ class LobbyScene extends Phaser.Scene {
   // The local party (you, the bots, an ADD BOT seat) and START, then online co-op below it.
   renderHome(L, g, text) {
     const X = LOBBY.right, W = LOBBY.width, max = CONFIG.coop.maxPlayers, rowY = (i) => LOBBY.top + i * (LOBBY.rowH + LOBBY.rowGap);
-    text(X, LOBBY.top - 22, 'PARTY  ·  YOU + UP TO ' + (max - 1) + ' BOTS  ·  THIS COMPUTER', 11, '#9ca3af');
+    text(X, LOBBY.top - 22, 'EQUIPE  ·  VOCÊ + ATÉ ' + (max - 1) + ' BOTS  ·  ESTE COMPUTADOR', 11, '#9ca3af');
     const skillLine = (hero, ids) => ids.map(id => CONFIG.skills[hero][id].name).join('  ·  ');
     for (let i = 0; i < max; i++) {
       const y = rowY(i), bot = i > 0 ? this.bots[i - 1] : null;
       if (i > 0 && !bot) {
-        g.lineStyle(1, 0x374151, 1); g.strokeRect(X, y, W, LOBBY.rowH);
+        g.lineStyle(1, 0x1e3a5f, 1); g.strokeRect(X, y, W, LOBBY.rowH);
         if (i - 1 === this.bots.length) {
-          text(X + 20, y + LOBBY.rowH / 2, 'open seat', 14, '#4b5563', false).setOrigin(0, 0.5);
-          menuButton(this, L, X + W - 168, y + 11, 156, 36, '+ ADD BOT', () => this.addBot(), 0x24563a, 0x7cf29a, 13);
+          text(X + 20, y + LOBBY.rowH / 2, 'vaga livre', 14, '#4b5563', false).setOrigin(0, 0.5);
+          menuButton(this, L, X + W - 168, y + 11, 156, 36, '+ ADICIONAR BOT', () => this.addBot(), 0x24563a, 0x7cf29a, 13);
         }
         continue;
       }
       const hero = bot ? bot.hero : this.hero, d = CONFIG.heroes[hero];
-      g.fillStyle(i === 0 ? 0x1a2433 : 0x111827, 1); g.fillRect(X, y, W, LOBBY.rowH);
-      g.lineStyle(2, i === 0 ? 0xffd23f : 0x374151, 1); g.strokeRect(X, y, W, LOBBY.rowH);
+      g.fillStyle(i === 0 ? 0x142840 : 0x102033, 1); g.fillRect(X, y, W, LOBBY.rowH);
+      g.lineStyle(2, i === 0 ? 0x38bdf8 : 0x1e3a5f, 1); g.strokeRect(X, y, W, LOBBY.rowH);
       g.fillStyle(d.color, 1); g.fillCircle(X + 30, y + LOBBY.rowH / 2, 12);
-      text(X + 54, y + 8, (bot ? LobbyScene.botName(i - 1) : this.name ? this.name + '  (you)' : 'You') + '  ·  ' + d.name, 16);
+      text(X + 54, y + 8, (bot ? LobbyScene.botName(i - 1) : this.name ? this.name + ' (você)' : 'Você') + '  ·  ' + d.name, 16);
       text(X + 54, y + 33, skillLine(hero, bot ? bot.skills : this.skillsFor(hero)), 11, '#9ca3af', false);
       if (!bot) continue;
       const st = CONFIG.sim.strategies[bot.strategy], k = i - 1;
-      menuButton(this, L, X + 386, y + 6, 104, 26, 'HERO & SKILLS', () => this.editBot(k), 0x1e3a5f, 0x60a5fa, 10);
-      menuButton(this, L, X + 498, y + 6, 156, 26, 'STYLE: ' + st.label.toUpperCase() + (this.styleOpen === k ? '  ▴' : '  ▾'), () => this.openStyle(k), 0x3a2f0a, 0xffd23f, 10);
+      menuButton(this, L, X + 386, y + 6, 104, 26, 'MECH E HABS', () => this.editBot(k), 0x1e3a5f, 0x38bdf8, 10);
+      menuButton(this, L, X + 498, y + 6, 156, 26, 'ESTILO: ' + st.label.toUpperCase() + (this.styleOpen === k ? '  ▴' : '  ▾'), () => this.openStyle(k), 0x3a2f0a, 0xffd23f, 10);
       menuButton(this, L, X + 662, y + 6, 28, 26, 'X', () => this.removeBot(k), 0x5a2a2a, 0xff6060, 11);
       text(X + 690, y + 38, st.desc || '', 10, '#9ca3af', false).setOrigin(1, 0);
     }
     const sy = rowY(max) + 2;
-    this.startBtn = this.actionRow(L, text, 'START', () => this.startLocal(), 0x7a2a2a, 0xff6060, true);
-    text(X, sy + 4, this.bots.length ? 'co-op rules, as online: nothing pauses, no wave skips, gold split'
-      : 'single player: pause and wave skips allowed', 12, '#9ca3af', false);
+    this.startBtn = this.actionRow(L, text, 'INICIAR', () => this.startLocal(), 0x7a2a2a, 0xff6060, true);
+    text(X, sy + 4, this.bots.length ? 'regras co-op, igual online: sem pausa, sem pular ondas, créditos divididos'
+      : 'solo: pausa e pular ondas liberados', 12, '#9ca3af', false);
 
     const oy = sy + 34, online = NetClient.available();
-    text(X, oy, 'ONLINE CO-OP', 11, '#9ca3af');
+    text(X, oy, 'CO-OP ONLINE', 11, '#9ca3af');
     const fy = oy + 40;
-    this.field(L, g, text, X, fy, 220, 'YOUR NAME', this.name, 'name');
-    this.field(L, g, text, X + 232, fy, 120, 'ROOM CODE', this.code, 'code');
-    menuButton(this, L, X + 364, fy, 100, LOBBY.fieldH, 'JOIN', () => this.join(), 0x24563a, 0x7cf29a, 15).set(online);
-    menuButton(this, L, X + 476, fy, W - 476, LOBBY.fieldH, 'CREATE ROOM', () => this.createRoom(), 0x1e3a5f, 0x60a5fa, 15).set(online);
+    this.field(L, g, text, X, fy, 220, 'SEU NOME', this.name, 'name');
+    this.field(L, g, text, X + 232, fy, 120, 'CÓDIGO', this.code, 'code');
+    menuButton(this, L, X + 364, fy, 100, LOBBY.fieldH, 'ENTRAR', () => this.join(), 0x24563a, 0x7cf29a, 15).set(online);
+    menuButton(this, L, X + 476, fy, W - 476, LOBBY.fieldH, 'CRIAR SALA', () => this.createRoom(), 0x1e3a5f, 0x38bdf8, 15).set(online);
     const seat = online && NetClient.savedSeat();
-    if (seat) menuButton(this, L, X, fy + 56, 360, 36, 'REJOIN ROOM ' + seat.code, () => this.rejoin(), 0x3a2f0a, 0xffd23f, 14);
-    text(X, fy + (seat ? 104 : 58), online ? 'CREATE ROOM and share its code, or type a friend\'s code and JOIN. Tab switches fields.'
-      : 'Online play needs the page opened from the co-op server (node server/server.mjs).', 12, '#6b7280', false);
+    if (seat) menuButton(this, L, X, fy + 56, 360, 36, 'RECONECTAR À SALA ' + seat.code, () => this.rejoin(), 0x3a2f0a, 0xffd23f, 14);
+    text(X, fy + (seat ? 104 : 58), online ? 'CRIAR SALA e compartilhe o código, ou digite o código e clique em ENTRAR. Tab alterna campos.'
+      : 'O modo online exige abrir a página pelo servidor co-op (node server/server.mjs).', 12, '#6b7280', false);
   }
 
   renderRoom(L, g, text) {
     const m = this.room, X = LOBBY.right, me = m.players[m.you], host = m.you === m.host;
-    text(X, LOBBY.top - 22, 'ROOM CODE', 11, '#9ca3af');
+    text(X, LOBBY.top - 22, 'CÓDIGO DA SALA', 11, '#9ca3af');
     text(X, LOBBY.top - 6, m.code, 44, '#ffd23f');
-    text(X + 150, LOBBY.top + 14, 'share it: up to ' + (m.max - 1) + ' friends can join', 13, '#9ca3af', false);
+    text(X + 150, LOBBY.top + 14, 'compartilhe: até ' + (m.max - 1) + ' amigos podem entrar', 13, '#9ca3af', false);
     for (let i = 0; i < m.max; i++) {
       const p = m.players[i], y = LOBBY.top + 76 + i * 64;
-      g.fillStyle(i === m.you ? 0x1a2433 : 0x111827, 1); g.fillRect(X, y, 700, 56);
-      g.lineStyle(2, i === m.you ? 0xffd23f : 0x374151, 1); g.strokeRect(X, y, 700, 56);
-      if (!p) { text(X + 20, y + 28, 'open seat', 14, '#4b5563', false).setOrigin(0, 0.5); continue; }
+      g.fillStyle(i === m.you ? 0x142840 : 0x102033, 1); g.fillRect(X, y, 700, 56);
+      g.lineStyle(2, i === m.you ? 0x38bdf8 : 0x1e3a5f, 1); g.strokeRect(X, y, 700, 56);
+      if (!p) { text(X + 20, y + 28, 'vaga livre', 14, '#4b5563', false).setOrigin(0, 0.5); continue; }
       const d = CONFIG.heroes[p.hero];
       g.fillStyle(d.color, 1); g.fillCircle(X + 30, y + 28, 12);
-      text(X + 54, y + 10, p.name + (i === m.you ? '  (you)' : ''), 18);
+      text(X + 54, y + 10, p.name + (i === m.you ? ' (você)' : ''), 18);
       text(X + 54, y + 34, d.name, 12, '#9ca3af', false);
-      const tags = [i === m.host ? ['HOST', '#93c5fd'] : p.ready ? ['READY', '#7cf29a'] : ['NOT READY', '#9ca3af']];
+      const tags = [i === m.host ? ['ANFITRIÃO', '#93c5fd'] : p.ready ? ['PRONTO', '#7cf29a'] : ['NÃO PRONTO', '#9ca3af']];
       if (!p.online) tags.push(['OFFLINE', '#ef4444']);
       tags.forEach(([t, c], k) => text(X + 690 - k * 110, y + 28, t, 14, c).setOrigin(1, 0.5));
     }
     const others = m.players.filter((p, i) => i !== m.host);
     if (host) {
       const ok = others.every(p => p.ready) && m.players.every(p => p.online);
-      this.actionRow(L, text, 'START', () => this.net.send({ t: 'start' }), 0x7a2a2a, 0xff6060, true).set(ok);
-      text(X, LOBBY.top + 290, ok ? (others.length ? 'everyone is ready' : 'start alone, or wait for friends') : 'waiting for everyone to be READY', 13, '#9ca3af', false);
+      this.actionRow(L, text, 'INICIAR', () => this.net.send({ t: 'start' }), 0x7a2a2a, 0xff6060, true).set(ok);
+      text(X, LOBBY.top + 290, ok ? (others.length ? 'todos estão prontos' : 'inicie solo ou aguarde seus amigos') : 'aguardando todos ficarem PRONTO', 13, '#9ca3af', false);
     } else {
-      this.actionRow(L, text, me.ready ? 'NOT READY' : 'READY', () => this.net.send({ t: 'lobby', ready: !me.ready }),
-        me.ready ? 0x1f2937 : 0x24563a, me.ready ? 0x4b5563 : 0x7cf29a, false);
-      text(X, LOBBY.top + 290, 'the host picks the map and difficulty and starts the game', 13, '#9ca3af', false);
+      this.actionRow(L, text, me.ready ? 'NÃO PRONTO' : 'PRONTO', () => this.net.send({ t: 'lobby', ready: !me.ready }),
+        me.ready ? 0x102033 : 0x24563a, me.ready ? 0x1e3a5f : 0x7cf29a, false);
+      text(X, LOBBY.top + 290, 'o anfitrião escolhe o mapa e a dificuldade e inicia a partida', 13, '#9ca3af', false);
     }
   }
 }

@@ -79,9 +79,9 @@ class GameScene extends Phaser.Scene {
     this.applyZoom(z);
     this.zoomTarget = z;
     this.zoomAnchor = { x: CONFIG.VIEW_W / 2, y: CONFIG.VIEW_H / 2 };   // screen point kept still while zooming
-    cam.setBackgroundColor('#1b2a1a');
+    cam.setBackgroundColor('#0b1622');
     this.camTarget = { x: 0, y: 0 };
-    this.jumpCameraTo(this.keep.x + 300, this.keep.y);
+    this.jumpCameraTo(this.keep.x, this.keep.y - 120);
     // Respawn snaps the view back to the local hero (lock state unchanged). scene.events outlives a scene restart,
     // so drop the listener on shutdown.
     this.onHeroRespawn = (h) => { if (h === this.me.hero) this.jumpCameraTo(h.x, h.y); };
@@ -369,7 +369,7 @@ class GameScene extends Phaser.Scene {
   // The player pays; the Keep is everyone's.
   upgradeKeep(player = this.me) {
     const k = this.keep;
-    if (!k.canUpgrade) { Sfx.play('error'); this.events.emit('notice', 'Next Keep level unlocks at wave ' + k.unlockWave); return false; }
+    if (!k.canUpgrade) { Sfx.play('error'); this.events.emit('notice', 'Próximo nível da Base libera na onda ' + k.unlockWave); return false; }
     if (!player.economy.spend(k.next.cost, 'keep')) return false;
     k.upgrade();
     this.events.emit('keepUpgraded', k.level);
@@ -447,7 +447,7 @@ class GameScene extends Phaser.Scene {
       this.jumpToHero();
       this.scrollTo(this.camTarget.x, this.camTarget.y);
     }
-    this.events.emit('notice', locked ? 'Camera locked on hero' : 'Camera free');
+    this.events.emit('notice', locked ? 'Câmera travada no mech' : 'Câmera livre');
   }
 
   updateCamera(dt) {
@@ -484,7 +484,7 @@ class GameScene extends Phaser.Scene {
     k.invulnerable = shielded;
     if (!shielded && !this.keepExposed) {
       this.keepExposed = true;
-      this.events.emit('notice', 'THE KEEP IS EXPOSED! Every lane tower has fallen.');
+      this.events.emit('notice', 'A BASE ESTÁ EXPOSTA! Todas as baterias costeiras caíram.');
       this.ping(k.x, k.y, 0xff3030);
       Sfx.play('boss');
     }

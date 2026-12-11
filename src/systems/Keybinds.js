@@ -4,27 +4,27 @@
 const Keybinds = {
   // One row per editable action, in the order the Controls screen shows them.
   actions: [
-    { id: 'attackMove', name: 'Attack-move', def: 'KeyA' },
-    { id: 'stop', name: 'Stop', def: 'KeyS' },
-    { id: 'build', name: 'Build panel', def: 'KeyV' },
-    { id: 'upgradeKeep', name: 'Upgrade Keep', def: 'KeyU' },
-    { id: 'camLock', name: 'Lock camera', def: 'Space' },
-    { id: 'pause', name: 'Pause', def: 'KeyP' },
-    { id: 'mute', name: 'Mute sound', def: 'KeyM' },
+    { id: 'attackMove', name: 'Atacar ao mover', def: 'KeyA' },
+    { id: 'stop', name: 'Parar', def: 'KeyS' },
+    { id: 'build', name: 'Painel de construção', def: 'KeyV' },
+    { id: 'upgradeKeep', name: 'Melhorar Base', def: 'KeyU' },
+    { id: 'camLock', name: 'Travar câmera', def: 'Space' },
+    { id: 'pause', name: 'Pausar', def: 'KeyP' },
+    { id: 'mute', name: 'Silenciar som', def: 'KeyM' },
   ],
   // Keys the game already uses for something that is not editable on this screen.
   reserved: {
-    KeyQ: 'Skills are fixed on Q / W / E / R',
-    KeyW: 'Skills are fixed on Q / W / E / R',
-    KeyE: 'Skills are fixed on Q / W / E / R',
-    KeyR: 'The ultimate is fixed on R',
-    Digit1: '1-4 place buildings',
-    Digit2: '1-4 place buildings',
-    Digit3: '1-4 place buildings',
-    Digit4: '1-4 place buildings',
-    Escape: 'Esc cancels and pauses',
-    Enter: 'Enter is reserved',
-    Tab: 'Tab is reserved',
+    KeyQ: 'Habilidades ficam fixas em Q / W / E / R',
+    KeyW: 'Habilidades ficam fixas em Q / W / E / R',
+    KeyE: 'Habilidades ficam fixas em Q / W / E / R',
+    KeyR: 'O supremo fica fixo em R',
+    Digit1: '1-4 constroem estruturas',
+    Digit2: '1-4 constroem estruturas',
+    Digit3: '1-4 constroem estruturas',
+    Digit4: '1-4 constroem estruturas',
+    Escape: 'Esc cancela e pausa',
+    Enter: 'Enter é reservado',
+    Tab: 'Tab é reservado',
   },
   modifiers: { ShiftLeft: 1, ShiftRight: 1, ControlLeft: 1, ControlRight: 1, AltLeft: 1, AltRight: 1, MetaLeft: 1, MetaRight: 1 },
   binds: {},
@@ -62,7 +62,7 @@ const Keybinds = {
     if (code.startsWith('Digit')) return code.slice(5);
     if (code.startsWith('Numpad')) return 'NUM' + code.slice(6);
     return {
-      Space: 'SPACE', Escape: 'ESC', Enter: 'ENTER', Tab: 'TAB',
+      Space: 'ESPAÇO', Escape: 'ESC', Enter: 'ENTER', Tab: 'TAB',
       ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
       Backspace: 'BKSP', Delete: 'DEL', Insert: 'INS',
       Home: 'HOME', End: 'END', PageUp: 'PGUP', PageDown: 'PGDN',
@@ -81,12 +81,12 @@ const Keybinds = {
 
   // Returns { ok: true } or { ok: false, msg } so the Controls screen can explain a refusal.
   set(action, code) {
-    if (!this.has(action)) return { ok: false, msg: 'Unknown action' };
+    if (!this.has(action)) return { ok: false, msg: 'Ação desconhecida' };
     const why = this.reserved[code];
     if (why) return { ok: false, msg: why };
-    if (!this.bindable(code)) return { ok: false, msg: 'Use a letter, number, symbol or arrow key' };
+    if (!this.bindable(code)) return { ok: false, msg: 'Use uma letra, número, símbolo ou seta' };
     for (const a of this.actions) {
-      if (a.id !== action && this.binds[a.id] === code) return { ok: false, msg: this.name(a.id) + ' already uses that key' };
+      if (a.id !== action && this.binds[a.id] === code) return { ok: false, msg: this.name(a.id) + ' já usa essa tecla' };
     }
     this.binds[action] = code;
     this.save();

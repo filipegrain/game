@@ -105,20 +105,20 @@ const MapFile = {
 };
 
 const EDITOR_TILES = [
-  { ch: '.', label: 'Grass', color: 0x2d7f4e },
-  { ch: ':', label: 'Dirt', color: 0x87543f },
-  { ch: '=', label: 'Bridge', color: 0xb07e56 },
-  { ch: '~', label: 'River', color: 0x4fa9b5 },
-  { ch: '#', label: 'Rock', color: 0x5f6770 },
-  { ch: 'T', label: 'Trees', color: 0x6fa83a },
+  { ch: '.', label: 'Praça/Areia', color: 0xd9c28c },
+  { ch: ':', label: 'Avenida', color: 0x3e4652 },
+  { ch: '=', label: 'Calçadão', color: 0xcfc9b8 },
+  { ch: '~', label: 'Oceano', color: 0x1a6a9c },
+  { ch: '#', label: 'Costão', color: 0x565c66 },
+  { ch: 'T', label: 'Cidade/Coq.', color: 0x2f7d44 },
 ];
-const EDITOR_TOOLS = { move: 'Move', tower: 'Tower', rally: 'Rally', hero: 'Hero' };
+const EDITOR_TOOLS = { move: 'Mover', tower: 'Bateria', rally: 'Reunião', hero: 'Mech' };
 const EDITOR_HELP = {
-  paint: 'Left-drag paints · right-click picks the tile · [ ] brush size',
-  move: 'Drag the Keep, a spawn, a tower, a rally point or a hero spawn',
-  tower: 'Click adds a tower to the selected lane (Tab) · drag moves · right-click removes',
-  rally: "Click places the selected lane's (Tab) creep rally point · drag moves",
-  hero: "Click places the selected player's (Tab) hero spawn point · drag moves",
+  paint: 'Arrastar esquerdo pinta · clique direito copia o bloco · [ ] tamanho do pincel',
+  move: 'Arraste a Base, origem, bateria, ponto de reunião ou posição do mech',
+  tower: 'Clique adiciona bateria na rota (Tab) · arraste move · clique direito remove',
+  rally: 'Clique define o ponto de reunião da rota (Tab) · arraste move',
+  hero: 'Clique define a posição inicial do jogador (Tab) · arraste move',
 };
 const LANE_COLORS = [0xffd23f, 0xff7ad9, 0x7ad7ff];
 const laneColor = (i) => LANE_COLORS[i % LANE_COLORS.length];   // any lane count: the colours repeat past the third
@@ -178,9 +178,9 @@ class MapEditorScene extends Phaser.Scene {
 
   // A new map: a copy of this one under a name typed in, with an id made from it (ids are the stable keys).
   newMap() {
-    const name = (window.prompt('Name of the new map (a copy of this one)', this.entry.name + ' 2') || '').trim();
+    const name = (window.prompt('Nome do novo mapa (cópia deste)', this.entry.name + ' 2') || '').trim();
     if (!name) return;
-    const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'map';
+    const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'mapa';
     let id = base;
     for (let n = 2; CONFIG.isMap(id); n++) id = base + '-' + n;
     MAPS.push({ ...JSON.parse(JSON.stringify(this.entry)), id, name });
@@ -189,7 +189,7 @@ class MapEditorScene extends Phaser.Scene {
 
   // Rename or describe this map (the lobby shows both); its id stays, so saved picks still find it.
   editText(field) {
-    const v = window.prompt(field === 'name' ? 'Map name' : 'Map description (shown in the lobby)', this.entry[field] || '');
+    const v = window.prompt(field === 'name' ? 'Nome do mapa' : 'Descrição do mapa (exibida no saguão)', this.entry[field] || '');
     if (v == null || (field === 'name' && !v.trim())) return;
     this.entry[field] = v.trim();
     CONFIG.useMap(this.entry.id);
@@ -197,51 +197,61 @@ class MapEditorScene extends Phaser.Scene {
   }
 
   deleteMap() {
-    if (MAPS.length < 2) { this.notice('The last map cannot be deleted', true); return; }
-    if (!window.confirm(`Delete the map "${this.entry.name}"? (Save makes it final; Revert does not bring it back)`)) return;
+    if (MAPS.length < 2) { this.notice('O último mapa não pode ser excluído', true); return; }
+    if (!window.confirm(`Excluir o mapa "${this.entry.name}"? (Salvar torna definitivo; Reverter não o recupera)`)) return;
     MAPS.splice(MAPS.indexOf(this.entry), 1);
     this.switchMap(MAPS[0].id);
   }
 
   // ---------------------------------------------------------------- toolbar
   buildToolbar() {
-    this.ui(this.add.rectangle(0, 0, CONFIG.VIEW_W, 44, 0x111827).setOrigin(0));
-    this.ui(this.add.rectangle(0, CONFIG.VIEW_H - 28, CONFIG.VIEW_W, 28, 0x111827).setOrigin(0));
+    this.ui(this.add.rectangle(0, 0, CONFIG.VIEW_W, 44, 0x102033).setOrigin(0));
+    this.ui(this.add.rectangle(0, CONFIG.VIEW_H - 28, CONFIG.VIEW_W, 28, 0x102033).setOrigin(0));
     this.toolBtns = [];
-    const btn = (x, w, label, fn, isOn) => {
-      const r = this.ui(this.add.rectangle(x, 7, w, 30, 0x1f2937).setOrigin(0).setStrokeStyle(2, 0x4b5563).setInteractive({ useHandCursor: true }));
-      const t = this.ui(this.add.text(x + w / 2, 22, label, { fontFamily: FONT, fontSize: '13px', color: '#e5e7eb', fontStyle: 'bold' }).setOrigin(0.5));
+    const btn = (x, w, label, fn, isOn, size = 11) => {
+      const r = this.ui(this.add.rectangle(x, 7, w, 30, 0x1e3a5f).setOrigin(0).setStrokeStyle(2, 0x4b5563).setInteractive({ useHandCursor: true }));
+      const t = this.ui(this.add.text(x + w / 2, 22, label, { fontFamily: FONT, fontSize: size + 'px', color: '#e5e7eb', fontStyle: 'bold' }).setOrigin(0.5));
       r.on('pointerdown', (p) => { if (p.leftButtonDown()) fn(); });
       if (isOn) this.toolBtns.push({ r, isOn });
       return t;
     };
+    const tileW = [82, 72, 76, 68, 66, 82];
+    let tx = 6;
     EDITOR_TILES.forEach((d, i) => {
-      btn(8 + i * 66, 62, `${i + 1} ${d.label}`, () => this.setTool('paint', i), () => this.tool === 'paint' && this.tile === i);
-      this.ui(this.add.rectangle(12 + i * 66, 30, 54, 4, d.color).setOrigin(0));
+      const w = tileW[i];
+      btn(tx, w, `${i + 1} ${d.label}`, () => this.setTool('paint', i), () => this.tool === 'paint' && this.tile === i, 10);
+      this.ui(this.add.rectangle(tx + 4, 30, w - 8, 4, d.color).setOrigin(0));
+      tx += w + 4;
     });
-    Object.entries(EDITOR_TOOLS).forEach(([k, label], i) => btn(416 + i * 66, 62, `${(i + 7) % 10} ${label}`, () => this.setTool(k), () => this.tool === k));
-    this.brushText = btn(682, 88, '', () => this.setBrush(this.brushIdx + 1));
-    this.laneText = btn(776, 110, '', () => this.cycleLane());
-    btn(892, 64, 'Undo', () => this.undoLast());
-    btn(962, 70, 'Revert', () => this.revert());
-    btn(1038, 84, 'Save', () => this.save(false));
-    btn(1128, 70, 'Menu', () => this.scene.start('MenuScene'));
+    const toolW = [62, 66, 68, 60];
+    tx += 2;
+    Object.entries(EDITOR_TOOLS).forEach(([k, label], i) => {
+      const w = toolW[i];
+      btn(tx, w, `${(i + 7) % 10} ${label}`, () => this.setTool(k), () => this.tool === k, 10);
+      tx += w + 4;
+    });
+    this.brushText = btn(752, 80, '', () => this.setBrush(this.brushIdx + 1), null, 11);
+    this.laneText = btn(838, 104, '', () => this.cycleLane(), null, 11);
+    btn(948, 72, 'Desfazer', () => this.undoLast(), null, 11);
+    btn(1026, 72, 'Reverter', () => this.revert(), null, 11);
+    btn(1104, 78, 'Salvar', () => this.save(false), null, 11);
+    btn(1188, 72, 'Menu', () => this.scene.start('MenuScene'), null, 11);
 
     // second row: which map
-    this.ui(this.add.rectangle(0, 44, CONFIG.VIEW_W, 36, 0x0b1220).setOrigin(0));
+    this.ui(this.add.rectangle(0, 44, CONFIG.VIEW_W, 36, 0x0b1622).setOrigin(0));
     const btn2 = (x, w, label, fn) => {
-      const r = this.ui(this.add.rectangle(x, 48, w, 28, 0x1f2937).setOrigin(0).setStrokeStyle(2, 0x4b5563).setInteractive({ useHandCursor: true }));
-      const t = this.ui(this.add.text(x + w / 2, 62, label, { fontFamily: FONT, fontSize: '13px', color: '#e5e7eb', fontStyle: 'bold' }).setOrigin(0.5));
+      const r = this.ui(this.add.rectangle(x, 48, w, 28, 0x102033).setOrigin(0).setStrokeStyle(2, 0x1e3a5f).setInteractive({ useHandCursor: true }));
+      const t = this.ui(this.add.text(x + w / 2, 62, label, { fontFamily: FONT, fontSize: '12px', color: '#e5e7eb', fontStyle: 'bold' }).setOrigin(0.5));
       r.on('pointerdown', (p) => { if (p.leftButtonDown()) fn(); });
       return t;
     };
     btn2(8, 30, '◂', () => this.cycleMap(-1));
-    this.mapText = btn2(42, 260, '', () => this.cycleMap(1)).setColor('#7cf29a');
+    this.mapText = btn2(42, 260, '', () => this.cycleMap(1)).setColor('#38bdf8');
     btn2(306, 30, '▸', () => this.cycleMap(1));
-    btn2(346, 86, 'New map', () => this.newMap());
-    btn2(436, 74, 'Rename', () => this.editText('name'));
-    btn2(514, 92, 'Description', () => this.editText('desc'));
-    btn2(610, 66, 'Delete', () => this.deleteMap());
+    btn2(346, 86, 'Novo mapa', () => this.newMap());
+    btn2(436, 78, 'Renomear', () => this.editText('name'));
+    btn2(518, 86, 'Descrição', () => this.editText('desc'));
+    btn2(608, 70, 'Excluir', () => this.deleteMap());
     this.mapInfo = this.ui(this.add.text(688, 62, '', { fontFamily: FONT, fontSize: '12px', color: '#9ca3af' }).setOrigin(0, 0.5));
   }
 
@@ -262,16 +272,16 @@ class MapEditorScene extends Phaser.Scene {
   }
 
   refreshHud() {
-    for (const b of this.toolBtns) b.r.setStrokeStyle(2, b.isOn() ? 0xffd23f : 0x4b5563).setFillStyle(b.isOn() ? 0x374151 : 0x1f2937);
-    this.brushText.setText(`Brush ${this.brush}×${this.brush}`);
-    if (this.tool === 'hero') this.laneText.setText(`Player: P${this.player + 1}`).setColor(hexColor(PLAYER_COLOR));
-    else this.laneText.setText(`Lane: ${this.laneName}`).setColor(hexColor(laneColor(this.lane)));
+    for (const b of this.toolBtns) b.r.setStrokeStyle(2, b.isOn() ? 0xffd23f : 0x4b5563).setFillStyle(b.isOn() ? 0x374151 : 0x102033);
+    this.brushText.setText(`Pincel ${this.brush}×${this.brush}`);
+    if (this.tool === 'hero') this.laneText.setText(`Jog.: J${this.player + 1}`).setColor(hexColor(PLAYER_COLOR));
+    else this.laneText.setText(`Rota: ${this.laneName}`).setColor(hexColor(laneColor(this.lane)));
     const dirty = MapFile.serialize(MAPS) !== MapFile.saved, m = this.entry;
-    this.mapText.setText(`Map ${MAPS.indexOf(m) + 1}/${MAPS.length}: ${m.name}`);
-    this.mapInfo.setText(`id ${m.id} · ${CONFIG.MAP_W}×${CONFIG.MAP_H} · ${m.desc || 'no description'}`);
-    this.status.setText((dirty ? '● unsaved · ' : '') + EDITOR_HELP[this.tool] + ' · wheel zoom · middle/Space-drag or WASD pan · Ctrl+Z · Ctrl+S');
+    this.mapText.setText(`Mapa ${MAPS.indexOf(m) + 1}/${MAPS.length}: ${m.name}`);
+    this.mapInfo.setText(`id ${m.id} · ${CONFIG.MAP_W}×${CONFIG.MAP_H} · ${m.desc || 'sem descrição'}`);
+    this.status.setText((dirty ? '● não salvo · ' : '') + EDITOR_HELP[this.tool] + ' · roda zoom · meio/Espaço-arrastar ou WASD move · Ctrl+Z · Ctrl+S');
     const h = this.hover;
-    this.where.setText(h && this.inMap(h.tx, h.ty) ? `tile ${h.tx}, ${h.ty}  ${EDITOR_TILES.find(d => d.ch === CONFIG.map.grid[h.ty][h.tx])?.label || ''}` : '');
+    this.where.setText(h && this.inMap(h.tx, h.ty) ? `bloco ${h.tx}, ${h.ty}  ${EDITOR_TILES.find(d => d.ch === CONFIG.map.grid[h.ty][h.tx])?.label || ''}` : '');
   }
 
   notice(msg, bad) {
@@ -355,7 +365,7 @@ class MapEditorScene extends Phaser.Scene {
     const hit = this.markerAt(at.fx, at.fy, kinds);
     if (p.button === 2) {
       if (hit && hit.kind === 'tower') {
-        if (m.towers[hit.index].length === 1) { this.notice(`Every lane needs a tower: ${m.spawns[hit.index].name} has only this one`, true); return; }
+        if (m.towers[hit.index].length === 1) { this.notice(`Cada rota precisa de uma bateria: ${m.spawns[hit.index].name} só tem esta`, true); return; }
         this.pushUndo();
         m.towers[hit.index].splice(m.towers[hit.index].indexOf(hit.obj), 1);
         this.revalidate();
@@ -470,38 +480,38 @@ class MapEditorScene extends Phaser.Scene {
   }
 
   undoLast() {
-    if (!this.undo.length) { this.notice('Nothing to undo'); return; }
+    if (!this.undo.length) { this.notice('Nada para desfazer'); return; }
     this.restore(JSON.parse(this.undo.pop()));
   }
 
   revert() {
     const saved = JSON.parse(MapFile.savedData).find(m => m.id === CONFIG.map.id);
-    if (!saved) { this.notice('This map has not been saved yet', true); return; }
+    if (!saved) { this.notice('Este mapa ainda não foi salvo', true); return; }
     this.pushUndo();
     this.restore(saved);
-    this.notice('Reverted to the last saved map');
+    this.notice('Revertido para o último mapa salvo');
   }
 
   async save(pick) {
     if (this.saving) return;
     this.saving = true;
     const text = MapFile.serialize(MAPS);
-    this.notice('Saving…');
+    this.notice('Salvando…');
     try {
       // the game server writes src/map.js directly; Ctrl+Shift+S (pick) always goes to the file picker
       let name = !pick && await MapFile.saveToServer(text) ? 'map.js' : undefined;
       if (name === undefined) {
-        if (pick || await MapFile.needsPick()) this.notice('Choose src/map.js in the game folder');
+        if (pick || await MapFile.needsPick()) this.notice('Escolha src/map.js na pasta do jogo');
         name = await MapFile.save(text, pick);
       }
       MapFile.saved = text;
       MapFile.savedData = JSON.stringify(MAPS);
-      const warn = this.issues.length ? ` (with ${this.issues.length} problem${this.issues.length > 1 ? 's' : ''})` : '';
-      if (!name) this.notice('Downloaded map.js: replace src/map.js with it' + warn, !!warn);
-      else if (name !== 'map.js') this.notice(`Saved to ${name}, but the game loads src/map.js: Ctrl+Shift+S picks the file again`, true);
-      else this.notice('Saved src/map.js' + warn, !!warn);
+      const warn = this.issues.length ? ` (com ${this.issues.length} problema${this.issues.length > 1 ? 's' : ''})` : '';
+      if (!name) this.notice('Baixado map.js: substitua src/map.js por ele' + warn, !!warn);
+      else if (name !== 'map.js') this.notice(`Salvo em ${name}, mas o jogo carrega src/map.js: Ctrl+Shift+S escolhe o arquivo novamente`, true);
+      else this.notice('Salvo src/map.js' + warn, !!warn);
     } catch (e) {
-      this.notice(e.name === 'AbortError' ? 'Save cancelled' : 'Save failed: ' + e.message, true);
+      this.notice(e.name === 'AbortError' ? 'Salvamento cancelado' : 'Falha ao salvar: ' + e.message, true);
     }
     this.saving = false;
     this.refreshHud();
@@ -518,22 +528,22 @@ class MapEditorScene extends Phaser.Scene {
 
     const issues = [], ground = (o) => p.isWalkable(Math.floor(o.x), Math.floor(o.y));
     const place = (o, name) => {
-      if (!ground(o)) issues.push(`${name} sits on blocked ground`);
-      else if (!Number.isFinite(p.dist[at(o)])) issues.push(`${name} has no route to the Keep`);
+      if (!ground(o)) issues.push(`${name} está em terreno bloqueado`);
+      else if (!Number.isFinite(p.dist[at(o)])) issues.push(`${name} não tem rota até a Base`);
     };
-    if (!p.keepGoals.length) issues.push('The Keep has no walkable tile next to it');
+    if (!p.keepGoals.length) issues.push('A Base não possui nenhum bloco transitável ao redor');
     m.spawns.forEach((s, i) => {
-      place(s, `${s.name} spawn`);
-      m.towers[i].forEach((t, j) => place(t, `${s.name} tower ${j + 1}`));
+      place(s, `Origem ${s.name}`);
+      m.towers[i].forEach((t, j) => place(t, `Bateria ${s.name} ${j + 1}`));
       const bridge = m.towers[i][m.towers[i].length - 1];
-      if (ground(s) && ground(bridge) && !Number.isFinite(p.spawnDist[i][at(bridge)])) issues.push(`${s.name} spawn cannot reach its outer tower`);
+      if (ground(s) && ground(bridge) && !Number.isFinite(p.spawnDist[i][at(bridge)])) issues.push(`Origem ${s.name} não alcança sua bateria externa`);
       const r = m.rally[i];
-      place(r, `${s.name} rally point`);
-      if (ground(r) && !Number.isFinite(p.spawnDist[i][at(r)])) issues.push(`${s.name} creeps cannot reach their spawn from the rally point`);
+      place(r, `Ponto de reunião ${s.name}`);
+      if (ground(r) && !Number.isFinite(p.spawnDist[i][at(r)])) issues.push(`Aliados de ${s.name} não alcançam a origem a partir do ponto de reunião`);
     });
-    m.heroes.forEach((h, i) => place(h, `Player ${i + 1} hero spawn`));
+    m.heroes.forEach((h, i) => place(h, `Posição inicial do Jogador ${i + 1}`));
     this.issues = issues;
-    this.issuesText.setText(issues.length ? ['Problems (the game may break):', ...issues.slice(0, 8), issues.length > 8 ? `…and ${issues.length - 8} more` : ''].join('\n') : '');
+    this.issuesText.setText(issues.length ? ['Problemas (o jogo pode falhar):', ...issues.slice(0, 8), issues.length > 8 ? `…e mais ${issues.length - 8}` : ''].join('\n') : '');
     this.routes = m.spawns.map((s, i) => this.route(p, s, m.towers[i][m.towers[i].length - 1], i));
     this.drawMarkers();
     this.refreshHud();
@@ -594,7 +604,7 @@ class MapEditorScene extends Phaser.Scene {
     });
     g.fillStyle(0x1f1833, 1).fillRect(k.x * T, k.y * T, k.w * T, k.h * T);
     g.lineStyle(4, 0xffd23f, 1).strokeRect(k.x * T, k.y * T, k.w * T, k.h * T);
-    label((k.x + k.w / 2) * T, (k.y + k.h / 2) * T, 'KEEP', '#ffd23f', 28);
+    label((k.x + k.w / 2) * T, (k.y + k.h / 2) * T, 'BASE', '#ffd23f', 28);
     m.spawns.forEach((s, i) => {
       g.fillStyle(0x2a0a0a, 0.85).fillCircle(s.x * T, s.y * T, 40);
       g.lineStyle(5, laneColor(i), 1).strokeCircle(s.x * T, s.y * T, 40);
@@ -618,7 +628,7 @@ class MapEditorScene extends Phaser.Scene {
       const a = this.tool !== 'hero' || i === this.player ? 1 : 0.55;
       g.fillStyle(0x0b2414, 0.85 * a).fillCircle(h.x * T, h.y * T, 22);
       g.lineStyle(4, PLAYER_COLOR, a).strokeCircle(h.x * T, h.y * T, 22);
-      label(h.x * T, h.y * T, 'P' + (i + 1), hexColor(PLAYER_COLOR), 16, 3);
+      label(h.x * T, h.y * T, 'J' + (i + 1), hexColor(PLAYER_COLOR), 16, 3);
     });
   }
 

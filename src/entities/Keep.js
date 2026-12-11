@@ -62,7 +62,7 @@ class Keep {
     if (this.img) UnitSprite.flashProp(this.img, flash);
     else this.drawShape(flash);
     if (!this.levelT) this.levelT = this.scene.add.text(0, 0, '', { fontFamily: 'Arial Black, Arial', fontSize: '16px', color: '#ffd23f', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
-    this.levelT.setText(this.level > 1 ? 'LV ' + this.level : '').setPosition(x + w / 2, this.img ? y + h + CONFIG.view.keepLevelGap :y + h / 2 - H).setDepth(CONFIG.depthY(y + h) + 0.001);
+    this.levelT.setText(this.level > 1 ? 'NV ' + this.level : '').setPosition(x + w / 2, this.img ? y + h + CONFIG.view.keepLevelGap :y + h / 2 - H).setDepth(CONFIG.depthY(y + h) + 0.001);
   }
 
   drawShape(flash) {
@@ -110,7 +110,7 @@ class Keep {
     this.redraw();
     Feel.ring(this.x, this.y, 260, 0xffd23f, { duration: 600, width: 6 });
     Feel.burst(this.x, this.y, 0xffd23f, 30);
-    Feel.floatText(this.x, this.ry - this.height - 20, 'KEEP LEVEL ' + this.level, '#ffd23f', 22, 1400);
+    Feel.floatText(this.x, this.ry - this.height - 20, 'BASE NÍVEL ' + this.level, '#ffd23f', 22, 1400);
     Sfx.play('levelup');
     return true;
   }
@@ -139,7 +139,7 @@ class Keep {
           this.atkCd = 1 / td.attack.rate;
           for (const t of targets) {
             this.scene.spawnProjectile({
-              x: this.x, y: this.y - 20, launchHeight: this.height - 20, target: t, speed: 800, color: 0xffe08a, kind: 'arrow',
+              x: this.x, y: this.y - 20, launchHeight: this.height - 20, target: t, speed: 800, color: 0x60d5ff, kind: 'bolt',
               onHit: (p, tgt) => { if (tgt) Combat.dealDamage(tgt, td.attack.damage, { source: this }); },
             });
           }

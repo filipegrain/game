@@ -41,14 +41,14 @@ class BuildSystem {
       else if (!p.isBuildable(x, y)) terrain = true;
       if (x >= k.x - 1 && x <= k.x + k.w && y >= k.y - 1 && y <= k.y + k.h) nearKeep = true;
     });
-    if (oob) return { ok: false, reason: 'Out of bounds' };
-    if (occupied) return { ok: false, reason: 'Occupied' };
-    if (terrain) return { ok: false, reason: 'Build on grass or dirt' };
-    if (nearKeep) return { ok: false, reason: 'Too close to the Keep' };
+    if (oob) return { ok: false, reason: 'Fora do mapa' };
+    if (occupied) return { ok: false, reason: 'Espaço ocupado' };
+    if (terrain) return { ok: false, reason: 'Construa em praça, areia ou avenida' };
+    if (nearKeep) return { ok: false, reason: 'Muito perto da Base' };
     const cx = tx + fp / 2, cy = ty + fp / 2;
-    if (this.scene.towers.some(t => t.alive && Math.abs(t.x / T - cx) < fp && Math.abs(t.y / T - cy) < fp)) return { ok: false, reason: 'Occupied' };
-    if (m.spawns.some(s => Math.hypot(s.x - cx, s.y - cy) < m.spawnClear)) return { ok: false, reason: 'Too close to an enemy spawn' };
-    if (!player.economy.canAfford(cost)) return { ok: false, reason: 'Not enough gold', gold: true };
+    if (this.scene.towers.some(t => t.alive && Math.abs(t.x / T - cx) < fp && Math.abs(t.y / T - cy) < fp)) return { ok: false, reason: 'Espaço ocupado' };
+    if (m.spawns.some(s => Math.hypot(s.x - cx, s.y - cy) < m.spawnClear)) return { ok: false, reason: 'Muito perto da fenda kaiju' };
+    if (!player.economy.canAfford(cost)) return { ok: false, reason: 'Créditos insuficientes', gold: true };
     return { ok: true };
   }
 
@@ -56,7 +56,7 @@ class BuildSystem {
   checkPlace(type, tx, ty, player, cost) {
     const c = this.check(type, tx, ty, player, cost);
     if (!c.ok) return c;
-    if (this.scene.pathing.wouldDisconnect(tx, ty, CONFIG.buildings.footprint)) return { ok: false, reason: 'Would block every path to the Keep' };
+    if (this.scene.pathing.wouldDisconnect(tx, ty, CONFIG.buildings.footprint)) return { ok: false, reason: 'Bloquearia todas as rotas até a Base' };
     return c;
   }
 
@@ -109,7 +109,7 @@ class BuildSystem {
     if (!b || !b.alive) return false;
     if (b === this.keep) return this.scene.upgradeKeep(player);
     const cost = b.upgradeCost();
-    if (cost == null) { Sfx.play('error'); this.scene.events.emit('notice', 'Max level'); return false; }
+    if (cost == null) { Sfx.play('error'); this.scene.events.emit('notice', 'Nível máximo'); return false; }
     if (!player.economy.spend(cost, 'upgrade')) return false;
     b.upgrade();
     Sfx.play('build');
@@ -120,7 +120,7 @@ class BuildSystem {
   // Only the owner sells (for half of what was invested).
   sellBuilding(b, player) {
     if (!b || !b.alive || b === this.keep) return false;
-    if (b.owner !== player) { Sfx.play('error'); this.scene.events.emit('notice', "A teammate's building: only its owner can sell it"); return false; }
+    if (b.owner !== player) { Sfx.play('error'); this.scene.events.emit('notice', 'Construção de aliado: só o dono pode vender'); return false; }
     player.economy.add(b.sellValue(), b.x, b.y - 10, 'sell');
     Sfx.play('gold');
     this.scene.removeBuilding(b);

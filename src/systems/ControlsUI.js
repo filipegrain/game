@@ -13,10 +13,10 @@ class ControlsUI {
     bg.fillStyle(0x0f141c, 0.98); bg.fillRoundedRect(260, 80, 760, 560, 8);
     bg.lineStyle(2, 0xffd23f, 1); bg.strokeRoundedRect(260, 80, 760, 560, 8);
     layer.add(bg);
-    this.text(640, 112, opts.title || 'CONTROLS', 26, '#ffd23f', { fontStyle: 'bold' }).setOrigin(0.5);
-    this.text(640, 146, 'Click a key to rebind it. Skill keys stay on Q / W / E.', 13, '#9ca3af').setOrigin(0.5);
-    this.text(300, 184, 'EDITABLE', 14, '#9ca3af', { fontStyle: 'bold' });
-    this.text(660, 184, 'FIXED', 14, '#9ca3af', { fontStyle: 'bold' });
+    this.text(640, 112, opts.title || 'CONTROLES', 26, '#ffd23f', { fontStyle: 'bold' }).setOrigin(0.5);
+    this.text(640, 146, 'Clique em uma tecla para redefinir. Habilidades ficam em Q / W / E.', 13, '#9ca3af').setOrigin(0.5);
+    this.text(300, 184, 'EDITÁVEIS', 14, '#9ca3af', { fontStyle: 'bold' });
+    this.text(660, 184, 'FIXAS', 14, '#9ca3af', { fontStyle: 'bold' });
 
     Keybinds.actions.forEach(({ id: action, name }, i) => {
       const y = 216 + i * 40;
@@ -35,12 +35,12 @@ class ControlsUI {
     });
 
     const fixed = [
-      ['Skills / ultimate', REGULAR_KEYS.join(' / ') + '  ·  ' + ULT_KEY],
-      ['Place building', '1 / 2 / 3 / 4'],
-      ['Cancel / pause', 'Esc'],
-      ['Move / attack', 'Right-click'],
-      ['Inspect / select', 'Left-click'],
-      ['Pan camera', 'Middle-drag / edges'],
+      ['Habilidades / supremo', REGULAR_KEYS.join(' / ') + '  ·  ' + ULT_KEY],
+      ['Construir estrutura', '1 / 2 / 3 / 4'],
+      ['Cancelar / pausar', 'Esc'],
+      ['Mover / atacar', 'Botão direito'],
+      ['Inspecionar / selecionar', 'Botão esquerdo'],
+      ['Mover câmera', 'Botão do meio / bordas'],
     ];
     fixed.forEach(([label, val], i) => {
       const y = 216 + i * 40;
@@ -49,7 +49,7 @@ class ControlsUI {
     });
 
     this.msg = this.text(640, 492, '', 13, '#fca5a5').setOrigin(0.5);
-    this.text(640, 596, opts.footer || 'Esc closes this screen. Bindings are saved for this browser.', 12, '#6b7280').setOrigin(0.5);
+    this.text(640, 596, opts.footer || 'Esc fecha esta tela. As teclas ficam salvas no navegador.', 12, '#6b7280').setOrigin(0.5);
     this.refresh();
   }
 
@@ -62,7 +62,7 @@ class ControlsUI {
   refresh() {
     for (const action in this.rows) {
       const row = this.rows[action], active = this.bindingAction === action;
-      row.t.setText(active ? 'PRESS A KEY…' : Keybinds.label(action));
+      row.t.setText(active ? 'PRESSIONE UMA TECLA…' : Keybinds.label(action));
       row.t.setColor(active ? '#ffd23f' : '#ffffff');
       row.r.setStrokeStyle(2, active ? 0xffd23f : 0x4b5563);
     }

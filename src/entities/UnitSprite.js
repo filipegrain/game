@@ -1,6 +1,5 @@
-// The rendered body of an enemy, boss or creep (WORLD_SPRITES.units, 8 facings, tags idle/walk/attack/death).
-// Like HeroSprite it steps its own frame clock from the unit's update, never Phaser animations, so pause, hitstop,
-// stun and freeze hold the pose. The balance sim never creates one (unit.body is null there).
+// The rendered static pixel-art body of an enemy, boss, creep or summon (WORLD_SPRITES.units, frame 0).
+// The balance sim never creates one (unit.body is null there).
 
 class UnitSprite {
   // The unit's body, or null in the sim or when the sheet is missing.
@@ -14,59 +13,24 @@ class UnitSprite {
     this.unit = unit;
     this.sheet = WORLD_SPRITES.units[name];
     this.texture = SpriteBank.unitKey(name);
-    const s = this.sheet, V = CONFIG.view.worldSprite;
-    this.scale = V.scale;
-    this.height = s.height * V.scale;   // drawn height above the feet: bars and marks sit on it
-    this.img = unit.scene.add.sprite(unit.x, unit.y, this.texture, 0).setOrigin(s.ox / s.frameW, s.oy / s.frameH).setScale(V.scale);
-    this.dir = 2;
-    this.attackT = -1;                  // s into the attack tag, -1 when not attacking
-    this.walkT = Math.random();
-    this.frame = -1;
+    const s = this.sheet;
+    this.scale = s.scale || CONFIG.view.worldSprite.scale;
+    this.height = s.height * this.scale;
+    this.img = unit.scene.add.sprite(unit.x, unit.y, this.texture, 0).setOrigin(s.ox / s.frameW, s.oy / s.frameH).setScale(this.scale);
+    this.flip = false;
   }
 
-  // Frame `i` of `tag` (clamped to the tag) in the current facing.
-  frameOf(tag, i) {
-    const [a, b] = this.sheet.tags[tag + '_' + this.sheet.dirs[this.dir]];
-    return Math.min(b, a + i);
-  }
-  msOf(tag) { return this.sheet.durations[this.sheet.tags[tag + '_' + this.sheet.dirs[0]][0]]; }
+  attack() {}
+  update(dt) {}
 
-  // The game deals the hit when attack() is called; the tag's strike frame (`hit`) comes right after.
-  attack() { this.attackT = 0; }
-
-  // Advances the clock: the attack plays once, otherwise walk (at the unit's pace) or idle.
-  update(dt) {
-    const u = this.unit;
-    if (this.attackT >= 0) {
-      this.attackT += dt;
-      const [a, b] = this.sheet.tags['attack_' + this.sheet.dirs[0]];
-      if (this.attackT * 1000 >= (b - a + 1) * this.msOf('attack')) this.attackT = -1;
-    }
-    const sp = this.speed();
-    if (sp > CONFIG.view.worldSprite.walkSpeed) this.walkT += dt * Math.max(0.6, sp / CONFIG.view.worldSprite.walkRef);
-  }
-
-  speed() { return Math.hypot(this.unit.vx, this.unit.vy); }
-
-  apply() {
-    let f;
-    if (this.attackT >= 0) f = this.frameOf('attack', Math.floor(this.attackT * 1000 / this.msOf('attack')));
-    else if (this.speed() > CONFIG.view.worldSprite.walkSpeed) {
-      const [a, b] = this.sheet.tags['walk_' + this.sheet.dirs[this.dir]];
-      f = a + Math.floor(this.walkT * 1000 / this.msOf('walk')) % (b - a + 1);
-    } else f = this.frameOf('idle', 0);
-    if (f !== this.frame) { this.frame = f; this.img.setFrame(f); }
-  }
-
-  // Position, depth, facing and visibility; called from Unit.syncGfx.
+  // Position, depth, horizontal flip and visibility; called from Unit.syncGfx.
   sync() {
-    const u = this.unit;
-    this.dir = SpriteBank.facingOf(this.sheet, u.facing);
-    this.apply();
-    this.img.setPosition(u.x, u.y).setDepth(CONFIG.depthY(u.y) + 0.0001).setVisible(!(u.status.polyT > 0));
+    const u = this.unit, V = CONFIG.view.worldSprite;
+    this.flip = SpriteBank.flipFor(u.facing, this.flip, V.flipDeadZone);
+    this.img.setPosition(u.x, u.y).setDepth(CONFIG.depthY(u.y) + 0.0001).setFlipX(this.flip).setVisible(!(u.status.polyT > 0));
   }
 
-  // flash: a filled colour; frozen: icy; recolor: a multiply tint (Necromancer skeletons)
+  // flash: a filled colour; frozen: icy; recolor: a multiply tint
   tint(flash, frozen, recolor) {
     if (flash != null) this.img.setTint(flash).setTintMode(Phaser.TintModes.FILL);
     else if (frozen) this.img.setTint(CONFIG.view.frozenTint).setTintMode(Phaser.TintModes.MULTIPLY);
@@ -77,9 +41,10 @@ class UnitSprite {
   // Hands the image to the scene's corpses (a Corpse, stepped by GameScene.updateCorpses).
   die() {
     if (!this.img) return;
-    const [a, b] = this.sheet.tags['death_' + this.sheet.dirs[this.dir]];
+    const V = CONFIG.view.worldSprite;
     this.img.clearTint();
-    this.unit.scene.corpses.push(new Corpse(this.img, a, b, this.msOf('death')));
+    this.img.setTint(V.corpseTint).setAngle(SpriteBank.deathAngle(this.flip, V.deathAngle));
+    this.unit.scene.corpses.push(new Corpse(this.img));
     this.img = null;
   }
 
@@ -90,7 +55,7 @@ class UnitSprite {
   static prop(scene, name, x, y, depth) {
     const p = WORLD_SPRITES.props[name], key = SpriteBank.propKey(name);
     if (scene.simJob || !p || !scene.textures.exists(key)) return null;
-    const k = CONFIG.view.worldSprite.scale;
+    const k = p.scale != null ? p.scale : 1;
     const img = scene.add.image(x, y, key).setOrigin(p.ox / p.w, p.oy / p.h).setScale(k).setDepth(depth);
     img.drawnHeight = p.height * k;
     return img;
@@ -103,18 +68,16 @@ class UnitSprite {
   }
 }
 
-// A dead unit's sprite: plays frames a..b (the death tag) once at `ms` per frame, lies still for corpseTime, then fades.
+// A dead unit's static sprite: lies tilted & darkened for corpseTime, then fades out.
 class Corpse {
-  constructor(img, a, b, ms) { Object.assign(this, { img, a, b, ms, t: 0 }); }
+  constructor(img) { Object.assign(this, { img, t: 0 }); }
 
   // Advances it; false once it is gone (and destroyed).
   update(dt) {
     const V = CONFIG.view.worldSprite;
     this.t += dt;
-    const after = this.t - (this.b - this.a + 1) * this.ms / 1000;
-    this.img.setFrame(Math.min(this.b, this.a + Math.floor(this.t * 1000 / this.ms)));
-    if (after > V.corpseTime) this.img.setAlpha(Math.max(0, 1 - (after - V.corpseTime) / V.fadeTime));
-    if (after <= V.corpseTime + V.fadeTime) return true;
+    if (this.t > V.corpseTime) this.img.setAlpha(Math.max(0, 1 - (this.t - V.corpseTime) / V.fadeTime));
+    if (this.t <= V.corpseTime + V.fadeTime) return true;
     this.img.destroy();
     return false;
   }

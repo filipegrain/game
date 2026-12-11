@@ -1,99 +1,78 @@
-# Castle Defense
+# Litoral Defense
 
-A top-down 2D castle defense game built with Phaser 4. Pick a hero (Warrior, Mage or Archer), take three skills and an ultimate, and hold your Keep against 30 waves coming down three lanes. Wave 30 brings a final boss. You win by clearing it and lose if the Keep falls. Up to 3 players can play together online, or you can fill the party with bots.
+Jogo top-down 2D em pixel art de defesa costeira inspirado em *Pacific Rim* (Mechs vs Kaijus), construído com Phaser 4. Escolha seu Jaeger Mech (**Titã Brasa**, **Trovão Azul** ou **Falcão Costeiro**), selecione 3 habilidades e 1 suprema, e defenda a **Base de Defesa** na **Orla Atlântica** contra 30 ondas de kaijus emergindo do mar em três rotas. A onda 30 traz o kaiju chefe final (**Leviatã Alfa**). Você vence ao derrotá-lo e perde se a Base cair. Até 3 jogadores podem jogar juntos online ou com bots aliados.
 
-There are no asset files: the sprites are rendered by the tools in `tools/` and embedded as base64, and all sound is synthesized. That's why the game runs from a local file.
+Não há arquivos externos de imagem ou som: toda a pixel art 2D (personagens em 128×128, estruturas, coqueiros e prédios costeiros) é gerada pelo script em `tools/pixelart/build.mjs` e embutida em base64, e todos os efeitos sonoros são sintetizados via WebAudio. Por isso o jogo roda direto de um arquivo local.
 
-## Play
+## Como Jogar
 
-Open `index.html` in a browser. Phaser loads from a CDN, so you need an internet connection. If the browser blocks local files, serve the folder:
+Abra `index.html` no navegador. O Phaser 4 carrega via CDN (requer conexão à internet). Se o navegador bloquear arquivos locais (`file://`), sirva a pasta localmente:
 
 ```sh
-python -m http.server   # then open http://localhost:8000
+python -m http.server   # depois abra http://localhost:8000
 ```
 
-On the menu, pick a hero, 3 regular skills and 1 ultimate (or **RANDOM SKILLS**), then press **Enter** or **PLAY**. That opens the lobby, where every game starts:
+No menu (**LITORAL DEFENSE**), escolha um Mech, 3 habilidades regulares e 1 suprema (ou **ALEATÓRIO**), e pressione **Enter** ou **JOGAR** para abrir o lobby:
 
-- **START** (or **Enter**) plays. Alone, it's single player.
-- **DIFFICULTY** (left of **MAP**) switches between **Normal** and **Hard** on each click. Normal is tuned so bot teams fall before wave 20. Hard makes enemies toughen faster and bring elites more often. Your pick is saved, and in an online room the host's pick counts.
-- **START** sits in the bottom-right corner, with **MAP** on its left. **MAP** picks the map: **Three Roads** (the default: the Keep in the south, three paved roads meeting in a central plaza between two lakes), **The Long Road** (one big road from the east to the Keep in the west, over one bridge: its three lanes share the road, so every enemy comes down the same line), **River Crossing** (the Keep in the south, three lanes crossing the river from the north) or **Canyon Fords** (the Keep in the west, three lanes fording one river through rocky canyons). The lobby remembers your pick; in an online room the host picks the map for everyone.
-- **+ ADD BOT** adds a bot teammate (up to 2). For each bot you choose its hero and skills (**HERO & SKILLS** opens the hero and skill screen, **DONE** brings you back with the picks, **CANCEL** or **Esc** without them) and its playstyle (**STYLE** opens a list to pick from: Hero only, Turtle, Economy, Keep rush, Balanced, Idle hero, each with what it does), which decides what it builds. **X** removes it. The lobby remembers your bots.
-- With bots in the party the game plays by the online co-op rules (see below).
-- Each bot holds its own lane and keeps away from the lane you are in. While a boss is alive the bots team up on it, unless enemies in their own lane are attacking a structure or getting close to the Keep. Between waves they wait with their lane's creeps, in front of the lane's outermost standing tower.
-- **Online co-op** is below the party: type your name, then **CREATE ROOM** or **JOIN**.
+- **INICIAR** (ou **Enter**) começa a partida. Sozinho, roda no modo solo.
+- **DIFICULDADE** alterna entre **Normal** e **Difícil**.
+- **MAPA** seleciona o mapa **Orla Atlântica** (cidade litorânea brasileira com oceano ao norte, três fendas abissais nas praias, calçadão, avenidas urbanas e a Base de Defesa ao sul).
+- **+ ADICIONAR BOT** adiciona até 2 bots aliados na equipe, permitindo configurar o Mech, habilidades (**MECH E HABS**) e estilo de jogo (**ESTILO**).
+- **Co-op Online**: digite seu nome e clique em **CRIAR SALA** ou digite um código e clique em **ENTRAR**.
 
-## Controls
+## Controles
 
-| Input | Action |
+| Entrada | Ação |
 |---|---|
-| Right-click | Move the hero, or attack the enemy you click |
-| A + left-click | Attack-move |
-| S | Stop |
-| Q / W / E / R | Skills (R is the ultimate). Aimed skills: press the key, then left-click to cast. |
-| Space | Lock or unlock the camera on the hero. When unlocked, pan with the screen edges, middle-drag or the minimap. |
-| Mouse wheel | Zoom in and out (about the cursor) |
-| V, 1–4 | Build panel. Arrow Tower / Cannon / Frost Tower / Gold Mine |
-| Left-click | Select a building or the Keep (upgrade or sell), or inspect a unit |
-| U | Upgrade the Keep |
-| P / Esc | Pause · **M** mutes |
+| Botão direito | Mover o Mech ou atacar o kaiju clicado |
+| A + clique esquerdo | Atacar-mover |
+| S | Parar |
+| Q / W / E / R | Habilidades (R é a Suprema). Habilidades miradas: pressione a tecla e clique com o botão esquerdo. |
+| Espaço | Travar ou destravar a câmera no Mech. Destravada, mova pelas bordas da tela, arraste com o botão do meio ou clique no minimapa. |
+| Roda do mouse | Zoom (sobre o cursor) |
+| V, 1–4 | Menu de construção: Torre Balística / Bateria de Mísseis / Torre Criogênica / Usina de Energia |
+| Clique esquerdo | Selecionar estrutura ou Base de Defesa (evoluir/vender), ou inspecionar unidade |
+| U | Evoluir a Base de Defesa |
+| P / Esc | Pausar · **M** silencia |
 
-You can rebind everything except the skills under **CONTROLS** on the menu or the pause screen.
+As teclas (exceto Q/W/E/R) podem ser reconfiguradas em **CONTROLES** no menu ou na tela de pausa.
 
-## How it plays
+## Mecânicas
 
-- **Waves:** a new wave comes 8 s after the last one is cleared. Clicking **SKIP** starts it right away and pays gold for the time left, and **AUTO** skips every wait for you. Every 5th wave brings a boss (there are five types, each with telegraphed attacks; the Ravager's charge smashes straight through your buildings). Past wave 5 every enemy gets steadily tougher, and from about wave 15 the climb is steep: bot teams fall before wave 20, and getting further takes skilled play. A red arrow at the screen edge points to each boss that is off screen. A wave still alive after 150 s starts dealing more damage over time.
-- **Elites:** from wave 8 some enemies come as elites: bigger, tougher, ringed in colour, with their traits named above them. **Hasted** ones move and attack faster, **Shielded** ones carry a shield (blue ring) that soaks hits first, **Vampiric** ones heal from the damage they deal, and **Explosive** ones blow up shortly after dying, so step out of the orange ring. From wave 11, every wave without a boss also brings a **Lieutenant**: a mini-boss elite with two traits leading one lane.
-- **Wave modifiers:** from wave 6, every 3rd wave without a boss is **Frenzied** (enemies attack and move faster), **Armored** (heavy armor) or a **Swarm** (twice the enemies at half the health). The wave announces its modifier when it starts.
-- **Enemy roles:** enemy Archers back away from heroes and creeps that get close, Sappers go for Gold Mines first, and Shamans hang back behind the front line.
-- **Lanes:** each lane has allied towers and creeps that march out of the Keep. After a wave the surviving creeps hold in front of their lane's outermost standing tower, and the next wave's creeps walk out to join them before the lane marches. While any lane tower stands, the Keep can't be damaged.
-- **Gold** comes from a passive trickle, kills, wave clears and Gold Mines. You spend it on buildings, building upgrades, Keep levels and item re-rolls. Buildings block enemies, but you can't place one that would wall off the route to the Keep. Your heroes, creeps and summons walk straight through buildings.
-- **Keep levels:** one unlocks every 5 waves. Each level strengthens the Keep, your creeps and the lane towers.
-- **Hero:** a dead hero respawns at its spawn point after 5 s plus 1 s per level (at most 20 s), plus 0.75 s for every wave past 10. Clearing a wave levels your hero up. Each level-up offers an item choice, and every 5th level also upgrades one of your skills (two upgrades per skill). There's no mana, only cooldowns.
-- **Score:** your best score is saved in the browser.
+- **Ondas:** cada nova onda começa 8 s após a anterior ser eliminada. **PULAR** inicia imediatamente pagando créditos bônus; **AUTO** pula automaticamente. A cada 5 ondas surge um Kaiju Chefe (Maremoto, Abissal, Trovoada, Tubarão-Titã ou Quebra-Mar), e na onda 30 chega o **Leviatã Alfa**.
+- **Elites e Sub-Alfas:** a partir da onda 8, kaijus podem surgir como elites (**Acelerado**, **Blindado**, **Parasita**, **Volátil**). A partir da onda 11, ondas sem chefe trazem um kaiju **Sub-Alfa** liderando uma rota.
+- **Modificadores de Onda:** a partir da onda 6, ondas periódicas ganham modificadores (**Frenesi**, **Carapaça**, **Enxame**).
+- **Rotas e Defesas:** cada rota possui Baterias Costeiras e Mechs aliados (Mech de Patrulha e Mech Artilheiro) que avançam a partir da Base. Enquanto qualquer Bateria Costeira estiver de pé, a Base de Defesa fica protegida por um escudo.
+- **Créditos:** obtidos passivamente, por abates, recompensas de onda e **Usinas de Energia**. Você gasta em torres de defesa, melhorias, evoluções da Base e sorteios de módulos.
+- **Módulos e Aprimoramentos:** ao limpar cada onda seu Mech sobe de nível e escolhe 1 módulo de melhoria; a cada 5 níveis também aprimora uma habilidade até o Tier III. Não há mana, apenas recargas.
 
-## Online co-op
+## Co-op Online
 
-Needs Node 22+. There's nothing to install.
+Requer Node 22+. Sem dependências externas.
 
-1. Start the server: `node server/server.mjs` (serves on `http://localhost:8080`).
-2. Share it with a free Cloudflare quick tunnel. Install it with `winget install --id Cloudflare.cloudflared`, then run `cloudflared tunnel --url http://localhost:8080`, and send your friends the `https://….trycloudflare.com` link it prints.
-3. Everyone opens the link, clicks **PLAY**, and in the lobby's online section types a name. The host clicks **CREATE ROOM** and shares the 4-letter code, friends **JOIN** with it, everyone clicks **READY**, and the host clicks **START**.
+1. Inicie o servidor: `node server/server.mjs` (porta padrão `8080`).
+2. Opcionalmente compartilhe via túnel (ex.: `cloudflared tunnel --url http://localhost:8080`).
+3. Todos abrem o link, clicam em **JOGAR**, digitam o nome, o anfitrião cria a sala e compartilha o código de 4 letras, todos marcam **PRONTO** e o anfitrião clica em **INICIAR**.
 
-How co-op (online, or local with bots) differs from single player:
-- Each player has their own gold. The team earns what one solo player would: the passive trickle, bounties, wave payouts and every Gold Mine (whoever built it) are split evenly between the players.
-- Nothing pauses and the waits between waves can't be skipped.
-- Waves scale with the number of players, and a whole wave spawns within 10 s. The start is easy, and the difficulty climbs steeply toward wave 30.
-- Every hero shows its player's name, and an arrow at the screen edge points to each teammate who is off screen.
-- If someone drops, they can **REJOIN** and keep their seat.
+Opções do servidor: `--port N` e `--grace S`.
 
-Server options: `--port N`, and `--grace S` to keep an empty room alive for S seconds.
+## Desenvolvimento
 
-## Development
-
-Plain JavaScript with no build step. Scripts load in order from `index.html`, so register new files there. All balance numbers are in `src/config.js`. See `CLAUDE.md` for the architecture.
-
-The maps live in `src/map.js` (`MAPS`, the first is the default) and are edited in game with **MAP EDITOR** on the menu. The second toolbar row picks the map to edit (**◂ ▸**) and adds (**New map**, a copy of the current one), renames, describes or deletes maps; the name and description are what the lobby shows. Then paint terrain, drag the Keep, enemy spawns and lane towers, and place each lane's creep rally point (**Rally**, Tab picks the lane) and each player's hero spawn and respawn point (**Hero**, Tab picks the player). **Save** (Ctrl+S) rewrites `src/map.js` with every map. When the game is served by `node server/server.mjs` and opened on the same computer, Save writes the file directly with no prompt. Otherwise (opened from `file://` or another server) it asks for `src/map.js` once in Chrome or Edge and saves there after that, and in other browsers it downloads `map.js` for you to copy over. **Ctrl+Shift+S** always asks for the file.
+JavaScript puro sem etapa de build. Os scripts carregam em ordem em `index.html`. Todos os números de balanceamento estão em `src/config.js` (veja `CLAUDE.md` para a arquitetura).
 
 ```sh
-node tools/sim.mjs --quick                  # headless balance simulation (reports in .verify/artifacts/), with an
-                                            # "ai:" column: wasted skill casts, idle hero time, boss telegraph damage
-                                            # taken, enemy retargets per minute, creeps off their lane
-node tools/sim.mjs --hero mage --players 2  # narrow it to a hero, or run co-op bots
-node tools/sim.mjs --quick --map canyon     # play another map (a MAPS id; default: the first)
-node tools/sim.mjs --quick --difficulty hard   # play another difficulty (default: normal)
-node tools/sim.mjs --quick --set sim.bot.retreatHp=0.3   # try a different CONFIG number without editing the file
-node server/test-clients.mjs                # co-op server tests
-node tools/hero3d/build.mjs mage            # re-render a hero sheet
-node tools/ase2sprites.mjs                  # regenerate src/sprites.js
-node tools/world3d/build.mjs                # regenerate src/world-sprites.js
+node tools/pixelart/build.mjs               # regenera src/sprites.js e src/world-sprites.js (pixel art 2D)
+node .claude/skills/verify-lane-reachability/scripts/check.mjs   # valida rotas e construções do mapa
+node tools/sim.mjs --quick                  # simulação headless de balanceamento (.verify/artifacts/)
+node server/test-clients.mjs                # testes do servidor co-op
 ```
 
 ```
-src/scenes/    menu, game, HUD, lobby, wiki, game over, map editor
-src/entities/  heroes, enemies, bosses, creeps, buildings, towers, Keep
-src/heroes/    the three heroes' skills
-src/systems/   waves, pathing, combat, economy, items, networking
-src/sim/       balance simulation bot and reports
-server/        co-op server (WebSocket + rooms)
-tools/         sim CLI and sprite renderers
+src/scenes/     menu, lobby, loading, game, HUD, wiki, game over, editor de mapa
+src/entities/   mechs (heróis), kaijus, chefes, aliados, defesas, baterias, base, projéteis
+src/heroes/     kits de habilidades dos 3 mechs
+src/systems/    ondas, pathing, terreno pixel art 2D, combate, economia, módulos, rede
+src/sim/        bot de simulação e relatórios
+server/         servidor co-op (WebSocket + salas)
+tools/          gerador de pixel art 2D (tools/pixelart/build.mjs) e CLI da simulação
 ```

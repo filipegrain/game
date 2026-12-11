@@ -23,11 +23,12 @@ class WikiScene extends Phaser.Scene {
   create() {
     SpriteBank.install(this);
     // A near-opaque backdrop in the menu's colour; from the pause screen it also hides the paused game and its HUD.
-    this.add.rectangle(0, 0, CONFIG.VIEW_W, CONFIG.VIEW_H, 0x0f1a12, this.from === 'pause' ? 0.97 : 1).setOrigin(0).setInteractive();
+    this.add.rectangle(0, 0, CONFIG.VIEW_W, CONFIG.VIEW_H, 0x0b1622, this.from === 'pause' ? 0.97 : 1).setOrigin(0).setInteractive();
     const bg = this.add.graphics();
-    bg.fillStyle(0x86754f, 0.18); bg.fillRect(0, 636, CONFIG.VIEW_W, 84);
-    this.add.text(WIKI.side, 22, 'WIKI', { fontFamily: FONT, fontSize: '20px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0, 0.5);
-    this.add.text(CONFIG.VIEW_W - WIKI.side, 22, '← / → TABS  ·  WHEEL OR PGUP / PGDN PAGES  ·  ESC BACK',
+    bg.fillStyle(0x102033, 0.9); bg.fillRect(0, 636, CONFIG.VIEW_W, 84);
+    bg.lineStyle(2, 0x1e3a5f, 1); bg.lineBetween(0, 636, CONFIG.VIEW_W, 636);
+    this.add.text(WIKI.side, 22, 'WIKI', { fontFamily: FONT, fontSize: '20px', color: '#38bdf8', fontStyle: 'bold' }).setOrigin(0, 0.5);
+    this.add.text(CONFIG.VIEW_W - WIKI.side, 22, '← / → ABAS  ·  RODA OU PGUP / PGDN PÁGINAS  ·  ESC VOLTAR',
       { fontFamily: FONT, fontSize: '11px', color: '#6b7280' }).setOrigin(1, 0.5);
 
     this.tabs = WikiScene.tabs();
@@ -38,9 +39,9 @@ class WikiScene extends Phaser.Scene {
     this.buildTabs();
 
     const bw = 150, bh = 36;
-    menuButton(this, null, (CONFIG.VIEW_W - bw) / 2, WIKI.footerY, bw, bh, 'BACK', () => this.close(), 0x7a2a2a, 0xff6060, 13);
-    this.prevBtn = menuButton(this, null, (CONFIG.VIEW_W - bw) / 2 - 130, WIKI.footerY, 110, bh, '◀ PREV', () => this.turn(-1), undefined, undefined, 13);
-    this.nextBtn = menuButton(this, null, (CONFIG.VIEW_W + bw) / 2 + 20, WIKI.footerY, 110, bh, 'NEXT ▶', () => this.turn(1), undefined, undefined, 13);
+    menuButton(this, null, (CONFIG.VIEW_W - bw) / 2, WIKI.footerY, bw, bh, 'VOLTAR', () => this.close(), 0x7a2a2a, 0xff6060, 13);
+    this.prevBtn = menuButton(this, null, (CONFIG.VIEW_W - bw) / 2 - 130, WIKI.footerY, 110, bh, '◀ ANT.', () => this.turn(-1), undefined, undefined, 13);
+    this.nextBtn = menuButton(this, null, (CONFIG.VIEW_W + bw) / 2 + 20, WIKI.footerY, 110, bh, 'PRÓX. ▶', () => this.turn(1), undefined, undefined, 13);
     this.pageText = this.add.text(CONFIG.VIEW_W - WIKI.side, WIKI.footerY + bh / 2, '', { fontFamily: FONT, fontSize: '12px', color: '#9ca3af' }).setOrigin(1, 0.5);
 
     this.input.on('wheel', (p, objs, dx, dy) => this.turn(dy > 0 ? 1 : -1));
@@ -66,7 +67,7 @@ class WikiScene extends Phaser.Scene {
     const n = this.tabs.length, W = (CONFIG.VIEW_W - WIKI.side * 2 - WIKI.tabGap * (n - 1)) / n;
     this.tabBtns = this.tabs.map((tab, i) => {
       const x = WIKI.side + i * (W + WIKI.tabGap);
-      const b = menuButton(this, this.tabLayer, x, WIKI.tabY, W, WIKI.tabH, tab.label, () => this.selectTab(i), 0x111827, 0x4b5563, 12);
+      const b = menuButton(this, this.tabLayer, x, WIKI.tabY, W, WIKI.tabH, tab.label, () => this.selectTab(i), 0x102033, 0x1e3a5f, 10);
       if (tab.color != null) this.tabLayer.add(this.add.rectangle(x, WIKI.tabY, 5, WIKI.tabH, tab.color).setOrigin(0));
       return b;
     });
@@ -111,15 +112,15 @@ class WikiScene extends Phaser.Scene {
     this.nextBtn.set(this.page < pages - 1);
     this.prevBtn.r.setVisible(pages > 1); this.prevBtn.t.setVisible(pages > 1);
     this.nextBtn.r.setVisible(pages > 1); this.nextBtn.t.setVisible(pages > 1);
-    this.pageText.setText(pages > 1 ? 'PAGE ' + (this.page + 1) + ' / ' + pages : n + ' ENTRIES');
+    this.pageText.setText(pages > 1 ? 'PÁGINA ' + (this.page + 1) + ' / ' + pages : n + ' ITENS');
   }
 
   // The card's background, border and colour stripe.
   frame(e, x, y, W, H) {
     const g = this.add.graphics();
-    g.fillStyle(0x111827, 0.95); g.fillRect(x, y, W, H);
-    g.lineStyle(2, 0x374151, 1); g.strokeRect(x, y, W, H);
-    g.fillStyle(e.color != null ? e.color : 0x4b5563, 1); g.fillRect(x, y, 4, H);
+    g.fillStyle(0x102033, 0.95); g.fillRect(x, y, W, H);
+    g.lineStyle(2, 0x1e3a5f, 1); g.strokeRect(x, y, W, H);
+    g.fillStyle(e.color != null ? e.color : 0x38bdf8, 1); g.fillRect(x, y, 4, H);
     this.content.add(g);
     return g;
   }
@@ -205,9 +206,8 @@ class WikiScene extends Phaser.Scene {
     const artW = tw * 0.54, cx = tx + artW / 2;
     const sheet = SPRITES.heroes[h], key = SpriteBank.heroKey(h);
     if (sheet && this.textures.exists(key)) {
-      const anim = SpriteBank.menuAnim(this, h, 'idle');
-      const { o, scale, body } = this.fitted(key, anim, this.animFrames(anim), cx, by + bh - 6, artW - 12, bh - 14, 40, 200);
-      const footX = o.x + sheet.frameW * scale / 2, footY = o.y + sheet.frameH * SpriteBank.view(h).originY * scale;
+      const { o, scale, body } = this.fitted(key, null, [0], cx, by + bh - 20, artW - 12, bh - 28, 40, 200);
+      const footX = o.x + sheet.frameW * scale / 2, footY = by + bh - 20;
       this.shadowRing(g, footX, footY, Math.min(artW * 0.8, body.w * scale * 1.1), e.color);
     } else {
       g.save(); g.translateCanvas(cx, by + bh / 2); drawShape(g, 'circle', bh * 0.2, e.color, { line: 2, lineColor: 0xffffff, lineAlpha: 0.8 }); g.restore();
@@ -294,13 +294,11 @@ class WikiScene extends Phaser.Scene {
   fitted(key, anim, frames, cx, bottom, w, h, alpha = 40, bodyAlpha = alpha) {
     const id = anim || key, all = this.bounds(id, key, frames, alpha), body = this.bounds(id, key, frames, bodyAlpha);
     const scale = Math.min(h / all.h, w / body.w);
-    const o = (anim ? this.add.sprite(0, 0, key, frames[0]).play(anim) : this.add.image(0, 0, key)).setOrigin(0).setScale(scale);
+    const o = (anim ? this.add.sprite(0, 0, key, frames[0]).play(anim) : this.add.image(0, 0, key, frames[0])).setOrigin(0).setScale(scale);
     o.setPosition(cx - (body.x0 + body.w / 2) * scale, bottom - (all.y1 + 1) * scale);
     this.content.add(o);
     return { o, scale, body };
   }
-
-  animFrames(anim) { return this.anims.get(anim).frames.map(f => f.frame.name); }
 
   // Shrinks the font until the text fits maxH at its wrap width, so nothing spills off a card.
   fitText(x, y, text, style, maxH) {
@@ -318,9 +316,9 @@ class WikiScene extends Phaser.Scene {
     if (P.unit) {
       const s = WORLD_SPRITES.units[P.unit], key = SpriteBank.unitKey(P.unit);
       if (!s || !this.textures.exists(key)) { this.shadowRing(g, cx, by + bh - box * 0.16, box * 0.62, e.color); return fallback(); }
-      // Fitted to what the walk cycle draws, with the ring at the unit's feet.
-      const anim = this.unitAnim(P.unit), m = box * 0.05;
-      const { o, scale, body } = this.fitted(key, anim, this.animFrames(anim), cx, by + bh - m, bw - m * 2, bh - m * 2);
+      // Fitted to static frame 0, with the ring at the unit's feet.
+      const m = box * 0.05;
+      const { o, scale, body } = this.fitted(key, null, [0], cx, by + bh - m, bw - m * 2, bh - m * 2);
       this.shadowRing(g, o.x + s.ox * scale, o.y + s.oy * scale, Math.min(bw * 0.7, body.w * scale * 0.8), e.color);
     } else if (P.prop) {
       const key = SpriteBank.propKey(P.prop);
@@ -337,50 +335,38 @@ class WikiScene extends Phaser.Scene {
     } else fallback();
   }
 
-  // A unit sheet's south-facing walk cycle as a Phaser animation (the wiki, like the menu, has no pause or sim).
-  unitAnim(name) {
-    const key = 'wiki_' + name + '_walk';
-    if (!this.anims.exists(key)) {
-      const s = WORLD_SPRITES.units[name], [a, b] = s.tags['walk_S'] || s.tags['idle_S'];
-      const frames = [];
-      for (let i = a; i <= b; i++) frames.push({ key: SpriteBank.unitKey(name), frame: i });
-      this.anims.create({ key, frames, frameRate: 1000 / (s.durations[a] || 100), repeat: -1 });
-    }
-    return key;
-  }
-
   // ---------------------------------------------------------------- entries, all read from CONFIG
   static tabs() {
     const hc = CONFIG.heroCommon, W = CONFIG.waves;
     const tabs = [];
-    tabs.push({ label: 'HEROES', caption: 'Pick one before the run. Stats grow every level; the hero levels up each time a wave is cleared.',
+    tabs.push({ label: 'MECHS', caption: 'Escolha um antes da partida. Os atributos sobem a cada nível; o mech sobe de nível ao vencer cada onda.',
       entries: Object.keys(CONFIG.heroes).map(k => WikiScene.heroEntry(k)) });
     for (const h in CONFIG.skills) {
-      tabs.push({ label: CONFIG.heroes[h].name.toUpperCase() + ' SKILLS', color: CONFIG.heroes[h].color,
-        caption: `Pick ${hc.skillPicks} regular skills (${REGULAR_KEYS.join(' / ')}) and 1 ultimate (${ULT_KEY}) before the run. Every ${hc.ascensionEvery} levels one picked skill ascends a tier.`,
+      tabs.push({ label: 'HABS · ' + CONFIG.heroes[h].name.split(' ')[0].toUpperCase(), color: CONFIG.heroes[h].color,
+        caption: `Escolha ${hc.skillPicks} habilidades comuns (${REGULAR_KEYS.join(' / ')}) e 1 suprema (${ULT_KEY}) antes da partida. A cada ${hc.ascensionEvery} níveis, uma habilidade sobe de nível.`,
         entries: (({ regular, ults }) => [...regular, ...ults])(Hero.splitSkills(h)).map(id => WikiScene.skillEntry(h, id)) });
     }
-    tabs.push({ label: 'ITEMS', caption: `Offered ${CONFIG.itemPickCount} at a time on level-ups (RE-ROLL buys a new offer). Picking an owned item levels it: its stats add again (up to the caps); a maxed item stops showing up.`,
+    tabs.push({ label: 'MÓDULOS', caption: `Oferecidos ${CONFIG.itemPickCount} por vez ao subir de nível (SORTEAR gera nova oferta). Pegar um módulo repetido aumenta seu nível (até o limite); módulos no máximo param de aparecer.`,
       entries: CONFIG.itemOrder.map(k => WikiScene.itemEntry(k)) });
-    tabs.push({ label: 'ENEMIES', caption: 'Regular enemies. Their HP, damage and speed grow every wave.',
+    tabs.push({ label: 'KAIJUS', caption: 'Kaijus comuns. Vida, dano e velocidade aumentam a cada onda.',
       entries: Object.keys(CONFIG.enemies).map(k => WikiScene.enemyEntry(k)) });
     tabs.push({ label: 'ELITES', caption: WikiScene.eliteCaption(), entries: WikiScene.eliteEntries() });
-    tabs.push({ label: 'BOSSES', caption: `A boss wave every ${W.bossEvery} waves; each boss leads its own lane. Wave ${W.finalWave}, the last, brings the final boss alone.`,
+    tabs.push({ label: 'CHEFES', caption: `Um Kaiju chefe a cada ${W.bossEvery} ondas; cada chefe lidera uma avenida. A onda ${W.finalWave}, a última, traz o chefe final sozinho.`,
       entries: Object.keys(CONFIG.bosses).map(k => WikiScene.bossEntry(k)) });
-    tabs.push({ label: 'ALLIES', caption: 'Your side of the lanes: the Keep, the lane towers and the creeps that march with every wave.',
+    tabs.push({ label: 'ALIADOS', caption: 'Suas forças nas avenidas: a Base de Defesa, as Baterias Costeiras e as tropas que avançam a cada onda.',
       entries: [WikiScene.keepEntry(), WikiScene.towerEntry(), ...Object.keys(CONFIG.allies).filter(k => CONFIG.allies[k] && CONFIG.allies[k].name).map(k => WikiScene.allyEntry(k))] });
-    tabs.push({ label: 'BUILDINGS', caption: 'Bought with gold and placed on grass or dirt. Each upgrades twice.',
+    tabs.push({ label: 'DEFESAS', caption: 'Construídas com créditos sobre praça/areia ou avenida. Cada uma pode evoluir duas vezes.',
       entries: Object.keys(CONFIG.buildings).filter(k => CONFIG.buildings[k] && CONFIG.buildings[k].name).map(k => WikiScene.buildingEntry(k)) });
     return tabs;
   }
 
   static unitStats(d) {
     const parts = [
-      'HP ' + Math.round(d.hp),
-      'Damage ' + WIKI_ROUND(d.damage) + (d.rate ? ' × ' + d.rate + '/s' : ''),
-      'Range ' + d.range + (d.ranged ? ' (ranged)' : ''),
-      'Armor ' + (d.armor || 0),
-      'Speed ' + Math.round(d.speed),
+      'Vida ' + Math.round(d.hp),
+      'Dano ' + WIKI_ROUND(d.damage) + (d.rate ? ' × ' + d.rate + '/s' : ''),
+      'Alcance ' + d.range + (d.ranged ? ' (à distância)' : ''),
+      'Armadura ' + (d.armor || 0),
+      'Veloc. ' + Math.round(d.speed),
     ];
     return parts.join('  ·  ');
   }
@@ -393,50 +379,50 @@ class WikiScene extends Phaser.Scene {
     const dps = (s) => '' + Math.round(s.damage * d.attackRate * s.attackSpeed);
     // Rows are [name, value, growth per level]; each group is set off by a rule.
     const rowGroups = [[
-      ['HP', '' + first.maxHp, '+' + pl.hp],
+      ['Vida', '' + first.maxHp, '+' + pl.hp],
       ['Regen', first.hpRegen + '/s', '+' + pl.hpRegen],
-      ['Damage', '' + first.damage, '+' + pl.damage],
-      ['Attacks', d.attackRate + '/s', pct(pl.attackSpeed)],
+      ['Dano', '' + first.damage, '+' + pl.damage],
+      ['Ataques', d.attackRate + '/s', pct(pl.attackSpeed)],
       ['DPS', dps(first)],
-      ['Range', '' + d.range],
-      ['Armor', '' + first.armor],
-      ['Speed', '' + Math.round(first.speed), pct(pl.speed)],
-      ['Crit', WIKI_PCT(hc.critChance) + ' ×' + hc.critMult],
+      ['Alcance', '' + d.range],
+      ['Armadura', '' + first.armor],
+      ['Veloc.', '' + Math.round(first.speed), pct(pl.speed)],
+      ['Crítico', WIKI_PCT(hc.critChance) + ' ×' + hc.critMult],
     ], [
-      ['LV ' + top + ' HP', '' + Math.round(last.maxHp)],
-      ['LV ' + top + ' DPS', dps(last)],
+      ['NV ' + top + ' Vida', '' + Math.round(last.maxHp)],
+      ['NV ' + top + ' DPS', dps(last)],
     ]];
-    const attack = d.attack === 'cleave' ? d.cleaveArc + '° cone, reach ' + d.cleaveReach + ', knockback'
-      : d.attack === 'splash' ? 'explosion radius ' + d.splashRadius
-        : d.split ? d.split + ' split arrow' + (d.split > 1 ? 's' : '') + ' at ' + WIKI_PCT(d.splitMul) + ' within ' + d.splitRange : '';
+    const attack = d.attack === 'cleave' ? 'cone de ' + d.cleaveArc + '°, alcance ' + d.cleaveReach + ', empurrão'
+      : d.attack === 'splash' ? 'raio da explosão ' + d.splashRadius
+        : d.split ? d.split + ' disparo' + (d.split > 1 ? 's extras' : ' extra') + ' com ' + WIKI_PCT(d.splitMul) + ' em até ' + d.splitRange : '';
     const { regular, ults } = Hero.splitSkills(k), names = (ids) => ids.map(id => CONFIG.skills[k][id].name).join(' · ');
     const items = CONFIG.itemOrder.filter(i => ItemPicks.heroes(i).includes(k)).map(i => CONFIG.items[i].name);
     const info = [
       d.attackDesc + (attack ? ' (' + attack + ').' : '.'),
-      'Green: growth per level (move speed up to +' + WIKI_PCT(hc.speedGrowthCap) + ').  Respawn: ' + hc.respawnBase + 's + ' + hc.respawnPerLevel + 's per level, up to ' + hc.respawnMax + 's.',
+      'Verde: ganho por nível (veloc. de movimento até +' + WIKI_PCT(hc.speedGrowthCap) + ').  Retorno: ' + hc.respawnBase + 's + ' + hc.respawnPerLevel + 's por nível, máx. ' + hc.respawnMax + 's.',
     ].join('\n');
     const lists = [
-      { head: 'SKILLS  ·  PICK ' + hc.skillPicks, text: names(regular) },
-      { head: 'ULTIMATES  ·  PICK 1', text: names(ults), color: ULT_STYLE.css },
-      { head: 'ITEMS  ·  ' + items.length + ' OF ' + CONFIG.itemOrder.length, text: items.join(' · '), color: '#93c5fd' },
+      { head: 'HABILIDADES  ·  ESCOLHA ' + hc.skillPicks, text: names(regular) },
+      { head: 'SUPREMAS  ·  ESCOLHA 1', text: names(ults), color: ULT_STYLE.css },
+      { head: 'MÓDULOS  ·  ' + items.length + ' DE ' + CONFIG.itemOrder.length, text: items.join(' · '), color: '#93c5fd' },
     ];
     return { name: d.name, sub: d.tagline, color: d.color, hero: k, rowGroups, lists, info, desc: d.desc || '' };
   }
 
   static skillEntry(h, id) {
     const def = CONFIG.skills[h][id], hc = CONFIG.heroCommon;
-    const bits = [def.cast === 'aim' ? 'Aimed' : 'Instant', 'Cooldown ' + def.cd + 's'];
-    if (def.ult) bits.unshift('ULTIMATE (' + ULT_KEY + ')');
-    if (def.range) bits.push('Range ' + def.range);
-    if (def.radius) bits.push('Radius ' + def.radius);
+    const bits = [def.cast === 'aim' ? 'Mirada' : 'Instantânea', 'Recarga ' + def.cd + 's'];
+    if (def.ult) bits.unshift('SUPREMA (' + ULT_KEY + ')');
+    if (def.range) bits.push('Alcance ' + def.range);
+    if (def.radius) bits.push('Raio ' + def.radius);
     if (def.duration) bits.push(def.duration + 's');
-    if (def.life) bits.push('lasts ' + def.life + 's');
-    if (def.move) bits.push('movement');
-    if (def.utility) bits.push('utility');
+    if (def.life) bits.push('dura ' + def.life + 's');
+    if (def.move) bits.push('movimento');
+    if (def.utility) bits.push('utilidade');
     return {
       name: def.name, color: def.icon[1], sub: bits.join('  ·  '), desc: def.desc, pic: { skill: def },
       extras: (def.up || []).map((u, i) => ({
-        head: 'TIER ' + TIER_STYLE[i].label + '  ·  LV ' + hc.ascensionEvery * (i + 1) + '+  ·  ' + u.name,
+        head: 'NÍVEL ' + TIER_STYLE[i].label + '  ·  NV ' + hc.ascensionEvery * (i + 1) + '+  ·  ' + u.name,
         color: TIER_STYLE[i].color, text: u.desc,
       })),
     };
@@ -448,70 +434,70 @@ class WikiScene extends Phaser.Scene {
       const v = it.stats[s];
       const fmt = STAT_FMT[s] ? STAT_FMT[s](v, it) : '+' + v + ' ' + s;
       if (!(s in caps)) return fmt;
-      return fmt + '  (max ' + (PCT_STATS.has(s) ? WIKI_PCT(caps[s]) : caps[s]) + ')';
+      return fmt + '  (máx. ' + (PCT_STATS.has(s) ? WIKI_PCT(caps[s]) : caps[s]) + ')';
     });
-    const who = it.heroes ? it.heroes.map(h => CONFIG.heroes[h].name).join(' · ') : 'All heroes';
-    return { name: it.name, color: it.color, sub: who + '  ·  Per item level', desc: lines.join('\n'), pic: { item: it } };
+    const who = it.heroes ? it.heroes.map(h => CONFIG.heroes[h].name).join(' · ') : 'Todos os mechs';
+    return { name: it.name, color: it.color, sub: who + '  ·  Por nível do módulo', desc: lines.join('\n'), pic: { item: it } };
   }
 
   static enemyEntry(k) {
     const d = CONFIG.enemies[k], unlock = CONFIG.waves.unlocks[k];
     const extra = [];
-    if (d.structureMul) extra.push('×' + d.structureMul + ' damage to structures');
-    if (d.healEvery) extra.push('heals ' + WIKI_PCT(d.healPct) + ' of its max HP to enemies within ' + d.healRadius + ' every ' + d.healEvery + 's');
+    if (d.structureMul) extra.push('×' + d.structureMul + ' de dano em estruturas');
+    if (d.healEvery) extra.push('cura ' + WIKI_PCT(d.healPct) + ' da vida máx. em aliados a até ' + d.healRadius + ' a cada ' + d.healEvery + 's');
     return {
-      name: d.name, color: d.color, shape: d.shape, sub: (unlock ? 'From wave ' + unlock : '') + '  ·  Bounty ' + WIKI_ROUND(d.gold, 2) + ' gold',
+      name: d.name, color: d.color, shape: d.shape, sub: (unlock ? 'A partir da onda ' + unlock : '') + '  ·  Recompensa ' + WIKI_ROUND(d.gold, 2) + ' créditos',
       stats: WikiScene.unitStats(d), desc: d.desc + (extra.length ? '\n' + extra.join('; ') + '.' : ''), pic: { unit: k },
     };
   }
 
   static eliteCaption() {
     const E = CONFIG.elites, M = CONFIG.waves.modifiers;
-    return `From wave ${E.from} some enemies come as elites (×${E.hp} HP, ×${E.dmg} damage, a coloured ring). From wave ${E.lieutenant.from} every wave without a boss brings a lieutenant, and from wave ${M.from}, every ${M.every} waves, a wave without a boss gets a modifier.`;
+    return `A partir da onda ${E.from}, alguns Kaijus surgem como elites (×${E.hp} vida, ×${E.dmg} dano, anel colorido). Da onda ${E.lieutenant.from} em diante, toda onda sem chefe traz um Tenente, e a partir da onda ${M.from}, a cada ${M.every} ondas sem chefe, surge um modificador.`;
   }
 
   // Elite affixes, the lieutenant and the wave modifiers (CONFIG.elites, CONFIG.waves.modifiers).
   static eliteEntries() {
     const E = CONFIG.elites, L = E.lieutenant, M = CONFIG.waves.modifiers.types;
     const affix = {
-      hasted: A => `Moves and attacks ${WIKI_PCT(A.speed - 1)} faster.`,
-      shielded: A => `A shield of ${WIKI_PCT(A.shield)} of its max HP soaks hits before its HP.`,
-      vampiric: A => `Heals ${WIKI_PCT(A.lifesteal)} of the damage it deals.`,
-      explosive: A => `Explodes ${A.delay}s after it dies: get out of the ring (${A.radius} px).`,
+      hasted: A => `Move e ataca ${WIKI_PCT(A.speed - 1)} mais rápido.`,
+      shielded: A => `Um escudo de ${WIKI_PCT(A.shield)} da vida máx. absorve dano antes da vida.`,
+      vampiric: A => `Recupera ${WIKI_PCT(A.lifesteal)} do dano causado.`,
+      explosive: A => `Explode ${A.delay}s após morrer: saia do anel (${A.radius} px).`,
     };
     return [
       ...Object.keys(E.types).map(k => {
         const A = E.types[k];
-        return { name: A.name, color: A.color, sub: 'Elite affix', desc: affix[k] ? affix[k](A) : '', pic: { item: { shape: 'hexagon', color: A.color } } };
+        return { name: A.name, color: A.color, sub: 'Afixo de elite', desc: affix[k] ? affix[k](A) : '', pic: { item: { shape: 'hexagon', color: A.color } } };
       }),
-      { name: 'Lieutenant', color: 0xff4040, shape: 'square', sub: 'From wave ' + L.from + '  ·  ' + L.types.map(t => CONFIG.enemies[t].name).join(' or '),
-        desc: `A mini-boss elite leading one lane: ×${L.hp} HP, ×${L.dmg} damage, ${L.affixes} affixes, ×${L.gold} bounty. Shrugs off stuns and knockback.`, pic: { unit: L.types[0] } },
-      ...Object.keys(M).map(k => ({ name: M[k].name + ' wave', color: 0xff7ab0, sub: 'Wave modifier', desc: M[k].desc[0].toUpperCase() + M[k].desc.slice(1) + '.', pic: { item: { shape: 'diamond', color: 0xff7ab0 } } })),
+      { name: 'Tenente', color: 0xff4040, shape: 'square', sub: 'A partir da onda ' + L.from + '  ·  ' + L.types.map(t => CONFIG.enemies[t].name).join(' ou '),
+        desc: `Um mini-chefe de elite liderando uma avenida: ×${L.hp} vida, ×${L.dmg} dano, ${L.affixes} afixos, ×${L.gold} recompensa. Resiste a atordoamentos e empurrões.`, pic: { unit: L.types[0] } },
+      ...Object.keys(M).map(k => ({ name: M[k].name + ' (onda)', color: 0xff7ab0, sub: 'Modificador de onda', desc: M[k].desc[0].toUpperCase() + M[k].desc.slice(1) + '.', pic: { item: { shape: 'diamond', color: 0xff7ab0 } } })),
     ];
   }
 
   static bossEntry(k) {
     const d = CONFIG.bosses[k];
     return {
-      name: d.name, color: d.color, shape: d.shape, sub: 'Boss  ·  Bounty ' + d.gold + ' gold',
-      stats: WikiScene.unitStats(d), desc: d.desc + (d.hint ? '\nTip: ' + d.hint + '.' : ''), pic: { unit: k },
+      name: d.name, color: d.color, shape: d.shape, sub: 'Chefe  ·  Recompensa ' + d.gold + ' créditos',
+      stats: WikiScene.unitStats(d), desc: d.desc + (d.hint ? '\nDica: ' + d.hint + '.' : ''), pic: { unit: k },
     };
   }
 
   static allyEntry(k) {
     const d = CONFIG.allies[k], A = CONFIG.allies;
     return {
-      name: d.name, color: d.color, shape: d.shape, sub: 'Lane creep  ·  ' + A.perLane + ' per lane, +1 every ' + A.perLaneEvery + ' waves (max ' + A.perLaneMax + ')',
-      stats: WikiScene.unitStats(d), desc: d.desc + '\n+' + WIKI_PCT(CONFIG.keep.creepScaling) + ' HP and damage per Keep level.', pic: { unit: 'ally_' + k },
+      name: d.name, color: d.color, shape: d.shape, sub: 'Unidade aliada  ·  ' + A.perLane + ' por avenida, +1 a cada ' + A.perLaneEvery + ' ondas (máx. ' + A.perLaneMax + ')',
+      stats: WikiScene.unitStats(d), desc: d.desc + '\n+' + WIKI_PCT(CONFIG.keep.creepScaling) + ' vida e dano por nível da Base.', pic: { unit: 'ally_' + k },
     };
   }
 
   static towerEntry() {
     const t = CONFIG.tower;
     return {
-      name: 'Lane Tower', color: 0x6fb6ff, sub: 'Fixed on the map',
-      stats: 'HP ' + t.hp + '  ·  Damage ' + t.damage + ' × ' + t.rate + '/s  ·  Range ' + t.range + '  ·  Armor ' + t.armor +
-        '\nRegenerates ' + WIKI_PCT(t.regenPct) + ' max HP/s  ·  +' + WIKI_PCT(CONFIG.keep.towerScaling) + ' HP and damage per Keep level',
+      name: 'Bateria Costeira', color: 0x6fb6ff, sub: 'Fixa no mapa',
+      stats: 'Vida ' + t.hp + '  ·  Dano ' + t.damage + ' × ' + t.rate + '/s  ·  Alcance ' + t.range + '  ·  Armadura ' + t.armor +
+        '\nRegenera ' + WIKI_PCT(t.regenPct) + ' vida máx./s  ·  +' + WIKI_PCT(CONFIG.keep.towerScaling) + ' vida e dano por nível da Base',
       desc: t.desc, pic: { prop: 'laneTower' },
     };
   }
@@ -519,10 +505,10 @@ class WikiScene extends Phaser.Scene {
   static keepEntry() {
     const K = CONFIG.keep;
     return {
-      name: 'Keep', color: 0xffd23f, sub: 'A new level every ' + K.unlockEvery + ' waves  ·  Level 2 costs ' + K.cost.base + ' gold (×' + K.cost.growth + ' per level)',
-      stats: 'HP ' + K.hp + ' (+' + K.hpPerLevel + ' per level)' +
-        '\nArrows from level ' + K.attack.from + ': ' + K.attack.damage + ' damage (+' + K.attack.damagePerLevel + '/level), range ' + K.attack.range +
-        '\nRepairs itself and nearby structures from level ' + K.repair.from + ': ' + K.repair.base + ' HP/s (+' + K.repair.perLevel + '/level)',
+      name: 'Base de Defesa', color: 0xffd23f, sub: 'Novo nível a cada ' + K.unlockEvery + ' ondas  ·  Nível 2 custa ' + K.cost.base + ' créditos (×' + K.cost.growth + ' por nível)',
+      stats: 'Vida ' + K.hp + ' (+' + K.hpPerLevel + ' por nível)' +
+        '\nDisparos a partir do nível ' + K.attack.from + ': ' + K.attack.damage + ' de dano (+' + K.attack.damagePerLevel + '/nível), alcance ' + K.attack.range +
+        '\nRepara a si mesma e estruturas próximas a partir do nível ' + K.repair.from + ': ' + K.repair.base + ' vida/s (+' + K.repair.perLevel + '/nível)',
       desc: K.desc, pic: { prop: 'keep' },
     };
   }
@@ -530,14 +516,14 @@ class WikiScene extends Phaser.Scene {
   static buildingEntry(k) {
     const b = CONFIG.buildings[k], B = CONFIG.buildings, L = B.levelMul;
     const ups = B.upgradeCostMul.map(m => Math.round(b.cost * m));
-    const lines = ['HP ' + b.hp + '  ·  Armor ' + B.armor + '  ·  Hotkey ' + b.key];
+    const lines = ['Vida ' + b.hp + '  ·  Armadura ' + B.armor + '  ·  Atalho ' + b.key];
     if (b.damage) {
-      lines.push('Damage ' + b.damage + ' × ' + b.rate + '/s  ·  Range ' + b.range + (b.aoe ? '  ·  Area ' + b.aoe : ''));
-      lines.push('Per level: damage ×' + L.damage.join(' / ×') + ', range +' + L.range.join(' / +') + ', HP ×' + L.hp.join(' / ×'));
+      lines.push('Dano ' + b.damage + ' × ' + b.rate + '/s  ·  Alcance ' + b.range + (b.aoe ? '  ·  Área ' + b.aoe : ''));
+      lines.push('Por nível: dano ×' + L.damage.join(' / ×') + ', alcance +' + L.range.join(' / +') + ', vida ×' + L.hp.join(' / ×'));
     }
-    if (b.income) lines.push('Per wave: ' + b.income.join(' / ') + ' gold  ·  per second: ' + CONFIG.economy.mineTick.join(' / ') + ' gold (by level)');
+    if (b.income) lines.push('Por onda: ' + b.income.join(' / ') + ' créditos  ·  por segundo: ' + CONFIG.economy.mineTick.join(' / ') + ' créditos (por nível)');
     return {
-      name: b.name, color: b.core != null ? b.core : b.color, sub: 'Cost ' + b.cost + ' gold  ·  upgrades ' + ups.join(' / ') + ' gold',
+      name: b.name, color: b.core != null ? b.core : b.color, sub: 'Custo ' + b.cost + ' créditos  ·  melhorias ' + ups.join(' / ') + ' créditos',
       stats: lines.join('\n'), desc: b.desc, pic: { prop: k },
     };
   }

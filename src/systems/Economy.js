@@ -51,7 +51,7 @@ class Economy {
     const sc = this.scene, mine = this.player.isLocal;
     this.gold += amount;
     this.totalEarned += amount;
-    if (x != null && mine) Feel.floatText(x, y, '+' + amount + 'g', '#ffd23f', 13, 700);
+    if (x != null && mine) Feel.floatText(x, y, '+' + amount + ' CR', '#ffd23f', 13, 700);
     sc.events.emit('goldChanged', amount, source, this.player);
     this.player.matchStats.goldIn(source, amount);
     if (sc.recorder) sc.recorder.goldEarned(source, amount, this.player);
@@ -62,7 +62,7 @@ class Economy {
   spend(cost, kind) {
     const sc = this.scene, mine = this.player.isLocal;
     if (this.gold < cost) {
-      if (mine) { Sfx.play('error'); sc.events.emit('notice', 'Not enough gold'); }
+      if (mine) { Sfx.play('error'); sc.events.emit('notice', 'Créditos insuficientes'); }
       return false;
     }
     this.gold -= cost;

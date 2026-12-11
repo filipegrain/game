@@ -95,7 +95,7 @@ class Building {
     const dmg = this.damage;
     if (this.type === 'arrow') {
       sc.spawnProjectile({
-        x: this.x, y: this.y, launchHeight: this.height, target, speed: d.projSpeed, color: 0xffffff, kind: 'arrow',
+        x: this.x, y: this.y, launchHeight: this.height, target, speed: d.projSpeed, color: 0xfef08a, kind: 'bolt',
         onHit: (p, t) => { if (t) Combat.dealDamage(t, dmg, { source: this }); },
       });
       Sfx.play('arrow');
@@ -169,7 +169,7 @@ class Building {
     Feel.burst(this.x, this.y, 0x9ca3af, 24);
     Feel.shake(0.006, 200);
     Sfx.play('explode');
-    this.scene.events.emit('notice', this.def.name + ' destroyed');
+    this.scene.events.emit('notice', this.def.name + ' destruída');
     this.scene.events.emit('buildingLost', this);
     this.scene.removeBuilding(this);
   }

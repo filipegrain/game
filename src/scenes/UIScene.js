@@ -16,18 +16,18 @@ const BUILD_TYPES = ['arrow', 'cannon', 'frost', 'mine'];
 const AUTO_OFF = 0x2a3140, AUTO_ON = 0x24563a;   // top-bar AUTO toggle fill
 const PCT = (v) => Math.round(v * 100) + '%';
 const STAT_FMT = {
-  damage: v => '+' + +v.toFixed(2) + ' damage', hp: v => '+' + v + ' HP', armor: v => '+' + v + ' armor', speed: v => '+' + v + ' move speed',
-  hpRegen: v => '+' + v + ' HP/s', attackSpeed: v => '+' + PCT(v) + ' attack speed', cdr: v => '-' + PCT(v) + ' cooldowns',
-  lifesteal: v => PCT(v) + ' lifesteal on attacks', skillLifesteal: v => PCT(v) + ' lifesteal on skill hits', thorns: v => 'reflect ' + PCT(v) + ' melee damage',
-  chain: (v, it) => 'attacks chain to ' + v + ' more enemies (' + PCT(it.effect.chainMul) + ' damage)',
-  critChance: v => '+' + PCT(v) + ' crit chance on attacks and skills', critDamage: v => '+' + PCT(v) + ' crit damage on attacks and skills',
-  shield: (v, it) => 'shield ' + PCT(v) + ' max HP, recharges ' + it.effect.recharge + 's after it breaks',
-  ward: (v, it) => 'each skill cast: shield ' + PCT(v) + ' max HP for ' + it.effect.time + 's',
-  killHeal: v => 'heal ' + PCT(v) + ' max HP on a kill',
-  spellblade: (v, it) => '+' + PCT(v) + ' next attack damage within ' + it.effect.window + 's of a skill',
-  frostfire: (v, it) => 'every ' + it.effect.every + 'th attack: ' + +v.toFixed(2) + '× attack damage in an area, ' + PCT(1 - it.effect.slow) + ' slow for ' + it.effect.slowTime + 's',
-  skillDamage: v => '+' + PCT(v) + ' skill damage',
-  itemDamage: v => '+' + v + ' damage', attackCdr: v => 'each attack: -' + +v.toFixed(2) + 's on Q/W/E cooldowns',
+  damage: v => '+' + +v.toFixed(2) + ' de dano', hp: v => '+' + v + ' de vida', armor: v => '+' + v + ' de armadura', speed: v => '+' + v + ' de velocidade',
+  hpRegen: v => '+' + v + ' vida/s', attackSpeed: v => '+' + PCT(v) + ' velocidade de ataque', cdr: v => '-' + PCT(v) + ' recarga',
+  lifesteal: v => PCT(v) + ' roubo de vida em ataques', skillLifesteal: v => PCT(v) + ' roubo de vida em habilidades', thorns: v => 'reflete ' + PCT(v) + ' do dano corpo a corpo',
+  chain: (v, it) => 'ataques encadeiam em mais ' + v + ' inimigos (' + PCT(it.effect.chainMul) + ' de dano)',
+  critChance: v => '+' + PCT(v) + ' chance crítica em ataques e habilidades', critDamage: v => '+' + PCT(v) + ' dano crítico em ataques e habilidades',
+  shield: (v, it) => 'escudo de ' + PCT(v) + ' da vida máx., recarrega ' + it.effect.recharge + 's após quebrar',
+  ward: (v, it) => 'ao usar habilidade: escudo de ' + PCT(v) + ' da vida máx. por ' + it.effect.time + 's',
+  killHeal: v => 'cura ' + PCT(v) + ' da vida máx. ao abater',
+  spellblade: (v, it) => '+' + PCT(v) + ' de dano no próximo ataque em até ' + it.effect.window + 's após habilidade',
+  frostfire: (v, it) => 'a cada ' + it.effect.every + ' ataques: ' + +v.toFixed(2) + '× dano de ataque em área, ' + PCT(1 - it.effect.slow) + ' lentidão por ' + it.effect.slowTime + 's',
+  skillDamage: v => '+' + PCT(v) + ' dano de habilidades',
+  itemDamage: v => '+' + v + ' de dano', attackCdr: v => 'cada ataque: -' + +v.toFixed(2) + 's na recarga de Q/W/E',
 };
 // The STAT_FMT stats written as a percentage of a fraction (their caps in CONFIG.itemCaps are fractions too).
 const PCT_STATS = new Set(['attackSpeed', 'cdr', 'lifesteal', 'skillLifesteal', 'thorns', 'critChance', 'critDamage', 'shield', 'ward', 'killHeal', 'spellblade', 'skillDamage']);
@@ -78,15 +78,15 @@ class UIScene extends Phaser.Scene {
     on('waveStart', (n, plan) => {
       if (plan.bossList.length) {
         const lanes = plan.bossList.map(b => (CONFIG.bosses[b.type].name + ' (' + (CONFIG.map.spawns[b.lane].name || '?') + ')').toUpperCase());
-        this.banner('WAVE ' + n, lanes.join(' + '), '#ff5050', 2400);
+        this.banner('ONDA ' + n, lanes.join(' + '), '#ff5050', 2400);
       } else {
-        this.banner('WAVE ' + n, plan.count + ' enemies on all lanes', '#ffffff');
+        this.banner('ONDA ' + n, plan.count + ' Kaijus em todas as avenidas', '#ffffff');
       }
     });
     on('waveCleared', (n, paid) => n >= CONFIG.waves.finalWave
-      ? this.banner('VICTORY', 'the final wave is cleared', '#ffd23f')
-      : this.banner('WAVE ' + n + ' CLEARED', '+1 LEVEL   ·   +' + paid[this.me.id] + 'g   ·   ' +
-        (Settings.data.autoSkip && !this.gs.coop ? 'auto-skip on' : 'next wave in ' + CONFIG.waves.clearDelay + 's'), '#7cf29a'));
+      ? this.banner('VITÓRIA', 'a onda final foi vencida', '#ffd23f')
+      : this.banner('ONDA ' + n + ' VENCIDA', '+1 NÍVEL   ·   +' + paid[this.me.id] + ' CR   ·   ' +
+        (Settings.data.autoSkip && !this.gs.coop ? 'pulo automático ativo' : 'próxima onda em ' + CONFIG.waves.clearDelay + 's'), '#7cf29a'));
     on('levelUp', (lv, p) => { if (p === this.me) Feel.popScale(this.portraitLevel, 1.6, 150); });
     on('goldChanged', (amt, source, p) => { if (p === this.me && amt > 0 && source !== 'tick') Feel.popScale(this.goldText, 1.25, 80); });
     on('keepHit', () => {
@@ -97,7 +97,7 @@ class UIScene extends Phaser.Scene {
     on('skillDenied', (k, h) => { if (h === this.hero) { this.skillDenied[k] = 0.25; Sfx.play('error'); } });
     on('heroDied', (h) => {
       const p = this.gs.players.find(x => x.hero === h);
-      this.notice((h === this.hero ? 'Hero' : p.name + ' (' + h.def.name + ')') + ' down! Respawning in ' + Math.ceil(h.respawnT) + 's');
+      this.notice((h === this.hero ? 'Mech' : p.name + ' (' + h.def.name + ')') + ' abatido! Retorno em ' + Math.ceil(h.respawnT) + 's');
     });
     on('netFailed', (msg) => this.setText(this.netLost, 'netLost', msg.toUpperCase()));
     on('pauseChanged', (p) => this.pauseLayer.setVisible(p));
@@ -115,8 +115,8 @@ class UIScene extends Phaser.Scene {
       this.listeners = [];
     });
 
-    this.time.delayedCall(400, () => this.notice('Skills: ' + SKILL_KEYS.map(k => k + ' ' + this.hero.skillDefs[k].name).join(' · ') +
-      '\nAimed skills: press the key, then left-click (right-click / Esc cancels). Clear a wave to level up.', 5000));
+    this.time.delayedCall(400, () => this.notice('Habilidades: ' + SKILL_KEYS.map(k => k + ' ' + this.hero.skillDefs[k].name).join(' · ') +
+      '\nHabilidades miradas: aperte a tecla e clique com o esquerdo (direito / Esc cancela). Vença uma onda para subir de nível.', 5000));
   }
 
   // ------------------------------------------------------------------ helpers
@@ -191,16 +191,16 @@ class UIScene extends Phaser.Scene {
     this.region(0, 0, 1280, H + 2);
     this.goldText = this.text(28, mid, '0', 15, '#ffd23f', { fontStyle: 'bold' }).setOrigin(0, 0.5);
     this.rateText = this.text(108, mid, '', 11, '#9be76a', { fontStyle: 'bold' }).setOrigin(0, 0.5);
-    this.waveText = this.text(180, mid, 'Wave 0', 13, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    this.waveText = this.text(180, mid, 'Onda 0', 13, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5);
     this.nextText = this.text(252, mid, '', 11, '#ff8a8a').setOrigin(0, 0.5);
     this.keepBarG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.keepHpText = this.text(820, mid, '', 9, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
-    this.skipBtn = this.button(930, 2, 78, 20, '', () => this.gs.waves.skip(), { size: 9, color: 0x3a2f0a, hover: 0x574714, stroke: 0xffd23f, tip: () => 'Skip the wait and start the next wave now: pays ' + CONFIG.waves.skipGoldMul + '× the seconds left in gold' });
-    this.autoBtn = this.button(1012, 2, 70, 20, '', () => {
+    this.skipBtn = this.button(928, 2, 86, 20, '', () => this.gs.waves.skip(), { size: 9, color: 0x3a2f0a, hover: 0x574714, stroke: 0xffd23f, tip: () => 'Pular a espera e iniciar a próxima onda agora: paga ' + CONFIG.waves.skipGoldMul + '× os segundos restantes em créditos' });
+    this.autoBtn = this.button(1018, 2, 74, 20, '', () => {
       Settings.toggle('autoSkip');
       this.refreshToggles();
-    }, { size: 9, color: AUTO_OFF, tip: () => 'Auto-skip: start each next wave immediately for the same gold' });
-    const pauseTip = () => this.gs.coop ? 'Menu, the game keeps running (' + Keybinds.label('pause') + ')' : 'Pause (' + Keybinds.label('pause') + ' / Esc)';
+    }, { size: 9, color: AUTO_OFF, tip: () => 'Auto-pular: inicia a próxima onda imediatamente com o mesmo bônus de créditos' });
+    const pauseTip = () => this.gs.coop ? 'Menu, a partida continua (' + Keybinds.label('pause') + ')' : 'Pausar (' + Keybinds.label('pause') + ' / Esc)';
     this.pauseBtn = this.gs.coop
       ? this.button(1222, 2, 52, 20, 'MENU', () => this.togglePauseMenu(), { size: 10, tip: pauseTip })
       : this.button(1242, 2, 32, 20, 'II', () => this.togglePauseMenu(), { size: 10, tip: pauseTip });
@@ -213,7 +213,7 @@ class UIScene extends Phaser.Scene {
     const st = this.gs.net.status();
     this.setText(this.netText, 'net', st.lost != null ? 'OFFLINE' : st.hz.toFixed(0) + '/s · ' + (st.rtt == null ? '…' : Math.round(st.rtt) + ' ms'));
     this.netText.setColor(st.lost != null ? '#ef4444' : st.rtt > CONFIG.net.slowRtt || st.hz < CONFIG.net.slowHz ? '#eab308' : '#9ca3af');
-    if (!this.gs.ended) this.setText(this.netLost, 'netLost', st.lost != null ? 'CONNECTION LOST\nreconnecting… ' + Math.floor(st.lost) + 's' : '');
+    if (!this.gs.ended) this.setText(this.netLost, 'netLost', st.lost != null ? 'CONEXÃO PERDIDA\nreconectando… ' + Math.floor(st.lost) + 's' : '');
   }
 
   // Sound and screen-shake live in the pause overlay; AUTO lives in the top bar.
@@ -225,8 +225,8 @@ class UIScene extends Phaser.Scene {
       this.autoBtn.bg.setStrokeStyle(2, on ? 0x7cf29a : 0x4b5563);
     }
     if (!this.muteBtn) return;
-    this.muteBtn.txt.setText(Settings.data.mute ? 'SOUND: OFF' : 'SOUND: ON');
-    this.shakeBtn.txt.setText(Settings.data.shake ? 'SHAKE: ON' : 'SHAKE: OFF');
+    this.muteBtn.txt.setText(Settings.data.mute ? 'SOM: OFF' : 'SOM: ON');
+    this.shakeBtn.txt.setText(Settings.data.shake ? 'TREMOR: ON' : 'TREMOR: OFF');
   }
 
   // ------------------------------------------------------------------ bottom panel (620×56)
@@ -242,7 +242,7 @@ class UIScene extends Phaser.Scene {
     pg.fillStyle(hd.color, 1); pg.fillCircle(X + 28, Y + 27, 11);
     pg.lineStyle(2, 0xffffff, 1); pg.strokeCircle(X + 28, Y + 27, 11);
     pg.fillStyle(0xffffff, 1); pg.fillTriangle(X + 42, Y + 27, X + 37, Y + 23, X + 37, Y + 31);
-    this.portraitLevel = this.text(X + 28, Y + 41, 'Lv 1', 9, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+    this.portraitLevel = this.text(X + 28, Y + 41, 'Nv 1', 9, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
     // HP and ascension-progress bars (~208px)
     this.barsG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.hpText = this.text(X + 160, Y + 15, '', 10, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5).setDepth(UI_DEPTH.content + 2);
@@ -288,15 +288,15 @@ class UIScene extends Phaser.Scene {
   skillTip(k) {
     const h = this.hero, base = h.skillDefs[k], def = h.skillDef(k), tier = h.skillTiers[k] || 0;
     const hc = CONFIG.heroCommon, max = hc.ascensionMax;
-    const how = (def.ult ? 'ULTIMATE · ' : '') + { aim: 'Press ' + k + ', then left-click to cast', instant: 'Press ' + k + ' to cast' }[def.cast];
+    const how = (def.ult ? 'SUPREMA · ' : '') + { aim: 'Aperte ' + k + ', depois clique com o esquerdo', instant: 'Aperte ' + k + ' para ativar' }[def.cast];
     const sc = hc.skillScaling, lv = h.level - 1;
     const asc = tier
-      ? '\nAscended ' + TIER_ROMAN[tier] + ' — ' + def.tierName + '\n' + def.desc
-      : '\nAscends at levels ' + Array.from({ length: max }, (_, i) => hc.ascensionEvery * (i + 1)).join(', ') +
-      ' (' + max + ' tiers per skill)';
+      ? '\nAprimorada ' + TIER_ROMAN[tier] + ' — ' + def.tierName + '\n' + def.desc
+      : '\nAprimora nos níveis ' + Array.from({ length: max }, (_, i) => hc.ascensionEvery * (i + 1)).join(', ') +
+      ' (' + max + ' níveis por habilidade)';
     return (tier >= max ? def.tierName : base.name) + '  [' + k + ']\n' + base.desc + asc + '\n' + how +
-      '\nCooldown ' + h.skillCooldown(k).toFixed(1) + 's' +
-      (lv > 0 ? '\nLevel bonus: +' + Math.round(sc.damage * lv * 100) + '% power, +' + Math.round(sc.radius * lv * 100) + '% area, +' + Math.round(sc.duration * lv * 100) + '% duration' : '');
+      '\nRecarga ' + h.skillCooldown(k).toFixed(1) + 's' +
+      (lv > 0 ? '\nBônus de nível: +' + Math.round(sc.damage * lv * 100) + '% poder, +' + Math.round(sc.radius * lv * 100) + '% área, +' + Math.round(sc.duration * lv * 100) + '% duração' : '');
   }
 
   statLines(key, lv) {
@@ -309,7 +309,7 @@ class UIScene extends Phaser.Scene {
 
   itemTip(key) {
     const it = CONFIG.items[key], lv = this.me.picks.level(key);
-    return it.name + '  Lv ' + lv + '\n' + this.statLines(key, lv).join('\n');
+    return it.name + '  Nv ' + lv + '\n' + this.statLines(key, lv).join('\n');
   }
 
   // ------------------------------------------------------------------ minimap
@@ -319,9 +319,9 @@ class UIScene extends Phaser.Scene {
     this.region(X - 4, Y - 4, W + 8, H + 8);
     const bg = this.add.graphics().setDepth(UI_DEPTH.panel);
     bg.fillStyle(0x0f131a, 0.95); bg.fillRect(X - 4, Y - 4, W + 8, H + 8);
-    bg.fillStyle(0x2d7f4e, 1); bg.fillRect(X, Y, W, H);
+    bg.fillStyle(0x3c7a44, 1); bg.fillRect(X, Y, W, H);
     const p = this.gs.pathing, s = this.mm.s, T = CONFIG.TILE;
-    const MM = { [TILE_T.DIRT]: 0x8b5842, [TILE_T.BRIDGE]: 0xb07e56, [TILE_T.WATER]: 0x4fa9b5, [TILE_T.ROCK]: 0x5f6770, [TILE_T.TREE]: 0x7fae3a, [TILE_T.KEEP]: 0x9ca3af };
+    const MM = { [TILE_T.DIRT]: 0x3e4652, [TILE_T.BRIDGE]: 0xcfc9b8, [TILE_T.WATER]: 0x1a6a9c, [TILE_T.ROCK]: 0x565c66, [TILE_T.TREE]: 0x2f7d44, [TILE_T.KEEP]: 0x60a5fa };
     for (let y = 0; y < CONFIG.MAP_H; y++) for (let x = 0; x < CONFIG.MAP_W; x++) {
       const t = p.tileType(x, y);
       if (t === TILE_T.GRASS) continue;
@@ -389,14 +389,14 @@ class UIScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ right column + build panel
-  // Two 48×48 icon buttons top-right; the build popover is a 2×2 grid of 44px cards to their left, same corner.
+  // Two 54×54 icon buttons top-right; the build popover is a 2×2 grid of 44px cards to their left, same corner.
   createRightColumn() {
-    const X = 1224, W = 48, Y = TOP_BAR + 8;
-    this.region(X - 2, TOP_BAR + 4, W + 4, 112);
+    const X = 1218, W = 54, Y = TOP_BAR + 8;
+    this.region(X - 2, TOP_BAR + 4, W + 4, 56 + W + 8);
     const buildKey = Keybinds.label('build');
     this.colBtns = {
-      build: this.button(X, Y, W, W, buildKey.length <= 5 ? 'BUILD\n' + buildKey : 'BUILD', () => this.toggleBuildPanel(), { size: 9, tip: () => 'Build panel (' + buildKey + ')\nHotkeys 1-4 place buildings' }),
-      keep: this.button(X, Y + 56, W, W, 'KEEP', () => this.gs.act({ c: 'keepUpgrade' }), { size: 9, color: 0x4a3a10, hover: 0x6a5418, stroke: 0xffd23f, tip: () => this.keepTip() }),
+      build: this.button(X, Y, W, W, buildKey.length <= 5 ? 'CONSTR.\n' + buildKey : 'CONSTR.', () => this.toggleBuildPanel(), { size: 8, tip: () => 'Painel de construção (' + buildKey + ')\nTeclas 1-4 posicionam defesas' }),
+      keep: this.button(X, Y + 56, W, W, 'BASE', () => this.gs.act({ c: 'keepUpgrade' }), { size: 9, color: 0x4a3a10, hover: 0x6a5418, stroke: 0xffd23f, tip: () => this.keepTip() }),
     };
     this.colBtns.keep.txt.setPosition(X + W / 2, Y + 76);
     this.keepCostT = this.text(X + W / 2, Y + 94, '', 8, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5);
@@ -404,17 +404,17 @@ class UIScene extends Phaser.Scene {
 
   keepTip() {
     const k = this.gs.keep, cur = k.def, n = k.next, K = CONFIG.keep;
-    const lines = ['Creeps +' + Math.round(K.creepScaling * 100) + '% and lane towers +' + Math.round(K.towerScaling * 100) + '% HP and damage',
-    'Keep +' + (n.hp - cur.hp) + ' max HP (repaired to full)'];
-    if (n.attack) lines.push(cur.attack ? 'Keep arrows ' + cur.attack.damage + ' → ' + n.attack.damage + (n.attack.shots > cur.attack.shots ? ', ' + n.attack.shots + ' shots' : '')
-      : 'Keep shoots arrows (' + n.attack.damage + ' damage)');
-    if (n.repair) lines.push(cur.repair ? 'Repair ' + cur.repair + ' → ' + n.repair + ' HP/s' : 'Repairs nearby structures ' + n.repair + ' HP/s');
-    const head = 'Upgrade Keep to level ' + (k.level + 1) + ' (' + Keybinds.label('upgradeKeep') + ') — ' + n.cost + 'g';
-    return (k.canUpgrade ? head : head + '\nUnlocks at wave ' + k.unlockWave) + '\n' + lines.join('\n');
+    const lines = ['Unidades aliadas +' + Math.round(K.creepScaling * 100) + '% e Baterias Costeiras +' + Math.round(K.towerScaling * 100) + '% de vida e dano',
+    'Base +' + (n.hp - cur.hp) + ' vida máx. (reparada por completo)'];
+    if (n.attack) lines.push(cur.attack ? 'Disparos da Base ' + cur.attack.damage + ' → ' + n.attack.damage + (n.attack.shots > cur.attack.shots ? ', ' + n.attack.shots + ' disparos' : '')
+      : 'Base passa a disparar (' + n.attack.damage + ' de dano)');
+    if (n.repair) lines.push(cur.repair ? 'Reparo ' + cur.repair + ' → ' + n.repair + ' vida/s' : 'Repara estruturas próximas em ' + n.repair + ' vida/s');
+    const head = 'Evoluir Base para nível ' + (k.level + 1) + ' (' + Keybinds.label('upgradeKeep') + ') — ' + n.cost + ' CR';
+    return (k.canUpgrade ? head : head + '\nLibera na onda ' + k.unlockWave) + '\n' + lines.join('\n');
   }
 
   createBuildPanel() {
-    const X = 1124, Y = TOP_BAR + 8, S = 44, GAP = 4;
+    const X = 1118, Y = TOP_BAR + 8, S = 44, GAP = 4;
     this.buildRegion = this.region(X - 4, Y - 4, S * 2 + GAP + 8, S * 2 + GAP + 32, () => this.buildOpen);
     this.buildBtns = {};
     this.buildIconG = this.add.graphics().setDepth(UI_DEPTH.content + 2);
@@ -429,22 +429,22 @@ class UIScene extends Phaser.Scene {
             def.desc;
         }
       });
-      b.costT = this.text(x + S / 2, y + S - 3, def.cost + 'g', 8, '#ffd23f', { fontStyle: 'bold' }).setOrigin(0.5, 1).setDepth(UI_DEPTH.content + 3);
+      b.costT = this.text(x + S / 2, y + S - 3, def.cost + ' CR', 8, '#ffd23f', { fontStyle: 'bold' }).setOrigin(0.5, 1).setDepth(UI_DEPTH.content + 3);
       b.keyT = this.text(x + 3, y + 2, def.key, 8, '#9ca3af', { fontStyle: 'bold' }).setDepth(UI_DEPTH.content + 3);
       b.x = x; b.y = y; b.S = S;
       this.buildBtns[type] = b;
     });
-    this.maxBtn = this.button(X, Y + S * 2 + GAP + 4, S * 2 + GAP, 20, 'MAX: OFF', () => {
+    this.maxBtn = this.button(X, Y + S * 2 + GAP + 4, S * 2 + GAP, 20, 'MÁX: OFF', () => {
       Settings.toggle('maxBuild');   // persists like AUTO; BuildSystem reads it
       this.refreshBuildPanel();
-    }, { size: 9, color: AUTO_OFF, tip: () => 'MAX build: pay for the highest level your gold covers' });
+    }, { size: 9, color: AUTO_OFF, tip: () => 'Construção MÁX: paga pelo maior nível que seus créditos cobrirem' });
     this.refreshBuildPanel();
   }
 
   // A card's price line: base cost, or the MAX plan's level and total.
   buildCostLabel(type) {
     const p = this.gs.build.plan(type);
-    return (BuildSystem.maxBuild(this.me) ? 'L' + p.level + ' ' : '') + p.cost + 'g';
+    return (BuildSystem.maxBuild(this.me) ? 'N' + p.level + ' ' : '') + p.cost + ' CR';
   }
 
   // One build card's price and tint: the panel refresh and the per-frame gold / MAX poll both use this.
@@ -459,7 +459,7 @@ class UIScene extends Phaser.Scene {
     g.clear();
     const on = !!BuildSystem.maxBuild(this.me);
     this.maxBtn.setVisible(this.buildOpen);
-    this.maxBtn.txt.setText(on ? 'MAX: ON' : 'MAX: OFF');
+    this.maxBtn.txt.setText(on ? 'MÁX: ON' : 'MÁX: OFF');
     this.maxBtn.setColor(on ? AUTO_ON : AUTO_OFF);
     this.maxBtn.bg.setStrokeStyle(2, on ? 0x7cf29a : 0x4b5563);
     BUILD_TYPES.forEach((type) => {
@@ -490,14 +490,14 @@ class UIScene extends Phaser.Scene {
     this.selBg = this.panelBg(X, Y, W, H).setVisible(false);
     this.selTitle = this.text(X + 10, Y + 5, '', 13, '#ffd23f', { fontStyle: 'bold' }).setVisible(false);
     this.selInfo = this.text(X + 10, Y + 21, '', 9, '#cbd5e1', { lineSpacing: 1 }).setVisible(false);
-    this.selUp = this.button(X + 8, Y + 47, 98, 22, 'Upgrade', () => {
+    this.selUp = this.button(X + 8, Y + 47, 98, 22, 'Evoluir', () => {
       const s = this.gs.build.selected;
       if (s) this.gs.act({ c: 'upgrade', id: s.id });
     }, { size: 10, color: 0x24563a, hover: 0x2f7049, tip: () => this.selUpTip() });
-    this.selSell = this.button(X + 112, Y + 47, 98, 22, 'Sell', () => {
+    this.selSell = this.button(X + 112, Y + 47, 98, 22, 'Vender', () => {
       const s = this.gs.build.selected;   // online the building goes when the room's snapshot says so (NetWorld)
       if (s && this.gs.act({ c: 'sell', id: s.id })) this.gs.build.select(null);
-    }, { size: 10, color: 0x5a2a2a, hover: 0x7a3a3a, tip: () => 'Sell for 50% of total invested' });
+    }, { size: 10, color: 0x5a2a2a, hover: 0x7a3a3a, tip: () => 'Vender por 50% do total investido' });
     this.refreshSelection();
   }
 
@@ -505,13 +505,13 @@ class UIScene extends Phaser.Scene {
   upgradeTip(s) {
     if (s === this.gs.keep) return this.keepTip();
     const cost = s.upgradeCost();
-    if (cost == null) return 'Max level';
+    if (cost == null) return 'Nível máximo';
     const gain = s.type === 'mine'
-      ? '+' + (s.def.income[s.level] - s.def.income[s.level - 1]) + ' gold per wave, +' +
-      (CONFIG.economy.mineTick[s.level] - CONFIG.economy.mineTick[s.level - 1]).toFixed(1) + ' gold/s' +
-      (this.gs.coop ? ', shared by the team' : '')
-      : '+damage, +range, +fire rate, repairs to full HP';
-    return 'Upgrade ' + s.def.name + ' to level ' + (s.level + 1) + ' — ' + cost + 'g\n' + gain;
+      ? '+' + (s.def.income[s.level] - s.def.income[s.level - 1]) + ' CR por onda, +' +
+      (CONFIG.economy.mineTick[s.level] - CONFIG.economy.mineTick[s.level - 1]).toFixed(1) + ' CR/s' +
+      (this.gs.coop ? ', dividido pela equipe' : '')
+      : '+dano, +alcance, +cadência, repara toda a vida';
+    return 'Evoluir ' + s.def.name + ' para nível ' + (s.level + 1) + ' — ' + cost + ' CR\n' + gain;
   }
 
   selUpTip() {
@@ -540,23 +540,23 @@ class UIScene extends Phaser.Scene {
   updateStructure(s) {
     if (s === this.gs.keep) {
       const d = s.def, n = s.next;
-      this.setText(this.selTitle, 'selT', 'Keep — Level ' + s.level);
-      this.setText(this.selInfo, 'selI', 'HP ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '   Creeps ' + this.gs.creeps().length +
-        '\nCreeps +' + Math.round((d.creepMul - 1) * 100) + '%  Towers +' + Math.round((d.towerMul - 1) * 100) + '%' + (d.attack ? '  Arrows ' + d.attack.damage : ''));
-      this.setText(this.selUp.txt, 'selU', s.canUpgrade ? 'Upgrade ' + n.cost + 'g' : 'Wave ' + s.unlockWave);
+      this.setText(this.selTitle, 'selT', 'Base de Defesa — Nível ' + s.level);
+      this.setText(this.selInfo, 'selI', 'Vida ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '   Unidades ' + this.gs.creeps().length +
+        '\nUnidades +' + Math.round((d.creepMul - 1) * 100) + '%  Baterias +' + Math.round((d.towerMul - 1) * 100) + '%' + (d.attack ? '  Disparos ' + d.attack.damage : ''));
+      this.setText(this.selUp.txt, 'selU', s.canUpgrade ? 'Evoluir ' + n.cost + ' CR' : 'Onda ' + s.unlockWave);
       this.selUp.bg.setFillStyle(s.canUpgrade && this.me.economy.canAfford(n.cost) ? 0x24563a : 0x2a3140);
       return;
     }
     const d = s.def;
-    this.setText(this.selTitle, 'selT', d.name + '  Lv ' + s.level + (this.gs.coop ? '  ·  ' + (s.owner === this.me ? 'yours' : s.owner.name) : ''));
+    this.setText(this.selTitle, 'selT', d.name + '  Nv ' + s.level + (this.gs.coop ? '  ·  ' + (s.owner === this.me ? 'sua' : s.owner.name) : ''));
     let info = '';
-    if (d.range) info += 'DMG ' + Math.round(s.damage) + '  Range ' + s.range + '  Rate ' + s.rate.toFixed(1) + '/s';
-    if (s.type === 'mine') info += '+' + d.income[s.level - 1] + ' gold per wave\nTick +' + CONFIG.economy.mineTick[s.level - 1] + ' gold/s' + (this.gs.coop ? '  (team, split)' : '');
-    else info += '\nHP ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '  (+' + Math.round(s.maxHp * CONFIG.buildings.regenPct) + '/s)';
+    if (d.range) info += 'Dano ' + Math.round(s.damage) + '  Alcance ' + s.range + '  Cadência ' + s.rate.toFixed(1) + '/s';
+    if (s.type === 'mine') info += '+' + d.income[s.level - 1] + ' CR por onda\nGera +' + CONFIG.economy.mineTick[s.level - 1] + ' CR/s' + (this.gs.coop ? '  (equipe, dividido)' : '');
+    else info += '\nVida ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '  (+' + Math.round(s.maxHp * CONFIG.buildings.regenPct) + '/s)';
     this.setText(this.selInfo, 'selI', info);
     const uc = s.upgradeCost();
-    this.setText(this.selUp.txt, 'selU', uc == null ? 'Max' : 'Up ' + uc + 'g');
-    this.setText(this.selSell.txt, 'selS', 'Sell +' + s.sellValue());
+    this.setText(this.selUp.txt, 'selU', uc == null ? 'Máx.' : 'Evoluir ' + uc + ' CR');
+    this.setText(this.selSell.txt, 'selS', 'Vender +' + s.sellValue());
   }
 
   // Read-only inspect of a unit (hero, enemy, ally, lane tower): live HP, stats, bounty, status tags.
@@ -564,32 +564,32 @@ class UIScene extends Phaser.Scene {
     const lane = u.lane != null && CONFIG.map.spawns[u.lane] ? ' — ' + CONFIG.map.spawns[u.lane].name : '';
     let title, lines;
     if (u.isHero) {
-      title = CONFIG.heroes[u.heroKey].name + '  Lv ' + u.level;
+      title = CONFIG.heroes[u.heroKey].name + '  Nv ' + u.level;
       lines = [
-        'HP ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '   Armor ' + Math.round(u.getArmor()),
-        'DMG ' + Math.round(u.stats.damage) + '   Range ' + u.def.range + '   Rate ' + (u.def.attackRate * u.stats.attackSpeed).toFixed(2) + '/s',
-        'Speed ' + Math.round(u.moveSpeed) + (u.stats.cdr ? '   CDR ' + Math.round(u.stats.cdr * 100) + '%' : ''),
+        'Vida ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '   Armadura ' + Math.round(u.getArmor()),
+        'Dano ' + Math.round(u.stats.damage) + '   Alcance ' + u.def.range + '   Cadência ' + (u.def.attackRate * u.stats.attackSpeed).toFixed(2) + '/s',
+        'Veloc. ' + Math.round(u.moveSpeed) + (u.stats.cdr ? '   Recarga -' + Math.round(u.stats.cdr * 100) + '%' : ''),
       ];
     } else if (u.isTower) {
-      title = 'Lane Tower' + lane;
+      title = 'Bateria Costeira' + lane;
       lines = [
-        'HP ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '  (+' + Math.round(u.maxHp * CONFIG.tower.regenPct) + '/s)   Armor ' + u.armor,
-        'DMG ' + Math.round(u.damage) + '   Range ' + u.range + '   Rate ' + CONFIG.tower.rate.toFixed(2) + '/s',
-        this.gs.towers.filter(t => t.alive).length > 1 ? 'Shields the Keep with the other towers' : 'Its fall exposes the Keep',
+        'Vida ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '  (+' + Math.round(u.maxHp * CONFIG.tower.regenPct) + '/s)   Armadura ' + u.armor,
+        'Dano ' + Math.round(u.damage) + '   Alcance ' + u.range + '   Cadência ' + CONFIG.tower.rate.toFixed(2) + '/s',
+        this.gs.towers.filter(t => t.alive).length > 1 ? 'Protege a Base junto às outras baterias' : 'Se cair, a Base fica exposta',
       ];
     } else if (u.team === 'enemy') {
       title = u.def.name + lane;
       lines = [
-        'HP ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '   Armor ' + u.armor,
-        'DMG ' + Math.round(u.damage) + '   Range ' + u.range + '   Rate ' + u.rate.toFixed(2) + '/s',
-        'Gold ' + +u.gold.toFixed(1) + '   Speed ' + Math.round(u.speed),
+        'Vida ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '   Armadura ' + u.armor,
+        'Dano ' + Math.round(u.damage) + '   Alcance ' + u.range + '   Cadência ' + u.rate.toFixed(2) + '/s',
+        'Créditos ' + +u.gold.toFixed(1) + '   Veloc. ' + Math.round(u.speed),
       ];
     } else {   // allied creep or summon
       title = u.def.name + lane;
       lines = [
-        'HP ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '   Armor ' + u.armor,
-        'DMG ' + Math.round(u.damage) + '   Range ' + u.range + '   Rate ' + u.rate.toFixed(2) + '/s',
-        'Speed ' + Math.round(u.speed) + (u.inspectNote ? '   ' + u.inspectNote() : ''),
+        'Vida ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '   Armadura ' + u.armor,
+        'Dano ' + Math.round(u.damage) + '   Alcance ' + u.range + '   Cadência ' + u.rate.toFixed(2) + '/s',
+        'Veloc. ' + Math.round(u.speed) + (u.inspectNote ? '   ' + u.inspectNote() : ''),
       ];
     }
     const tags = this.statusTags(u);
@@ -602,12 +602,12 @@ class UIScene extends Phaser.Scene {
     const s = u.status;
     if (!s) return '';
     const t = [];
-    if (s.slowT > 0) t.push('Slowed');
-    if (s.stunT > 0) t.push(s.frozen ? 'Frozen' : 'Stunned');
-    if (s.tauntT > 0) t.push('Taunted');
-    if (s.polyT > 0) t.push('Polymorphed');
-    if (s.vulnT > 0 || s.markT > 0) t.push('Vulnerable');
-    if (s.hasteT > 0) t.push('Hasted');
+    if (s.slowT > 0) t.push('Lento');
+    if (s.stunT > 0) t.push(s.frozen ? 'Congelado' : 'Atordoado');
+    if (s.tauntT > 0) t.push('Provocado');
+    if (s.polyT > 0) t.push('Transformado');
+    if (s.vulnT > 0 || s.markT > 0) t.push('Vulnerável');
+    if (s.hasteT > 0) t.push('Acelerado');
     return t.join(' ');
   }
 
@@ -648,7 +648,7 @@ class UIScene extends Phaser.Scene {
       this.pickCards.push(card);
     }
     c.add(this.pickIconG);
-    c.add(this.add.text(X + 20, Y + 360, 'OWNED — picking an owned item levels it up. Higher-level items show up more often.', { fontFamily: FONT, fontSize: '12px', color: '#9ca3af' }));
+    c.add(this.add.text(X + 20, Y + 360, 'ATIVOS — escolher um módulo repetido sobe o nível. Módulos de nível maior aparecem mais.', { fontFamily: FONT, fontSize: '12px', color: '#9ca3af' }));
     this.pickInv = [];
     for (let i = 0; i < ITEM_GRID; i++) {
       const sx = X + 20 + (i % 8) * 72, sy = Y + 382 + Math.floor(i / 8) * 42;
@@ -663,7 +663,7 @@ class UIScene extends Phaser.Scene {
     rr.on('pointerdown', (p) => { if (p.leftButtonDown()) { Sfx.resume(); this.hideTip(); this.gs.act({ c: 'reroll' }); } });
     rr.on('pointerover', () => { if (this.rerollOk) rr.setFillStyle(0x3a4560); });
     rr.on('pointerout', () => rr.setFillStyle(0x2a3140));
-    const rt = this.add.text(rx + rw / 2, ry + 22, 'RE-ROLL', { fontFamily: FONT, fontSize: '17px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0.5);
+    const rt = this.add.text(rx + rw / 2, ry + 22, 'SORTEAR', { fontFamily: FONT, fontSize: '17px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0.5);
     const rc = this.add.text(rx + rw / 2, ry + 52, '', { fontFamily: FONT, fontSize: '15px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
     c.add([rr, rt, rc]);
     this.reroll = { r: rr, t: rt, cost: rc };
@@ -691,7 +691,7 @@ class UIScene extends Phaser.Scene {
     rr.on('pointerdown', (p) => { if (p.leftButtonDown()) { Sfx.resume(); this.hideTip(); this.gs.act({ c: 'reroll' }); } });
     rr.on('pointerover', () => { if (this.rerollOk) rr.setFillStyle(0x3a4560); });
     rr.on('pointerout', () => rr.setFillStyle(0x2a3140));
-    const rt = this.add.text(X + 16, ry + 12, 'RE-ROLL', { fontFamily: FONT, fontSize: '12px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0, 0.5);
+    const rt = this.add.text(X + 16, ry + 12, 'SORTEAR', { fontFamily: FONT, fontSize: '12px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0, 0.5);
     const rc = this.add.text(X + W - 16, ry + 12, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(1, 0.5);
     c.add([rr, rt, rc]);
     this.reroll = { r: rr, t: rt, cost: rc };
@@ -732,8 +732,8 @@ class UIScene extends Phaser.Scene {
   // A docked pick row's tooltip: the next level's stats and, for an owned item, what it gives now.
   pickTip(key) {
     const lv = this.me.picks.level(key);
-    return CONFIG.items[key].name + (lv ? '  Lv ' + lv + ' → ' + (lv + 1) : '  NEW') + '\n' + this.statLines(key, lv + 1).join('\n') +
-      (lv ? '\nNow:\n' + this.statLines(key, lv).join('\n') : '');
+    return CONFIG.items[key].name + (lv ? '  Nv ' + lv + ' → ' + (lv + 1) : '  NOVO') + '\n' + this.statLines(key, lv + 1).join('\n') +
+      (lv ? '\nAtual:\n' + this.statLines(key, lv).join('\n') : '');
   }
 
   // The title and RE-ROLL button follow the level-ups and gold while the offer is open (co-op: more level-ups can
@@ -741,10 +741,10 @@ class UIScene extends Phaser.Scene {
   updatePicks() {
     const picks = this.me.picks;
     if (!picks.choices) return;
-    this.setText(this.picksTitle, 'picksTitle', 'LEVEL ' + (this.hero.level - picks.pending + 1) + ' — ' + (this.gs.coop ? 'pick an item' : 'choose an item'));
-    this.setText(this.picksMore, 'picksMore', picks.pending > 1 ? (picks.pending - 1) + ' more after this' : '');
+    this.setText(this.picksTitle, 'picksTitle', 'SUBIU DE NÍVEL ' + (this.hero.level - picks.pending + 1) + ' — ' + (this.gs.coop ? 'escolha um módulo' : 'ESCOLHA UM MÓDULO'));
+    this.setText(this.picksMore, 'picksMore', picks.pending > 1 ? 'mais ' + (picks.pending - 1) + ' depois' : '');
     const cost = this.me.picks.rerollCost(), ok = this.me.economy.gold >= cost, b = this.reroll;
-    this.setText(b.cost, 'rerollCost', cost + 'g');
+    this.setText(b.cost, 'rerollCost', cost + ' CR');
     if (ok === this.rerollOk) return;
     this.rerollOk = ok;
     b.r.setStrokeStyle(2, ok ? 0xffd23f : 0x3a4252).setAlpha(ok ? 1 : 0.5);
@@ -769,16 +769,16 @@ class UIScene extends Phaser.Scene {
       if (!key) return;
       const it = CONFIG.items[key], lv = picks.level(key);
       card.name.setText(it.name);
-      card.lv.setText(lv ? 'Lv ' + lv + '  →  ' + (lv + 1) : 'NEW');
+      card.lv.setText(lv ? 'Nv ' + lv + '  →  ' + (lv + 1) : 'NOVO');
       card.stats.setText(this.statLines(key, lv + 1).join(card.sep));
-      if (card.now) card.now.setText(lv ? 'Now:\n' + this.statLines(key, lv).join('\n') : '');
+      if (card.now) card.now.setText(lv ? 'Atual:\n' + this.statLines(key, lv).join('\n') : '');
       this.drawItemIcon(g, card.icon.x, card.icon.y, it, card.icon.r);
     });
     const owned = this.ownedItems();
     this.pickInv.forEach((slot, i) => {
       const k = owned[i];
       if (k) this.drawItemIcon(g, slot.x + 18, slot.y + 19, CONFIG.items[k], 13);
-      slot.lvT.setText(k ? 'Lv ' + picks.level(k) : '');
+      slot.lvT.setText(k ? 'Nv ' + picks.level(k) : '');
     });
   }
 
@@ -808,7 +808,7 @@ class UIScene extends Phaser.Scene {
     const title = this.add.text(X + 20, Y + 14, '', { fontFamily: FONT, fontSize: '22px', color: '#c084fc', fontStyle: 'bold' });
     c.add(title);
     this.ascTitle = title;
-    const sub = this.add.text(X + 20, Y + 44, 'Choose one picked skill to ascend — each has two tiers.', { fontFamily: FONT, fontSize: '13px', color: '#9ca3af' });
+    const sub = this.add.text(X + 20, Y + 44, 'Escolha uma habilidade para aprimorar — cada uma tem dois níveis.', { fontFamily: FONT, fontSize: '13px', color: '#9ca3af' });
     c.add(sub);
     this.ascMore = this.add.text(X + W - 20, Y + 20, '', { fontFamily: FONT, fontSize: '14px', color: '#9ca3af' }).setOrigin(1, 0);
     c.add(this.ascMore);
@@ -854,15 +854,15 @@ class UIScene extends Phaser.Scene {
   // A docked ascension row's tooltip: the upgrade's description and the skill's current tier.
   ascTip(key) {
     const asc = this.me.ascension, base = this.hero.skillDefs[key], up = asc.next(key), tier = asc.tier(key);
-    return base.name + '  →  ' + up.name + '\n' + up.desc + '\n' + (tier === 0 ? 'Base skill' : 'Current: ' + base.up[tier - 1].name);
+    return base.name + '  →  ' + up.name + '\n' + up.desc + '\n' + (tier === 0 ? 'Habilidade base' : 'Atual: ' + base.up[tier - 1].name);
   }
 
   refreshAscension() {
     const asc = this.me.ascension, choices = asc.choices;
     this.ascC.setVisible(!!choices);
     if (!choices) { this.hideTip(); return; }
-    this.ascTitle.setText('LEVEL ' + this.hero.level + ' — ' + (this.gs.coop ? 'ascend a skill' : 'ASCEND A SKILL'));
-    this.ascMore.setText(asc.pending > 1 ? (asc.pending - 1) + ' more after this' : '');
+    this.ascTitle.setText('NÍVEL ' + this.hero.level + ' — ' + (this.gs.coop ? 'aprimorar habilidade' : 'APRIMORAMENTO'));
+    this.ascMore.setText(asc.pending > 1 ? 'mais ' + (asc.pending - 1) + ' depois' : '');
     const g = this.ascIconG;
     g.clear();
     this.ascCards.forEach((card, i) => {
@@ -871,13 +871,13 @@ class UIScene extends Phaser.Scene {
       [card.r, card.keyT, card.name, card.tier, card.up, card.desc, card.now].forEach(o => o && o.setVisible(!!key));
       if (!key) return;
       const base = this.hero.skillDefs[key], up = asc.next(key), tier = asc.tier(key), dock = !card.desc;
-      card.keyT.setText(dock ? key : key + (base.ult ? ' ULTIMATE' : '') + '  ·  UPGRADE ' + (tier + 1) + ' OF ' + CONFIG.heroCommon.ascensionMax);
+      card.keyT.setText(dock ? key : key + (base.ult ? ' SUPREMA' : '') + '  ·  MELHORIA ' + (tier + 1) + ' DE ' + CONFIG.heroCommon.ascensionMax);
       if (dock) card.keyT.setColor(base.ult ? ULT_STYLE.css : '#ffffff');
       card.name.setText(base.name);
-      card.tier.setText(dock ? TIER_ROMAN[tier] + ' → ' + TIER_ROMAN[tier + 1] : 'TIER ' + TIER_ROMAN[tier] + '  →  TIER ' + TIER_ROMAN[tier + 1]);
+      card.tier.setText(dock ? TIER_ROMAN[tier] + ' → ' + TIER_ROMAN[tier + 1] : 'NÍVEL ' + TIER_ROMAN[tier] + '  →  NÍVEL ' + TIER_ROMAN[tier + 1]);
       card.up.setText(up.name);
       if (card.desc) card.desc.setText(up.desc);
-      if (card.now) card.now.setText(tier === 0 ? 'Base skill' : 'Current: ' + base.up[tier - 1].name);
+      if (card.now) card.now.setText(tier === 0 ? 'Habilidade base' : 'Atual: ' + base.up[tier - 1].name);
       drawSkillIcon(g, base, card.icon.x, card.icon.y, card.icon.r);
     });
   }
@@ -902,11 +902,11 @@ class UIScene extends Phaser.Scene {
     // The pause screen is the menu's CONTROLS screen, with the run's own actions along the bottom. In co-op it is a
     // menu over the running game (nothing pauses there).
     this.controlsUI = new ControlsUI(this, this.pauseLayer, coop ? {
-      title: 'MENU — the game keeps running',
-      footer: 'Esc cancels a pending bind, otherwise closes the menu. Bindings are saved for this browser.',
+      title: 'MENU — a partida continua',
+      footer: 'Esc cancela uma tecla pendente ou fecha o menu. Atalhos salvos neste navegador.',
     } : {
-      title: 'PAUSED',
-      footer: 'Esc cancels a pending bind, otherwise resumes. Bindings are saved for this browser.',
+      title: 'PAUSADO',
+      footer: 'Esc cancela uma tecla pendente ou continua a partida. Atalhos salvos neste navegador.',
     });
     const count = 7, bw = 100, bh = 34, gap = 8, bx = (i) => 640 - (bw * count + gap * (count - 1)) / 2 + i * (bw + gap), by = 522;
     const depth = UI_DEPTH.window + 21;
@@ -917,15 +917,15 @@ class UIScene extends Phaser.Scene {
       this.scene.stop('GameScene');
       this.scene.start(scene, data);
     };
-    const keys = this.button(bx(0), by, bw, bh, 'DEFAULT KEYS', () => this.controlsUI.reset(), { size: 10, depth, tip: () => 'Restore the default keys' });
-    const restart = this.button(bx(1), by, bw, bh, 'RESTART', () => leave('LoadingScene', { party: this.gs.players.map(p => p.entry) }),
-      { size: 11, depth, tip: () => 'Start this run over with the same heroes, skills and bots' });
+    const keys = this.button(bx(0), by, bw, bh, 'CONTROLES\nPADRÃO', () => this.controlsUI.reset(), { size: 9, depth, tip: () => 'Restaurar controles padrão' });
+    const restart = this.button(bx(1), by, bw, bh, 'REINICIAR', () => leave('LoadingScene', { party: this.gs.players.map(p => p.entry) }),
+      { size: 11, depth, tip: () => 'Recomeçar esta partida com os mesmos mechs, habilidades e bots' });
     if (this.gs.online) restart.setVisible(false);   // an online room is everyone's
-    const resume = this.button(bx(2), by, bw, bh, coop ? 'CLOSE' : 'RESUME', () => this.togglePauseMenu(false), { size: 12, depth, color: 0x7a2a2a, hover: 0x963a3a, stroke: 0xff6060 });
-    this.muteBtn = this.button(bx(3), by, bw, bh, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Sound on/off (' + Keybinds.label('mute') + ')' });
-    this.shakeBtn = this.button(bx(4), by, bw, bh, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Screen shake on/off' });
-    const wiki = this.button(bx(5), by, bw, bh, 'WIKI', () => this.openWiki(), { size: 11, depth, tip: () => 'Heroes, skills, items, enemies, bosses and buildings' });
-    const quit = this.button(bx(6), by, bw, bh, 'QUIT', () => leave('MenuScene'), { size: 11, depth, color: 0x5a2a2a, hover: 0x7a3a3a });
+    const resume = this.button(bx(2), by, bw, bh, coop ? 'FECHAR' : 'CONTINUAR', () => this.togglePauseMenu(false), { size: 11, depth, color: 0x7a2a2a, hover: 0x963a3a, stroke: 0xff6060 });
+    this.muteBtn = this.button(bx(3), by, bw, bh, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Som ligado/desligado (' + Keybinds.label('mute') + ')' });
+    this.shakeBtn = this.button(bx(4), by, bw, bh, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Tremor de tela ligado/desligado' });
+    const wiki = this.button(bx(5), by, bw, bh, 'WIKI', () => this.openWiki(), { size: 11, depth, tip: () => 'Mechs, habilidades, módulos, Kaijus, chefes e defesas' });
+    const quit = this.button(bx(6), by, bw, bh, 'MENU', () => leave('MenuScene'), { size: 11, depth, color: 0x5a2a2a, hover: 0x7a3a3a });
     this.pauseLayer.add([keys.bg, keys.txt, restart.bg, restart.txt, resume.bg, resume.txt, this.muteBtn.bg, this.muteBtn.txt,
     this.shakeBtn.bg, this.shakeBtn.txt, wiki.bg, wiki.txt, quit.bg, quit.txt]);
     this.region(0, 0, 1280, 720, () => this.overlayOpen());
@@ -1026,14 +1026,14 @@ class UIScene extends Phaser.Scene {
     this.updatePicks();
     const rate = this.me.economy.rate;
     this.setText(this.rateText, 'rate', '+' + (Number.isInteger(rate) ? rate : rate.toFixed(1)) + '/s');
-    this.setText(this.waveText, 'wave', 'Wave ' + wv.wave);
+    this.setText(this.waveText, 'wave', 'Onda ' + wv.wave);
     const finalNext = wv.next && wv.next.n === CONFIG.waves.finalWave;
     this.setText(this.nextText, 'next', wv.nextIn != null
-      ? (finalNext ? 'Final wave' : 'Wave ' + wv.next.n) + ' in ' + Math.max(0, Math.ceil(wv.nextIn)) + 's'
-        + (finalNext ? '  FINAL BOSS' : wv.next.bossList.length ? '  BOSS' + (wv.next.bossList.length > 1 ? ' ×' + wv.next.bossList.length : '') : '')
-      : 'Clear!');
+      ? (finalNext ? 'Onda final' : 'Onda ' + wv.next.n) + ' em ' + Math.max(0, Math.ceil(wv.nextIn)) + 's'
+        + (finalNext ? '  CHEFE FINAL' : wv.next.bossList.length ? '  CHEFE' + (wv.next.bossList.length > 1 ? ' ×' + wv.next.bossList.length : '') : '')
+      : 'Limpa!');
     this.skipBtn.setVisible(wv.nextIn != null && !gs.coop && !gs.modalOpen());
-    this.setText(this.skipBtn.txt, 'skiplbl', 'SKIP +' + wv.skipGold() + 'g');
+    this.setText(this.skipBtn.txt, 'skiplbl', 'PULAR +' + wv.skipGold() + ' CR');
     const k = gs.keep, towersAlive = gs.towers.filter(t => t.alive).length;
     const kb = this.keepBarG;
     kb.clear();
@@ -1046,11 +1046,11 @@ class UIScene extends Phaser.Scene {
     }
     kb.lineStyle(1, 0x6b7280, 1); kb.strokeRect(720, 6, 200, 12);
     this.setText(this.keepHpText, 'khp', k.invulnerable
-      ? 'SHIELDED · ' + towersAlive + '/' + gs.towers.length + ' towers'
-      : Math.ceil(k.hp) + ' / ' + k.maxHp + ' · L' + k.level);
+      ? 'PROTEGIDA · ' + towersAlive + '/' + gs.towers.length + ' baterias'
+      : Math.ceil(k.hp) + ' / ' + k.maxHp + ' · Nv ' + k.level);
     const n = k.next, open = k.canUpgrade;
-    this.setText(this.colBtns.keep.txt, 'keepbtn', 'KEEP\nL' + k.level);
-    this.setText(this.keepCostT, 'keepcost', open ? n.cost + 'g' : 'WAVE ' + k.unlockWave);
+    this.setText(this.colBtns.keep.txt, 'keepbtn', 'BASE\nNv ' + k.level);
+    this.setText(this.keepCostT, 'keepcost', open ? n.cost + ' CR' : 'ONDA ' + k.unlockWave);
     this.keepCostT.setColor(open ? (this.me.economy.canAfford(n.cost) ? '#ffd23f' : '#ef4444') : '#9ca3af');
     if (this.keepOpen !== open) {   // greyed while the next level is wave-locked
       this.keepOpen = open;
@@ -1075,14 +1075,14 @@ class UIScene extends Phaser.Scene {
     let hint = '';
     if (gs.build.placing) {
       const d = CONFIG.buildings[gs.build.placing];
-      hint = 'Placing ' + d.name + ' (' + this.buildCostLabel(gs.build.placing) + ') — left-click to place. Right-click / Esc to cancel.';
+      hint = 'Posicionando ' + d.name + ' (' + this.buildCostLabel(gs.build.placing) + ') — clique esquerdo posiciona. Direito / Esc cancela.';
       if (gs.build.ghostReason) hint += '\n' + gs.build.ghostReason;
-    } else if (gs.cursorMode === 'attack') hint = 'ATTACK-MOVE: left-click a destination (right-click / Esc cancels)';
-    else if (h.aiming) hint = h.skillDefs[h.aiming].name.toUpperCase() + ': left-click to cast (right-click / Esc cancels)';
+    } else if (gs.cursorMode === 'attack') hint = 'ATAQUE-MOVER: clique esquerdo no destino (direito / Esc cancela)';
+    else if (h.aiming) hint = h.skillDefs[h.aiming].name.toUpperCase() + ': clique esquerdo para usar (direito / Esc cancela)';
     this.setText(this.hintText, 'hint', hint);
 
     // death
-    if (!h.alive && !gs.ended) this.setText(this.deathText, 'death', 'HERO DOWN\nRespawn in ' + Math.ceil(h.respawnT));
+    if (!h.alive && !gs.ended) this.setText(this.deathText, 'death', 'MECH ABATIDO\nRetorno em ' + Math.ceil(h.respawnT) + 's');
     else this.setText(this.deathText, 'death', '');
 
     this.drawEdgeIndicators();
@@ -1111,7 +1111,7 @@ class UIScene extends Phaser.Scene {
   chipFor(b) {
     let chip = this.chips.get(b);
     if (chip) return chip;
-    const bg = this.add.rectangle(0, 0, 68, 18, 0x0b0e14, 0.92).setStrokeStyle(2, 0xffd23f)
+    const bg = this.add.rectangle(0, 0, 74, 18, 0x0b0e14, 0.92).setStrokeStyle(2, 0xffd23f)
       .setDepth(UI_DEPTH.content).setInteractive({ useHandCursor: true });
     const txt = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '10px', color: '#ffd23f', fontStyle: 'bold' })
       .setOrigin(0.5).setDepth(UI_DEPTH.content + 1);
@@ -1146,7 +1146,7 @@ class UIScene extends Phaser.Scene {
       const poor = !this.me.economy.canAfford(cost);
       // The label is cached on the chip itself: its Text is new per building, so the scene-wide text cache would
       // reuse a stale value when a building is sold and another is raised on the same tile.
-      const label = 'UP ' + cost + 'g';
+      const label = 'NV+ ' + cost + ' CR';
       if (chip.label !== label) { chip.label = label; chip.txt.setText(label); }
       chip.bg.setPosition(sx, sy).setStrokeStyle(2, poor ? 0xef4444 : 0xffd23f);
       chip.txt.setPosition(sx, sy).setColor(poor ? '#ef4444' : '#ffd23f');
@@ -1170,8 +1170,8 @@ class UIScene extends Phaser.Scene {
     g.fillStyle(0x000000, 0.6); g.fillRect(bx, Y + 25, bw, 8);
     g.fillStyle(0xa855f7, 1); g.fillRect(bx, Y + 25, bw * into / every, 8);
     this.setText(this.hpText, 'hp', Math.ceil(h.hp) + ' / ' + h.maxHp);
-    this.setText(this.ascText, 'asc', maxed ? 'Skills fully ascended' : 'Ascension at Lv ' + (h.level - into + every));
-    this.setText(this.portraitLevel, 'lvl', 'Lv ' + h.level);
+    this.setText(this.ascText, 'asc', maxed ? 'Habilidades no máximo' : 'Aprimoramento no Nv ' + (h.level - into + every));
+    this.setText(this.portraitLevel, 'lvl', 'Nv ' + h.level);
 
     // skills
     const sg = this.skillG;
@@ -1250,7 +1250,7 @@ class UIScene extends Phaser.Scene {
       const { x: sx, y: sy } = gs.toScreen(e.x, headY(e));
       const edge = this.edgePoint(sx, sy);
       if (!edge) continue;
-      this.drawEdgeMarker(g, edge, placed, EDGE_MARK.boss, blink, e.color, this.edgeLabels[n++].setText(e.def.name || 'BOSS'));
+      this.drawEdgeMarker(g, edge, placed, EDGE_MARK.boss, blink, e.color, this.edgeLabels[n++].setText(e.def.name || 'CHEFE'));
     }
     this.drawTeammateArrows(g, placed);
   }

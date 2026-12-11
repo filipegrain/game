@@ -3,12 +3,12 @@
 // (terrain painting, flow fields) runs synchronously on the next frame with the full bar still on screen.
 
 const LOADING_TIPS = [
-  'While any lane tower stands, the Keep cannot be damaged.',
-  'Gold Mines pay every second and again at the start of each wave.',
-  'Skip a wave timer for bonus gold, or turn on AUTO to always skip.',
-  'Every few levels you ascend one of your skills to its next tier.',
-  'Bosses telegraph their big hits: step out of the circle.',
-  'Creeps march down every lane each wave. Fight beside them.',
+  'Enquanto alguma Bateria Costeira estiver de pé, a Base de Defesa fica protegida.',
+  'Usinas de Energia geram créditos por segundo e um bônus a cada onda.',
+  'Pule o intervalo entre ondas para ganhar créditos extras, ou ative AUTO para pular sempre.',
+  'A cada poucos níveis, aprimore uma habilidade escolhida para o próximo nível de poder.',
+  'Kaijus chefes telegrafam seus golpes pesados: saia da área marcada.',
+  'Tropas aliadas marcham pelas avenidas a cada onda. Lute ao lado delas.',
 ];
 
 class LoadingScene extends Phaser.Scene {
@@ -27,10 +27,10 @@ class LoadingScene extends Phaser.Scene {
 
   create() {
     const hero = this.shown.hero, skills = Hero.loadout(hero, this.shown.skills), d = CONFIG.heroes[hero], W = CONFIG.VIEW_W;
-    this.cameras.main.setBackgroundColor('#0f1a12');
+    this.cameras.main.setBackgroundColor('#0b1622');
     const g = this.add.graphics();
-    g.fillStyle(0x0b1119, 0.45); g.fillRect(0, 90, W, 440);   // band behind the hero and skills
-    g.fillStyle(d.color, 0.5); g.fillRect(0, 90, W, 2); g.fillRect(0, 528, W, 2);
+    g.fillStyle(0x102033, 0.75); g.fillRect(0, 90, W, 440);   // band behind the hero and skills
+    g.fillStyle(0x38bdf8, 0.55); g.fillRect(0, 90, W, 2); g.fillRect(0, 528, W, 2);
 
     // Hero on its ring, left of centre.
     const hx = 360, fy = 448;
@@ -47,7 +47,7 @@ class LoadingScene extends Phaser.Scene {
       g.fillStyle(0x1a2030, 1); g.fillRoundedRect(tx + 13, y + 11, 48, 48, 6);
       drawSkillIcon(g, def, tx + 37, y + 35, 16);
       this.add.text(tx + 504, y + 10, SKILL_KEYS[i], { fontFamily: FONT, fontSize: '20px', color: '#0f131a', fontStyle: 'bold', backgroundColor: def.ult ? ULT_STYLE.css : '#ffd23f', padding: { x: 8, y: 2 } }).setOrigin(1, 0);
-      this.add.text(tx + 76, y + 9, def.name + (def.ult ? '  ·  ULTIMATE' : ''), { fontFamily: FONT, fontSize: '18px', color: def.ult ? ULT_STYLE.css : '#ffffff', fontStyle: 'bold' });
+      this.add.text(tx + 76, y + 9, def.name + (def.ult ? '  ·  SUPREMA' : ''), { fontFamily: FONT, fontSize: '18px', color: def.ult ? ULT_STYLE.css : '#ffffff', fontStyle: 'bold' });
       this.add.text(tx + 76, y + 34, def.desc, { fontFamily: FONT, fontSize: '11px', color: '#b9c3d1', wordWrap: { width: 380 }, maxLines: 2 });
     });
 
@@ -57,9 +57,9 @@ class LoadingScene extends Phaser.Scene {
     this.barBg.fillStyle(0x1f2937, 1); this.barBg.fillRect(this.bar.x, this.bar.y, this.bar.w, this.bar.h);
     this.barBg.lineStyle(2, 0x4b5563, 1); this.barBg.strokeRect(this.bar.x, this.bar.y, this.bar.w, this.bar.h);
     this.barFill = this.add.graphics();
-    this.status = this.add.text(W / 2, 556, 'RAISING THE WALLS', { fontFamily: FONT, fontSize: '12px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(0.5);
+    this.status = this.add.text(W / 2, 556, 'ATIVANDO DEFESAS COSTEIRAS', { fontFamily: FONT, fontSize: '12px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(0.5);
     const tip = LOADING_TIPS[Math.floor(Math.random() * LOADING_TIPS.length)];
-    this.add.text(W / 2, 622, 'TIP  ·  ' + tip, { fontFamily: FONT, fontSize: '13px', color: '#ffd23f' }).setOrigin(0.5);
+    this.add.text(W / 2, 622, 'DICA  ·  ' + tip, { fontFamily: FONT, fontSize: '13px', color: '#ffd23f' }).setOrigin(0.5);
   }
 
   // Dev: index.html?players=N (up to CONFIG.coop.maxPlayers) adds N-1 bot teammates with the same hero and skills.
@@ -75,7 +75,7 @@ class LoadingScene extends Phaser.Scene {
     this.barFill.clear();
     this.barFill.fillStyle(0xffd23f, 1); this.barFill.fillRect(b.x + 2, b.y + 2, (b.w - 4) * p, b.h - 4);
     if (p < 1 || this.frames < 2) return;
-    if (this.status.text !== 'READY') { this.status.setText('READY'); return; }   // one frame showing the full bar before the freeze
+    if (this.status.text !== 'PRONTO') { this.status.setText('PRONTO'); return; }   // one frame showing the full bar before the freeze
     this.scene.start('GameScene', this.startData);
   }
 }

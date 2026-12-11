@@ -386,7 +386,7 @@ class Boss extends Enemy {
     this.x = s.x; this.y = s.y;
     if (c && !c.hitAny) {
       this.status.stunT = Math.max(this.status.stunT, this.def.chargeExposed);
-      Feel.floatText(this.x, headY(this) - 20, 'EXPOSED', '#ffb347', 13, 900);
+      Feel.floatText(this.x, headY(this) - 20, 'EXPOSTO!', '#ffb347', 13, 900);
     }
   }
 

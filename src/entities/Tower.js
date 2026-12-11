@@ -72,8 +72,8 @@ class Tower {
     if (!target) return;
     this.cd = 1 / CONFIG.tower.rate;
     const dmg = this.damage;
-    this.scene.spawnProjectile({   // ground origin as before (gameplay); launchHeight puts the drawn arrow on the roof
-      x: this.x, y: this.y - 10, launchHeight: this.height - 10, target, speed: CONFIG.tower.projSpeed, color: 0x9fd0ff, kind: 'arrow',
+    this.scene.spawnProjectile({   // ground origin as before (gameplay); launchHeight puts the drawn bolt on the roof
+      x: this.x, y: this.y - 10, launchHeight: this.height - 10, target, speed: CONFIG.tower.projSpeed, color: 0x7ee8ff, kind: 'bolt',
       onHit: (p, t) => { if (t) Combat.dealDamage(t, dmg, { source: this }); },
     });
     Sfx.play('arrow');
@@ -85,7 +85,7 @@ class Tower {
     Feel.burst(this.x, this.y, 0x4b5568, 40);
     Feel.shake(0.01, 300);
     Sfx.play('explode');
-    this.scene.events.emit('notice', CONFIG.map.spawns[this.lane].name + ' lane tower destroyed');
+    this.scene.events.emit('notice', 'Bateria costeira da rota ' + CONFIG.map.spawns[this.lane].name + ' destruída');
     this.scene.ping(this.x, this.y, 0xff3030);
     this.scene.events.emit('towerLost', this);
     if (this.gfx) { this.gfx.destroy(); this.gfx = null; }

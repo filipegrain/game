@@ -38,7 +38,7 @@ class ArcherKit extends HeroKit {
   skillLabel(k) {
     const id = this.hero.skillIds[k];
     if (id === 'trap') return this.traps.length + ' / ' + this.S.trap.max;
-    if (id === 'rapid' && this.rapidT > 0) return 'RAPID ' + Math.ceil(this.rapidT);
+    if (id === 'rapid' && this.rapidT > 0) return 'RÁPIDO ' + Math.ceil(this.rapidT);
     return '';
   }
 

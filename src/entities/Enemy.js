@@ -54,7 +54,7 @@ class Enemy extends Unit {
     if (this.body) { this.body.img.setScale(this.body.scale * m.scale); this.body.height *= m.scale; }
     if (this.gfx && !this.body) this.redraw();
     if (!this.scene.simJob) {
-      const name = affixes.map(a => E.types[a].name).join(' ') + (lt ? ' Lieutenant' : '');
+      const name = affixes.map(a => E.types[a].name).join(' ') + (lt ? ' Sub-Alfa' : '');
       this.label = this.scene.add.text(this.x, this.y, name, {
         fontFamily: 'Arial Black, Arial', fontSize: lt ? '12px' : '10px', color: lt ? '#ffd0d0' : '#ffe2b0', stroke: '#000000', strokeThickness: 3,
       }).setOrigin(0.5, 1).setDepth(51);

@@ -50,7 +50,7 @@ class Summon extends Unit {
   // Damage options for every hit made on this summon's behalf: no lifesteal for the hero.
   get hitOpts() { return { summon: true }; }
   // An extra line for the inspect panel.
-  inspectNote() { return 'Fades in ' + Math.ceil(this.life) + 's'; }
+  inspectNote() { return 'Desativa em ' + Math.ceil(this.life) + 's'; }
 
   redraw(color) {
     if (!this.spec) return;   // Unit's constructor draws before the spec is set

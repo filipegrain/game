@@ -307,7 +307,7 @@ class Hero extends Unit {
       if (this.shieldHp <= 0) {
         this.shieldHp = 0;
         this.shieldCd = CONFIG.items.aegis.effect.recharge;
-        Feel.floatText(this.x, headY(this) - 26, 'SHIELD BROKEN', '#93c5fd', 12, 700);
+        Feel.floatText(this.x, headY(this) - 26, 'ESCUDO QUEBRADO', '#93c5fd', 12, 700);
       }
     }
     if (absorbed > 0 && !opts.noNumber) Feel.damageNumber(this.x, headY(this) - 6, absorbed, { color: '#93c5fd' });

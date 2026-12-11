@@ -143,7 +143,7 @@ class WaveManager {
       const was = this.waveT;
       this.waveT += dt;
       if (was <= CONFIG.waves.enrage.after && this.waveT > CONFIG.waves.enrage.after) {
-        this.scene.events.emit('notice', 'The wave is enraged! Its enemies hit harder every second.');
+        this.scene.events.emit('notice', 'A onda entrou em fúria! Os kaijus causam mais dano a cada segundo.');
         Sfx.play('boss');
       }
     }
@@ -196,7 +196,7 @@ class WaveManager {
     // creeps land together with the wave's first enemies (the wave's gold is paid when it is cleared)
     this.spawnCreeps(plan.n);
     if (sc.keep.maxLevel > keepCap) {   // this wave unlocked a new Keep level
-      sc.events.emit('notice', 'Keep level ' + sc.keep.maxLevel + ' available');
+      sc.events.emit('notice', 'Base nível ' + sc.keep.maxLevel + ' disponível');
       Sfx.play('levelup');
     }
 
@@ -204,9 +204,9 @@ class WaveManager {
     if (plan.bossList.length) Sfx.play('boss');
     if (plan.modifier) {
       const m = W.modifiers.types[plan.modifier];
-      sc.events.emit('notice', m.name.toUpperCase() + ' WAVE: ' + m.desc);
+      sc.events.emit('notice', 'ONDA ' + m.name.toUpperCase() + ': ' + m.desc);
     }
-    if (lt) sc.events.emit('notice', 'A LIEUTENANT leads the ' + (CONFIG.map.spawns[lt.lane].name || 'lane ' + (lt.lane + 1)) + ' lane');
+    if (lt) sc.events.emit('notice', 'UM KAIJU SUB-ALFA lidera a rota ' + (CONFIG.map.spawns[lt.lane].name || 'rota ' + (lt.lane + 1)));
     sc.events.emit('waveStart', this.wave, plan);
     for (let l = 0; l < this.queues.length; l++) sc.ping(this.spawnPoint(l).x, this.spawnPoint(l).y, 0xff4040);
     for (const b of plan.bossList) sc.ping(this.spawnPoint(b.lane).x, this.spawnPoint(b.lane).y, 0xff2020);
@@ -249,7 +249,7 @@ class WaveManager {
     for (const b of sc.buildings) if (b.alive && b.type === 'mine') {
       const g = b.def.income[b.level - 1];
       mines += g;
-      Feel.floatText(b.x, b.y - 16, '+' + g + 'g' + (n > 1 ? ' team' : ''), '#ffd23f', 14, 1000);   // shares are fractions
+      Feel.floatText(b.x, b.y - 16, '+' + g + ' CR' + (n > 1 ? ' equipe' : ''), '#ffd23f', 14, 1000);   // shares are fractions
     }
     const gold = W.waveGoldBase + W.waveGoldPerWave * (wave - 1);
     return sc.players.map(p => {

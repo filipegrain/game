@@ -24,17 +24,17 @@ class WarriorKit extends HeroKit {
 
   skillLabel(k) {
     const id = this.hero.skillIds[k];
-    if (id === 'whirlwind' && this.spinT > 0) return 'SPIN ' + Math.ceil(this.spinT);
-    if (id === 'laststand' && this.stand) return 'UNDYING ' + Math.ceil(this.stand.t);
-    if (id === 'warcry' && this.guardT > 0) return 'GUARD ' + Math.ceil(this.guardT);
-    if (id === 'riposte' && this.block) return 'BLOCK ' + Math.round(this.block.stored);
+    if (id === 'whirlwind' && this.spinT > 0) return 'GIRO ' + Math.ceil(this.spinT);
+    if (id === 'laststand' && this.stand) return 'IMORTAL ' + Math.ceil(this.stand.t);
+    if (id === 'warcry' && this.guardT > 0) return 'BLIND. ' + Math.ceil(this.guardT);
+    if (id === 'riposte' && this.block) return 'BLOQ. ' + Math.round(this.block.stored);
     return '';
   }
 
   onIncoming(amount) {
     if (this.block) {
       this.block.stored += amount;
-      if (Math.random() < 0.4) Feel.floatText(this.hero.x, headY(this.hero) - 26, 'BLOCK', '#e8d9a0', 13, 500);
+      if (Math.random() < 0.4) Feel.floatText(this.hero.x, headY(this.hero) - 26, 'BLOQUEIO', '#e8d9a0', 13, 500);
       return 0;
     }
     if (this.guardT > 0) {
@@ -199,7 +199,7 @@ class WarriorKit extends HeroKit {
     h.applyAtkSpeed(def.atkSpeed, t, 'laststand');
     Feel.ring(h.x, h.y, 140, 0xdc2626, { from: 10, duration: 500, width: 8, fill: true });
     Feel.burst(h.x, h.y, 0xdc2626, 24);
-    Feel.floatText(h.x, headY(h) - 26, 'LAST STAND!', '#ff4040', 22, 1200);
+    Feel.floatText(h.x, headY(h) - 26, 'SOBRECARGA!', '#ff4040', 22, 1200);
     Feel.shake(0.008, 200);
     Feel.hitstop(CONFIG.feel.hitstop.charge);
     Sfx.play('cry');
@@ -241,7 +241,7 @@ class WarriorKit extends HeroKit {
     this.guardDef = def;
     this.guardT = gt;
     Feel.ring(h.x, h.y, r, 0xff6040, { from: 10, duration: 450, width: 8, fill: true });
-    Feel.floatText(h.x, headY(h) - 26, 'WAR CRY!', '#ff6040', 20, 900);
+    Feel.floatText(h.x, headY(h) - 26, 'ALERTA!', '#ff6040', 20, 900);
     Feel.shake(0.006, 160);
     Sfx.play('cry');
   }
@@ -305,7 +305,7 @@ class WarriorKit extends HeroKit {
       const wave = Math.sin(this.scene.stats.time * 6) * 3;
       g.fillStyle(0xd02020, fade); g.fillTriangle(z.x, z.y - 46, z.x + 26, z.y - 38 + wave, z.x, z.y - 30);
     }, 6, def.aura ? { step: (z) => { z.x = h.x; z.y = h.y; } } : undefined);   // tier III: marches with the hero
-    if (def.aura) Feel.floatText(h.x, headY(h) - 26, 'WARBAND', '#ffd23f', 14, 900);
+    if (def.aura) Feel.floatText(h.x, headY(h) - 26, 'COMANDO', '#ffd23f', 14, 900);
     Feel.ring(c.x, c.y, r, 0xffd23f, { from: 10, duration: 350, width: 5 });
     Sfx.play('build');
   }

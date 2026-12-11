@@ -54,11 +54,12 @@ class Unit {
     if (!g) return;
     g.clear();
     const rot = this.faceAngle();
-    if (this.status.polyT > 0 && color == null) {   // Polymorph: a little critter
-      drawBody(g, 'circle', 8, 0xffd1ec, 0, (g) => {
-        g.fillStyle(0xffd1ec, 1); g.fillCircle(0, 0, 8);
-        g.fillStyle(0xff9ad5, 1); g.fillCircle(-5, -6, 3.5); g.fillCircle(5, -6, 3.5);
-        g.fillStyle(0x000000, 1); g.fillCircle(-2.5, -1, 1.2); g.fillCircle(2.5, -1, 1.2);
+    if (this.status.polyT > 0 && color == null) {   // Polymorph: bio-esfera inibida
+      drawBody(g, 'circle', 9, 0x06b6d4, 0, (g) => {
+        g.fillStyle(0x2e1065, 0.9); g.fillCircle(0, 0, 9);
+        g.lineStyle(2, 0x38bdf8, 0.95); g.strokeCircle(0, 0, 9);
+        g.fillStyle(0x7ee8ff, 0.95); g.fillCircle(0, 0, 4);
+        g.fillStyle(0xc084fc, 0.8); g.fillCircle(-3, -3, 1.8); g.fillCircle(3, 3, 1.5);
       });
       return;
     }

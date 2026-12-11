@@ -16,7 +16,7 @@ const TIER_STYLE = [{ label: 'II', color: '#ffd23f' }, { label: 'III', color: '#
 // `cols` cards, the regular skills first, then an Ultimate header and the ultimates; the cards of a row share its
 // width and every row is as tall, so any skill count fills the same area.
 const MENU = {
-  side: 28, gap: 18, captionY: 20, top: 38, bottom: 622, footerY: 670,
+  side: 28, gap: 18, captionY: 39, top: 52, bottom: 622, footerY: 670,
   heroW: 380, tabH: 46, tabGap: 8,
   rowGap: 8, colGap: 12, cols: 3, ultHead: 22,
   tabW(n) { return (this.heroW - this.tabGap * (n - 1)) / n; },
@@ -47,13 +47,12 @@ function addHeroOnRing(scene, g, hero, x, fy, ringW, scale) {
   g.fillStyle(0x000000, 0.4); g.fillEllipse(x, fy, ringW, ringH);
   g.lineStyle(Math.max(2, Math.round(ringW / 60)), color, 0.9); g.strokeEllipse(x, fy, ringW, ringH);
   if (!scene.textures.exists(SpriteBank.heroKey(hero))) return null;
-  return scene.add.sprite(x, fy, SpriteBank.heroKey(hero), 0).setOrigin(0.5, SpriteBank.view(hero).originY).setScale(scale)
-    .play(SpriteBank.menuAnim(scene, hero, 'idle'));
+  return scene.add.image(x, fy, SpriteBank.heroKey(hero), 0).setOrigin(0.5, SpriteBank.view(hero).originY).setScale(scale);
 }
 
 // A full-screen scene's text button (menu, wiki), added to `layer`: lights up on hover, clicks with a sound.
 // `set(on)` greys it out; a greyed button ignores clicks.
-function menuButton(scene, layer, x, y, w, h, label, fn, color = 0x1f2937, stroke = 0x4b5563, size = 15) {
+function menuButton(scene, layer, x, y, w, h, label, fn, color = 0x102033, stroke = 0x1e3a5f, size = 15) {
   const r = scene.add.rectangle(x, y, w, h, color).setOrigin(0).setStrokeStyle(2, stroke).setInteractive({ useHandCursor: true });
   const t = scene.add.text(x + w / 2, y + h / 2, label, { fontFamily: FONT, fontSize: size + 'px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
   const over = Phaser.Display.Color.ValueToColor(color).lighten(12).color;
@@ -85,15 +84,21 @@ class MenuScene extends Phaser.Scene {
 
   create() {
     SpriteBank.install(this);   // textures are shared by every scene
-    this.cameras.main.setBackgroundColor('#0f1a12');
+    this.cameras.main.setBackgroundColor('#0b1622');
     this.input.mouse.disableContextMenu();
     this.skillGrid = null;
     this.controlsModal = null;
     this.controls = null;
     const bg = this.add.graphics();
-    bg.fillStyle(0x86754f, 0.18);
+    bg.fillStyle(0x102033, 0.9);
+    bg.fillRect(0, 0, CONFIG.VIEW_W, 28);       // top header bar
+    bg.lineStyle(2, 0x1e3a5f, 1);
+    bg.lineBetween(0, 28, CONFIG.VIEW_W, 28);
+    bg.fillStyle(0x102033, 0.9);
     bg.fillRect(0, 636, CONFIG.VIEW_W, 84);     // bottom button bar
-    bg.fillStyle(0x0b1119, 0.45);
+    bg.lineStyle(2, 0x1e3a5f, 1);
+    bg.lineBetween(0, 636, CONFIG.VIEW_W, 636);
+    bg.fillStyle(0x102033, 0.45);
     bg.fillRect(MENU.gridX(), MENU.top, CONFIG.VIEW_W - MENU.side - MENU.gridX(), MENU.bottom - MENU.top);   // skill grid backing
 
     this.input.keyboard.on('keydown-ENTER', () => { if (this.controlsModal) return; this.confirm(); });
@@ -123,22 +128,28 @@ class MenuScene extends Phaser.Scene {
     heroes.forEach((key, i) => this.makeHeroTab(L, key, MENU.tabX(i, heroes.length), MENU.top, MENU.tabW(heroes.length), MENU.tabH));
     this.showcase = this.add.container(0, 0);
     L.add(this.showcase);
-    this.buildShowcase(false);
+    this.buildShowcase();
+
+    // Title badge in header bar
+    L.add(this.add.text(MENU.side, 14, 'LITORAL DEFENSE',
+      { fontFamily: FONT, fontSize: '16px', color: '#38bdf8', fontStyle: 'bold' }).setOrigin(0, 0.5));
+    L.add(this.add.text(MENU.side + 168, 14, 'MECHS VS KAIJUS  ·  COSTA BRASILEIRA',
+      { fontFamily: FONT, fontSize: '10px', color: '#93c5fd', fontStyle: 'bold' }).setOrigin(0, 0.5));
 
     // Caption row: the hero column's title, then what a pick does and how tiers arrive above the grid.
-    L.add(this.add.text(MENU.side, MENU.captionY, this.botEdit ? this.botEdit.name.toUpperCase() + ': CHOOSE ITS HERO' : 'CHOOSE YOUR HERO',
+    L.add(this.add.text(MENU.side, MENU.captionY, this.botEdit ? this.botEdit.name.toUpperCase() + ': ESCOLHA O MECH' : 'ESCOLHA SEU MECH',
       { fontFamily: FONT, fontSize: '11px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(0, 0.5));
     L.add(this.add.text(MENU.gridX(), MENU.captionY,
-      `PICK ${CONFIG.heroCommon.skillPicks} SKILLS (${REGULAR_KEYS.join(' / ')})  +  1 ULTIMATE (${ULT_KEY})`,
+      `ESCOLHA ${CONFIG.heroCommon.skillPicks} HABILIDADES (${REGULAR_KEYS.join(' / ')})  +  1 SUPREMA (${ULT_KEY})`,
       { fontFamily: FONT, fontSize: '11px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(0, 0.5));
     L.add(this.add.text(CONFIG.VIEW_W - MENU.side, MENU.captionY,
-      `TIERS AT LEVEL ${CONFIG.heroCommon.ascensionEvery} AND ${CONFIG.heroCommon.ascensionEvery * 2}  ·  II GOLD  ·  III PURPLE`,
+      `MELHORIAS NO NV ${CONFIG.heroCommon.ascensionEvery} E ${CONFIG.heroCommon.ascensionEvery * 2}  ·  II OURO  ·  III ROXO`,
       { fontFamily: FONT, fontSize: '11px', color: '#9ca3af' }).setOrigin(1, 0.5));
 
     let best = 0;
     try { best = parseInt(localStorage.getItem(CONFIG.score.bestKey) || '0', 10) || 0; } catch (e) { /* ignore */ }
-    L.add(this.add.text(MENU.side, MENU.footerY, 'BEST SCORE  ' + best, { fontFamily: FONT, fontSize: '14px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0, 0.5));
-    L.add(this.add.text(CONFIG.VIEW_W - MENU.side, MENU.footerY, this.botEdit ? 'ENTER: DONE  ·  ESC: CANCEL' : 'ENTER TO PLAY',
+    L.add(this.add.text(MENU.side, MENU.footerY, 'RECORDE  ' + best, { fontFamily: FONT, fontSize: '14px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0, 0.5));
+    L.add(this.add.text(CONFIG.VIEW_W - MENU.side, MENU.footerY, this.botEdit ? 'ENTER: CONCLUIR  ·  ESC: CANCELAR' : 'ENTER PARA JOGAR',
       { fontFamily: FONT, fontSize: '11px', color: '#6b7280' }).setOrigin(1, 0.5));
 
     // Equal buttons along the bottom. PLAY opens the lobby (solo, local bots, online); bot mode has CANCEL / DONE.
@@ -146,15 +157,15 @@ class MenuScene extends Phaser.Scene {
     const x0 = (CONFIG.VIEW_W - (bw * count + gap * (count - 1))) / 2;
     const bx = (i) => x0 + i * (bw + gap);
     if (this.botEdit) {
-      this.btn(L, bx(0), y, bw, bh, 'CANCEL', () => this.backToLobby(), 0x1f2937, 0x4b5563, 13);
-      this.btn(L, bx(1), y, bw, bh, 'RANDOM SKILLS', () => this.randomizeSkills(), 0x3a2f0a, 0xffd23f, 13);
-      this.confirmBtn = this.btn(L, bx(2), y, bw, bh, 'DONE', () => this.confirm(), 0x24563a, 0x7cf29a, 13);
+      this.btn(L, bx(0), y, bw, bh, 'CANCELAR', () => this.backToLobby(), 0x102033, 0x1e3a5f, 13);
+      this.btn(L, bx(1), y, bw, bh, 'ALEATÓRIO', () => this.randomizeSkills(), 0x3a2f0a, 0xffd23f, 13);
+      this.confirmBtn = this.btn(L, bx(2), y, bw, bh, 'CONCLUIR', () => this.confirm(), 0x24563a, 0x7cf29a, 13);
     } else {
-      this.btn(L, bx(0), y, bw, bh, 'MAP EDITOR', () => this.scene.start('MapEditorScene'), 0x1f2937, 0x4b5563, 13);
-      this.btn(L, bx(1), y, bw, bh, 'CONTROLS', () => this.openControls(), 0x1f2937, 0x4b5563, 13);
-      this.btn(L, bx(2), y, bw, bh, 'WIKI', () => this.scene.start('WikiScene', { from: 'menu' }), 0x1f2937, 0x4b5563, 13);
-      this.btn(L, bx(3), y, bw, bh, 'RANDOM SKILLS', () => this.randomizeSkills(), 0x3a2f0a, 0xffd23f, 13);
-      this.confirmBtn = this.btn(L, bx(4), y, bw, bh, 'PLAY', () => this.confirm(), 0x7a2a2a, 0xff6060, 13);
+      this.btn(L, bx(0), y, bw, bh, 'EDITOR DE MAPA', () => this.scene.start('MapEditorScene'), 0x102033, 0x1e3a5f, 13);
+      this.btn(L, bx(1), y, bw, bh, 'CONTROLES', () => this.openControls(), 0x102033, 0x1e3a5f, 13);
+      this.btn(L, bx(2), y, bw, bh, 'WIKI', () => this.scene.start('WikiScene', { from: 'menu' }), 0x102033, 0x1e3a5f, 13);
+      this.btn(L, bx(3), y, bw, bh, 'ALEATÓRIO', () => this.randomizeSkills(), 0x3a2f0a, 0xffd23f, 13);
+      this.confirmBtn = this.btn(L, bx(4), y, bw, bh, 'JOGAR', () => this.confirm(), 0x7a2a2a, 0xff6060, 13);
     }
 
     this.skillGrid = this.add.container(0, 0);
@@ -170,7 +181,7 @@ class MenuScene extends Phaser.Scene {
     const hero = this.choice.hero, { cards, ultY } = MENU.layout(hero);
     cards.forEach(c => this.makeSkillCard(this.skillGrid, hero, c.id, c.x, c.y, c.w, c.h));
     this.skillGrid.add(this.add.text(MENU.gridX() + 2, ultY + MENU.ultHead / 2 - 1,
-      'ULTIMATE  ·  PICK 1  ·  BOUND TO ' + ULT_KEY + '  ·  LONG COOLDOWN',
+      'SUPREMA  ·  ESCOLHA 1  ·  TECLA ' + ULT_KEY + '  ·  RECARGA LONGA',
       { fontFamily: FONT, fontSize: '11px', color: ULT_STYLE.css, fontStyle: 'bold' }).setOrigin(0, 0.5));
     this.refreshSkills();
   }
@@ -189,8 +200,8 @@ class MenuScene extends Phaser.Scene {
     const L = this.controlsModal = this.layer().setDepth(1000);
     L.add(this.add.rectangle(0, 0, 1280, 720, 0x000000, 0.72).setOrigin(0).setInteractive());
     this.controls = new ControlsUI(this, L);
-    this.btn(L, 330, 522, 190, 42, 'RESET DEFAULTS', () => this.controls.reset(), 0x1f2937, 0x4b5563, 14);
-    this.btn(L, 760, 522, 190, 42, 'BACK', () => this.closeControls(), 0x7a2a2a, 0xff6060, 18);
+    this.btn(L, 330, 522, 190, 42, 'RESTAURAR PADRÃO', () => this.controls.reset(), 0x102033, 0x1e3a5f, 14);
+    this.btn(L, 760, 522, 190, 42, 'VOLTAR', () => this.closeControls(), 0x7a2a2a, 0xff6060, 18);
   }
 
   // Keydown while the Controls screen is open: a rebind captures the key, otherwise Esc closes.
@@ -215,37 +226,33 @@ class MenuScene extends Phaser.Scene {
       Sfx.resume(); Sfx.play('click');
       this.choice.hero = key;
       this.refreshHeroes();
-      this.buildShowcase(true);
+      this.buildShowcase();
       this.buildSkills();
     });
     const accent = this.add.rectangle(x, y, 6, H, d.color).setOrigin(0);
     L.add([r, accent]);
-    L.add(this.add.text(x + 16, y + H / 2, d.name, { fontFamily: FONT, fontSize: '16px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0, 0.5));
-    const count = this.add.text(x + W - 10, y + H / 2, '', { fontFamily: FONT, fontSize: '12px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(1, 0.5);
+    L.add(this.add.text(x + 11, y + H / 2, d.name, { fontFamily: FONT, fontSize: '11px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0, 0.5));
+    const count = this.add.text(x + W - 7, y + H / 2, '', { fontFamily: FONT, fontSize: '10px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(1, 0.5);
     L.add(count);
     this.heroCards[key] = { r, accent };
     this.heroPicksText[key] = count;
   }
 
-  // The selected hero filling the panel below the tabs: idle on a ring in its colour, name and tagline on top,
-  // basic attack at the bottom. `greet` plays the attack once first (on selecting the hero), then idle.
-  buildShowcase(greet) {
+  // The selected hero filling the panel below the tabs: standing on a ring in its colour, name and tagline on top,
+  // basic attack at the bottom.
+  buildShowcase() {
     const S = this.showcase, key = this.choice.hero, d = CONFIG.heroes[key], V = SpriteBank.view(key);
     S.removeAll(true);
     const x = MENU.side, y = MENU.showTop(), W = MENU.heroW, H = MENU.bottom - y;
     const g = this.add.graphics();
-    g.fillStyle(0x0b1119, 0.45); g.fillRect(x, y, W, H);
+    g.fillStyle(0x102033, 0.55); g.fillRect(x, y, W, H);
     g.fillStyle(d.color, 0.1); g.fillRect(x, y, W, H);
     g.lineStyle(2, d.color, 0.6); g.strokeRect(x, y, W, H);
     S.add(g);
-    // Feet placed so the cell's bottom (the baked shadow under the attack) ends on the panel floor; nudged left of
-    // centre because the drawn hero and its shadow sit right of the cell centre.
-    const sheet = SPRITES.heroes[key], scale = V.menuScale;
-    const cx = x + W / 2 - 20, fy = y + H - (sheet ? (1 - V.originY) * sheet.frameH * scale : 80) - 4;
-    const s = addHeroOnRing(this, g, key, cx, fy, 220, scale);
+    const cx = x + W / 2, fy = y + H - 64;
+    const s = addHeroOnRing(this, g, key, cx, fy, 200, V.menuScale);
     if (s) {
       S.add(s);
-      if (greet) s.play(SpriteBank.menuAnim(this, key, 'attack', false)).chain(SpriteBank.menuAnim(this, key, 'idle'));
     } else {
       g.fillStyle(d.color, 1); g.fillCircle(cx, fy - 90, 80);
       g.lineStyle(4, 0xffffff, 1); g.strokeCircle(cx, fy - 90, 80);
@@ -287,11 +294,11 @@ class MenuScene extends Phaser.Scene {
     const g = this.add.graphics();
     g.fillStyle(0x1a2030, 1); g.fillRoundedRect(x + 14, y + 12, 40, 40, 6);
     drawSkillIcon(g, def, x + 34, y + 32, 13);
-    const how = def.cast === 'aim' ? 'Aimed' : 'Instant';
+    const how = def.cast === 'aim' ? 'Mirada' : 'Instantânea';
     const badge = this.add.text(x + W - 12, y + 11, '', { fontFamily: FONT, fontSize: '17px', color: '#0f131a', fontStyle: 'bold', backgroundColor: def.ult ? ULT_STYLE.css : '#ffd23f', padding: { x: 7, y: 1 } }).setOrigin(1, 0);
     L.add([r, g, badge]);
-    L.add(this.add.text(x + 64, y + 9, def.name, { fontFamily: FONT, fontSize: '15px', color: '#ffffff', fontStyle: 'bold' }));
-    L.add(this.add.text(x + 64, y + 30, (def.ult ? 'ULTIMATE · ' : '') + how + ' · ' + def.cd + 's' + (def.utility ? ' · utility' : ''), { fontFamily: FONT, fontSize: '10px', color: def.ult ? ULT_STYLE.css : '#9ca3af' }));
+    L.add(this.add.text(x + 62, y + 9, def.name, { fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold', wordWrap: { width: W - 108 } }));
+    L.add(this.add.text(x + 64, y + 30, (def.ult ? 'SUPREMA · ' : '') + how + ' · ' + def.cd + 's' + (def.utility ? ' · utilidade' : ''), { fontFamily: FONT, fontSize: '10px', color: def.ult ? ULT_STYLE.css : '#9ca3af' }));
 
     const tierH = 42, tiersTop = y + H - tierH * 2 - 4;
     this.fitText(L, x + 14, y + 58, def.desc,
@@ -305,7 +312,7 @@ class MenuScene extends Phaser.Scene {
       if (!up) return;
       const line = tiersTop + i * tierH;
       const lvl = CONFIG.heroCommon.ascensionEvery * (i + 1);
-      L.add(this.add.text(x + 14, line, `TIER ${style.label}  ·  LV ${lvl}+  ·  ${up.name}`,
+      L.add(this.add.text(x + 14, line, `NÍVEL ${style.label}  ·  NV ${lvl}+  ·  ${up.name}`,
         { fontFamily: FONT, fontSize: '10px', color: style.color, fontStyle: 'bold' }));
       this.fitText(L, x + 14, line + 13, up.desc,
         { fontFamily: FONT, fontSize: '10px', color: '#9ca3af', lineSpacing: 0, wordWrap: { width: W - 28 } }, tierH - 15);

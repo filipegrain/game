@@ -34,6 +34,7 @@ class GameScene extends Phaser.Scene {
     this.paused = false;
     this.ended = false;
     this.timers = [];
+    this.hazards = [];
     this.pings = [];
     this.enemies = [];
     this.allies = [];

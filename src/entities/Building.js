@@ -23,18 +23,28 @@ class Building {
     this.cd = 0.3;
     this.armor = CONFIG.buildings.armor;
     this.maxHp = this.hp = this.def.hp;
+    this.keepMul = 1;
     this.flashT = 0;
     const depth = CONFIG.depthY(this.y + this.radius);
     this.gfx = scene.add.graphics().setDepth(depth + 0.0001).setPosition(this.x, this.y);
     this.img = UnitSprite.prop(scene, type, this.x, this.y, depth);
     if (this.img) this.height = Math.min(this.img.drawnHeight, CONFIG.view.buildingBarMax);
+    if (this.type !== 'mine' && scene.keep) this.applyKeepLevel(scene.keep.level);
     this.redraw();
     if (!this.img) Feel.popScale(this.gfx, 1.25, 100);
   }
 
   get range() { return (this.def.range || 0) + CONFIG.buildings.levelMul.range[this.level - 1]; }
-  get damage() { return (this.def.damage || 0) * CONFIG.buildings.levelMul.damage[this.level - 1]; }
+  get damage() { return (this.def.damage || 0) * CONFIG.buildings.levelMul.damage[this.level - 1] * this.keepMul; }
   get rate() { return (this.def.rate || 0) * CONFIG.buildings.levelMul.rate[this.level - 1]; }
+
+  calcMaxHp() { return Math.round(this.def.hp * CONFIG.buildings.levelMul.hp[this.level - 1] * this.keepMul); }
+
+  // Keep level → HP and damage for defensive buildings. Gained max HP is also healed.
+  applyKeepLevel(level) {
+    this.keepMul = Keep.levelDef(level).buildingMul;
+    Combat.setMaxHp(this, this.calcMaxHp());
+  }
 
   redraw(flash) {
     const g = this.gfx, d = this.def, h = CONFIG.px(this.fp / 2), H = this.height;
@@ -147,7 +157,7 @@ class Building {
     const cost = this.upgradeCost();
     this.invested += cost;
     this.level++;
-    this.maxHp = Math.round(this.def.hp * CONFIG.buildings.levelMul.hp[this.level - 1]);
+    this.maxHp = this.calcMaxHp();
     this.hp = this.maxHp;   // a level-up repairs the building to full
     this.redraw();
     if (!this.img) Feel.popScale(this.gfx, 1.35, 120);

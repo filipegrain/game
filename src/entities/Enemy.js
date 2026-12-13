@@ -312,8 +312,11 @@ class Enemy extends Unit {
   // and hitstop hold it). Tagged as a telegraph for the sim's behaviour report.
   explode() {
     const A = CONFIG.elites.types.explosive, x = this.x, y = this.y, dmg = A.damage * this.dmgMul, sc = this.scene;
+    const hz = { x, y, r: A.radius };
+    if (sc.hazards) sc.hazards.push(hz);
     Feel.ring(x, y, A.radius, A.color, { duration: A.delay * 1000, width: 3 });
     sc.timers.push({ t: A.delay, fn: () => {
+      if (sc.hazards) { const idx = sc.hazards.indexOf(hz); if (idx >= 0) sc.hazards.splice(idx, 1); }
       Feel.ring(x, y, A.radius, A.color, { duration: 250, width: 6 });
       Feel.burst(x, y, A.color, 18);
       Feel.shake(0.004, 150);

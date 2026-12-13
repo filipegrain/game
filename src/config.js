@@ -139,9 +139,8 @@ const CONFIG = {
     firstDelay: 10,
     clearDelay: 8,             // s between a cleared wave and the next one
     // Late-game ramp: past wave `from` every enemy gets 1 + hp[N - 1] × (wave - from)^pow × HP and 1 + dmg[N - 1] × the
-    // same × damage (N players; WaveManager.mods `ramp` and `dmg`). Easy early, a wall late: tuned with
-    // tools/sim.mjs --quick --players N so bot teams fall by wave 20 and only skilled players get further.
-    ramp: { from: 5, pow: 4, hp: [0.000018, 0.0000516, 0.000042], dmg: [0.000018, 0.0000102, 0.000096] },
+    // same × damage (N players; WaveManager.mods `ramp` and `dmg`).
+    ramp: { from: 10, pow: 2, hp: [0.0175, 0.024, 0.032], dmg: [0.0085, 0.011, 0.014] },
     // Wave modifiers: from wave `from`, every `every`th wave that brings no boss gets one of `types` (random), announced at
     // its start (WaveManager.planWave → plan.modifier). They change regular enemies only: `count` × enemies, and
     // `hp`, `gold`, `speed`, `rate` (attack speed) multipliers and flat `armor` on their mods.
@@ -155,27 +154,27 @@ const CONFIG = {
     },
     enrage: { after: 150, perSec: 0.02 },   // a wave still alive after 150 s hits harder: +2% enemy damage per s past it
     skipGoldMul: 2,            // manual skip pays this × the seconds left on the interval
-    earlyHp: { mul: 0.5, holdWaves: 2, fadeToWave: 10 },   // waves 1-2 have +50% HP, fading linearly to +0% at wave 10
-    baseCount: 45,             // enemies in wave 1 (all spawns together)
-    countPerWave: 15,          // + this many per wave after
-    enemyMul: 1.3,             // flat multiplier on enemy hp and damage
-    scaling: 1.02,             // how fast waves ramp: e = (wave-1) * scaling
-    hpLinear: 0.12,            // hp mul = enemyMul * (1 + hpLinear*e) * hpExp^e
-    hpExp: 1.13,
+    earlyHp: { mul: 0.15, holdWaves: 2, fadeToWave: 8 },   // waves 1-2 have +15% HP, fading linearly to +0% at wave 8
+    baseCount: 38,             // enemies in wave 1 (all spawns together)
+    countPerWave: 12,          // + this many per wave after
+    enemyMul: 1.05,            // flat multiplier on enemy hp and damage
+    scaling: 1.0,              // how fast waves ramp: e = (wave-1) * scaling
+    hpLinear: 0.14,            // hp mul = enemyMul * (1 + hpLinear*e) * hpExp^e
+    hpExp: 1.115,
     dmgPerWave: 0.12,
     speedPerWave: 0.012,
     speedCap: 1.35,
     bossEvery: 5,              // every Nth wave is a boss wave
-    bossReplaces: 30,          // regular enemies removed from the wave per boss
+    bossReplaces: 24,          // regular enemies removed from the wave per boss
     bossTiers: [{ from: 5, count: 1 }, { from: 25, count: 2 }],   // bosses per boss wave
     finalWave: 30,             // clearing this wave wins the run; it brings the final boss (a `final` def in CONFIG.bosses) instead of the bag's
     bossStagger: 35,           // s between the bosses of one wave (each in its own lane)
-    bossHpExp: 0.7,            // boss HP uses mods.hp^this instead of mods.hp: flatter than regular enemies
+    bossHpExp: 0.72,           // boss HP uses mods.hp^this instead of mods.hp: flatter than regular enemies
     unlocks: { grunt: 1, runner: 2, brute: 3, archer: 4, sapper: 6, shaman: 8 },
     weights: { grunt: 10, runner: 5, brute: 3, archer: 4, sapper: 2, shaman: 1.5 },
     spawnInterval: 0.35,       // seconds between spawns at one spawn point
-    waveGoldBase: 60,          // gold paid when a wave is cleared...
-    waveGoldPerWave: 8,        // ...growing per wave
+    waveGoldBase: 75,          // gold paid when a wave is cleared...
+    waveGoldPerWave: 12,       // ...growing per wave
     goldPerWaveScaling: 0.05,  // enemy gold bounty grows by this per wave
   },
 
@@ -208,22 +207,22 @@ const CONFIG = {
   // `knockResist` × the enemy's knockback resistance; a lieutenant also takes `stunMul` × stun durations.
   elites: {
     from: 8, chance: 0.02, perWave: 0.004, max: 0.1, affixes: 1,
-    hp: 3, dmg: 1.5, gold: 4, scale: 1.3, knockResist: 2,
-    lieutenant: { from: 11, types: ['brute', 'grunt'], hp: 14, dmg: 2.5, gold: 25, scale: 1.8, affixes: 2, knockResist: 4, stunMul: 0.6 },
+    hp: 2.4, dmg: 1.3, gold: 4, scale: 1.3, knockResist: 2,
+    lieutenant: { from: 11, types: ['brute', 'grunt'], hp: 10, dmg: 1.8, gold: 25, scale: 1.8, affixes: 2, knockResist: 4, stunMul: 0.6 },
     types: {
       hasted: { name: 'Acelerado', color: 0xffd23f, speed: 1.35, rate: 1.35 },
       shielded: { name: 'Blindado', color: 0x60a5fa, shield: 0.6 },                 // a shield of this share of max HP soaks hits first
       vampiric: { name: 'Parasita', color: 0xb91c1c, lifesteal: 0.6 },              // heals this share of the damage it deals
-      explosive: { name: 'Volátil', color: 0xff7a1a, radius: 85, delay: 0.7, damage: 30 },   // on death: a ring, then damage × its damage mul to player units inside
+      explosive: { name: 'Volátil', color: 0xff7a1a, radius: 85, delay: 0.7, damage: 22 },   // on death: a ring, then damage × its damage mul to player units inside
     },
   },
 
   // ---------------------------------------------------------------- DIFFICULTY
   // Picked in the lobby (saved under `cd_difficulty`; in a room the host's pick), sim --difficulty. `ramp` scales
-  // CONFIG.waves.ramp's hp and dmg coefficients, `elite` the elite chance. Normal is tuned so bot teams fall by wave 20.
+  // CONFIG.waves.ramp's hp and dmg coefficients, `elite` the elite chance, `hpMul` / `dmgMul` scale all enemy HP / dmg.
   difficulty: {
-    normal: { name: 'Normal', desc: 'Equipes de bots caem antes da onda 20. Ir além exige habilidade.', ramp: 1, elite: 1 },
-    hard: { name: 'Difícil', desc: 'Kaijus escalam mais rápido e elites aparecem com mais frequência.', ramp: 1.8, elite: 1.6 },
+    normal: { name: 'Normal', desc: 'Desafio equilibrado até a onda 30. Bons builds e posicionamento vencem o Leviatã Alfa.', ramp: 1, elite: 1, hpMul: 1, dmgMul: 1 },
+    hard: { name: 'Difícil', desc: 'Kaijus mais resistentes e letais, com elites mais frequentes. Exige domínio para vencer.', ramp: 1.6, elite: 1.6, hpMul: 1.4, dmgMul: 1.35 },
   },
 
   // ---------------------------------------------------------------- BOSSES
@@ -238,82 +237,84 @@ const CONFIG = {
   bosses: {
     warlord: {
       desc: 'Golpe sísmico telegrafado que atordoa e empurra. Entra em fúria na metade da vida: mais rápido, mais forte e mais golpes.',
-      name: 'Maremoto', shape: 'hexagon', color: 0xc81e1e, radius: 32, hp: 2500, speed: 78, damage: 80, range: 34, rate: 0.7,
+      name: 'Maremoto', shape: 'hexagon', color: 0xc81e1e, radius: 32, hp: 2300, speed: 78, damage: 68, range: 34, rate: 0.7,
       armor: 5, aggro: 240, gold: 240, boss: true, structureMul: 1.2,
       hint: 'desvie do impacto sísmico — entra em fúria abaixo de 50% de vida',
       mechanics: ['slam', 'enrage'],
-      slamEvery: 7, slamRadius: 150, slamDamage: 180, slamWindup: 1.1, slamStun: 0.6, slamKnock: 380,
+      slamEvery: 7, slamRadius: 150, slamDamage: 145, slamWindup: 1.15, slamStun: 0.6, slamKnock: 360,
       enrageAt: 0.5, enrageSpeed: 1.25, enrageDamage: 1.2, enrageSlamEvery: 5,
     },
     necromancer: {
       desc: 'Mantém distância e invoca crias abissais que morrem junto com ele e não rendem créditos.',
-      name: 'Abissal', shape: 'circle', color: 0x7c3aed, radius: 26, hp: 1500, speed: 95, damage: 44, range: 280, rate: 0.8,
+      name: 'Abissal', shape: 'circle', color: 0x7c3aed, radius: 26, hp: 1450, speed: 95, damage: 38, range: 280, rate: 0.8,
       armor: 3, aggro: 320, gold: 225, boss: true, structureMul: 1,
       hint: 'elimine as crias abissais ou avance no invocador',
       mechanics: ['summon'],
       ranged: true, projSpeed: 480, projColor: 0xb18cff, projKind: 'ball', keepRange: 220, kiteMul: 0.85,
-      summonEvery: 8, summonFirst: 4, summonCount: 10, summonCap: 20, summonColor: 0xcbb6f0, summonHpMul: 0.5,
+      summonEvery: 8, summonFirst: 4, summonCount: 8, summonCap: 16, summonColor: 0xcbb6f0, summonHpMul: 0.5,
     },
     stormcaller: {
       desc: 'Ataca à distância; raios bioelétricos saltam em cadeia e círculos de descarga desaceleram.',
-      name: 'Trovoada', shape: 'diamond', color: 0x38bdf8, radius: 26, hp: 1200, speed: 90, damage: 48, range: 300, rate: 0.8,
+      name: 'Trovoada', shape: 'diamond', color: 0x38bdf8, radius: 26, hp: 1200, speed: 90, damage: 42, range: 300, rate: 0.8,
       armor: 3, aggro: 320, gold: 210, boss: true, structureMul: 1,
-      hint: 'continue em movimento — os círculos elétricos telegrafam por 1,1s',
+      hint: 'continue em movimento — os círculos elétricos telegrafam por 1,15s',
       mechanics: ['storm'],
       ranged: true, projSpeed: 520, projColor: 0x7ee8ff, projKind: 'bolt', keepRange: 240, kiteMul: 0.85,
       chainCount: 2, chainMul: 0.6, chainRange: 240,
-      stormEvery: 9, stormRange: 1200, stormCount: 3, stormRadius: 120, stormDamage: 165, stormWindup: 1.1, stormSlow: 0.55, stormSlowTime: 2,
+      stormEvery: 9, stormRange: 1200, stormCount: 3, stormRadius: 120, stormDamage: 135, stormWindup: 1.15, stormSlow: 0.55, stormSlowTime: 2,
       stormFallbackR: 90, stormFallbackVar: 80,
     },
     ravager: {
       desc: 'Faz uma investida em linha através das construções, empurrando tudo no caminho. Fica exposto se errar.',
-      name: 'Tubarão-Titã', shape: 'triangle', color: 0xe0552b, radius: 28, hp: 2600, speed: 112, damage: 90, range: 32, rate: 0.8,
+      name: 'Tubarão-Titã', shape: 'triangle', color: 0xe0552b, radius: 28, hp: 2400, speed: 112, damage: 76, range: 32, rate: 0.8,
       armor: 4, aggro: 260, gold: 225, boss: true, structureMul: 1.2,
       hint: 'saia da linha da investida — puna quando errar',
       mechanics: ['charge'],
-      chargeEvery: 8, chargeRange: 500, chargeSpeed: 1000, chargeWindup: 0.7, chargeDamage: 165, chargeKnock: 400, chargeExposed: 1,
+      chargeEvery: 8, chargeRange: 500, chargeSpeed: 1000, chargeWindup: 0.8, chargeDamage: 135, chargeKnock: 380, chargeExposed: 1.1,
       chargeHeroRange: 350, chargeWidth: 46, chargeSubstep: 16, chargeHitPad: 16,
     },
     siegebreaker: {
       desc: 'Mira direto nas torres e construções; seu morteiro de plasma arranca uma fração da vida máxima das estruturas.',
-      name: 'Quebra-Mar', shape: 'square', color: 0x6b7280, radius: 32, hp: 2900, speed: 65, damage: 110, range: 34, rate: 0.6,
-      armor: 7, aggro: 300, gold: 270, boss: true, structureMul: 2,
+      name: 'Quebra-Mar', shape: 'square', color: 0x6b7280, radius: 32, hp: 2600, speed: 65, damage: 92, range: 34, rate: 0.6,
+      armor: 7, aggro: 300, gold: 270, boss: true, structureMul: 1.7,
       hint: 'intercepte ou provoque para afastá-lo das torres',
       mechanics: ['mortar'],
       structureBreaker: 520,
-      mortarEvery: 6, mortarRange: 450, mortarRadius: 140, mortarWindup: 1.2, mortarStructurePct: 0.2, mortarUnitDamage: 60,
+      mortarEvery: 6, mortarRange: 450, mortarRadius: 140, mortarWindup: 1.25, mortarStructurePct: 0.14, mortarUnitDamage: 52,
     },
     tyrant: {
       desc: 'O Kaiju Categoria V final, sozinho na última onda. Golpes sísmicos, raios em cadeia, tempestades, investidas, morteiros e crias ao mesmo tempo. Entra em fúria na metade da vida.',
-      name: 'Leviatã Alfa', shape: 'hexagon', color: 0x3a1010, radius: 46, hp: 5000, speed: 72, damage: 130, range: 40, rate: 0.5,
+      name: 'Leviatã Alfa', shape: 'hexagon', color: 0x3a1010, radius: 46, hp: 4600, speed: 72, damage: 130, range: 40, rate: 0.5,
       armor: 8, aggro: 320, gold: 600, boss: true, final: true, structureMul: 1,
       hint: 'todos os chefes ao mesmo tempo — vigie o chão e nunca fique parado',
       mechanics: ['slam', 'enrage', 'summon', 'storm', 'charge', 'mortar'], multicast: true,
       spriteScale: 1.35,      // draws its world sheet larger than the other bosses'
       projSpeed: 600, projColor: 0xff7a3c, projKind: 'bolt', chainCount: 2, chainMul: 0.6, chainRange: 240,
-      slamEvery: 9, slamRadius: 190, slamDamage: 160, slamWindup: 1.2, slamStun: 0.6, slamKnock: 420,
-      enrageAt: 0.5, enrageSpeed: 1.2, enrageDamage: 1.25, enrageSlamEvery: 6,
+      slamEvery: 9, slamRadius: 190, slamDamage: 140, slamWindup: 1.25, slamStun: 0.6, slamKnock: 400,
+      enrageAt: 0.5, enrageSpeed: 1.2, enrageDamage: 1.2, enrageSlamEvery: 6,
       summonEvery: 14, summonFirst: 8, summonCount: 6, summonCap: 12, summonColor: 0x8a6a5a, summonHpMul: 0.5,
-      stormEvery: 11, stormRange: 1200, stormCount: 3, stormRadius: 120, stormDamage: 120, stormWindup: 1.2, stormSlow: 0.55, stormSlowTime: 2,
+      stormEvery: 11, stormRange: 1200, stormCount: 3, stormRadius: 120, stormDamage: 105, stormWindup: 1.25, stormSlow: 0.55, stormSlowTime: 2,
       stormFallbackR: 90, stormFallbackVar: 80,
-      chargeEvery: 10, chargeRange: 520, chargeSpeed: 1000, chargeWindup: 0.8, chargeDamage: 150, chargeKnock: 420, chargeExposed: 1.2,
+      chargeEvery: 10, chargeRange: 520, chargeSpeed: 1000, chargeWindup: 0.85, chargeDamage: 130, chargeKnock: 400, chargeExposed: 1.2,
       chargeHeroRange: 380, chargeWidth: 64, chargeSubstep: 16, chargeHitPad: 18,
-      mortarEvery: 9, mortarRange: 450, mortarRadius: 150, mortarWindup: 1.3, mortarStructurePct: 0.06, mortarUnitDamage: 80,
+      mortarEvery: 9, mortarRange: 450, mortarRadius: 150, mortarWindup: 1.3, mortarStructurePct: 0.06, mortarUnitDamage: 70,
     },
   },
 
   // ---------------------------------------------------------------- CO-OP
-  // N players (1..maxPlayers, GameScene.players.length): N× regular enemies per wave and creeps per lane. Gold is split:
-  // every player gets 1/N of each team stream (passive, bounties, wave gold, every Gold Mine, whoever built it), so the
-  // team earns what one solo player would. Tables below are indexed by N - 1 (1 = solo): regular enemies (boss summons
-  // too) get enemyHp × HP, bosses bossHp × HP and bossDmg × damage. The late-game ramp is CONFIG.waves.ramp.
+  // N players (1..maxPlayers, GameScene.players.length): enemyCount[N-1]× regular enemies per wave and N× creeps per lane.
+  // Gold is scaled by goldScale[N-1]/N per wallet (so 2-3p have enough gold to build defenses together).
+  // Tables below are indexed by N - 1 (1 = solo): regular enemies (boss summons too) get enemyHp × HP, bosses
+  // bossHp × HP and bossDmg × damage. The late-game ramp is CONFIG.waves.ramp.
   // spawnWindow: a co-op wave (bosses included) spawns within this many s.
   // botStrategy: a new lobby bot's playstyle and the ?players=N dev teammates' (a CONFIG.sim.strategies key).
   coop: {
     maxPlayers: 3, botStrategy: 'turtle',
+    enemyCount: [1, 1.9, 2.8],
     enemyHp: [1, 1.15, 1.25],
-    bossHp: [1, 2, 3],
-    bossDmg: [1, 1.3, 1.5],
+    bossHp: [1, 1.9, 2.8],
+    bossDmg: [1, 1.15, 1.25],
+    goldScale: [1, 1.35, 1.65],
     spawnWindow: 10,
   },
 
@@ -337,19 +338,19 @@ const CONFIG = {
     },
     mage: {
       name: 'Trovão Azul', tagline: 'Artilharia · frágil · ágil · esferas explosivas', color: 0xa855f7, radius: 13,
-      hp: 440, hpRegen: 1.5,
-      damage: 24, attackRate: 0.9, windup: 0.2, range: 230, armor: 3,
+      hp: 520, hpRegen: 2.5,
+      damage: 28, attackRate: 0.95, windup: 0.2, range: 230, armor: 3,
       speed: 290, accel: 9000, acquireRange: 300,
-      perLevel: { hp: 52, hpRegen: 0.25, damage: 3.0, attackSpeed: 0.04, speed: 0.015 },
-      attack: 'splash', splashRadius: 46, projSpeed: 820, attackDesc: 'Ataque: esfera de plasma que explode em pequena área',
+      perLevel: { hp: 64, hpRegen: 0.35, damage: 3.4, attackSpeed: 0.04, speed: 0.015 },
+      attack: 'splash', splashRadius: 56, projSpeed: 820, attackDesc: 'Ataque: esfera de plasma que explode em pequena área',
       desc: 'Jaeger de artilharia de plasma, esferas explosivas, criogenia e arcos elétricos. Com a menor vida do trio, sobrevive mantendo distância e reposicionando antes que a horda alcance seu chassi.',
     },
     archer: {
       name: 'Falcão Costeiro', tagline: 'Longo alcance · canhão duplo · disparos divididos', color: 0x22c55e, radius: 13,
-      hp: 500, hpRegen: 2.5,
+      hp: 540, hpRegen: 2.8,
       damage: 22, attackRate: 1.7, windup: 0.16, range: 260, armor: 3,
       speed: 270, accel: 9000, acquireRange: 400,
-      perLevel: { hp: 62, hpRegen: 0.4, damage: 2.8, attackSpeed: 0.045, speed: 0.011 },
+      perLevel: { hp: 68, hpRegen: 0.45, damage: 2.8, attackSpeed: 0.045, speed: 0.011 },
       attack: 'arrow', projSpeed: 1800, split: 1, splitMul: 0.6, splitRange: 260,
       attackDesc: 'Ataque: disparo eletromagnético veloz; um segundo projétil acerta um kaiju próximo com 60% do dano',
       desc: 'Jaeger tático de longo alcance com canhão eletromagnético duplo e drones. O disparo mais rápido e de maior alcance derrete enxames e chefes de longe enquanto minas, salvas e mobilidade mantêm os kaijus afastados.',
@@ -400,7 +401,7 @@ const CONFIG = {
       // Whirlwind (ultimate): every `tick` s for `duration` s, hits every enemy within `radius` (full circle). Basic
       // attacks keep going while it spins; `pull` (tier III) drags enemies inside toward the warrior, px/s.
       whirlwind: {
-        name: 'Ciclone de Plasma', ult: true, cast: 'instant', cd: 25, radius: 120, duration: 4, tick: 0.25, adMul: 1.1, moveMul: 0.8, knock: 25,
+        name: 'Ciclone de Plasma', ult: true, cast: 'instant', cd: 25, radius: 120, duration: 4, tick: 0.25, adMul: 0.85, moveMul: 0.8, knock: 25,
         icon: ['circle', 0x7ee8ff], desc: 'Gira por 4s, atingindo todos os kaijus ao redor quatro vezes por segundo. Seus ataques básicos continuam e você pode se mover um pouco mais devagar.',
         up: [{ name: 'Turbina Extrema', desc: 'O giro alcança 30% mais longe e dura 6s.', radius: 145, duration: 6 },
         { name: 'Vórtice de Aço', desc: 'O ciclone puxa os kaijus para dentro e você se move em velocidade máxima.', pull: 170, moveMul: 1 }]
@@ -448,9 +449,9 @@ const CONFIG = {
         { name: 'Extinção', desc: 'A cratera entra em erupção mais duas vezes, marcando sobreviventes para receber +25% de dano.', eruptions: 2, eruptionDelay: 0.9, scorch: 0.25, scorchTime: 3 }]
       },
       lightning: {
-        name: 'Arco Tesla', cast: 'aim', aim: 'target', cd: 6, range: 560, damage: 185, jumps: 6, jumpRange: 230, falloff: 0.9,
-        icon: ['triangle', 0x7ee8ff], desc: 'Dispara um arco elétrico que salta entre até 7 kaijus, um pouco mais fraco a cada salto.',
-        up: [{ name: 'Tempestade de Íons', desc: 'Mais três saltos com maior alcance; kaijus atingidos ficam lentos.', jumps: 9, jumpRange: 320, slow: 0.7, slowTime: 1 },
+        name: 'Arco Tesla', cast: 'aim', aim: 'target', cd: 6, range: 560, damage: 215, jumps: 8, jumpRange: 240, falloff: 0.9,
+        icon: ['triangle', 0x7ee8ff], desc: 'Dispara um arco elétrico que salta entre até 9 kaijus, um pouco mais fraco a cada salto.',
+        up: [{ name: 'Tempestade de Íons', desc: 'Mais três saltos com maior alcance; kaijus atingidos ficam lentos.', jumps: 11, jumpRange: 320, slow: 0.7, slowTime: 1 },
         { name: 'Nuvem Ionizada', desc: 'Uma nuvem elétrica permanece sobre o último alvo, atingindo kaijus próximos por 3s.', cloudTime: 3, cloudRange: 220, cloudEvery: 0.4, cloudMul: 0.35 }]
       },
       pool: {
@@ -478,10 +479,10 @@ const CONFIG = {
       // own hits' knockback. slamRetry (tier III): s until the slam tries again when no enemy is in slamRadius.
       golem: {
         name: 'Drone Colosso', ult: true, summon: true, anim: 'spell2', cast: 'aim', aim: 'circle', cd: 45, range: 480, radius: 120, damage: 140, knock: 280,
-        life: 20, hp: 900, hit: 45, hitKnock: 120, rate: 0.8, reach: 30, size: 22, armor: 8, speed: 150, aggro: 280, spriteScale: 1.35,
+        life: 20, hp: 1200, hit: 65, hitKnock: 120, rate: 0.85, reach: 30, size: 22, armor: 8, speed: 150, aggro: 280, spriteScale: 1.35,
         icon: ['hexagon', 0x9ca3af], desc: 'Lança um drone colosso no ponto alvo, causando dano e empurrando tudo ao redor, e então combate ao seu lado por 20s.',
         up: [{ name: 'Núcleo Titã', desc: 'A chegada provoca kaijus próximos por 3s e o colosso fica 50% maior, mais resistente e mais forte.', taunt: 3, tauntRadius: 220, sizeMul: 1.5 },
-        { name: 'Tremor de Solo', desc: 'A cada 4s o colosso golpeia o chão, atordoando kaijus ao redor por 1s.', slamEvery: 4, slamRetry: 0.5, slamRadius: 150, slamDamage: 90, slamStun: 1, slamKnock: 160 }]
+        { name: 'Tremor de Solo', desc: 'A cada 4s o colosso golpeia o chão, atordoando kaijus ao redor por 1s.', slamEvery: 4, slamRetry: 0.5, slamRadius: 150, slamDamage: 125, slamStun: 1, slamKnock: 160 }]
       },
     },
     archer: {
@@ -516,7 +517,7 @@ const CONFIG = {
         { name: 'Tempestade de Chumbo', desc: 'Cada ataque dispara em mais dois kaijus próximos e você se move 20% mais rápido.', multi: 2, moveBoost: 0.2, multiRange: 340, multiSpeed: 1300, multiDist: 520, multiMul: 0.7 }]
       },
       net: {
-        name: 'Rede Eletromagnética', cast: 'aim', aim: 'line', cd: 9, range: 460, width: 14, speed: 1500, damage: 110, adMul: 1.2, root: 2.2, netRadius: 90, splashRoot: 0.6, vuln: 0.3, recoil: 220, recoilSpeed: 1100, move: true,
+        name: 'Rede Eletromagnética', cast: 'aim', aim: 'line', cd: 9, range: 460, width: 14, speed: 1500, damage: 135, adMul: 1.2, root: 2.2, netRadius: 90, splashRoot: 0.6, vuln: 0.3, recoil: 220, recoilSpeed: 1100, move: true,
         icon: ['hexagon', 0xd6d3d1], desc: 'Dispara uma rede que imobiliza o primeiro kaiju atingido (e os ao redor), deixando-os 30% mais vulneráveis, enquanto impulsiona você para trás.',
         up: [{ name: 'Cabo Magnético', desc: 'O impacto puxa os kaijus para o centro e os imobiliza por mais tempo.', drag: 80, root: 2.5 },
         { name: 'Teia Elétrica', desc: 'Deixa uma malha elétrica por 4s que imobiliza quem entrar.', webTime: 4, webRadius: 120, webRoot: 1, webSlow: 0.5 }]
@@ -525,10 +526,10 @@ const CONFIG = {
       // her basic attack (split arrow included) at adMul × her damage and attack speed, has her max HP and takes
       // takenMul × damage. Explode (tier III): on death or expiry, damage and a root around it.
       mirror: {
-        name: 'Drone Holográfico', ult: true, summon: true, cast: 'instant', cd: 35, life: 12, count: 1, adMul: 0.5, takenMul: 3, spread: 60, follow: 140,
-        icon: ['diamond', 0x93c5fd], desc: 'Projeta um drone holográfico seu por 12s que dispara como você causando 50% do dano (escala com dano de habilidade). Kaijus podem atacá-lo e ele sofre o triplo de dano.',
+        name: 'Drone Holográfico', ult: true, summon: true, cast: 'instant', cd: 22, life: 16, count: 1, adMul: 1.35, takenMul: 1.15, spread: 60, follow: 140,
+        icon: ['diamond', 0x93c5fd], desc: 'Projeta um drone holográfico seu por 16s que dispara como você causando 135% do dano (escala com dano de habilidade). Kaijus podem atacá-lo e ele sofre 15% a mais de dano.',
         up: [{ name: 'Esquadrão Espelho', desc: 'Projeta dois drones holográficos.', count: 2 },
-        { name: 'Autodestruição', desc: 'Os drones explodem ao serem destruídos ou expirarem, causando dano e imobilizando kaijus próximos por 1,5s.', explode: true, explodeRadius: 140, explodeDamage: 200, explodeRoot: 1.5 }]
+        { name: 'Autodestruição', desc: 'Os drones explodem ao serem destruídos ou expirarem, causando dano e imobilizando kaijus próximos por 1,5s.', explode: true, explodeRadius: 140, explodeDamage: 420, explodeRoot: 1.5 }]
       },
     },
   },
@@ -538,14 +539,15 @@ const CONFIG = {
   // reached (missed ones pile up) and costs `cost.base × cost.growth^(level-2)`. Every level adds flat creep, lane tower
   // and Keep stats; arrows start at `attack.from`, repair at `repair.from`, both growing per level.
   keep: {
-    desc: 'Base de Defesa costeira: derrota se cair, mas fica protegida enquanto houver baterias costeiras de pé. Compre níveis para fortalecer mechs, baterias e a Base.',
+    desc: 'Base de Defesa costeira: derrota se cair, mas fica protegida enquanto houver baterias costeiras de pé. Compre níveis para fortalecer mechs, baterias, torres construídas e a Base.',
     hp: 1600, hpPerLevel: 400,
     unlockEvery: 5,                  // waves per new level: level 2 at wave 5, level 3 at wave 10, ...
     cost: { base: 400, growth: 1.4 },
-    creepScaling: 0.12,              // creep hp/damage per level above 1
-    towerScaling: 0.2,               // lane tower hp/damage per level above 1
+    creepScaling: 0.28,              // creep hp/damage multiplier per level above 1 (geometric)
+    towerScaling: 0.30,              // lane tower hp/damage multiplier per level above 1 (geometric)
+    buildingScaling: 0.28,           // built tower hp/damage multiplier per level above 1 (geometric)
     attack: {
-      from: 2, damage: 60, damagePerLevel: 14, range: 1080, rangePerLevel: 30, rangeMax: 1320,
+      from: 2, damage: 85, damageGrowth: 0.32, range: 1080, rangePerLevel: 30, rangeMax: 1320,
       rate: 1.0, ratePerLevel: 0.05, rateMax: 1.8, shotsEvery: 5
     },   // +1 shot every shotsEvery levels
     repair: { from: 4, base: 10, perLevel: 2 },   // HP/s to the Keep and structures within repairRadius
@@ -553,7 +555,7 @@ const CONFIG = {
   },
   tower: {               // allied lane tower (fixed on the map; destroyed for good)
     desc: 'Bateria Costeira fixa na rota, destruída em definitivo se cair. Enquanto alguma estiver de pé, a Base fica protegida.',
-    hp: 1400, armor: 6, range: 390, damage: 30, rate: 1.0, projSpeed: 750,
+    hp: 1600, armor: 6, range: 390, damage: 48, rate: 1.0, projSpeed: 750,
     regenPct: 0.02,      // allied lane towers: max HP per second, always on
   },
   allies: {              // lane creeps: spawned at the Keep when a wave starts, march down their lane toward the enemy spawn
@@ -573,8 +575,8 @@ const CONFIG = {
                          // distance, than the slot, and paths to it from there)
     slotSnap: 12,        // px radius a hold or rally slot is moved by onto walkable ground (WaveManager.holdPoint/slotAround)
     regroupArrive: 4,    // px from its hold slot that counts as arrived
-    soldier: { desc: 'Mech leve corpo a corpo. Sai da Base a cada onda e patrulha sua rota.', name: 'Mech de Patrulha', shape: 'circle', color: 0x4a8fe0, radius: 10, hp: 160, damage: 11, range: 22, rate: 1.0, armor: 3, speed: 110, aggro: 230 },
-    archer: { desc: 'Mech artilheiro à distância: um para cada grupo de Mechs de Patrulha na rota.', name: 'Mech Artilheiro', shape: 'diamond', color: 0x6fb6ff, radius: 9, hp: 90, damage: 10, range: 210, rate: 0.9, armor: 1, speed: 110, aggro: 260, ranged: true, projSpeed: 600 },
+    soldier: { desc: 'Mech leve corpo a corpo. Sai da Base a cada onda e patrulha sua rota.', name: 'Mech de Patrulha', shape: 'circle', color: 0x4a8fe0, radius: 10, hp: 200, damage: 17, range: 22, rate: 1.0, armor: 3, speed: 110, aggro: 230 },
+    archer: { desc: 'Mech artilheiro à distância: um para cada grupo de Mechs de Patrulha na rota.', name: 'Mech Artilheiro', shape: 'diamond', color: 0x6fb6ff, radius: 9, hp: 120, damage: 16, range: 210, rate: 0.9, armor: 1, speed: 110, aggro: 260, ranged: true, projSpeed: 600 },
   },
   // Hero summons (Stone Golem, Mirror Image; src/entities/Summon.js). Per-summon numbers are in the skill defs.
   summon: {
@@ -592,22 +594,22 @@ const CONFIG = {
     regenPct: 0.02, // arrow / cannon / frost towers: max HP per second, always on (Gold Mines do not regenerate)
     arrow: {
       name: 'Torre Balística', key: '1', cost: 100, color: 0x5a6270, core: 0xffffff, hp: 750,
-      range: 345, damage: 26, rate: 1.7, projSpeed: 1000, desc: 'Disparos rápidos em alvo único.'
+      range: 410, damage: 52, rate: 1.75, projSpeed: 1000, desc: 'Disparos rápidos em alvo único.'
     },
     cannon: {
       name: 'Bateria de Mísseis', key: '2', cost: 190, color: 0x5a6270, core: 0xff9a3c, hp: 900,
-      range: 390, damage: 48, rate: 0.45, aoe: 70, projSpeed: 480, desc: 'Disparos lentos com alto dano em área.'
+      range: 390, damage: 66, rate: 0.48, aoe: 84, projSpeed: 480, desc: 'Disparos lentos com alto dano em área.'
     },
     frost: {
       name: 'Torre Criogênica', key: '3', cost: 125, color: 0x5a6270, core: 0x5ee0ff, hp: 750,
-      range: 330, damage: 15, rate: 1.1, aoe: 55, slow: 0.6, slowTime: 2, vuln: 0.12, vulnTime: 2, projSpeed: 620,
-      desc: 'Desacelera kaijus em pequena área e faz com que recebam 12% mais dano.'
+      range: 340, damage: 24, rate: 1.15, aoe: 60, slow: 0.6, slowTime: 2, vuln: 0.2, vulnTime: 2, projSpeed: 620,
+      desc: 'Desacelera kaijus em pequena área e faz com que recebam 20% mais dano.'
     },
     mine: {
       name: 'Usina de Energia', key: '4', cost: 150, color: 0xd8b21c, core: null, hp: 400,
       income: [25, 45, 70], desc: 'Gera créditos por segundo e paga um bônus a cada onda.'
     },
-    levelMul: { damage: [1, 1.6, 2.4], range: [0, 20, 40], rate: [1, 1.1, 1.2], hp: [1, 1.5, 2.2] },
+    levelMul: { damage: [1, 1.7, 2.6], range: [0, 20, 40], rate: [1, 1.1, 1.2], hp: [1, 1.5, 2.2] },
     armor: 4,
     upgradeCostMul: [0.8, 1.2],   // cost of level 2, level 3 (× base cost)
     sellRefund: 0.5,
@@ -709,12 +711,13 @@ const CONFIG = {
       warcryHp: 0.6,         // War Cry with any enemy near once below this HP fraction
       standHp: 0.35,         // Last Stand with a threat within standThreat below this HP fraction, a big crowd there
       standThreat: 220,      // (clusterMin + 2), or a boss on the hero
-      riposteThreat: 120, riposteMin: 2, riposteBossRange: 200,
-      polyThreat: 160,       // Polymorph a pack this close to the hero
+      riposteThreat: 120, riposteMin: 2, riposteBossRange: 200, riposteDangerHp: 0.5,
       netThreat: 160,        // Net Shot the nearest threat this close
       trapLead: 0.6,         // s of the lead enemy's movement to place a trap ahead of it
+      meteorLead: 0.35,      // s ahead to project targets for Meteor
+      zoneLead: 0.25,        // s ahead to project targets for Pool / Gravity / Rain
       bossFocusRange: 650,   // fight a boss that is already targeting the hero within this range...
-      bossKeepFd: 45,        // ...unless a regular enemy is already this close to the Keep
+      bossKeepFd: 18,        // ...unless a regular enemy is already this close to the Keep
       engageMargin: 100,     // px past acquire range within which the hero attack-moves (or attacks a co-op boss) instead of travelling
       telegraphDodge: 170,   // step this far from a pending boss telegraph when no clear spot is in reach
       dodgeRings: [60, 110, 170, 240],   // px rings searched for the nearest spot clear of every telegraph...
@@ -726,14 +729,21 @@ const CONFIG = {
       aimError: 0.06,        // aimed skills land off the intended point by a normal error of this × the cast distance
       meleeRange: 100,       // heroes with a longer basic-attack range kite:
       kiteThreat: 110,       // ...a melee enemy targeting the hero this close (edge to edge) makes it step back...
+      kiteCloseFrac: 0.65,   // ...or any melee enemy within this fraction of kiteThreat even if targeting someone else...
       kiteStep: 80,          // ...this far (toward the Keep)...
-      kiteMinCd: 0.3,        // ...only while the next shot is at least this many s away
+      kiteMinCd: 0.3,        // ...only while the next shot is at least this many s away...
+      kiteCdFrac: 0.4,       // ...or at least this fraction of attackInterval() (whichever is smaller)
       kiteOutrange: 20,      // ranged enemies targeting the hero are kited too when the hero outranges them by this many px,
       kiteRangedPad: 15,     // ...until it stands this far past their range
+      // spending & tower placement
+      mineCap: 4,            // mines to build before upgrading existing ones
+      coverMaxFd: 60,        // max Keep flow-distance for lane tiles counted in tower coverage
+      frostSpaceMul: 1.1,    // spacing threshold (× frost range) below which frost towers penalise overlap...
+      frostSpacePenalty: 18, // ...by this score per overlapping frost tower
       // co-op lanes (SimBot.coopFocus): each bot holds a lane no human is in and all bots group on a living boss
       laneKeepRadius: 320,   // a human hero this close to the Keep (px) is in no lane
       laneSwitch: 0.75,      // a human's lane changes once another lane is this fraction of the current one's distance
-      helpHumanFd: 30,       // a bot with a clear lane helps in a human's lane only against enemies this close to the Keep (flow distance)
+      helpHumanFd: 20,       // a bot with a clear lane helps in a human's lane only against enemies this close to the Keep (flow distance)
     },
 
     // Skill loadouts the bot plays (every job runs once per loadout). Skill ids from CONFIG.skills[hero], Q/W/E/R in
@@ -747,8 +757,8 @@ const CONFIG = {
     // Item pick priority per hero (only items in that hero's pool): on level-up the bot takes the first offered item in this list (else the first offered).
     itemBuilds: {
       warrior: ['hourglass', 'sigil', 'fang', 'stalker', 'edge', 'sword', 'bloodstone', 'gloves', 'spellblade', 'aegis'],
-      mage: ['hourglass', 'sigil', 'stalker', 'edge', 'ward', 'gloves', 'spellblade', 'frostfire', 'fang'],
-      archer: ['hourglass', 'sigil', 'stalker', 'storm', 'edge', 'ward', 'gloves', 'frostfire', 'sword', 'fang'],
+      mage: ['hourglass', 'sigil', 'ward', 'fang', 'stalker', 'edge', 'frostfire', 'gloves', 'spellblade'],
+      archer: ['hourglass', 'sigil', 'storm', 'fang', 'stalker', 'edge', 'ward', 'gloves', 'frostfire', 'sword'],
     },
 
     // Spending policies. The bot runs `opening` once, then repeats `loop`, saving up for each step.
@@ -759,7 +769,7 @@ const CONFIG = {
     strategies: {
       carry: { label: 'Só Mech', desc: 'só combate, nunca constrói', hero: 'active', opening: [], loop: [] },
       turtle: { label: 'Retranca', desc: 'torres e níveis da Base no nível máximo', hero: 'active', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'], maxBuild: true },
-      economy: { label: 'Economia', desc: 'quatro Usinas de Energia primeiro, depois torres no máximo', hero: 'active', opening: ['mine', 'mine', 'mine', 'mine'], loop: ['arrow', 'cannon', 'keep', 'frost'], maxBuild: true },
+      economy: { label: 'Economia', desc: 'quatro Usinas de Energia primeiro, depois torres no máximo', hero: 'active', opening: ['mine', 'mine', 'mine', 'mine'], loop: ['arrow', 'cannon', 'keep', 'frost', 'mine'], maxBuild: true },
       keepRush: { label: 'Foco na Base', desc: 'níveis da Base primeiro, depois torres', hero: 'active', opening: ['keep', 'keep', 'keep'], loop: ['arrow', 'cannon', 'arrow', 'frost'] },
       balanced: { label: 'Equilibrado', desc: 'torres e níveis da Base alternados', hero: 'active', opening: ['arrow', 'keep', 'arrow'], loop: ['cannon', 'keep', 'arrow', 'frost'] },
       idle: { label: 'Mech Parado', desc: 'fica na Base e constrói como Retranca', hero: 'idle', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'] },

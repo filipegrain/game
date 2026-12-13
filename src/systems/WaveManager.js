@@ -43,9 +43,10 @@ class WaveManager {
     const W = CONFIG.waves, e = (n - 1) * W.scaling, E = W.earlyHp, R = CONFIG.waves.ramp, i = this.scene.players.length - 1;
     const late = Math.pow(Math.max(0, n - R.from), R.pow) * CONFIG.diff.ramp;
     const t = Math.max(0, Math.min(1, (E.fadeToWave - n) / (E.fadeToWave - E.holdWaves)));
+    const D = CONFIG.diff;
     return {
-      hp: (1 + E.mul * t) * W.enemyMul * (1 + W.hpLinear * e) * Math.pow(W.hpExp, e),
-      dmg: W.enemyMul * (1 + W.dmgPerWave * e) * (1 + R.dmg[i] * late),
+      hp: (1 + E.mul * t) * W.enemyMul * (1 + W.hpLinear * e) * Math.pow(W.hpExp, e) * (D.hpMul || 1),
+      dmg: W.enemyMul * (1 + W.dmgPerWave * e) * (1 + R.dmg[i] * late) * (D.dmgMul || 1),
       speed: Math.min(W.speedCap, 1 + W.speedPerWave * e),
       gold: 1 + W.goldPerWaveScaling * (n - 1),
       ramp: 1 + R.hp[i] * late,   // late-game HP ramp (regMods, Boss)
@@ -103,7 +104,8 @@ class WaveManager {
     const M = W.modifiers, EL = CONFIG.elites;
     const modifier = !bossList.length && n >= M.from && n % M.every === 0 ? WaveManager.pick(Object.keys(M.types)) : null;
     const mod = modifier ? M.types[modifier] : {};
-    const regular = Math.round(Math.max(0, W.baseCount + W.countPerWave * (n - 1) - bossList.length * W.bossReplaces) * this.scene.players.length * (mod.count || 1));
+    const countMul = CONFIG.coop.enemyCount ? CONFIG.coop.enemyCount[this.scene.players.length - 1] : this.scene.players.length;
+    const regular = Math.round(Math.max(0, W.baseCount + W.countPerWave * (n - 1) - bossList.length * W.bossReplaces) * countMul * (mod.count || 1));
     const pool = Object.keys(W.weights).filter(t => n >= W.unlocks[t]);
     const totalW = pool.reduce((s, t) => s + W.weights[t], 0);
     const eliteChance = n >= EL.from ? Math.min(EL.max, EL.chance + EL.perWave * (n - EL.from)) * CONFIG.diff.elite : 0;

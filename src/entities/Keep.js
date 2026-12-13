@@ -25,22 +25,39 @@ class Keep {
     this.redraw();
   }
 
-  // Where the hero spawns and respawns: just off the Keep's south-east corner, clear of the mid tower.
-  get front() { return { x: this.rx + this.rw + 40, y: this.ry + this.rh + 30 }; }
+  // Where the hero spawns and respawns / retreats: walkable ground just in front of the Keep toward the spawns.
+  get front() {
+    if (this._front) return this._front;
+    const spawns = CONFIG.map.spawns;
+    let dx = 0, dy = -1;
+    if (spawns && spawns.length) {
+      let sx = 0, sy = 0;
+      for (const s of spawns) { sx += CONFIG.px(s.x); sy += CONFIG.px(s.y); }
+      const vx = sx / spawns.length - this.x, vy = sy / spawns.length - this.y;
+      const len = Math.hypot(vx, vy);
+      if (len >= 1) { dx = vx / len; dy = vy / len; }
+    }
+    const dist = Math.max(this.rw, this.rh) / 2 + 48;
+    const px = this.x + dx * dist, py = this.y + dy * dist;
+    const p = this.scene && this.scene.pathing ? this.scene.pathing.nearestWalkable(px, py, 16, true) : { x: px, y: py };
+    this._front = p;
+    return p;
+  }
 
   // Everything a Keep level gives (no table: levels are endless).
   static levelDef(level) {
     const K = CONFIG.keep, A = K.attack, R = K.repair, n = level - 1;
     const attack = level < A.from ? null : {
-      damage: A.damage + A.damagePerLevel * (level - A.from),
+      damage: Math.round(A.damage * Math.pow(1 + (A.damageGrowth || 0), level - A.from)),
       range: Math.min(A.rangeMax, A.range + A.rangePerLevel * (level - A.from)),
       rate: Math.min(A.rateMax, A.rate + A.ratePerLevel * (level - A.from)),
       shots: 1 + Math.floor((level - A.from) / A.shotsEvery),
     };
     return {
       hp: K.hp + K.hpPerLevel * n,
-      creepMul: 1 + K.creepScaling * n,
-      towerMul: 1 + K.towerScaling * n,
+      creepMul: Math.pow(1 + K.creepScaling, n),
+      towerMul: Math.pow(1 + K.towerScaling, n),
+      buildingMul: Math.pow(1 + (K.buildingScaling || 0), n),
       attack,
       repair: level < R.from ? 0 : R.base + R.perLevel * (level - R.from),
       cost: Math.round(K.cost.base * Math.pow(K.cost.growth, level - 2)),   // price of reaching this level
@@ -106,6 +123,7 @@ class Keep {
     this.maxHp = this.def.hp;
     this.hp = this.maxHp;   // a level-up repairs the Keep to full
     for (const t of this.scene.towers) if (t.alive) t.applyKeepLevel(this.level);
+    for (const b of this.scene.buildings) if (b.alive && b.type !== 'mine') b.applyKeepLevel(this.level);
     for (const a of this.scene.creeps()) a.applyKeepLevel(this.level);
     this.redraw();
     Feel.ring(this.x, this.y, 260, 0xffd23f, { duration: 600, width: 6 });

@@ -507,7 +507,7 @@ class WikiScene extends Phaser.Scene {
     return {
       name: 'Base de Defesa', color: 0xffd23f, sub: 'Novo nível a cada ' + K.unlockEvery + ' ondas  ·  Nível 2 custa ' + K.cost.base + ' créditos (×' + K.cost.growth + ' por nível)',
       stats: 'Vida ' + K.hp + ' (+' + K.hpPerLevel + ' por nível)' +
-        '\nDisparos a partir do nível ' + K.attack.from + ': ' + K.attack.damage + ' de dano (+' + K.attack.damagePerLevel + '/nível), alcance ' + K.attack.range +
+        '\nDisparos a partir do nível ' + K.attack.from + ': ' + K.attack.damage + ' de dano (+' + WIKI_PCT(K.attack.damageGrowth) + '/nível), alcance ' + K.attack.range +
         '\nRepara a si mesma e estruturas próximas a partir do nível ' + K.repair.from + ': ' + K.repair.base + ' vida/s (+' + K.repair.perLevel + '/nível)',
       desc: K.desc, pic: { prop: 'keep' },
     };

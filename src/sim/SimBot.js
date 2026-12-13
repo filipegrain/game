@@ -40,6 +40,7 @@ class SimBot {
     // co-op WaveManager.skip refuses, so co-op runs wait out each interval like the players do.
     if (CONFIG.sim.bot.skipsIntervals && this.scene.waves.wave >= 1) this.scene.waves.skip();
     if (!h.alive) return;
+    if (!this.idle && this.inDanger(h.x, h.y)) this.dodgeTelegraph();
     this.thinkT -= dt;
     if (this.thinkT <= 0) { this.thinkT = this.B.thinkEvery; this.think(); }
     if (!this.idle) {
@@ -50,6 +51,14 @@ class SimBot {
 
   // ================================================================ movement
   home() { return this.scene.keep.front; }
+
+  dodgeTelegraph() {
+    const h = this.hero, B = this.B, o = h.order;
+    const dodging = o && o.type === 'move' && o === this.dodgeTo;
+    if (dodging && !this.inDanger(o.x, o.y)) return;   // already walking to a safe spot
+    const spot = this.escapeSpot();
+    if (!(dodging && SimBot.dist(o, spot) < B.telegraphReorder)) { h.commandMove(spot.x, spot.y); this.dodgeTo = h.order; }
+  }
 
   think() {
     const h = this.hero, sc = this.scene, B = this.B;
@@ -66,13 +75,9 @@ class SimBot {
       return;
     }
 
-    // step out of a telegraphed boss slam / storm / charge / mortar under the hero (retreating or not)
+    // step out of a telegraphed boss slam / storm / charge / mortar or explosive hazard under the hero (retreating or not)
     if (this.inDanger(h.x, h.y)) {
-      const o = h.order;
-      const dodging = o && o.type === 'move' && o === this.dodgeTo;
-      if (dodging && !this.inDanger(o.x, o.y)) return;   // already walking to a safe spot
-      const spot = this.escapeSpot();
-      if (!(dodging && dist(o, spot) < B.telegraphReorder)) { h.commandMove(spot.x, spot.y); this.dodgeTo = h.order; }
+      this.dodgeTelegraph();
       return;
     }
     if (this.retreating) {
@@ -143,12 +148,12 @@ class SimBot {
       if (e.target === h && d <= B.bossFocusRange && d < bossD) { bossD = d; boss = e; }
       if (e.target && e.target.isStructure && d < raiderD) { raiderD = d; raider = e; }
     }
-    if (boss && fd > B.bossKeepFd) return boss;
+    if (boss && (fd > B.bossKeepFd || (focus && focus.isSummon))) return boss;
     // A boss breaking towers or the Keep is the emergency: a player rotates to it from anywhere.
     return raider || focus;
   }
 
-  post() { const k = this.scene.keep; return { x: k.rx + k.rw + 200, y: k.y + 110 }; }
+  post() { return this.scene.waves.holdPoint(Math.floor(CONFIG.map.spawns.length / 2)); }
 
   // ================================================================ co-op lanes
   // Co-op focus: a living boss first (every bot picks the same one, the oldest, so they fight it together), unless an
@@ -223,13 +228,17 @@ class SimBot {
   kite() {
     const h = this.hero, B = this.B;
     if (h.windupT > 0) return false;
-    const shotRecharging = h.atkCd >= B.kiteMinCd;   // melee threats are kited only between shots
+    const shotRecharging = h.atkCd >= Math.min(B.kiteMinCd, h.attackInterval() * B.kiteCdFrac);   // melee threats are kited between shots
     const shotReady = h.atkCd <= 0;                   // outranged ones whenever the shot isn't ready
     const threats = [];
     for (const e of this.scene.enemies) {
-      if (!e.alive || e.target !== h || e.stunned) continue;
+      if (!e.alive || e.stunned) continue;
       const gap = e.edgeDist(h.x, h.y) - h.radius;
-      if (!e.def.ranged) { if (shotRecharging && gap <= B.kiteThreat) threats.push(e); continue; }
+      if (!e.def.ranged) {
+        if (shotRecharging && (e.target === h || gap <= B.kiteThreat * B.kiteCloseFrac) && gap <= B.kiteThreat) threats.push(e);
+        continue;
+      }
+      if (e.target !== h) continue;
       const outranged = e.range < h.def.range - B.kiteOutrange;
       if (!shotReady && outranged && gap <= e.range + B.kiteRangedPad) threats.push(e);
     }
@@ -264,17 +273,31 @@ class SimBot {
   ready(k) { return this.hero.cooldowns[k] <= 0; }
 
   useSkills() {
-    const h = this.hero;
+    const h = this.hero, B = this.B;
     if (!h.alive || h.kit.busy || h.stunned) return;
-    const near = this.near(this.B.scanRange);
+    const inDanger = this.inDanger(h.x, h.y);
+    const near = this.near(B.scanRange);
     if (!near.length) return;
+    const allowDanger = (id) => (id === 'laststand' && h.hp < h.maxHp * B.standHp) || (id === 'riposte' && h.hp < h.maxHp * B.riposteDangerHp);
+    const allowRetreat = new Set(['charge', 'net', 'warcry', 'laststand', 'riposte']);
     for (const k of SKILL_KEYS) {
       if (!this.ready(k)) continue;
-      const id = h.skillIds[k], rule = SimBot.SKILL_AI[id];
+      const id = h.skillIds[k];
+      if (inDanger && !allowDanger(id)) continue;
+      if (this.retreating && !allowRetreat.has(id)) continue;
+      const rule = SimBot.SKILL_AI[id];
       const def = h.skillDef(k), at = rule && rule.call(this, def, near);
       if (!at) continue;
       const p = at === h || def.aim === 'target' ? at : this.scatter(at);   // clicking a unit is exact; skillshots are not
-      if (h.tryCast(k, p.x, p.y)) return;   // one cast per check
+      if (h.tryCast(k, p.x, p.y)) {
+        // HeroKit.cast clears h.order: restore dodging or retreating so the hero never walks back into danger.
+        if (inDanger) this.dodgeTelegraph();
+        else if (this.retreating) {
+          const home = this.home();
+          if (SimBot.dist(h, home) > B.homeRadius) h.commandMove(home.x, home.y);
+        }
+        return;   // one cast per check
+      }
     }
   }
 
@@ -288,12 +311,17 @@ class SimBot {
   // ---- rule helpers (return a cast point or null)
   // The last few enemies of a wave are worth an area skill too (else a pair of healing Shamans can outlast the hero).
   mopUp(min) { return Math.max(1, Math.min(min, this.scene.waves.hostileCount)); }
-  areaAt(def, near, min = this.B.clusterMin) {
+  // Best circle of `radius` centred on an enemy within `range` of (cx, cy), optionally projecting `lead` s ahead.
+  leadCluster(def, near, min = this.B.clusterMin, lead = 0) {
     min = this.mopUp(min);
     const h = this.hero, r = h.skillRadius(def.radius || 100);
-    const c = this.cluster(near, h.x, h.y, def.range, r * 0.8);
+    const pts = lead > 0
+      ? near.map(e => ({ x: e.x + (e.vx || 0) * lead, y: e.y + (e.vy || 0) * lead, isBoss: e.isBoss }))
+      : near;
+    const c = this.cluster(pts, h.x, h.y, def.range, r * 0.8);
     return c.count >= min || c.boss ? c : null;
   }
+  areaAt(def, near, min = this.B.clusterMin) { return this.leadCluster(def, near, min, 0); }
   lineAt(def, near, min = this.B.lineCluster) {
     min = this.mopUp(min);
     const h = this.hero, c = this.cluster(near, h.x, h.y, def.range * 0.8, 90);
@@ -302,28 +330,35 @@ class SimBot {
     return f && f.alive && Math.hypot(f.x - h.x, f.y - h.y) <= def.range * 0.7 ? f : null;
   }
   selfCount(r) { return this.near(r).length; }
+  isSafeStep(x, y) {
+    const h = this.hero, p = this.scene.pathing;
+    return !p.circleBlocked(x, y, h.radius, h.ghost) && !this.inDanger(x, y) && p.los(h.x, h.y, x, y, h.radius, h.ghost);
+  }
   awayFrom(list, dist) {
     const h = this.hero;
     let dx = 0, dy = 0;
     for (const e of list) { const d = Math.hypot(h.x - e.x, h.y - e.y) || 1; dx += (h.x - e.x) / d; dy += (h.y - e.y) / d; }
     const home = this.home(), hx = home.x - h.x, hy = home.y - h.y, hd = Math.hypot(hx, hy) || 1;
     dx += hx / hd; dy += hy / hd;
-    const d = Math.hypot(dx, dy) || 1;
-    return { x: h.x + dx / d * dist, y: h.y + dy / d * dist };
+    const base = Math.atan2(dy, dx);
+    for (const off of [0, 0.785, -0.785, 1.571, -1.571, 2.356, -2.356, Math.PI]) {
+      const a = base + off, tx = h.x + Math.cos(a) * dist, ty = h.y + Math.sin(a) * dist;
+      if (this.isSafeStep(tx, ty)) return { x: tx, y: ty };
+    }
+    return { x: h.x + Math.cos(base) * dist, y: h.y + Math.sin(base) * dist };
   }
   threatsWithin(r) { return this.near(r).filter(e => !e.def.structureBreaker || e.isBoss); }
-  bigTarget(near, range) {
-    const h = this.hero;
-    let best = null;
-    for (const e of near) if (e.edgeDist(h.x, h.y) <= range && (!best || e.maxHp > best.maxHp)) best = e;
-    return best;
-  }
 
-  // Would the hero's body at (x, y) be hit by a pending boss telegraph? (Boss.dangerAt: circles and charge lines.)
+  // Would the hero's body at (x, y) be hit by a pending boss telegraph or explosive elite hazard?
   inDanger(x, y) {
     const pad = this.hero.radius + this.B.dodgePad;
     for (const e of this.scene.enemies) {
       if (e.alive && e.isBoss && e.dangerAt(x, y, pad)) return true;
+    }
+    if (this.scene.hazards) {
+      for (const z of this.scene.hazards) {
+        if (Math.hypot(x - z.x, y - z.y) <= z.r + pad) return true;
+      }
     }
     return false;
   }
@@ -331,13 +366,13 @@ class SimBot {
   // The nearest spot in a straight walkable line clear of every pending telegraph (rings of B.dodgeRings px, slightly toward the Keep);
   // none in reach: straight away from the telegraphs.
   escapeSpot() {
-    const h = this.hero, B = this.B, p = this.scene.pathing, home = this.home();
+    const h = this.hero, B = this.B, home = this.home();
     const ha = Math.atan2(home.y - h.y, home.x - h.x);
     let best = null, bestS = Infinity;
     for (const r of B.dodgeRings) {
       for (let i = 0; i < B.dodgeDirs; i++) {
         const a = i / B.dodgeDirs * Math.PI * 2, x = h.x + Math.cos(a) * r, y = h.y + Math.sin(a) * r;
-        if (p.circleBlocked(x, y, h.radius, h.ghost) || this.inDanger(x, y) || !p.los(h.x, h.y, x, y, h.radius, h.ghost)) continue;
+        if (!this.isSafeStep(x, y)) continue;
         const s = r - Math.cos(a - ha) * B.dodgeHomeBias;
         if (s < bestS) { bestS = s; best = { x, y }; }
       }
@@ -345,6 +380,7 @@ class SimBot {
     }
     const out = [];
     for (const e of this.scene.enemies) if (e.alive && e.isBoss) out.push(...e.dangerCentres());
+    if (this.scene.hazards) for (const z of this.scene.hazards) out.push(z);
     return this.awayFrom(out, B.telegraphDodge);
   }
 
@@ -397,9 +433,13 @@ class SimBot {
     const isTower = !!CONFIG.buildings[step].range;
     const up = this.upgradable(step);
     const doUpgrade = () => { this.pay(step, up.upgradeCost(), 'upgrade', step, up.level + 1); up.upgrade(); };
-    // towers: upgrade before building new; mines: build new before upgrading.
+    // towers: upgrade before building new; mines: build up to 4 first, then upgrade existing ones.
     // The spot is picked only when buying (the scan is expensive); no spot left → upgrade instead, or skip.
     if (isTower && up) return { cost: up.upgradeCost(), run: doUpgrade };
+    if (step === 'mine') {
+      const mines = sc.buildings.filter(b => b.alive && b.type === 'mine').length;
+      if (mines >= this.B.mineCap && up) return { cost: up.upgradeCost(), run: doUpgrade };
+    }
     const plan = sc.build.plan(step, this.player);   // a MAX strategy pays for the highest level the gold covers
     return {
       cost: plan.cost,
@@ -444,21 +484,25 @@ class SimBot {
     for (let y = ty - rt; y <= ty + rt; y++) for (let x = tx - rt; x <= tx + rt; x++) {
       if (!p.isPath(x, y)) continue;
       if (Math.hypot(x * T + T / 2 - cx, y * T + T / 2 - cy) > range) continue;
-      const fd = p.dist[p.idx(x, y)];
-      if (fd <= 45) cov += 1 + (45 - fd) / 45;
+      const fd = p.dist[p.idx(x, y)], maxFd = this.B.coverMaxFd;
+      if (fd <= maxFd) cov += 1 + (maxFd - fd) / maxFd;
     }
     return cov;
   }
 
-  // Towers: buildable spots covering the lane the most Keep damage came from (near its first tower), else round-robin.
+  // Towers: buildable spots covering the lane the most Keep damage came from (near its mid/outer standing tower), else round-robin.
   // Mines: buildable spots near the Keep that cover the least lane. The route rule is checked on the winner only.
   pickSpot(type) {
     const sc = this.scene, p = sc.pathing, def = CONFIG.buildings[type], T = CONFIG.TILE;
     const isTower = !!def.range;
     const maxLeak = Math.max(...this.leak);
     const lane = maxLeak > 0 ? this.leak.indexOf(maxLeak) : (this.laneRR++ % this.leak.length);
-    const anchorDef = CONFIG.map.towers[lane][0];
-    const anchor = isTower ? { x: anchorDef.x, y: anchorDef.y } : { x: CONFIG.map.keep.x + 2.5, y: CONFIG.map.keep.y + 2.5 };
+    const laneTowers = CONFIG.map.towers[lane];
+    const alive = sc.towers.filter(t => t.alive && t.lane === lane);
+    const midAlive = alive.find(t => t.order === 1) || alive[alive.length - 1];
+    const anchorDef = midAlive ? { x: midAlive.x / T, y: midAlive.y / T } : laneTowers[Math.min(1, laneTowers.length - 1)];
+    const anchor = isTower ? { x: anchorDef.x, y: anchorDef.y } : { x: CONFIG.map.keep.x + CONFIG.map.keep.w / 2, y: CONFIG.map.keep.y + CONFIG.map.keep.h / 2 };
+    const frosts = type === 'frost' ? sc.buildings.filter(b => b.alive && b.type === 'frost') : [];
     const cands = [], R = 14;
     const x0 = Math.max(0, Math.floor(anchor.x - 1 - R)), x1 = Math.min(p.W - 1, Math.ceil(anchor.x - 1 + R));
     for (let ty = Math.max(0, Math.floor(anchor.y - 1 - R)); ty <= Math.min(p.H - 1, Math.ceil(anchor.y - 1 + R)); ty++) for (let tx = x0; tx <= x1; tx++) {
@@ -467,7 +511,12 @@ class SimBot {
       const c = sc.build.check(type, tx, ty, this.player);
       if (!c.ok && !c.gold) continue;
       const cov = this.coverage(tx, ty, isTower ? def.range : 160);
-      cands.push({ tx, ty, score: isTower ? cov - d * 0.5 : -cov - d * 0.3 });
+      let penalty = 0;
+      if (frosts.length) {
+        const fx = CONFIG.px(tx + 1), fy = CONFIG.px(ty + 1);
+        for (const f of frosts) if (Math.hypot(fx - f.x, fy - f.y) < def.range * this.B.frostSpaceMul) penalty += this.B.frostSpacePenalty;
+      }
+      cands.push({ tx, ty, score: isTower ? cov - d * 0.5 - penalty : -cov - d * 0.3 });
     }
     cands.sort((a, b) => b.score - a.score);
     return cands.find(s => !p.wouldDisconnect(s.tx, s.ty, CONFIG.buildings.footprint)) || null;
@@ -479,12 +528,16 @@ SimBot.SKILL_AI = {
   // warrior
   charge(def, near) {
     const h = this.hero, f = this.focus;
-    if (this.retreating) return this.threatsWithin(this.B.retreatDashThreat).length ? this.home() : null;
+    if (this.retreating) return this.threatsWithin(this.B.retreatDashThreat).length && !this.inDanger(this.home().x, this.home().y) ? this.home() : null;
     const d = f && f.alive ? Math.hypot(f.x - h.x, f.y - h.y) : Infinity;
-    if (d > this.B.chargeMinDist && d <= def.range + 40) return f;
-    return this.lineAt(def, near);
+    const at = d > this.B.chargeMinDist && d <= def.range + 40 ? f : this.lineAt(def, near);
+    return at && !this.inDanger(at.x, at.y) ? at : null;
   },
-  leap(def, near) { return this.retreating ? null : this.areaAt(def, near); },
+  leap(def, near) {
+    if (this.retreating) return null;
+    const at = this.areaAt(def, near);
+    return at && !this.inDanger(at.x, at.y) ? at : null;
+  },
   whirlwind(def) {   // a crowd around the warrior, or a boss in reach
     const h = this.hero, r = h.skillRadius(def.radius);
     return this.selfCount(r) >= this.B.clusterMin + 1 || this.near(r).some(e => e.isBoss) ? h : null;
@@ -505,31 +558,50 @@ SimBot.SKILL_AI = {
   banner(def, near) { return this.areaAt(def, near, this.B.clusterMin + 1); },
   // mage
   freeze(def, near) { return this.areaAt(def, near); },
-  meteor(def, near) { return this.areaAt(def, near, this.B.clusterMin + 1); },
+  meteor(def, near) { return this.leadCluster(def, near, this.B.clusterMin + 1, this.B.meteorLead); },
   golem(def, near) { return this.areaAt(def, near, this.B.clusterMin + 1); },
   lightning(def, near) {
     const h = this.hero, f = this.focus;
     if (f && f.alive && f.edgeDist(h.x, h.y) <= def.range) return f;
     return near.find(e => e.edgeDist(h.x, h.y) <= def.range) || null;
   },
-  pool(def, near) { return this.areaAt(def, near); },
-  gravity(def, near) { return this.areaAt(def, near, this.B.clusterMin + 1); },
+  pool(def, near) { return this.leadCluster(def, near, this.B.clusterMin, this.B.zoneLead); },
+  gravity(def, near) { return this.leadCluster(def, near, this.B.clusterMin + 1, this.B.zoneLead); },
   polymorph(def, near) {
-    const h = this.hero, boss = near.find(e => e.isBoss && Math.hypot(e.x - h.x, e.y - h.y) <= def.range);
+    const h = this.hero, boss = near.find(e => (e.isBoss || (e.elite && e.elite.lt)) && Math.hypot(e.x - h.x, e.y - h.y) <= def.range);
     if (boss) return boss;
-    const t = this.threatsWithin(this.B.polyThreat);
-    return t.length >= this.B.clusterMin ? this.cluster(t, h.x, h.y, def.range, h.skillRadius(def.radius)) : null;
+    return this.areaAt(def, near, this.B.clusterMin + 1);
   },
   // archer
   volley(def, near) { return this.lineAt(def, near); },
-  rain(def, near) { return this.areaAt(def, near); },
+  rain(def, near) { return this.leadCluster(def, near, this.B.clusterMin, this.B.zoneLead); },
   trap(def, near) {
-    const h = this.hero, f = this.focus;
-    if (!f || !f.alive || Math.hypot(f.x - h.x, f.y - h.y) > def.range) return null;
+    const h = this.hero, p = this.scene.pathing;
+    let f = this.focus;
+    if (!f || !f.alive || Math.hypot(f.x - h.x, f.y - h.y) > def.range) {
+      f = null;
+      let bestFd = Infinity;
+      for (const e of near) {
+        if (Math.hypot(e.x - h.x, e.y - h.y) > def.range) continue;
+        const fd = p.flowDistAt(e.x, e.y);
+        if (fd < bestFd) { bestFd = fd; f = e; }
+      }
+    }
+    if (!f) return null;
     const lead = this.B.trapLead;
     return { x: f.x + (f.vx || 0) * lead, y: f.y + (f.vy || 0) * lead };   // in the path of the lead enemy
   },
-  mark(def, near) { return this.bigTarget(near, def.range); },
+  mark(def, near) {
+    const h = this.hero;
+    let best = null, bestScore = -Infinity;
+    for (const e of near) {
+      if (e.edgeDist(h.x, h.y) > def.range) continue;
+      const unmarked = !(e.status && e.status.markT > 0);
+      const score = (e.isBoss ? 1e6 : e.elite && e.elite.lt ? 1e5 : 0) + (unmarked ? 1e4 : 0) + e.maxHp;
+      if (score > bestScore) { bestScore = score; best = e; }
+    }
+    return best;
+  },
   rapid(def) { const h = this.hero; return this.near(h.def.range).length ? h : null; },
   mirror(def) {   // a fight worth doubling: a pack in range or a boss
     const h = this.hero, list = this.near(h.def.range);

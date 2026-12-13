@@ -16,8 +16,11 @@ class Economy {
     this.shareAcc = {};  // fractional gold carried between shared payouts, per source (addShare)
   }
 
-  // This wallet's part of every team stream: 1 solo, 1/N with N players.
-  get share() { return 1 / this.scene.players.length; }
+  // This wallet's part of every team stream: 1 solo, goldScale[N-1]/N with N players.
+  get share() {
+    const n = this.scene.players.length;
+    return ((CONFIG.coop.goldScale && CONFIG.coop.goldScale[n - 1]) || 1) / n;
+  }
 
   // Gold per second: this wallet's share of the passive stream plus every living Gold Mine at its level's tick.
   get rate() {

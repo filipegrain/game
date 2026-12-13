@@ -29,10 +29,12 @@ class SimRecorder {
     ev.once('shutdown', () => subs.forEach(([n, f]) => ev.off(n, f)));
     on('skillCast', (k, h) => { const id = h.skillIds[k]; this.casts[id] = (this.casts[id] || 0) + 1; });
     on('heroDied', (h) => { this.heroDeaths.push([this.wave(), Math.round(scene.stats.time), h.level]); });
+    on('waveCleared', (n) => {
+      const k = scene.keep, h = scene.me.hero;
+      this.waves.push([n, +(scene.stats.time - this.waveStartT).toFixed(1), Math.round(k.hp / k.maxHp * 100), h.level, this.teamEarned(), this.heroDeaths.length]);
+    });
     on('waveStart', (n, plan) => {
-      const k = scene.keep, h = scene.me.hero;   // every hero levels on the same wave clears
       if (plan && plan.bossList.length) this.bossWaves.push([n, plan.bossList.map(b => b.type)]);
-      if (n > 1) this.waves.push([n - 1, +(scene.stats.time - this.waveStartT).toFixed(1), Math.round(k.hp / k.maxHp * 100), h.level, this.teamEarned(), this.heroDeaths.length]);
       this.waveStartT = scene.stats.time;
     });
     on('keepUpgraded', (level) => { this.keepLevels.push([this.wave(), level]); });

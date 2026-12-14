@@ -118,7 +118,7 @@ class Relics {
     if (!best) return;
     const dmg = hero.skillDamage(os.dmgBase) + os.adMul * hero.stats.damage;
     for (const e of Combat.enemiesInRadius(best.x, best.y, os.radius)) {
-      Combat.dealDamage(e, dmg, { source: hero, elem: 'burn', color: '#ff5030' });
+      Combat.dealDamage(e, dmg, { source: hero, relic: true, elem: 'burn', color: '#ff5030' });
     }
     Feel.ring(best.x, best.y, os.radius, os.color, { from: 10, duration: 360, width: 6, fill: true });
     Feel.burst(best.x, best.y, os.color, 16);
@@ -142,7 +142,7 @@ class Relics {
     const R = CONFIG.relics.cryoShatter;
     const sDmg = Math.min(R.shatterCapBase + src.level * R.shatterCapPerLevel, Math.round(target.maxHp * R.shatterMul));
     for (const e of Combat.enemiesInRadius(target.x, target.y, R.shatterRadius)) {
-      if (e !== target) Combat.dealDamage(e, sDmg, { source: src, combo: true, color: '#67e8f9' });
+      if (e !== target) Combat.dealDamage(e, sDmg, { source: src, combo: true, relic: true, color: '#67e8f9' });
     }
     Feel.ring(target.x, target.y, R.shatterRadius, 0x67e8f9, { from: 6, duration: 240, width: 4 });
   }

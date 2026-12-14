@@ -1,6 +1,6 @@
 # Litoral Defense
 
-Jogo top-down 2D em pixel art de defesa costeira inspirado em *Pacific Rim* (Mechs vs Kaijus), construído com Phaser 4. Escolha seu Jaeger Mech (**Titã Brasa**, **Trovão Azul**, **Falcão Costeiro** ou **Forja Naval**), selecione 3 habilidades e 1 suprema, e defenda a **Base de Defesa** contra 30 ondas de kaijus emergindo do mar em três rotas (com opção de continuar no **Modo Infinito** após vencer). A onda 30 traz o kaiju chefe final (**Leviatã Alfa**). Você vence ao derrotá-lo e perde se a Base cair. Até 3 jogadores podem jogar juntos online ou com bots aliados.
+Jogo top-down 2D em pixel art de defesa costeira inspirado em *Pacific Rim* (Mechs vs Kaijus), construído com Phaser 4. Escolha seu Jaeger Mech (**Titã Brasa**, **Trovão Azul**, **Falcão Costeiro** ou **Forja Naval**), cada um com 3 habilidades e 1 suprema fixas, e defenda a **Base de Defesa** contra 30 ondas de kaijus emergindo do mar em três rotas (com opção de continuar no **Modo Infinito** após vencer). A onda 30 traz o kaiju chefe final (**Leviatã Alfa**). Você vence ao derrotá-lo e perde se a Base cair. Até 3 jogadores podem jogar juntos online ou com bots aliados.
 
 Não há arquivos externos de imagem ou som: toda a pixel art 2D (personagens em 128×128, estruturas, coqueiros e prédios costeiros) é gerada pelo script em `tools/pixelart/build.mjs` e embutida em base64, e todos os efeitos sonoros são sintetizados via WebAudio. Por isso o jogo roda direto de um arquivo local.
 
@@ -12,15 +12,15 @@ Abra `index.html` no navegador. O Phaser 4 carrega via CDN (requer conexão à i
 python -m http.server   # depois abra http://localhost:8000
 ```
 
-No menu (**LITORAL DEFENSE**), escolha um Mech, 3 habilidades regulares e 1 suprema (ou **ALEATÓRIO**), e pressione **Enter** ou **JOGAR** para abrir o lobby:
+No menu (**LITORAL DEFENSE**), escolha um Mech para ver suas 3 habilidades e 1 suprema, e pressione **Enter** ou **JOGAR** para abrir o lobby:
 
 - **INICIAR** (ou **Enter**) começa a partida. Sozinho, roda no modo solo.
 - **DIFICULDADE** alterna entre **Normal** e **Difícil**.
 - **MAPA** alterna entre **Orla Atlântica**, **Porto Industrial** (píeres estreitos e pontes) e **Baía Aberta** (terreno amplo para labirintos de torres).
-- **AMEAÇA** permite ativar/desativar Protocolos de Ameaça (mutadores como *Base Vulnerável*, *Maré Frenética*, *Economia de Guerra*, *Temporada de Chefes*, *Protocolo Caos* e *Surto de Elites*), multiplicando a pontuação.
+- **AMEAÇA** permite ativar/desativar Protocolos de Ameaça (mutadores como *Base Vulnerável*, *Maré Frenética*, *Economia de Guerra*, *Temporada de Chefes* e *Surto de Elites*), multiplicando a pontuação.
 - **DESAFIO DIÁRIO** gera uma partida determinística diária com mapa, dificuldade e mutadores sorteados pela data.
 - **MEDALHAS & SKINS** no menu principal acompanham conquistas permanentes e liberam skins para os Jaegers.
-- **+ ADICIONAR BOT** adiciona até 2 bots aliados na equipe, permitindo configurar o Mech, habilidades (**MECH E HABS**) e estilo de jogo (**ESTILO**).
+- **+ ADICIONAR BOT** adiciona até 2 bots aliados na equipe, permitindo configurar o Mech (**TROCAR MECH**) e estilo de jogo (**ESTILO**).
 - **Co-op Online**: digite seu nome e clique em **CRIAR SALA** ou digite um código e clique em **ENTRAR**.
 
 ## Controles

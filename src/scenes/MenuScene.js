@@ -1,10 +1,7 @@
-// Hero select + skill picks in one screen: hero tabs over a showcase of the selected hero filling the left
-// side, the selected hero's skills in a grid to its right: the regular skills, then an Ultimate section. Pick
-// CONFIG.heroCommon.skillPicks regular skills (Q/W/E in order) and one ultimate (R), then PLAY opens LobbyScene (solo,
-// local bots or online). In bot mode (data.bot, from the lobby's HERO & SKILLS) the same screen picks a lobby bot's hero
-// and skills: DONE saves them to the lobby's bots and goes back, nothing touches the player's own saved picks.
-
-const LOADOUT_KEY = 'cd_loadouts';   // localStorage: last picks per hero, [regular ids..., ultimate id]
+// Hero select + fixed kit display in one screen: hero tabs over a showcase of the selected hero filling the left
+// side, the selected hero's 3 regular skills (Q/W/E) and 1 ultimate (R) to its right, then PLAY opens LobbyScene (solo,
+// local bots or online). In bot mode (data.bot, from the lobby's TROCAR MECH) the same screen picks a lobby bot's hero:
+// DONE saves it to the lobby's bots and goes back.
 
 const CARD_BG = 0x111827, CARD_HOVER = 0x16202e;
 
@@ -67,19 +64,9 @@ class MenuScene extends Phaser.Scene {
   constructor() { super('MenuScene'); }
 
   init(data) {
-    let saved = {};
-    try { saved = JSON.parse(localStorage.getItem(LOADOUT_KEY) || '{}'); } catch (e) { /* ignore */ }
-    // skills: regular picks in Q/W/E order; ult: the R pick (a save from before ultimates gets the first one)
-    this.choice = { hero: (data && data.hero) || this.choice?.hero || 'warrior', skills: {}, ult: {} };
     // bot mode: { index (in the lobby's bots), name (LobbyScene.botName), hero, skills, back (the lobby's own hero) }
     this.botEdit = (data && data.bot) || null;
-    const pick = (h, ids) => {
-      const picked = Hero.splitSkills(h, Array.isArray(ids) ? ids : []);
-      this.choice.skills[h] = picked.regular.slice(0, CONFIG.heroCommon.skillPicks);
-      this.choice.ult[h] = picked.ults[0] || Hero.splitSkills(h).ults[0];
-    };
-    for (const h in CONFIG.heroes) pick(h, this.botEdit ? LobbyScene.botSkills(h) : saved[h]);
-    if (this.botEdit) { this.choice.hero = this.botEdit.hero; pick(this.botEdit.hero, this.botEdit.skills); }
+    this.choice = { hero: (this.botEdit && this.botEdit.hero) || (data && data.hero) || this.choice?.hero || 'warrior' };
   }
 
   create() {
@@ -127,7 +114,6 @@ class MenuScene extends Phaser.Scene {
   buildMenu() {
     const L = this.layer();
     this.heroCards = {};
-    this.heroPicksText = {};
     const heroes = Object.keys(CONFIG.heroes);
     heroes.forEach((key, i) => this.makeHeroTab(L, key, MENU.tabX(i, heroes.length), MENU.top, MENU.tabW(heroes.length), MENU.tabH));
     this.showcase = this.add.container(0, 0);
@@ -140,11 +126,11 @@ class MenuScene extends Phaser.Scene {
     L.add(this.add.text(MENU.side + 168, 14, 'MECHS VS KAIJUS  ·  COSTA BRASILEIRA',
       { fontFamily: FONT, fontSize: '10px', color: '#93c5fd', fontStyle: 'bold' }).setOrigin(0, 0.5));
 
-    // Caption row: the hero column's title, then what a pick does and how tiers arrive above the grid.
+    // Caption row: the hero column's title, then the hero's fixed kit and how tiers arrive above the grid.
     L.add(this.add.text(MENU.side, MENU.captionY, this.botEdit ? this.botEdit.name.toUpperCase() + ': ESCOLHA O MECH' : 'ESCOLHA SEU MECH',
       { fontFamily: FONT, fontSize: '11px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(0, 0.5));
     L.add(this.add.text(MENU.gridX(), MENU.captionY,
-      `ESCOLHA ${CONFIG.heroCommon.skillPicks} HABILIDADES (${REGULAR_KEYS.join(' / ')})  +  1 SUPREMA (${ULT_KEY})`,
+      `HABILIDADES DO MECH (${REGULAR_KEYS.join(' / ')})  +  SUPREMA (${ULT_KEY})`,
       { fontFamily: FONT, fontSize: '11px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(0, 0.5));
     L.add(this.add.text(CONFIG.VIEW_W - MENU.side, MENU.captionY,
       `MELHORIAS NO NV ${CONFIG.heroCommon.ascensionEvery} E ${CONFIG.heroCommon.ascensionEvery * 2}  ·  II OURO  ·  III ROXO`,
@@ -157,21 +143,19 @@ class MenuScene extends Phaser.Scene {
       { fontFamily: FONT, fontSize: '11px', color: '#6b7280' }).setOrigin(1, 0.5));
 
     // Equal buttons along the bottom. PLAY opens the lobby (solo, local bots, online); bot mode has CANCEL / DONE.
-    const bw = this.botEdit ? 140 : 122, bh = 36, gap = this.botEdit ? 10 : 8, y = 652, count = this.botEdit ? 3 : 6;
+    const bw = this.botEdit ? 160 : 136, bh = 36, gap = this.botEdit ? 12 : 10, y = 652, count = this.botEdit ? 2 : 5;
     const x0 = (CONFIG.VIEW_W - (bw * count + gap * (count - 1))) / 2;
     const bx = (i) => x0 + i * (bw + gap);
     if (this.botEdit) {
       this.btn(L, bx(0), y, bw, bh, 'CANCELAR', () => this.backToLobby(), 0x102033, 0x1e3a5f, 13);
-      this.btn(L, bx(1), y, bw, bh, 'ALEATÓRIO', () => this.randomizeSkills(), 0x3a2f0a, 0xffd23f, 13);
-      this.confirmBtn = this.btn(L, bx(2), y, bw, bh, 'CONCLUIR', () => this.confirm(), 0x24563a, 0x7cf29a, 13);
+      this.confirmBtn = this.btn(L, bx(1), y, bw, bh, 'CONCLUIR', () => this.confirm(), 0x24563a, 0x7cf29a, 13);
     } else {
       const unlockedN = typeof Meta !== 'undefined' ? Meta.load().unlocked.length : 0;
       this.btn(L, bx(0), y, bw, bh, 'EDITOR DE MAPA', () => this.scene.start('MapEditorScene'), 0x102033, 0x1e3a5f, 11);
       this.btn(L, bx(1), y, bw, bh, 'CONTROLES', () => this.openControls(), 0x102033, 0x1e3a5f, 12);
       this.btn(L, bx(2), y, bw, bh, `MEDALHAS (${unlockedN}/${CONFIG.achievements.length})`, () => this.openMedals(), 0x102033, 0x38bdf8, 11);
       this.btn(L, bx(3), y, bw, bh, 'WIKI', () => this.scene.start('WikiScene', { from: 'menu' }), 0x102033, 0x1e3a5f, 12);
-      this.btn(L, bx(4), y, bw, bh, 'ALEATÓRIO', () => this.randomizeSkills(), 0x3a2f0a, 0xffd23f, 12);
-      this.confirmBtn = this.btn(L, bx(5), y, bw, bh, 'JOGAR', () => this.confirm(), 0x7a2a2a, 0xff6060, 13);
+      this.confirmBtn = this.btn(L, bx(4), y, bw, bh, 'JOGAR', () => this.confirm(), 0x7a2a2a, 0xff6060, 13);
     }
 
     this.skillGrid = this.add.container(0, 0);
@@ -183,21 +167,11 @@ class MenuScene extends Phaser.Scene {
   buildSkills() {
     if (!this.skillGrid) return;
     this.skillGrid.removeAll(true);
-    this.skillCards = {};
     const hero = this.choice.hero, { cards, ultY } = MENU.layout(hero);
     cards.forEach(c => this.makeSkillCard(this.skillGrid, hero, c.id, c.x, c.y, c.w, c.h));
     this.skillGrid.add(this.add.text(MENU.gridX() + 2, ultY + MENU.ultHead / 2 - 1,
-      'SUPREMA  ·  ESCOLHA 1  ·  TECLA ' + ULT_KEY + '  ·  RECARGA LONGA',
+      'SUPREMA  ·  TECLA ' + ULT_KEY + '  ·  RECARGA LONGA',
       { fontFamily: FONT, fontSize: '11px', color: ULT_STYLE.css, fontStyle: 'bold' }).setOrigin(0, 0.5));
-    this.refreshSkills();
-  }
-
-  randomizeSkills() {
-    const hero = this.choice.hero, { regular, ults } = Hero.splitSkills(hero);
-    this.choice.skills[hero] = Phaser.Utils.Array.Shuffle(regular).slice(0, CONFIG.heroCommon.skillPicks);
-    this.choice.ult[hero] = Phaser.Utils.Array.Shuffle(ults)[0];
-    Sfx.play('click');
-    this.refreshSkills();
   }
 
   // ---------------------------------------------------------------- controls
@@ -279,11 +253,8 @@ class MenuScene extends Phaser.Scene {
     const accent = this.add.rectangle(x, y, 6, H, d.color).setOrigin(0);
     L.add([r, accent]);
     const short = Object.keys(CONFIG.heroes).length >= 4 ? d.name.split(' ')[0] : d.name;
-    L.add(this.add.text(x + 10, y + H / 2, short, { fontFamily: FONT, fontSize: '11px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0, 0.5));
-    const count = this.add.text(x + W - 6, y + H / 2, '', { fontFamily: FONT, fontSize: '10px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(1, 0.5);
-    L.add(count);
+    L.add(this.add.text(x + 12, y + H / 2, short, { fontFamily: FONT, fontSize: '12px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0, 0.5));
     this.heroCards[key] = { r, accent };
-    this.heroPicksText[key] = count;
   }
 
   // The selected hero filling the panel below the tabs: standing on a ring in its colour, name and tagline on top,
@@ -322,12 +293,10 @@ class MenuScene extends Phaser.Scene {
   }
 
   refreshHeroes() {
-    const n = CONFIG.heroCommon.skillPicks + 1;
     for (const k in this.heroCards) {
-      const picked = (this.choice.skills[k] || []).length + (this.choice.ult[k] ? 1 : 0), on = this.choice.hero === k;
+      const on = this.choice.hero === k;
       this.heroCards[k].r.setStrokeStyle(3, on ? 0xffd23f : 0x4b5563);
       this.heroCards[k].accent.setAlpha(on ? 1 : 0.35);
-      this.heroPicksText[k].setText(picked + '/' + n).setColor(picked === n ? '#fde68a' : '#9ca3af');
     }
   }
 
@@ -346,15 +315,14 @@ class MenuScene extends Phaser.Scene {
   // Icon, name and cast line on top, the base description, then the two ascension tiers anchored to the
   // card bottom so taller cards give the description the extra room.
   makeSkillCard(L, hero, id, x, y, W, H) {
-    const def = CONFIG.skills[hero][id];
-    const r = this.add.rectangle(x, y, W, H, CARD_BG).setOrigin(0).setStrokeStyle(3, def.ult ? ULT_STYLE.idleRim : 0x374151).setInteractive({ useHandCursor: true });
-    r.on('pointerdown', () => { Sfx.resume(); this.toggleSkill(id); });
-    this.hoverFill(r, CARD_BG, CARD_HOVER);
+    const def = CONFIG.skills[hero][id], { regular } = Hero.splitSkills(hero);
+    const key = def.ult ? ULT_KEY : REGULAR_KEYS[regular.indexOf(id)];
+    const r = this.add.rectangle(x, y, W, H, CARD_BG).setOrigin(0).setStrokeStyle(3, def.ult ? ULT_STYLE.accent : 0x374151);
     const g = this.add.graphics();
     g.fillStyle(0x1a2030, 1); g.fillRoundedRect(x + 14, y + 12, 40, 40, 6);
     drawSkillIcon(g, def, x + 34, y + 32, 13);
     const how = def.cast === 'aim' ? 'Mirada' : 'Instantânea';
-    const badge = this.add.text(x + W - 12, y + 11, '', { fontFamily: FONT, fontSize: '17px', color: '#0f131a', fontStyle: 'bold', backgroundColor: def.ult ? ULT_STYLE.css : '#ffd23f', padding: { x: 7, y: 1 } }).setOrigin(1, 0);
+    const badge = this.add.text(x + W - 12, y + 11, key || '', { fontFamily: FONT, fontSize: '17px', color: '#0f131a', fontStyle: 'bold', backgroundColor: def.ult ? ULT_STYLE.css : '#ffd23f', padding: { x: 7, y: 1 } }).setOrigin(1, 0);
     L.add([r, g, badge]);
     L.add(this.add.text(x + 62, y + 9, def.name, { fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold', wordWrap: { width: W - 108 } }));
     L.add(this.add.text(x + 64, y + 30, (def.ult ? 'SUPREMA · ' : '') + how + ' · ' + def.cd + 's' + (def.utility ? ' · utilidade' : ''), { fontFamily: FONT, fontSize: '10px', color: def.ult ? ULT_STYLE.css : '#9ca3af' }));
@@ -376,54 +344,14 @@ class MenuScene extends Phaser.Scene {
       this.fitText(L, x + 14, line + 13, up.desc,
         { fontFamily: FONT, fontSize: '10px', color: '#9ca3af', lineSpacing: 0, wordWrap: { width: W - 28 } }, tierH - 15);
     });
-
-    this.skillCards[id] = { r, badge, ult: !!def.ult };
   }
 
-  // A regular skill toggles in or out of the Q/W/E picks; an ultimate is the one R pick (clicking it again clears it).
-  toggleSkill(id) {
-    const hero = this.choice.hero, picks = this.choice.skills[hero];
-    if (CONFIG.skills[hero][id].ult) {
-      this.choice.ult[hero] = this.choice.ult[hero] === id ? null : id;
-      Sfx.play('click');
-      this.refreshSkills();
-      return;
-    }
-    const i = picks.indexOf(id);
-    if (i >= 0) picks.splice(i, 1);
-    else if (picks.length < CONFIG.heroCommon.skillPicks) picks.push(id);
-    else { Sfx.play('error'); return; }
-    Sfx.play('click');
-    this.refreshSkills();
-  }
-
-  refreshSkills() {
-    const hero = this.choice.hero, picks = this.choice.skills[hero], ult = this.choice.ult[hero], n = CONFIG.heroCommon.skillPicks;
-    for (const id in this.skillCards) {
-      const c = this.skillCards[id], key = c.ult ? (id === ult ? ULT_KEY : null) : REGULAR_KEYS[picks.indexOf(id)];
-      c.r.setStrokeStyle(3, key ? (c.ult ? ULT_STYLE.accent : 0xffd23f) : c.ult ? ULT_STYLE.idleRim : 0x374151);
-      c.badge.setText(key || '').setVisible(!!key);
-    }
-    const ready = picks.length === n && !!ult;
-    if (this.confirmBtn) { this.confirmBtn.r.setAlpha(ready ? 1 : 0.4); this.confirmBtn.t.setAlpha(ready ? 1 : 0.4); }
-    this.refreshHeroes();
-  }
-
-  saveLoadouts() {
-    const save = {};
-    for (const h in this.choice.skills) save[h] = this.choice.skills[h].concat(this.choice.ult[h] || []);
-    try { localStorage.setItem(LOADOUT_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ }
-    return save;
-  }
-
-  // The bottom-right button (confirmBtn) and Enter. PLAY: save the picks and open the lobby with this hero (it reads its
-  // skills from the save). Bot mode, DONE: hand the picks back to the lobby, which saves them to that bot.
+  // The bottom-right button (confirmBtn) and Enter. PLAY: open the lobby with this hero.
+  // Bot mode, DONE: hand the picks back to the lobby, which saves them to that bot.
   confirm() {
-    const hero = this.choice.hero, skills = this.choice.skills[hero], ult = this.choice.ult[hero];
+    const hero = this.choice.hero;
     Sfx.resume();
-    if (skills.length !== CONFIG.heroCommon.skillPicks || !ult) { Sfx.play('error'); return; }
-    if (this.botEdit) { this.backToLobby({ index: this.botEdit.index, hero, skills: skills.concat(ult) }); return; }
-    this.saveLoadouts();
+    if (this.botEdit) { this.backToLobby({ index: this.botEdit.index, hero, skills: Hero.loadout(hero) }); return; }
     this.scene.start('LobbyScene', { hero });
   }
 

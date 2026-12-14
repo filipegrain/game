@@ -25,11 +25,6 @@ class Hero extends Unit {
     return [...reg.slice(0, CONFIG.heroCommon.skillPicks), picked.ults[0] || all.ults[0]];
   }
 
-  static randomLoadout(heroKey, r = Math.random) {
-    const sp = Hero.splitSkills(heroKey);
-    return [...Meta.shuffle(sp.regular, r).slice(0, CONFIG.heroCommon.skillPicks), sp.ults[Math.floor(r() * sp.ults.length)]];
-  }
-
   // loadout: skill ids from CONFIG.skills[heroKey], bound to SKILL_KEYS in order (see Hero.loadout)
   constructor(scene, heroKey, loadout, x, y) {
     const d = CONFIG.heroes[heroKey];
@@ -523,13 +518,12 @@ class Hero extends Unit {
 
   attackInterval() { return 1 / (this.def.attackRate * this.stats.attackSpeed * this.atkSpeedMul); }
 
-  // Crit chance and damage multiplier. Base and item crit stats count for basic attacks and skills alike; the kit's
-  // bonuses (Last Stand) only for basic attacks (`attack`).
+  // Crit chance and damage multiplier. Base and item crit stats count for basic attacks and skills alike.
   critStats(attack) {
-    const hc = CONFIG.heroCommon, k = this.kit;
+    const hc = CONFIG.heroCommon;
     return {
-      chance: Math.min(1, hc.critChance + this.stats.critChance + (attack ? k.bonusCritChance : 0)),
-      mult: hc.critMult + this.stats.critDamage + (attack ? k.bonusCritDamage : Synergies.skillCritBonus(this)),
+      chance: Math.min(1, hc.critChance + this.stats.critChance),
+      mult: hc.critMult + this.stats.critDamage + (attack ? 0 : Synergies.skillCritBonus(this)),
     };
   }
   // One crit roll: the damage multiplier, 1 when it doesn't crit.
@@ -644,10 +638,7 @@ class Hero extends Unit {
   }
 
   // ------------------------------------------------------------ life
-  // Combat.dealDamage calls this after taking the HP and before its death check, so an undying hero (Last Stand)
-  // keeps 1 HP here.
   onDamaged(dmg, opts) {
-    if (this.hp < 1 && this.kit.undying) this.hp = 1;
     super.onDamaged(dmg, opts);
     if (dmg > this.maxHp * 0.08) Feel.shake(0.003, 80);
     if (this.sprite && this.alive && dmg >= this.maxHp * CONFIG.view.heroSprite.hitPct) this.sprite.hurt();

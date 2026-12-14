@@ -160,10 +160,6 @@ function attach(conn, room, seat) {
 function start(room, setup) {
   room.state = 'running';
   const party = room.seats.map(seatEntry);
-  if (room.match.mutators && room.match.mutators.includes('chaosLoadout')) {
-    const r = room.match.seed != null ? Meta.rng(room.match.seed + 77) : Math.random;
-    for (const e of party) e.skills = Hero.randomLoadout(e.hero, r);
-  }
   room.party = party;
   room.worker = new Worker(new URL('./room.mjs', import.meta.url), { workerData: { repo: REPO, party, match: room.match, setup } });
   room.worker.on('message', (m) => onRoomMessage(room, m));

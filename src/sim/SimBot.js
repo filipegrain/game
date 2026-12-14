@@ -67,8 +67,8 @@ class SimBot {
     const dist = SimBot.dist;
     this.homeT = this.retreating && dist(h, home) <= B.homeRadius ? this.homeT + B.thinkEvery : 0;
     const rested = frac >= B.resumeHp || (this.homeT >= B.retreatWait && frac >= B.retreatReady);
-    if (this.retreating && (rested || h.kit.undying)) this.retreating = false;   // Last Stand: fight on
-    if (!this.retreating && frac < B.retreatHp && !this.idle && !h.kit.undying) this.retreating = true;
+    if (this.retreating && rested) this.retreating = false;
+    if (!this.retreating && frac < B.retreatHp && !this.idle) this.retreating = true;
 
     if (this.idle) {
       if (dist(h, home) > 160 && (!h.order || h.order.type !== 'move')) h.commandMove(home.x, home.y);
@@ -276,23 +276,20 @@ class SimBot {
     const h = this.hero, B = this.B;
     if (!h.alive || h.kit.busy || h.stunned) return;
     const inDanger = this.inDanger(h.x, h.y);
+    if (inDanger) return;
     const near = this.near(B.scanRange);
     if (!near.length) return;
-    const allowDanger = (id) => (id === 'laststand' && h.hp < h.maxHp * B.standHp) || (id === 'riposte' && h.hp < h.maxHp * B.riposteDangerHp);
-    const allowRetreat = new Set(['charge', 'net', 'warcry', 'laststand', 'riposte']);
     for (const k of SKILL_KEYS) {
       if (!this.ready(k)) continue;
       const id = h.skillIds[k];
-      if (inDanger && !allowDanger(id)) continue;
-      if (this.retreating && !allowRetreat.has(id)) continue;
+      if (this.retreating && id !== 'charge') continue;
       const rule = SimBot.SKILL_AI[id];
       const def = h.skillDef(k), at = rule && rule.call(this, def, near);
       if (!at) continue;
       const p = at === h || def.aim === 'target' ? at : this.scatter(at);   // clicking a unit is exact; skillshots are not
       if (h.tryCast(k, p.x, p.y)) {
-        // HeroKit.cast clears h.order: restore dodging or retreating so the hero never walks back into danger.
-        if (inDanger) this.dodgeTelegraph();
-        else if (this.retreating) {
+        // HeroKit.cast clears h.order: restore retreating so the hero never walks back into danger.
+        if (this.retreating) {
           const home = this.home();
           if (SimBot.dist(h, home) > B.homeRadius) h.commandMove(home.x, home.y);
         }
@@ -440,7 +437,7 @@ class SimBot {
     if (isTower && up) return { cost: up.upgradeCost(), run: doUpgrade };
     if (step === 'mine') {
       const mines = sc.buildings.filter(b => b.alive && b.type === 'mine').length;
-      if (mines >= this.B.mineCap && up) return { cost: up.upgradeCost(), run: doUpgrade };
+      if (mines >= this.B.mineCap) return up ? { cost: up.upgradeCost(), run: doUpgrade } : null;
     }
     const plan = sc.build.plan(step, this.player);   // a MAX strategy pays for the highest level the gold covers
     return {
@@ -550,36 +547,16 @@ SimBot.SKILL_AI = {
     const h = this.hero, r = h.skillRadius(def.radius);
     return this.selfCount(r) >= this.B.clusterMin + 1 || this.near(r).some(e => e.isBoss) ? h : null;
   },
-  laststand(def) {   // low and still in the fight, swarmed, or squaring up to a boss
-    const B = this.B, h = this.hero, threats = this.threatsWithin(B.standThreat).length;
-    return (threats && h.hp < h.maxHp * B.standHp) || threats >= B.clusterMin + 2 ||
-      this.near(B.standThreat).some(e => e.isBoss && e.target === h) ? h : null;
-  },
-  warcry(def) {
-    const h = this.hero, n = this.selfCount(h.skillRadius(def.radius));
-    return n >= this.B.clusterMin + 1 || (n && h.hp < h.maxHp * this.B.warcryHp) ? h : null;
-  },
-  riposte() {
-    const B = this.B;
-    return this.threatsWithin(B.riposteThreat).length >= B.riposteMin || this.near(B.riposteBossRange).some(e => e.isBoss) ? this.hero : null;
-  },
   banner(def, near) { return this.areaAt(def, near, this.B.clusterMin + 1); },
   // mage
   freeze(def, near) { return this.areaAt(def, near); },
   meteor(def, near) { return this.leadCluster(def, near, this.B.clusterMin + 1, this.B.meteorLead); },
-  golem(def, near) { return this.areaAt(def, near, this.B.clusterMin + 1); },
   lightning(def, near) {
     const h = this.hero, f = this.focus;
     if (f && f.alive && f.edgeDist(h.x, h.y) <= def.range) return f;
     return near.find(e => e.edgeDist(h.x, h.y) <= def.range) || null;
   },
   pool(def, near) { return this.leadCluster(def, near, this.B.clusterMin, this.B.zoneLead); },
-  gravity(def, near) { return this.leadCluster(def, near, this.B.clusterMin + 1, this.B.zoneLead); },
-  polymorph(def, near) {
-    const h = this.hero, boss = near.find(e => (e.isBoss || (e.elite && e.elite.lt)) && Math.hypot(e.x - h.x, e.y - h.y) <= def.range);
-    if (boss) return boss;
-    return this.areaAt(def, near, this.B.clusterMin + 1);
-  },
   // archer
   volley(def, near) { return this.lineAt(def, near); },
   rain(def, near) { return this.leadCluster(def, near, this.B.clusterMin, this.B.zoneLead); },
@@ -599,26 +576,7 @@ SimBot.SKILL_AI = {
     const lead = this.B.trapLead;
     return { x: f.x + (f.vx || 0) * lead, y: f.y + (f.vy || 0) * lead };   // in the path of the lead enemy
   },
-  mark(def, near) {
-    const h = this.hero;
-    let best = null, bestScore = -Infinity;
-    for (const e of near) {
-      if (e.edgeDist(h.x, h.y) > def.range) continue;
-      const unmarked = !(e.status && e.status.markT > 0);
-      const score = (e.isBoss ? 1e6 : e.elite && e.elite.lt ? 1e5 : 0) + (unmarked ? 1e4 : 0) + e.maxHp;
-      if (score > bestScore) { bestScore = score; best = e; }
-    }
-    return best;
-  },
   rapid(def) { const h = this.hero; return this.near(h.def.range).length ? h : null; },
-  mirror(def) {   // a fight worth doubling: a pack in range or a boss
-    const h = this.hero, list = this.near(h.def.range);
-    return list.length >= this.B.clusterMin || list.some(e => e.isBoss) ? h : null;
-  },
-  net(def, near) {   // the nearest threat, else a pack in front (the recoil keeps the archer at range)
-    const t = this.threatsWithin(this.B.netThreat);
-    return t.length ? t[0] : this.retreating ? null : this.lineAt(def, near);
-  },
   // engineer
   turret(def, near) {
     const h = this.hero, f = this.focus;
@@ -627,21 +585,8 @@ SimBot.SKILL_AI = {
     const dx = h.x - at.x, dy = h.y - at.y, l = Math.hypot(dx, dy) || 1;
     return { x: at.x + dx / l * 80, y: at.y + dy / l * 80 };
   },
-  overdrive(def) {
-    const h = this.hero, r = h.skillRadius(def.radius);
-    const hasDamagedBuild = this.scene.buildings.some(b => b.alive && b.edgeDist(h.x, h.y) <= r && (b.hp < b.maxHp * 0.9 || this.near(def.radius + 200).length > 0));
-    return hasDamagedBuild || h.hp < h.maxHp * 0.7 || this.selfCount(r) >= this.B.clusterMin ? h : null;
-  },
   emp(def, near) { return this.areaAt(def, near); },
   barricade(def, near) { return this.leadCluster(def, near, this.B.clusterMin, this.B.zoneLead); },
-  magnet(def, near) {
-    const t = this.threatsWithin(this.B.netThreat);
-    return t.length ? t[0] : this.retreating ? null : this.lineAt(def, near);
-  },
-  mechbay() {
-    const damaged = this.scene.buildings.some(b => b.alive && b.hp < b.maxHp * 0.8) || this.scene.towers.some(t => t.alive && t.hp < t.maxHp * 0.8);
-    return damaged || this.near(500).length >= this.B.clusterMin || this.near(700).some(e => e.isBoss) ? this.hero : null;
-  },
   orbitalBeam(def, near) { return this.leadCluster(def, near, this.B.clusterMin, this.B.zoneLead); },
 };
 

@@ -19,7 +19,7 @@ const SimReport = {
   // k: a hero key or a build 'hero/loadout'
   heroName(k) { const [h, l] = k.split('/'); return (CONFIG.heroes[h] ? CONFIG.heroes[h].name : h) + (l ? ' · ' + l : ''); },
   skillName(h, id) { return CONFIG.skills[h] && CONFIG.skills[h][id] ? CONFIG.skills[h][id].name : id; },
-  isSkillDamage(k) { return k.startsWith('hero:') && !['hero:attack', 'hero:chain', 'hero:thorns'].includes(k); },
+  isSkillDamage(k) { return k.startsWith('hero:') && !['hero:attack', 'hero:chain', 'hero:thorns', 'hero:combo', 'hero:relic'].includes(k); },
   stratName(k) { return CONFIG.sim.strategies[k] ? CONFIG.sim.strategies[k].label : k; },
   // Enemy and boss ids both appear in the damage categories; neither has to be in CONFIG.enemies.
   enemyName(type) {
@@ -332,8 +332,8 @@ const SimReport = {
     else L.push('No boss fights recorded.', '');
 
     L.push('## Damage share by source (% of damage dealt to enemies)', '');
-    const srcCols = [['Atk', ['hero:attack', 'hero:chain', 'hero:thorns']], ['Skills', (c) => Object.keys(c.damage).filter(k => this.isSkillDamage(k))],
-      ['Arrow', ['tower:arrow']], ['Cannon', ['tower:cannon']], ['Frost', ['tower:frost']], ['Keep', ['keep']], ['Allies', ['ally:soldier', 'ally:archer']]];
+    const srcCols = [['Atk', ['hero:attack', 'hero:chain']], ['Skills', (c) => Object.keys(c.damage).filter(k => this.isSkillDamage(k))],
+      ['Procs', ['hero:combo', 'hero:relic', 'hero:thorns']], ['Arrow', ['tower:arrow']], ['Cannon', ['tower:cannon']], ['Frost', ['tower:frost']], ['Keep', ['keep']], ['Allies', ['ally:soldier', 'ally:archer']]];
     table(['Hero', 'Strategy'].concat(srcCols.map(x => x[0])), C.map(c => {
       const tot = Object.values(c.damage).reduce((a, b) => a + b, 0);
       return [this.heroName(c.build), this.stratName(c.strategy)].concat(srcCols.map(([, ks]) => this.pct((typeof ks === 'function' ? ks(c) : ks).reduce((a, k) => a + (c.damage[k] || 0), 0), tot)));

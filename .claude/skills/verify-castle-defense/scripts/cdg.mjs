@@ -308,27 +308,14 @@ async function main() {
         break;
       }
       case 'start': {
-        const [hero, list] = a;
+        const [hero] = a;
         if (!(await evaluate(c, `game.scene.isActive('MenuScene')`))) die('MenuScene is not active');
         // Menu layout comes from MENU in src/scenes/MenuScene.js, so the coordinates never drift.
         const heroes = await evaluate(c, `Object.keys(CONFIG.heroes)`);
-        if (!heroes.includes(hero)) die('usage: start <' + heroes.join('|') + '> [skillId,skillId,skillId,ultimateId]');
-        // Clicking a hero card in the left column rebuilds the skill grid.
+        if (!heroes.includes(hero)) die('usage: start <' + heroes.join('|') + '>');
+        // Clicking a hero card in the left column selects the hero and its fixed kit.
         const heroAt = await evaluate(c, `(() => { const n = Object.keys(CONFIG.heroes).length, i = ${heroes.indexOf(hero)}; return { x: MENU.tabX(i, n) + MENU.tabW(n) / 2, y: MENU.top + MENU.tabH / 2 }; })()`);
         await click(c, heroAt.x, heroAt.y);
-        // Skill cards: the grid right of the hero column (MENU.layout: regular rows, then the Ultimate row).
-        // Clear the remembered regular picks, click the requested regular ones in order (Q/W/E), then the ultimate (R)
-        // unless it is already the R pick. Default: the first three regular skills and the first ultimate.
-        const ids = await evaluate(c, `Object.keys(CONFIG.skills.${hero})`);
-        const ults = await evaluate(c, `Object.keys(CONFIG.skills.${hero}).filter(id => CONFIG.skills.${hero}[id].ult)`);
-        const want = list ? list.split(',') : ids.filter(id => !ults.includes(id)).slice(0, 3).concat(ults[0]);
-        for (const id of want) if (!ids.includes(id)) die('unknown skill ' + id + ' (have: ' + ids.join(', ') + ')');
-        const picked = await evaluate(c, `game.scene.getScene('MenuScene').choice.skills.${hero}.slice()`);
-        const ultNow = await evaluate(c, `game.scene.getScene('MenuScene').choice.ult.${hero} || null`);
-        const cells = await evaluate(c, `Object.fromEntries(MENU.layout('${hero}').cards.map(k => [k.id, [k.x + k.w / 2, k.y + k.h / 2]]))`);
-        const cardAt = (id) => cells[id];
-        for (const id of picked) await click(c, ...cardAt(id));
-        for (const id of want) if (!ults.includes(id) || id !== ultNow) await click(c, ...cardAt(id));
         // PLAY, then the lobby's START: click the real button rectangles, so neither layout is mirrored here. The
         // lobby starts the saved local party (a fresh profile has no bots; `?players=N` still adds dev teammates).
         const btnAt = (scene, btn) => evaluate(c, `(() => { const r = game.scene.getScene('${scene}').${btn}.r; return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);

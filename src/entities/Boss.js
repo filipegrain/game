@@ -66,10 +66,6 @@ class Boss extends Enemy {
       if (this.charge) this.finishCharge();
       this.vx = 0; this.vy = 0; this.syncGfx(); return;
     }
-    if (this.status.polyT > 0) {
-      this.clearCasts(); this.charge = null;
-      this.wander(dt); this.syncGfx(); return;
-    }
     // A multicast boss keeps its casts and mechanics running through a charge and through locked windups.
     const multi = this.def.multicast;
     if (this.charge && !multi) { this.updateCharge(dt); this.syncGfx(); return; }

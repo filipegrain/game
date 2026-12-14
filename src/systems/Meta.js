@@ -57,7 +57,7 @@ const Meta = {
     return next;
   },
 
-  // Deterministic PRNG for daily seeds and chaos loadouts.
+  // Deterministic PRNG for daily seeds.
   rng(seed) {
     let a = seed >>> 0;
     return () => {

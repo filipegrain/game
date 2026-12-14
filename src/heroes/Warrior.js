@@ -1,46 +1,24 @@
-// Warrior skills: Charge, Leap Slam, War Cry, Riposte, War Banner; ultimates Whirlwind and Last Stand.
+// Warrior skills: Charge, Leap Slam, War Banner; ultimate Whirlwind.
 
 class WarriorKit extends HeroKit {
   constructor(hero) {
     super(hero);
     this.spinT = 0; this.spinTick = 0; this.spinDef = null;   // Whirlwind
-    this.guardT = 0; this.guardDef = null;
-    this.block = null;   // Riposte { t, stored, def }
-    this.stand = null;   // Last Stand { t, def }
   }
 
   get moveMul() { return this.spinT > 0 ? this.spinDef.moveMul : 1; }
-  get bonusCritChance() { return this.stand ? this.stand.def.critChance || 0 : 0; }
-  get bonusCritDamage() { return this.stand ? this.stand.def.critDamage : 0; }
-  get bonusLifesteal() { return this.stand ? this.stand.def.lifesteal || 0 : 0; }
-  get undying() { return !!this.stand; }
 
   drawEmblem(g) { g.fillStyle(0xffd23f, 1); g.fillRect(-4, -4, 8, 8); }
 
   cancel() {
     super.cancel();
-    this.spinT = 0; this.guardT = 0; this.block = null; this.stand = null;
+    this.spinT = 0;
   }
 
   skillLabel(k) {
     const id = this.hero.skillIds[k];
     if (id === 'whirlwind' && this.spinT > 0) return 'GIRO ' + Math.ceil(this.spinT);
-    if (id === 'laststand' && this.stand) return 'IMORTAL ' + Math.ceil(this.stand.t);
-    if (id === 'warcry' && this.guardT > 0) return 'BLIND. ' + Math.ceil(this.guardT);
-    if (id === 'riposte' && this.block) return 'BLOQ. ' + Math.round(this.block.stored);
     return '';
-  }
-
-  onIncoming(amount) {
-    if (this.block) {
-      this.block.stored += amount;
-      if (Math.random() < 0.4) Feel.floatText(this.hero.x, headY(this.hero) - 26, 'BLOQUEIO', '#e8d9a0', 13, 500);
-      return 0;
-    }
-    if (this.guardT > 0) {
-      return amount * (1 - this.guardDef.reduction);
-    }
-    return amount;
   }
 
   // ---------------------------------------------------------------- Charge
@@ -191,91 +169,6 @@ class WarriorKit extends HeroKit {
     Sfx.play('swoosh');
   }
 
-  // ---------------------------------------------------------------- Last Stand
-  // Hero.onDamaged keeps HP at 1 while `stand` is set (undying); crits and attack speed come through the kit getters.
-  laststand(def) {
-    const h = this.hero, t = h.skillDuration(def.duration);
-    this.stand = { t, def };
-    h.applyAtkSpeed(def.atkSpeed, t, 'laststand');
-    Feel.ring(h.x, h.y, 140, 0xdc2626, { from: 10, duration: 500, width: 8, fill: true });
-    Feel.burst(h.x, h.y, 0xdc2626, 24);
-    Feel.floatText(h.x, headY(h) - 26, 'SOBRECARGA!', '#ff4040', 22, 1200);
-    Feel.shake(0.008, 200);
-    Feel.hitstop(CONFIG.feel.hitstop.charge);
-    Sfx.play('cry');
-    if (!this.standFx) this.standFx = this.addEffect({ g: this.scene.add.graphics(), update: (dt) => this.updateStand(dt) });
-  }
-
-  // The aura while it lasts (the effect's graphics) and the end of it.
-  updateStand(dt) {
-    const h = this.hero, st = this.stand, g = this.standFx.g;
-    g.clear();
-    if (!st || !h.alive) { this.standFx = null; return false; }
-    st.t -= dt;
-    if (st.t <= 0) {
-      this.stand = null; this.standFx = null;
-      if (st.def.endHeal) { h.heal(h.maxHp * st.def.endHeal); Feel.ring(h.x, h.y, 70, 0x4ade80, { from: 10, duration: 400, width: 5 }); }
-      return false;
-    }
-    const time = this.scene.stats.time, pulse = 0.6 + 0.4 * Math.sin(time * 10), sq = CONFIG.view.squash;
-    const r = h.radius * 2.6 + 4 * pulse, top = headY(h);
-    g.setDepth(CONFIG.depthY(h.y) - 0.0001);
-    g.fillStyle(0xdc2626, 0.22 * pulse); g.fillEllipse(h.x, h.y, r * 2, r * 2 * sq);
-    g.lineStyle(3, 0xff4040, 0.85); g.strokeEllipse(h.x, h.y, r * 2, r * 2 * sq);
-    for (let i = 0; i < 6; i++) {   // flames licking up around the body
-      const a = time * 3 + i * Math.PI / 3, fx = h.x + Math.cos(a) * r * 0.8, fy = h.y + Math.sin(a) * r * 0.8 * sq;
-      const fh = 14 + 10 * Math.abs(Math.sin(time * 7 + i));
-      g.fillStyle(i % 2 ? 0xff7a2a : 0xdc2626, 0.75);
-      g.fillTriangle(fx - 4, fy, fx + 4, fy, fx, fy - fh);
-    }
-    if (h.hp <= 1) { g.lineStyle(2, 0xffffff, pulse); g.strokeCircle(h.x, top - 4, 8 + 4 * pulse); }   // holding on by a thread
-    return true;
-  }
-
-  // ---------------------------------------------------------------- War Cry
-  // The taunt lasts `duration`; the guard (damage reduction, tier attack speed) lasts `guardTime`.
-  warcry(def) {
-    const h = this.hero, r = h.skillRadius(def.radius), t = h.skillDuration(def.duration), gt = h.skillDuration(def.guardTime);
-    for (const e of Combat.enemiesInRadius(h.x, h.y, r)) { e.status.tauntT = t; e.status.tauntBy = h; e.target = h; }
-    if (def.atkSpeed) h.applyAtkSpeed(def.atkSpeed, gt, 'warcry');
-    this.guardDef = def;
-    this.guardT = gt;
-    Feel.ring(h.x, h.y, r, 0xff6040, { from: 10, duration: 450, width: 8, fill: true });
-    Feel.floatText(h.x, headY(h) - 26, 'ALERTA!', '#ff6040', 20, 900);
-    Feel.shake(0.006, 160);
-    Sfx.play('cry');
-  }
-
-  // ---------------------------------------------------------------- Riposte
-  riposte(def, x, y, key) {
-    this.block = { t: this.hero.skillDuration(def.duration), stored: 0, def, key };
-    const h = this.hero;
-    Feel.ring(h.x, h.y, 40, 0xe8d9a0, { from: 10, duration: 300, width: 5 });
-    Sfx.play('frost');
-  }
-
-  releaseRiposte() {
-    const h = this.hero, b = this.block, def = b.def;
-    this.block = null;
-    const t = Combat.nearestEnemy(h.x, h.y, def.range);
-    if (t) h.facing = Math.atan2(t.y - h.y, t.x - h.x);
-    const dmg = this.dmg(def) + b.stored * def.reflect;
-    for (const e of Combat.enemiesInRadius(h.x, h.y, def.range)) {
-      if (Math.abs(Combat.angleDiff(h.facing, Math.atan2(e.y - h.y, e.x - h.x))) > def.arc / 2) continue;
-      this.hit(e, dmg, def, { knock: { x: e.x - h.x, y: e.y - h.y, force: def.knock } });
-      if (e.alive && def.blastStun) e.applyStun(h.skillDuration(def.blastStun));   // tier II: perfect parry stuns
-    }
-    if (def.healStored && b.stored > 0) h.heal(b.stored * def.healStored);   // tier III: heal from what was stored
-    if (def.cdHalf && b.stored <= 0 && b.key) {   // whiffed parry: half cooldown back
-      h.cooldowns[b.key] *= 0.5;
-      if (h.cooldowns[b.key] <= 0) h.resetCooldown(b.key);
-    }
-    Feel.arc(h.x, h.y, def.range, h.facing, def.arc, 0xe8d9a0, 260);
-    Feel.shake(0.006 + Math.min(0.01, b.stored / 3000), 160);
-    if (b.stored > 0) Feel.hitstop(CONFIG.feel.hitstop.charge);
-    Sfx.play('hit');
-  }
-
   // ---------------------------------------------------------------- War Banner
   banner(def, x, y) {
     const h = this.hero, c = this.clampToRange(x, y, def.range), r = h.skillRadius(def.radius);
@@ -313,7 +206,5 @@ class WarriorKit extends HeroKit {
   update(dt) {
     super.update(dt);
     if (this.spinT > 0 && this.hero.alive) this.updateSpin(dt);
-    if (this.guardT > 0) this.guardT -= dt;
-    if (this.block) { this.block.t -= dt; if (this.block.t <= 0 && this.hero.alive) this.releaseRiposte(); }
   }
 }

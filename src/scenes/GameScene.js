@@ -19,10 +19,6 @@ class GameScene extends Phaser.Scene {
     CONFIG.useMatch(this.match);
     const party = this.online ? this.online.players : data.party || [{ hero: data.hero || 'warrior', skills: data.skills }];
     this.party = party.slice(0, CONFIG.coop.maxPlayers).map(e => Object.assign({}, e));
-    if (!this.online && !this.server && !this.simJob && CONFIG.hasMutator('chaosLoadout')) {
-      const r = this.match && this.match.seed != null ? Meta.rng(this.match.seed + 77) : Math.random;
-      for (const e of this.party) e.skills = Hero.randomLoadout(e.hero, r);
-    }
   }
 
   // More than one player, or any online game: nothing pauses (level-up choices are made while the game runs) and wave

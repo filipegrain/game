@@ -165,7 +165,6 @@ class Enemy extends Unit {
     this.atkCd -= dt;
 
     if (this.stunned) { this.vx = 0; this.vy = 0; this.syncGfx(); return; }
-    if (this.status.polyT > 0) { this.wander(dt); this.syncGfx(); return; }
     this.updateSpecial(dt);
     this.trackProgress(dt);
     this.moveAndAttack(dt);
@@ -208,13 +207,6 @@ class Enemy extends Unit {
       if (p.los(this.x, this.y, t.x, t.y, this.radius)) this.moveToward(t.x, t.y, sp, dt, 1500);
       else this.navigateTo(t.x, t.y, sp, dt, 1500);
     }
-  }
-
-  // Polymorphed: a harmless critter hopping around (no attacks; a boss's casts are cleared by the Boss subclass).
-  wander(dt) {
-    this.wanderT = (this.wanderT || 0) - dt;
-    if (this.wanderT <= 0) { this.wanderT = 0.4 + Math.random() * 0.4; this.wanderA = Math.random() * Math.PI * 2; }
-    this.steer(Math.cos(this.wanderA), Math.sin(this.wanderA), CONFIG.skills.mage.polymorph.critterSpeed, dt, 1500);
   }
 
   // Shamans (`holdBehind`): with nothing to shoot, wait while ahead of the nearest fighting enemy within holdBehind px

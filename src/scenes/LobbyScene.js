@@ -95,20 +95,13 @@ class LobbyScene extends Phaser.Scene {
   // The { map, difficulty } on show: the room's (the host's pick) while seated, else the local game's.
   get match() { return this.room ? this.room.match : this.local; }
 
-  // The saved picks for a hero (the menu writes them).
-  skillsFor(hero) {
-    let saved = {};
-    try { saved = JSON.parse(localStorage.getItem(LOADOUT_KEY) || '{}'); } catch (e) { /* ignore */ }
-    return Hero.loadout(hero, Array.isArray(saved[hero]) ? saved[hero] : []);
-  }
-
   say(msg, bad = false) { this.status = msg; this.statusBad = bad; this.render(); }
 
   // ---------------------------------------------------------------- actions
   hello(t, extra = {}) {
     if (!NetClient.available()) { this.say('O modo online exige abrir a página pelo servidor co-op (node server/server.mjs)', true); return; }
     this.saveName();
-    this.net.connect({ t, name: this.name || 'Jogador', hero: this.hero, skills: this.skillsFor(this.hero), ...extra });
+    this.net.connect({ t, name: this.name || 'Jogador', hero: this.hero, skills: Hero.loadout(this.hero), ...extra });
     this.say('Conectando…');
   }
 
@@ -183,7 +176,7 @@ class LobbyScene extends Phaser.Scene {
     Sfx.resume();
     this.saveName();
     this.net.close();
-    const party = [{ name: this.name || undefined, hero: this.hero, skills: this.skillsFor(this.hero) },
+    const party = [{ name: this.name || undefined, hero: this.hero, skills: Hero.loadout(this.hero) },
       ...this.bots.map((b, i) => ({ name: LobbyScene.botName(i), hero: b.hero, skills: b.skills, bot: true, strategy: b.strategy }))];
     Sfx.play('wave');
     this.scene.start('LoadingScene', { party, match });
@@ -216,7 +209,7 @@ class LobbyScene extends Phaser.Scene {
   pickHero(hero) {
     if (hero === this.hero) return;
     this.hero = hero;
-    if (this.room) this.net.send({ t: 'lobby', hero, skills: this.skillsFor(hero) });
+    if (this.room) this.net.send({ t: 'lobby', hero, skills: Hero.loadout(hero) });
     this.render();
   }
 
@@ -436,7 +429,7 @@ class LobbyScene extends Phaser.Scene {
   renderHero(L, g, text) {
     const heroes = Object.keys(CONFIG.heroes), X = LOBBY.left;
     const gap = 6, tw = Math.floor((396 - (heroes.length - 1) * gap) / heroes.length);
-    text(X, LOBBY.top - 22, 'SEU MECH  (habilidades salvas do menu, VOLTAR para mudar)', 11, '#9ca3af');
+    text(X, LOBBY.top - 22, 'SEU MECH', 11, '#9ca3af');
     heroes.forEach((key, i) => {
       const d = CONFIG.heroes[key], on = key === this.hero;
       const label = heroes.length >= 4 ? d.name.split(' ')[0].toUpperCase() : d.name.toUpperCase();
@@ -445,7 +438,7 @@ class LobbyScene extends Phaser.Scene {
     });
     const ring = addHeroOnRing(this, g, this.hero, X + 196, 400, 150, SpriteBank.view(this.hero).loadingScale * 0.8);
     if (ring) L.add(ring);
-    const skills = this.skillsFor(this.hero), S = CONFIG.skills[this.hero];
+    const skills = Hero.loadout(this.hero), S = CONFIG.skills[this.hero];
     skills.forEach((id, i) => {
       const def = S[id], y = 470 + i * 26;
       drawSkillIcon(g, def, X + 12, y + 9, 8);
@@ -482,10 +475,10 @@ class LobbyScene extends Phaser.Scene {
       g.lineStyle(2, i === 0 ? 0x38bdf8 : 0x1e3a5f, 1); g.strokeRect(X, y, W, LOBBY.rowH);
       g.fillStyle(d.color, 1); g.fillCircle(X + 30, y + LOBBY.rowH / 2, 12);
       text(X + 54, y + 8, (bot ? LobbyScene.botName(i - 1) : this.name ? this.name + ' (você)' : 'Você') + '  ·  ' + d.name, 16);
-      text(X + 54, y + 33, skillLine(hero, bot ? bot.skills : this.skillsFor(hero)), 11, '#9ca3af', false);
+      text(X + 54, y + 33, skillLine(hero, bot ? bot.skills : Hero.loadout(hero)), 11, '#9ca3af', false);
       if (!bot) continue;
       const st = CONFIG.sim.strategies[bot.strategy], k = i - 1;
-      menuButton(this, L, X + 386, y + 6, 104, 26, 'MECH E HABS', () => this.editBot(k), 0x1e3a5f, 0x38bdf8, 10);
+      menuButton(this, L, X + 386, y + 6, 104, 26, 'TROCAR MECH', () => this.editBot(k), 0x1e3a5f, 0x38bdf8, 10);
       menuButton(this, L, X + 498, y + 6, 156, 26, 'ESTILO: ' + st.label.toUpperCase() + (this.styleOpen === k ? '  ▴' : '  ▾'), () => this.openStyle(k), 0x3a2f0a, 0xffd23f, 10);
       menuButton(this, L, X + 662, y + 6, 28, 26, 'X', () => this.removeBot(k), 0x5a2a2a, 0xff6060, 11);
       text(X + 690, y + 38, st.desc || '', 10, '#9ca3af', false).setOrigin(1, 0);

@@ -17,7 +17,6 @@ const Combat = {
   dealDamage(target, amount, opts = {}) {
     if (!target || !target.alive || target.invulnerable) return 0;
     const src = opts.source;
-    if (target.isHero) { amount = target.kit.onIncoming(amount, opts); if (amount <= 0) return 0; }   // War Cry, Riposte
     if (target.vulnMul) amount *= target.vulnMul;   // War Banner, Hunter's Mark
     amount *= Relics.damageMul(src, target);
     if (src && src.team === 'enemy' && this.scene.waves) amount *= this.scene.waves.enrageMul;   // a wave that drags on
@@ -42,12 +41,11 @@ const Combat = {
 
     if (opts.knock && target.applyKnock) target.applyKnock(opts.knock.x, opts.knock.y, opts.knock.force);
 
-    // lifesteal: the hero's `lifesteal` stat on basic attacks, `skillLifesteal` on skill hits, plus the kit's own
-    // (Last Stand) on both. Only damage the hero deals to enemies heals: never thorns reflections, and never hits made
-    // by a summon (Stone Golem, Mirror Image: `opts.summon`), even though those carry the hero as source and the skill id.
+    // lifesteal: the hero's `lifesteal` stat on basic attacks, `skillLifesteal` on skill hits. Only damage the hero
+    // deals to enemies heals: never thorns reflections, and never hits made by a summon (`opts.summon`), even though
+    // those carry the hero as source and the skill id.
     if (src && src.isHero && src.alive && target.team === 'enemy' && !opts.thorns && !opts.summon) {
-      const item = opts.isAttack ? src.stats.lifesteal : opts.skill ? src.stats.skillLifesteal : 0;
-      const ls = item + src.kit.bonusLifesteal;
+      const ls = opts.isAttack ? src.stats.lifesteal : opts.skill ? src.stats.skillLifesteal : 0;
       if (ls > 0) src.heal(hpDmg * ls);
     }
     // thorns (hero hit by melee)
@@ -151,6 +149,7 @@ const Combat = {
         s.comboCd = C.cooldown;
         const cDmg = Math.round(dmg * def.mul + def.bonusFlat);
         for (const e of this.enemiesInRadius(target.x, target.y, def.radius)) {
+          e.status.comboCd = C.cooldown;
           this.dealDamage(e, cDmg, { source: opts.source, combo: true, color: def.color });
           if (e.alive && def.stun) e.applyStun(def.stun);
         }

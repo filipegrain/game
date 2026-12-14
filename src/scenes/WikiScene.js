@@ -345,7 +345,7 @@ class WikiScene extends Phaser.Scene {
       entries: Object.keys(CONFIG.heroes).map(k => WikiScene.heroEntry(k)) });
     for (const h in CONFIG.skills) {
       tabs.push({ label: 'HABS · ' + CONFIG.heroes[h].name.split(' ')[0].toUpperCase(), color: CONFIG.heroes[h].color,
-        caption: `Escolha ${hc.skillPicks} habilidades comuns (${REGULAR_KEYS.join(' / ')}) e 1 suprema (${ULT_KEY}) antes da partida. A cada ${hc.ascensionEvery} níveis, uma habilidade sobe de nível.`,
+        caption: `Cada mech possui ${hc.skillPicks} habilidades (${REGULAR_KEYS.join(' / ')}) e 1 suprema (${ULT_KEY}). A cada ${hc.ascensionEvery} níveis, uma habilidade sobe de nível.`,
         entries: (({ regular, ults }) => [...regular, ...ults])(Hero.splitSkills(h)).map(id => WikiScene.skillEntry(h, id)) });
     }
     tabs.push({ label: 'MÓDULOS', caption: `Oferecidos ${CONFIG.itemPickCount} por vez ao subir de nível (SORTEAR gera nova oferta). Pegar um módulo repetido aumenta seu nível (até o limite); módulos no máximo param de aparecer.`,
@@ -410,8 +410,8 @@ class WikiScene extends Phaser.Scene {
       'Verde: ganho por nível (veloc. de movimento até +' + WIKI_PCT(hc.speedGrowthCap) + ').  Retorno: ' + hc.respawnBase + 's + ' + hc.respawnPerLevel + 's por nível, máx. ' + hc.respawnMax + 's.',
     ].join('\n');
     const lists = [
-      { head: 'HABILIDADES  ·  ESCOLHA ' + hc.skillPicks, text: names(regular) },
-      { head: 'SUPREMAS  ·  ESCOLHA 1', text: names(ults), color: ULT_STYLE.css },
+      { head: 'HABILIDADES  ·  ' + REGULAR_KEYS.join(' / '), text: names(regular) },
+      { head: 'SUPREMA  ·  ' + ULT_KEY, text: names(ults), color: ULT_STYLE.css },
       { head: 'MÓDULOS  ·  ' + items.length + ' DE ' + CONFIG.itemOrder.length, text: items.join(' · '), color: '#93c5fd' },
     ];
     return { name: d.name, sub: d.tagline, color: d.color, hero: k, rowGroups, lists, info, desc: d.desc || '' };

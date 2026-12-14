@@ -137,6 +137,8 @@ class SimRecorder {
     if (!src) return 'other';
     if (src.isHero) {
       if (opts.thorns) return 'hero:thorns';
+      if (opts.relic) return 'hero:relic';
+      if (opts.combo) return 'hero:combo';
       if (opts.skill) return 'hero:' + opts.skill;
       if (opts.isAttack) return 'hero:attack';
       return 'hero:chain';

@@ -1,5 +1,6 @@
-// The rendered static pixel-art body of an enemy, boss, creep or summon (WORLD_SPRITES.units, frame 0).
-// The balance sim never creates one (unit.body is null there).
+// The rendered 2.5D top-down 8-directional pixel-art body of an enemy, boss, creep or summon (WORLD_SPRITES.units).
+// Uses 5 directional rows (S, SE, E, NE, N) with horizontal flip for SW/W/NW, and 4 animation columns
+// (idle, walk0/flap0, walk1/flap1, attack). The balance sim never creates one (unit.body is null there).
 
 class UnitSprite {
   // The unit's body, or null in the sim or when the sheet is missing.
@@ -14,20 +15,50 @@ class UnitSprite {
     this.sheet = WORLD_SPRITES.units[name];
     this.texture = SpriteBank.unitKey(name);
     const s = this.sheet;
+    this.cols = s.cols || 1;
+    this.rows = s.rows || 1;
+    this.flyLift = s.flyLift || 0;
     this.scale = s.scale || CONFIG.view.worldSprite.scale;
-    this.height = s.height * this.scale;
-    this.img = unit.scene.add.sprite(unit.x, unit.y, this.texture, 0).setOrigin(s.ox / s.frameW, s.oy / s.frameH).setScale(this.scale);
+    this.height = s.height * this.scale + this.flyLift;
+    this.img = unit.scene.add.sprite(unit.x, unit.y - this.flyLift, this.texture, 0).setOrigin(s.ox / s.frameW, s.oy / s.frameH).setScale(this.scale);
     this.flip = false;
+    this.dirRow = 0;
+    this.frame = 0;
+    this.animT = Math.random() * 2;
+    this.atkT = 0;
+    this.lastX = unit.x;
+    this.lastY = unit.y;
+    this.moveSpeed = 0;
   }
 
-  attack() {}
-  update(dt) {}
+  attack() { this.atkT = CONFIG.view.worldSprite.attackLen; }
 
-  // Position, depth, horizontal flip and visibility; called from Unit.syncGfx.
+  update(dt) {
+    const u = this.unit;
+    this.animT += dt;
+    if (this.atkT > 0) this.atkT = Math.max(0, this.atkT - dt);
+    SpriteBank.trackSpeed(this, u, dt);
+  }
+
+  // Position, depth, 8-way direction, animation frame and visibility; called from Unit.syncGfx.
   sync() {
     const u = this.unit, V = CONFIG.view.worldSprite;
-    this.flip = SpriteBank.flipFor(u.facing, this.flip, V.flipDeadZone);
-    this.img.setPosition(u.x, u.y).setDepth(CONFIG.depthY(u.y) + 0.0001).setFlipX(this.flip).setVisible(!(u.status.polyT > 0));
+    SpriteBank.syncFacing(this, u.facing, V.flipDeadZone);
+
+    let col = 0;
+    if (this.cols >= 4) {
+      if (this.atkT > 0) col = 3;
+      else if (this.flyLift > 0) col = 1 + (Math.floor(this.animT * V.flapHz) & 1);
+      else if (this.moveSpeed > V.walkSpeed) {
+        const hz = Math.max(V.walkHzMin, Math.min(V.walkHzMax, (this.moveSpeed / V.walkRef) * V.walkHzBase));
+        col = 1 + (Math.floor(this.animT * hz) & 1);
+      }
+    }
+    const f = this.dirRow * this.cols + col;
+    if (f !== this.frame) { this.frame = f; this.img.setFrame(f); }
+
+    const lift = this.flyLift ? this.flyLift + Math.sin(this.animT * V.hoverHz) * V.hoverAmp : 0;
+    this.img.setPosition(u.x, u.y - lift).setDepth(CONFIG.depthY(u.y) + 0.0001).setFlipX(this.flip).setVisible(!(u.status.polyT > 0));
   }
 
   // flash: a filled colour; frozen: icy; recolor: a multiply tint
@@ -42,6 +73,7 @@ class UnitSprite {
   die() {
     if (!this.img) return;
     const V = CONFIG.view.worldSprite;
+    this.img.setPosition(this.unit.x, this.unit.y);
     this.img.clearTint();
     this.img.setTint(V.corpseTint).setAngle(SpriteBank.deathAngle(this.flip, V.deathAngle));
     this.unit.scene.corpses.push(new Corpse(this.img));

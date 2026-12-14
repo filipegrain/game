@@ -2,7 +2,7 @@
 
 Jogo top-down 2D em pixel art de defesa costeira inspirado em *Pacific Rim* (Mechs vs Kaijus), construído com Phaser 4. Escolha seu Jaeger Mech (**Titã Brasa**, **Trovão Azul**, **Falcão Costeiro** ou **Forja Naval**), cada um com 3 habilidades e 1 suprema fixas, e defenda a **Base de Defesa** contra 30 ondas de kaijus emergindo do mar em três rotas (com opção de continuar no **Modo Infinito** após vencer). A onda 30 traz o kaiju chefe final (**Leviatã Alfa**). Você vence ao derrotá-lo e perde se a Base cair. Até 3 jogadores podem jogar juntos online ou com bots aliados.
 
-Não há arquivos externos de imagem ou som: toda a pixel art 2D (personagens em 128×128, estruturas, coqueiros e prédios costeiros) é gerada pelo script em `tools/pixelart/build.mjs` e embutida em base64, e todos os efeitos sonoros são sintetizados via WebAudio. Por isso o jogo roda direto de um arquivo local.
+Não há arquivos externos de imagem ou som: toda a pixel art 2.5D (personagens e kaijus em 64×64→128×128, torretas em 32×32→64×64, chefes em 96×96→192×192 e o Leviatã Alfa em 128×128→256×256 com animação em 8 direções, além de estruturas, coqueiros e prédios costeiros) é gerada pelo script em `tools/pixelart/build.mjs` e embutida em base64, e todos os efeitos sonoros são sintetizados via WebAudio. Por isso o jogo roda direto de um arquivo local.
 
 ## Como Jogar
 
@@ -68,7 +68,7 @@ Opções do servidor: `--port N` e `--grace S`.
 JavaScript puro sem etapa de build. Os scripts carregam em ordem em `index.html`. Todos os números de balanceamento estão em `src/config.js` (veja `CLAUDE.md` para a arquitetura).
 
 ```sh
-node tools/pixelart/build.mjs               # regenera src/sprites.js e src/world-sprites.js (pixel art 2D)
+node tools/pixelart/build.mjs               # regenera src/sprites.js e src/world-sprites.js (pixel art 2.5D; --preview gera folhas de prévia)
 node .claude/skills/verify-lane-reachability/scripts/check.mjs   # valida rotas e construções do mapa
 node tools/sim.mjs --quick                  # simulação headless de balanceamento (.verify/artifacts/)
 node server/test-clients.mjs                # testes do servidor co-op
@@ -81,5 +81,5 @@ src/heroes/     kits de habilidades dos 4 mechs
 src/systems/    ondas, eventos, pathing, terreno 2D, combate, economia, módulos, relíquias, meta, rede
 src/sim/        bot de simulação e relatórios
 server/         servidor co-op (WebSocket + salas)
-tools/          gerador de pixel art 2D (tools/pixelart/build.mjs) e CLI da simulação
+tools/          gerador de pixel art 2.5D (tools/pixelart/build.mjs) e CLI da simulação
 ```

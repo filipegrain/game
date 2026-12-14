@@ -64,7 +64,14 @@ class Unit {
       });
       return;
     }
-    if (this.body) { this.body.tint(color, this.status.frozen, this.color !== this.baseColor ? this.color : null); return; }
+    if (this.body) {
+      if (Feel.enabled) {
+        const mul = this.isBoss ? CONFIG.view.bossShadowMul : CONFIG.view.shadowMul;
+        drawShadow(g, 0, 0, this.radius * mul, this.radius * mul * CONFIG.view.squash);
+      }
+      this.body.tint(color, this.status.frozen, this.color !== this.baseColor ? this.color : null);
+      return;
+    }
     const c = color != null ? color : (this.status.frozen ? CONFIG.view.frozenTint : this.color);
     drawBody(g, this.shape, this.radius, c, rot, (g) => drawShape(g, this.shape, this.radius, c, { line: 2, lineColor: 0x000000, lineAlpha: 0.5 }));
   }

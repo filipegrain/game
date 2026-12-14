@@ -52,7 +52,7 @@ class Enemy extends Unit {
       if (A.lifesteal) this.lifesteal += A.lifesteal;
     }
     if (this.body) { this.body.img.setScale(this.body.scale * m.scale); this.body.height *= m.scale; }
-    if (this.gfx && !this.body) this.redraw();
+    if (this.gfx) this.redraw();
     if (!this.scene.simJob) {
       const name = affixes.map(a => E.types[a].name).join(' ') + (lt ? ' Sub-Alfa' : '');
       this.label = this.scene.add.text(this.x, this.y, name, {

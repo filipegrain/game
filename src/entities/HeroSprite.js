@@ -1,5 +1,6 @@
-// HeroSprite is the hero's static pixel-art body in the world (single frame 0, horizontal flip).
-// Maintains the full pose/timing API expected by Hero and Summon without an animation clock.
+// HeroSprite is the hero's 2.5D top-down 8-directional pixel-art body in the world.
+// Uses 5 directional rows (S, SE, E, NE, N) with horizontal flip for SW/W/NW, and 6 animation columns
+// (idle0, idle1, walk0, walk1, attack, skill).
 
 class HeroSprite {
   constructor(hero) {
@@ -7,11 +8,18 @@ class HeroSprite {
     this.sheet = SPRITES.heroes[hero.heroKey];
     this.texture = SpriteBank.heroKey(hero.heroKey);
     const V = this.view = SpriteBank.view(hero.heroKey);
+    this.cols = this.sheet.cols || 1;
+    this.rows = this.sheet.rows || 1;
     this.img = hero.scene.add.sprite(hero.x, hero.y, this.texture, 0).setOrigin(0.5, V.originY).setScale(V.scale);
     this.flip = false;
+    this.dirRow = 0;
     this.dir = 0;
     this.oneShot = null;
     this.frame = 0;
+    this.animT = 0;
+    this.lastX = hero.x;
+    this.lastY = hero.y;
+    this.moveSpeed = 0;
   }
 
   play(tag, len) {
@@ -28,7 +36,7 @@ class HeroSprite {
 
   playing(tag) { return !!this.oneShot && this.oneShot.tag === tag; }
 
-  cast(def) { this.play(def.anim || this.view.skillAnim); }
+  cast(def) { this.play(def.anim || this.view.skillAnim, this.view.skillLen); }
 
   hurt() { if (!this.oneShot) this.play('hit'); }
 
@@ -40,11 +48,18 @@ class HeroSprite {
 
   reset() {
     this.oneShot = null;
+    this.lastX = this.hero.x;
+    this.lastY = this.hero.y;
+    this.moveSpeed = 0;
     this.img.setAngle(0).setAlpha(1).setVisible(true);
   }
 
   update(dt) {
-    const o = this.oneShot, V = this.view;
+    const h = this.hero, o = this.oneShot, V = this.view;
+    if (h.alive) {
+      this.animT += dt;
+      SpriteBank.trackSpeed(this, h, dt);
+    }
     if (!o) return;
     o.t += dt;
     if (o.tag === 'death') {
@@ -55,13 +70,30 @@ class HeroSprite {
     }
   }
 
-  // Position, depth, horizontal flip and visibility; called from Hero.syncGfx every frame.
+  // Position, depth, 8-way direction, animation frame and visibility; called from Hero.syncGfx every frame.
   sync() {
     const h = this.hero, V = this.view;
-    this.flip = SpriteBank.flipFor(h.facing, this.flip, V.flipDeadZone);
+    SpriteBank.syncFacing(this, h.facing, V.flipDeadZone);
+
+    let col = 0;
+    const o = this.oneShot;
+    if (this.cols >= 6) {
+      if (!h.alive || (o && o.tag === 'death')) col = 0;
+      else if (o && (o.tag === 'spell' || o.tag === 'spell2' || o.tag === 'block')) col = 5;
+      else if (o && (o.tag === 'attack' || o.tag === 'attack2')) col = 4;
+      else if (this.moveSpeed > V.walkSpeed) {
+        const hz = Math.max(V.walkHzMin, Math.min(V.walkHzMax, this.moveSpeed / V.walkHzDiv));
+        col = 2 + (Math.floor(this.animT * hz) & 1);
+      } else {
+        col = Math.floor(this.animT * V.idleHz) & 1;
+      }
+    }
+    const f = this.dirRow * this.cols + col;
+    if (f !== this.frame) { this.frame = f; this.img.setFrame(f); }
+
     const k = h.airSwell;
     this.img.setPosition(h.x, h.y - h.airLift).setScale(V.scale * k).setDepth(CONFIG.depthY(h.y) + 0.0001).setFlipX(this.flip);
-    const o = this.oneShot, dying = !h.alive && o && o.tag === 'death' && o.t < o.len;
+    const dying = !h.alive && o && o.tag === 'death' && o.t < o.len;
     this.img.setVisible((h.alive && !(h.status.polyT > 0)) || !!dying);
   }
 
@@ -73,10 +105,10 @@ class HeroSprite {
     else this.img.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
   }
 
-  // A fading copy of the current sprite (dash and speed trails).
+  // A fading copy of the current sprite frame (dash and speed trails).
   ghost(color, alpha = 0.5, x = this.hero.x, y = this.hero.y) {
     const s = this.img, scene = this.hero.scene;
-    const g = scene.add.image(x, y, this.texture, 0).setOrigin(s.originX, s.originY).setScale(s.scaleX)
+    const g = scene.add.image(x, y, this.texture, this.frame).setOrigin(s.originX, s.originY).setScale(s.scaleX)
       .setFlipX(this.flip).setDepth(CONFIG.depthY(y)).setAlpha(alpha).setTint(color).setTintMode(Phaser.TintModes.FILL);
     Feel.fadeAway(g);
   }

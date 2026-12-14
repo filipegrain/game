@@ -29,12 +29,44 @@ const SpriteBank = {
   // CONFIG.view.heroSprite with the hero's own overrides (heroSprite.sheets[hero]) applied.
   view(hero) { const V = CONFIG.view.heroSprite; return { ...V, ...V.sheets[hero] }; },
 
-  // Shared horizontal flip with dead-zone and death tilt for static HeroSprite / UnitSprite.
+  // 8-direction compass lookup: 5 master rows (0=S, 1=SE, 2=E, 3=NE, 4=N) + flipX for SW/W/NW.
+  DIR8: [
+    { row: 2, flip: false }, // 0: E
+    { row: 1, flip: false }, // 1: SE
+    { row: 0, flip: false }, // 2: S
+    { row: 1, flip: true },  // 3: SW
+    { row: 2, flip: true },  // 4: W
+    { row: 3, flip: true },  // 5: NW
+    { row: 4, flip: false }, // 6: N
+    { row: 3, flip: false }, // 7: NE
+  ],
+  dir8(facing) {
+    const oct = ((Math.round(facing / (Math.PI / 4)) % 8) + 8) % 8;
+    return this.DIR8[oct];
+  },
+
+  // Shared horizontal flip with dead-zone, facing dispatch, speed tracking and death tilt for HeroSprite / UnitSprite.
   flipFor(facing, current, deadZone) {
     const c = Math.cos(facing);
     if (c > deadZone) return false;
     if (c < -deadZone) return true;
     return current;
+  },
+  syncFacing(sprite, facing, deadZone) {
+    if (sprite.rows >= 5) {
+      const d = this.dir8(facing);
+      sprite.dirRow = d.row;
+      sprite.flip = d.flip;
+    } else {
+      sprite.flip = this.flipFor(facing, sprite.flip, deadZone);
+    }
+  },
+  trackSpeed(sprite, unit, dt) {
+    const dx = unit.x - sprite.lastX, dy = unit.y - sprite.lastY;
+    const stepSp = dt > 0.0001 ? Math.hypot(dx, dy) / dt : 0;
+    sprite.moveSpeed = Math.max(Math.hypot(unit.vx || 0, unit.vy || 0), stepSp);
+    sprite.lastX = unit.x;
+    sprite.lastY = unit.y;
   },
   deathAngle(flip, angle) { return flip ? -angle : angle; },
 

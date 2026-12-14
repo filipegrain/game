@@ -111,6 +111,10 @@ class Enemy extends Unit {
       if (dd <= maxD && dd < bestD) { bestD = dd; best = t; }
     };
     const near = this.range + this.radius + 16;
+    if (d.noAttack) {
+      if (this.stuck) for (const b of sc.buildings) consider(b, 160);
+      return best;
+    }
     if (d.structureBreaker) {
       if (d.prefers) {   // Sappers: a Gold Mine in range before anything else
         for (const b of sc.buildings) if (b.type === d.prefers) consider(b, d.structureBreaker);

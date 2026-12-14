@@ -10,6 +10,7 @@ const EDGE = { x: 30, top: 22, bottom: 24, spread: 36 };
 const EDGE_MARK = {
   boss: { r: 18, color: 0xff3030, dr: 5, lx: 38, ly: 26 },
   mate: { r: 16, color: 0x38bdf8, dr: 4, lx: 34, ly: 24 },
+  event: { r: 16, color: 0xfacc15, dr: 4, lx: 36, ly: 24 },
 };
 const UI_DEPTH = { panel: 10, content: 20, window: 50, tooltip: 100 };
 const BUILD_TYPES = ['arrow', 'cannon', 'frost', 'mine'];
@@ -70,6 +71,8 @@ class UIScene extends Phaser.Scene {
     this.createSelectionPanel();
     this.createPicks();
     this.createAscension();
+    this.createRelics();
+    this.createVictoryModal();
     this.createOverlays();
     this.createTooltip();
 
@@ -103,8 +106,11 @@ class UIScene extends Phaser.Scene {
     on('pauseChanged', (p) => this.pauseLayer.setVisible(p));
     on('selectionChanged', () => this.refreshSelection());
     on('itemChoices', (c, p) => { if (p === this.me) this.refreshPicks(); });
-    on('ascensionChoices', (c, p) => { if (p === this.me) { this.refreshAscension(); this.refreshPicks(); } });
-    on('skillAscended', (k, t, p) => { if (p === this.me) { this.refreshAscension(); this.refreshPicks(); } });
+    on('ascensionChoices', (c, p) => { if (p === this.me) { this.refreshAscension(); this.refreshRelics(); this.refreshPicks(); } });
+    on('skillAscended', (k, t, p) => { if (p === this.me) { this.refreshAscension(); this.refreshRelics(); this.refreshPicks(); } });
+    on('relicChoices', (c, p) => { if (p === this.me) { this.refreshRelics(); this.refreshPicks(); } });
+    on('relicPicked', (k, p) => { if (p === this.me) { this.refreshRelics(); this.refreshPicks(); } });
+    on('victoryChoice', () => this.refreshVictoryModal());
     on('inventoryChanged', (p) => { if (p === this.me) this.refreshPicks(); });
     on('cursorMode', () => { });
     on('keepUpgraded', () => this.refreshBuildPanel());
@@ -192,7 +198,12 @@ class UIScene extends Phaser.Scene {
     this.goldText = this.text(28, mid, '0', 15, '#ffd23f', { fontStyle: 'bold' }).setOrigin(0, 0.5);
     this.rateText = this.text(108, mid, '', 11, '#9be76a', { fontStyle: 'bold' }).setOrigin(0, 0.5);
     this.waveText = this.text(180, mid, 'Onda 0', 13, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5);
-    this.nextText = this.text(252, mid, '', 11, '#ff8a8a').setOrigin(0, 0.5);
+    this.nextText = this.text(258, mid, '', 11, '#ff8a8a').setOrigin(0, 0.5);
+    const threat = CONFIG.threatLevel();
+    this.threatText = this.text(500, mid, threat > 0 ? 'AMEAÇA ' + threat : '', 10, '#f97316', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    this.betBtn = this.button(576, 2, 134, 20, 'APOSTA +120% CR', () => this.gs.act({ c: 'waveBet' }),
+      { size: 9, color: 0x4c1d1d, hover: 0x7a2a2a, stroke: 0xf97316, tip: () => 'Ativar Maré Vermelha na próxima onda (+40% kaijus e Sub-Alfa)\nRecompensa: +120% créditos de onda e +1 Módulo bônus!' });
+    this.betBtn.setVisible(false);
     this.keepBarG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.keepHpText = this.text(820, mid, '', 9, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
     this.skipBtn = this.button(928, 2, 86, 20, '', () => this.gs.waves.skip(), { size: 9, color: 0x3a2f0a, hover: 0x574714, stroke: 0xffd23f, tip: () => 'Pular a espera e iniciar a próxima onda agora: paga ' + CONFIG.waves.skipGoldMul + '× os segundos restantes em créditos' });
@@ -383,6 +394,11 @@ class UIScene extends Phaser.Scene {
       const prog = 1 - (p.t % 1);
       g.lineStyle(2, p.color, 1 - prog); g.strokeCircle(X + p.x * s, Y + p.y * s, 3 + prog * 10);
     }
+    const ev = gs.mapEvents && gs.mapEvents.current();
+    if (ev) {
+      g.lineStyle(2, 0xfacc15, 0.9); g.strokeCircle(X + ev.x * s, Y + ev.y * s, 4 + blink * 3);
+      g.fillStyle(0xfacc15, 1); g.fillCircle(X + ev.x * s, Y + ev.y * s, 2.5);
+    }
     const v = gs.view();
     g.lineStyle(1.5, 0xffffff, 0.9);
     g.strokeRect(X + v.x * s, Y + v.y * s, v.w * s, v.h * s);
@@ -494,6 +510,14 @@ class UIScene extends Phaser.Scene {
       const s = this.gs.build.selected;
       if (s) this.gs.act({ c: 'upgrade', id: s.id });
     }, { size: 10, color: 0x24563a, hover: 0x2f7049, tip: () => this.selUpTip() });
+    this.selSpecA = this.button(X + 8, Y + 47, 66, 22, 'A', () => {
+      const s = this.gs.build.selected;
+      if (s) this.gs.act({ c: 'upgrade', id: s.id, spec: 'a' });
+    }, { size: 9, color: 0x164e63, hover: 0x0e7490, stroke: 0x38bdf8, tip: () => this.selSpecTip('a') });
+    this.selSpecB = this.button(X + 77, Y + 47, 66, 22, 'B', () => {
+      const s = this.gs.build.selected;
+      if (s) this.gs.act({ c: 'upgrade', id: s.id, spec: 'b' });
+    }, { size: 9, color: 0x4c1d95, hover: 0x6d28d9, stroke: 0xfacc15, tip: () => this.selSpecTip('b') });
     this.selSell = this.button(X + 112, Y + 47, 98, 22, 'Vender', () => {
       const s = this.gs.build.selected;   // online the building goes when the room's snapshot says so (NetWorld)
       if (s && this.gs.act({ c: 'sell', id: s.id })) this.gs.build.select(null);
@@ -501,11 +525,21 @@ class UIScene extends Phaser.Scene {
     this.refreshSelection();
   }
 
+  selSpecTip(which) {
+    const s = this.gs.build.selected;
+    if (!s || !s.def || !s.def.specs) return '';
+    const sp = s.def.specs[which], cost = s.upgradeCost();
+    return sp.name + ' — ' + cost + ' CR\n' + sp.desc;
+  }
+
   // What the next level gives: the selection panel and the floating upgrade chips both read this.
   upgradeTip(s) {
     if (s === this.gs.keep) return this.keepTip();
     const cost = s.upgradeCost();
     if (cost == null) return 'Nível máximo';
+    if (s.level === 2 && s.def.specs) {
+      return 'Nível 3 (' + cost + ' CR) — Escolha uma especialização:\n• ' + s.def.specs.a.name + '\n• ' + s.def.specs.b.name;
+    }
     const gain = s.type === 'mine'
       ? '+' + (s.def.income[s.level] - s.def.income[s.level - 1]) + ' CR por onda, +' +
       (CONFIG.economy.mineTick[s.level] - CONFIG.economy.mineTick[s.level - 1]).toFixed(1) + ' CR/s' +
@@ -525,9 +559,16 @@ class UIScene extends Phaser.Scene {
     const unit = !!(u && u.alive), struct = !!(s && s.alive);
     this.selVisible = unit || struct;
     [this.selBg, this.selTitle, this.selInfo].forEach(o => o.setVisible(this.selVisible));
-    this.selUp.setVisible(struct);
     const isKeep = s === this.gs.keep;
-    this.selSell.setVisible(struct && !isKeep && s.owner === this.me);   // only the owner sells
+    const branch = struct && !isKeep && s.level === 2 && !!(s.def && s.def.specs);
+    this.selUp.setVisible(struct && !branch);
+    this.selSpecA.setVisible(branch);
+    this.selSpecB.setVisible(branch);
+    const canSell = struct && !isKeep && s.owner === this.me;
+    this.selSell.setVisible(canSell);
+    const sx = branch ? 1056 + 146 : 1056 + 112, sw = branch ? 64 : 98;
+    this.selSell.bg.setPosition(sx, PANEL_BOTTOM - 27).setSize(sw, 22);
+    this.selSell.txt.setPosition(sx + sw / 2, PANEL_BOTTOM - 16);
   }
 
   updateSelection() {
@@ -547,16 +588,25 @@ class UIScene extends Phaser.Scene {
       this.selUp.bg.setFillStyle(s.canUpgrade && this.me.economy.canAfford(n.cost) ? 0x24563a : 0x2a3140);
       return;
     }
-    const d = s.def;
-    this.setText(this.selTitle, 'selT', d.name + '  Nv ' + s.level + (this.gs.coop ? '  ·  ' + (s.owner === this.me ? 'sua' : s.owner.name) : ''));
+    const d = s.def, sp = s.specDef;
+    this.setText(this.selTitle, 'selT', (sp ? sp.name : d.name) + '  Nv ' + s.level + (this.gs.coop ? '  ·  ' + (s.owner === this.me ? 'sua' : s.owner.name) : ''));
     let info = '';
     if (d.range) info += 'Dano ' + Math.round(s.damage) + '  Alcance ' + s.range + '  Cadência ' + s.rate.toFixed(1) + '/s';
-    if (s.type === 'mine') info += '+' + d.income[s.level - 1] + ' CR por onda\nGera +' + CONFIG.economy.mineTick[s.level - 1] + ' CR/s' + (this.gs.coop ? '  (equipe, dividido)' : '');
-    else info += '\nVida ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '  (+' + Math.round(s.maxHp * CONFIG.buildings.regenPct) + '/s)';
+    if (s.type === 'mine') {
+      const inc = s.mineIncome ? s.mineIncome() : d.income[s.level - 1];
+      const tick = s.mineTick ? s.mineTick() : CONFIG.economy.mineTick[s.level - 1];
+      info += '+' + inc + ' CR por onda\nGera +' + tick.toFixed(1) + ' CR/s' + (this.gs.coop ? '  (equipe, dividido)' : '');
+    } else info += '\nVida ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '  (+' + Math.round(s.maxHp * CONFIG.buildings.regenPct) + '/s)';
     this.setText(this.selInfo, 'selI', info);
     const uc = s.upgradeCost();
-    this.setText(this.selUp.txt, 'selU', uc == null ? 'Máx.' : 'Evoluir ' + uc + ' CR');
-    this.setText(this.selSell.txt, 'selS', 'Vender +' + s.sellValue());
+    if (s.level === 2 && d.specs) {
+      this.setText(this.selSpecA.txt, 'selA', d.specs.a.name.split(' ')[0]);
+      this.setText(this.selSpecB.txt, 'selB', d.specs.b.name.split(' ')[0]);
+      this.setText(this.selSell.txt, 'selS', 'Vend +' + s.sellValue());
+    } else {
+      this.setText(this.selUp.txt, 'selU', uc == null ? 'Máx.' : 'Evoluir ' + uc + ' CR');
+      this.setText(this.selSell.txt, 'selS', 'Vender +' + s.sellValue());
+    }
   }
 
   // Read-only inspect of a unit (hero, enemy, ally, lane tower): live HP, stats, bounty, status tags.
@@ -644,7 +694,8 @@ class UIScene extends Phaser.Scene {
       card.lv = this.add.text(cx + cw / 2, cy + 102, '', { fontFamily: FONT, fontSize: '14px', color: '#7cf29a', fontStyle: 'bold' }).setOrigin(0.5, 0);
       card.stats = this.add.text(cx + 12, cy + 132, '', { fontFamily: FONT, fontSize: '13px', color: '#e5e7eb', lineSpacing: 4, wordWrap: { width: cw - 24 } });
       card.now = this.add.text(cx + 12, cy + 220, '', { fontFamily: FONT, fontSize: '11px', color: '#9ca3af', lineSpacing: 2, wordWrap: { width: cw - 24 } });
-      c.add([r, card.name, card.lv, card.stats, card.now]);
+      card.syn = this.add.text(cx + cw / 2, cy + ch - 8, '', { fontFamily: FONT, fontSize: '10px', color: '#38bdf8', fontStyle: 'bold' }).setOrigin(0.5, 1);
+      c.add([r, card.name, card.lv, card.stats, card.now, card.syn]);
       this.pickCards.push(card);
     }
     c.add(this.pickIconG);
@@ -743,18 +794,18 @@ class UIScene extends Phaser.Scene {
     if (!picks.choices) return;
     this.setText(this.picksTitle, 'picksTitle', 'SUBIU DE NÍVEL ' + (this.hero.level - picks.pending + 1) + ' — ' + (this.gs.coop ? 'escolha um módulo' : 'ESCOLHA UM MÓDULO'));
     this.setText(this.picksMore, 'picksMore', picks.pending > 1 ? 'mais ' + (picks.pending - 1) + ' depois' : '');
-    const cost = this.me.picks.rerollCost(), ok = this.me.economy.gold >= cost, b = this.reroll;
-    this.setText(b.cost, 'rerollCost', cost + ' CR');
-    if (ok === this.rerollOk) return;
-    this.rerollOk = ok;
-    b.r.setStrokeStyle(2, ok ? 0xffd23f : 0x3a4252).setAlpha(ok ? 1 : 0.5);
-    b.t.setColor(ok ? '#ffd23f' : '#6b7280');
-    b.cost.setColor(ok ? '#ffffff' : '#ef4444');
+    const free = picks.freeRerolls > 0, cost = picks.rerollCost(), ok = free || this.me.economy.gold >= cost, b = this.reroll;
+    this.setText(b.cost, 'rerollCost', free ? 'GRÁTIS (' + picks.freeRerolls + ')' : cost + ' CR');
+    if (ok === this.rerollOk && free === this.rerollFree) return;
+    this.rerollOk = ok; this.rerollFree = free;
+    b.r.setStrokeStyle(2, free ? 0x7cf29a : ok ? 0xffd23f : 0x3a4252).setAlpha(ok ? 1 : 0.5);
+    b.t.setColor(free ? '#7cf29a' : ok ? '#ffd23f' : '#6b7280');
+    b.cost.setColor(free ? '#7cf29a' : ok ? '#ffffff' : '#ef4444');
   }
 
-  // The item offer is on screen. In co-op an offer can still be open when an ascension comes (nothing pauses): the
-  // ascension takes the docked spot, and the items come back once it is picked.
-  picksShown() { return !!this.me.picks.choices && !(this.gs.coop && this.me.ascension.choices); }
+  // The item offer is on screen. In co-op an offer can still be open when an ascension or relic comes (nothing pauses):
+  // ascension/relics take the docked spot, and the items come back once picked.
+  picksShown() { return !!this.me.picks.choices && !(this.gs.coop && (this.me.ascension.choices || (this.me.relics && this.me.relics.choices))); }
 
   refreshPicks() {
     const picks = this.me.picks, choices = picks.choices;
@@ -765,13 +816,17 @@ class UIScene extends Phaser.Scene {
     this.pickCards.forEach((card, i) => {
       const key = choices[i];
       card.key = key || null;
-      [card.r, card.name, card.lv, card.stats, card.now].forEach(o => o && o.setVisible(!!key));
+      [card.r, card.name, card.lv, card.stats, card.now, card.syn].forEach(o => o && o.setVisible(!!key));
       if (!key) return;
       const it = CONFIG.items[key], lv = picks.level(key);
       card.name.setText(it.name);
       card.lv.setText(lv ? 'Nv ' + lv + '  →  ' + (lv + 1) : 'NOVO');
       card.stats.setText(this.statLines(key, lv + 1).join(card.sep));
       if (card.now) card.now.setText(lv ? 'Atual:\n' + this.statLines(key, lv).join('\n') : '');
+      if (card.syn) {
+        const sh = picks.synergyHint(key);
+        card.syn.setText(sh ? (sh.ready ? '✦ ATIVA: ' : '✦ Sinergia: ') + sh.name : '').setColor(sh && sh.ready ? '#ffd23f' : '#38bdf8');
+      }
       this.drawItemIcon(g, card.icon.x, card.icon.y, it, card.icon.r);
     });
     const owned = this.ownedItems();
@@ -882,16 +937,111 @@ class UIScene extends Phaser.Scene {
     });
   }
 
+  // ------------------------------------------------------------------ boss relics
+  relicsShown() { return !!(this.me.relics && this.me.relics.choices) && !(this.gs.coop && this.me.ascension.choices); }
+
+  createRelics() {
+    if (this.gs.coop) {
+      const d = this.createDock(CONFIG.relicPickCount, 2, 0x38bdf8, () => this.relicsShown(),
+        (key) => this.gs.act({ c: 'pickRelic', i: this.me.relics.choices.indexOf(key) }),
+        (key) => CONFIG.relics[key].name + '\n' + CONFIG.relics[key].desc);
+      this.relicC = d.c; this.relicTitle = d.title; this.relicMore = d.more; this.relicIconG = d.iconG;
+      this.relicCards = d.cards.map(({ card, cx, cy, cw }) => {
+        card.icon = { x: cx + 22, y: cy + DOCK.row / 2, r: 12 };
+        card.name = this.add.text(cx + 44, cy + 6, '', { fontFamily: FONT, fontSize: '12px', color: '#38bdf8', fontStyle: 'bold' });
+        card.desc = this.add.text(cx + 44, cy + 24, '', { fontFamily: FONT, fontSize: '10px', color: '#e5e7eb', wordWrap: { width: cw - 52 }, maxLines: 2 });
+        d.c.add([card.name, card.desc]);
+        return card;
+      });
+      d.c.add(this.relicIconG);
+      return;
+    }
+    const n = CONFIG.relicPickCount, cw = 212, gap = 12, W = 36 + n * cw + (n - 1) * gap, H = 350;
+    const X = Math.round((CONFIG.VIEW_W - W) / 2), Y = 110;
+    this.region(X, Y, W, H, () => this.relicsShown());
+    const c = this.add.container(0, 0).setDepth(UI_DEPTH.window).setVisible(false);
+    this.relicC = c;
+    const bg = this.add.graphics();
+    bg.fillStyle(0x0f131a, 0.97); bg.fillRoundedRect(X, Y, W, H, 10);
+    bg.lineStyle(2, 0x38bdf8, 0.9); bg.strokeRoundedRect(X, Y, W, H, 10);
+    c.add(bg);
+    this.relicTitle = this.add.text(X + 20, Y + 16, 'PROTOCOLO DE CHEFE', { fontFamily: FONT, fontSize: '21px', color: '#38bdf8', fontStyle: 'bold' });
+    this.relicMore = this.add.text(X + W - 20, Y + 20, '', { fontFamily: FONT, fontSize: '13px', color: '#9ca3af' }).setOrigin(1, 0);
+    c.add([this.relicTitle, this.relicMore]);
+    c.add(this.add.text(X + 20, Y + 44, 'Escolha 1 protocolo permanente para esta partida.', { fontFamily: FONT, fontSize: '12px', color: '#9ca3af' }));
+    this.relicIconG = this.add.graphics();
+    this.relicCards = [];
+    for (let i = 0; i < n; i++) {
+      const cx = X + 18 + i * (cw + gap), cy = Y + 72, ch = 256;
+      const r = this.add.rectangle(cx, cy, cw, ch, 0x162234).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
+      const card = { r, key: null, icon: { x: cx + cw / 2, y: cy + 40, r: 20 } };
+      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.gs.act({ c: 'pickRelic', i: this.me.relics.choices.indexOf(card.key) }); } });
+      r.on('pointerover', () => r.setStrokeStyle(2, 0x38bdf8));
+      r.on('pointerout', () => r.setStrokeStyle(2, 0x3a4252));
+      card.name = this.add.text(cx + cw / 2, cy + 74, '', { fontFamily: FONT, fontSize: '16px', color: '#ffffff', fontStyle: 'bold', align: 'center', wordWrap: { width: cw - 20 } }).setOrigin(0.5, 0);
+      card.desc = this.add.text(cx + 14, cy + 128, '', { fontFamily: FONT, fontSize: '13px', color: '#cbd5e1', lineSpacing: 4, wordWrap: { width: cw - 28 } });
+      c.add([r, card.name, card.desc]);
+      this.relicCards.push(card);
+    }
+    c.add(this.relicIconG);
+  }
+
+  refreshRelics() {
+    const rel = this.me.relics, choices = rel && rel.choices;
+    this.relicC.setVisible(this.relicsShown());
+    if (!this.relicsShown()) { this.hideTip(); return; }
+    this.relicTitle.setText(this.gs.coop ? 'PROTOCOLO DE CHEFE' : 'PROTOCOLO DE CHEFE — ESCOLHA UM');
+    this.relicMore.setText(rel.pending > 1 ? 'mais ' + (rel.pending - 1) + ' depois' : '');
+    const g = this.relicIconG;
+    g.clear();
+    this.relicCards.forEach((card, i) => {
+      const key = choices[i];
+      card.key = key || null;
+      [card.r, card.name, card.desc].forEach(o => o && o.setVisible(!!key));
+      if (!key) return;
+      const def = CONFIG.relics[key];
+      card.name.setText(def.name);
+      card.desc.setText(def.desc);
+      g.fillStyle(def.color, 1); g.fillCircle(card.icon.x, card.icon.y, card.icon.r);
+      g.lineStyle(2, 0xffffff, 0.8); g.strokeCircle(card.icon.x, card.icon.y, card.icon.r);
+    });
+  }
+
+  // ------------------------------------------------------------------ victory -> endless choice modal
+  createVictoryModal() {
+    const W = 540, H = 230, X = (CONFIG.VIEW_W - W) / 2, Y = 190;
+    this.region(X, Y, W, H, () => !!this.gs.victoryPending);
+    const c = this.vicC = this.add.container(0, 0).setDepth(UI_DEPTH.window + 10).setVisible(false);
+    const bg = this.add.graphics();
+    bg.fillStyle(0x0f172a, 0.97); bg.fillRoundedRect(X, Y, W, H, 10);
+    bg.lineStyle(2, 0xffd23f, 0.95); bg.strokeRoundedRect(X, Y, W, H, 10);
+    c.add(bg);
+    c.add(this.add.text(X + W / 2, Y + 32, 'LEVIATÃ ALFA DERROTADO!', { fontFamily: FONT, fontSize: '24px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0.5));
+    c.add(this.add.text(X + W / 2, Y + 84, 'A costa foi defendida na onda 30!\nVocê pode encerrar com vitória ou continuar no Modo Infinito (ondas 31+).',
+      { fontFamily: FONT, fontSize: '13px', color: '#e5e7eb', align: 'center', wordWrap: { width: W - 48 }, lineSpacing: 4 }).setOrigin(0.5));
+    const endB = this.button(X + 34, Y + 152, 224, 46, 'ENCERRAR VITÓRIA', () => this.gs.act({ c: 'continueEndless', go: false }),
+      { size: 14, color: 0x24563a, hover: 0x2f7049, stroke: 0x7cf29a, depth: UI_DEPTH.window + 11 });
+    const infB = this.button(X + W - 258, Y + 152, 224, 46, 'MODO INFINITO (31+)', () => this.gs.act({ c: 'continueEndless', go: true }),
+      { size: 14, color: 0x4c1d95, hover: 0x6d28d9, stroke: 0xc084fc, depth: UI_DEPTH.window + 11 });
+    c.add([endB.bg, endB.txt, infB.bg, infB.txt]);
+  }
+
+  refreshVictoryModal() {
+    if (this.vicC) this.vicC.setVisible(!!this.gs.victoryPending);
+  }
+
   // ------------------------------------------------------------------ overlays
   createOverlays() {
     this.noticeText = this.text(640, 64, '', 16, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 4, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window + 5).setAlpha(0);
+    this.eventBg = this.add.graphics().setDepth(UI_DEPTH.content).setVisible(false);
+    this.eventText = this.text(640, TOP_BAR + 18, '', 11, '#facc15', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.content + 1).setVisible(false);
     this.bannerText = this.text(640, 170, '', 44, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5).setDepth(UI_DEPTH.window + 5).setAlpha(0);
     this.bannerSub = this.text(640, 214, '', 18, '#e5e7eb', { stroke: '#000', strokeThickness: 4 }).setOrigin(0.5).setDepth(UI_DEPTH.window + 5).setAlpha(0);
     this.hintText = this.text(640, 620, '', 14, '#ffffff', { stroke: '#000', strokeThickness: 4, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window);
     this.deathText = this.text(640, 300, '', 30, '#ff6b6b', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window);
     this.netLost = this.text(640, 380, '', 26, '#ff6b6b', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window + 6);
     this.edgeG = this.add.graphics().setDepth(UI_DEPTH.panel - 1);
-    this.edgeLabels = [0, 1, 2].map(() => this.text(0, 0, '', 12, '#ff8a8a', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.panel - 1));
+    this.edgeLabels = [0, 1, 2, 3].map(() => this.text(0, 0, '', 12, '#ff8a8a', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.panel - 1));
     this.mateLabels = this.gs.players.map(p => this.text(0, 0, p.name, 11, '#93c5fd', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.panel - 1).setVisible(false));
     this.vigG = this.add.graphics().setDepth(UI_DEPTH.panel - 2);
 
@@ -918,7 +1068,7 @@ class UIScene extends Phaser.Scene {
       this.scene.start(scene, data);
     };
     const keys = this.button(bx(0), by, bw, bh, 'CONTROLES\nPADRÃO', () => this.controlsUI.reset(), { size: 9, depth, tip: () => 'Restaurar controles padrão' });
-    const restart = this.button(bx(1), by, bw, bh, 'REINICIAR', () => leave('LoadingScene', { party: this.gs.players.map(p => p.entry) }),
+    const restart = this.button(bx(1), by, bw, bh, 'REINICIAR', () => leave('LoadingScene', { party: this.gs.players.map(p => p.entry), match: this.gs.match }),
       { size: 11, depth, tip: () => 'Recomeçar esta partida com os mesmos mechs, habilidades e bots' });
     if (this.gs.online) restart.setVisible(false);   // an online room is everyone's
     const resume = this.button(bx(2), by, bw, bh, coop ? 'FECHAR' : 'CONTINUAR', () => this.togglePauseMenu(false), { size: 11, depth, color: 0x7a2a2a, hover: 0x963a3a, stroke: 0xff6060 });
@@ -1024,16 +1174,32 @@ class UIScene extends Phaser.Scene {
     // top bar
     this.setText(this.goldText, 'gold', String(this.me.economy.gold));
     this.updatePicks();
+    this.refreshVictoryModal();
     const rate = this.me.economy.rate;
     this.setText(this.rateText, 'rate', '+' + (Number.isInteger(rate) ? rate : rate.toFixed(1)) + '/s');
-    this.setText(this.waveText, 'wave', 'Onda ' + wv.wave);
+    this.setText(this.waveText, 'wave', 'Onda ' + wv.wave + (wv.endless ? ' ∞' : ''));
     const finalNext = wv.next && wv.next.n === CONFIG.waves.finalWave;
     this.setText(this.nextText, 'next', wv.nextIn != null
       ? (finalNext ? 'Onda final' : 'Onda ' + wv.next.n) + ' em ' + Math.max(0, Math.ceil(wv.nextIn)) + 's'
         + (finalNext ? '  CHEFE FINAL' : wv.next.bossList.length ? '  CHEFE' + (wv.next.bossList.length > 1 ? ' ×' + wv.next.bossList.length : '') : '')
+        + (wv.next && wv.next.bet ? '  [APOSTA]' : '')
       : 'Limpa!');
+    const canBet = this.gs.online ? !!wv._netCanBet : wv.canBet();
+    this.betBtn.setVisible(canBet && !gs.modalOpen() && !gs.coop);
     this.skipBtn.setVisible(wv.nextIn != null && !gs.coop && !gs.modalOpen());
     this.setText(this.skipBtn.txt, 'skiplbl', 'PULAR +' + wv.skipGold() + ' CR');
+    const ev = gs.mapEvents && gs.mapEvents.current();
+    this.eventBg.setVisible(!!ev); this.eventText.setVisible(!!ev);
+    if (ev) {
+      const def = CONFIG.events[ev.type];
+      const detail = ev.type === 'supply' ? ` (${Math.round(ev.prog * 100)}% · ${ev.left}s)` : ev.type === 'carrier' ? ' — Abata antes que fuja!' : ' — Proteja nesta onda!';
+      const msg = 'EVENTO: ' + def.name + detail;
+      this.setText(this.eventText, 'evtxt', msg);
+      const w = Math.max(240, this.eventText.width + 24);
+      this.eventBg.clear();
+      this.eventBg.fillStyle(0x0f172a, 0.9).fillRoundedRect(640 - w / 2, TOP_BAR + 6, w, 24, 6);
+      this.eventBg.lineStyle(1.5, def.color, 0.9).strokeRoundedRect(640 - w / 2, TOP_BAR + 6, w, 24, 6);
+    }
     const k = gs.keep, towersAlive = gs.towers.filter(t => t.alive).length;
     const kb = this.keepBarG;
     kb.clear();
@@ -1120,7 +1286,8 @@ class UIScene extends Phaser.Scene {
     bg.on('pointerdown', (p) => {
       if (!p.leftButtonDown()) return;
       Sfx.resume(); Sfx.play('click');
-      this.gs.act({ c: 'upgrade', id: b.id });
+      if (b.level === 2 && b.def.specs) this.gs.build.select(b);
+      else this.gs.act({ c: 'upgrade', id: b.id });
       this.syncUpgradeChips();
     });
     chip = { bg, txt };
@@ -1146,7 +1313,7 @@ class UIScene extends Phaser.Scene {
       const poor = !this.me.economy.canAfford(cost);
       // The label is cached on the chip itself: its Text is new per building, so the scene-wide text cache would
       // reuse a stale value when a building is sold and another is raised on the same tile.
-      const label = 'NV+ ' + cost + ' CR';
+      const label = b.level === 2 && b.def.specs ? 'ESCOLHA ' + cost : 'NV+ ' + cost + ' CR';
       if (chip.label !== label) { chip.label = label; chip.txt.setText(label); }
       chip.bg.setPosition(sx, sy).setStrokeStyle(2, poor ? 0xef4444 : 0xffd23f);
       chip.txt.setPosition(sx, sy).setColor(poor ? '#ef4444' : '#ffd23f');
@@ -1251,6 +1418,12 @@ class UIScene extends Phaser.Scene {
       const edge = this.edgePoint(sx, sy);
       if (!edge) continue;
       this.drawEdgeMarker(g, edge, placed, EDGE_MARK.boss, blink, e.color, this.edgeLabels[n++].setText(e.def.name || 'CHEFE'));
+    }
+    const ev = gs.mapEvents && gs.mapEvents.current();
+    if (ev && n < this.edgeLabels.length) {
+      const { x: sx, y: sy } = gs.toScreen(ev.x, ev.y);
+      const edge = this.edgePoint(sx, sy);
+      if (edge) this.drawEdgeMarker(g, edge, placed, EDGE_MARK.event, blink, 0xfacc15, this.edgeLabels[n++].setText('EVENTO'));
     }
     this.drawTeammateArrows(g, placed);
   }

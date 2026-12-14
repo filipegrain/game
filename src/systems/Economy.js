@@ -25,7 +25,7 @@ class Economy {
   // Gold per second: this wallet's share of the passive stream plus every living Gold Mine at its level's tick.
   get rate() {
     let r = CONFIG.economy.passive;
-    for (const b of this.scene.buildings) if (b.alive && b.type === 'mine') r += CONFIG.economy.mineTick[b.level - 1];
+    for (const b of this.scene.buildings) if (b.alive && b.type === 'mine') r += b.mineTick ? b.mineTick() : CONFIG.economy.mineTick[b.level - 1];
     return r * this.share;
   }
 

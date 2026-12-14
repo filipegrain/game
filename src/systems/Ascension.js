@@ -50,8 +50,10 @@ class Ascension {
     this.pending--;
     this.scene.events.emit('skillAscended', key, h.skillTiers[key], this.player);
     if (this.pending > 0) this.offer();
-    else {
-      const picks = this.player.picks;   // ascensions come first, then the level-up item
+    else if (this.player.relics && this.player.relics.pending > 0 && !this.player.relics.choices) {
+      this.player.relics.offer();
+    } else {
+      const picks = this.player.picks;   // ascensions and relics come first, then the level-up item
       if (picks && picks.pending > 0 && !picks.choices) picks.offer();
     }
     return true;

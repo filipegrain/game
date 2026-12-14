@@ -13,10 +13,12 @@ class Player {
     this.loadout = Hero.loadout(entry.hero, entry.skills);   // skill ids in SKILL_KEYS order (Q/W/E regular, R ultimate)
     const spot = Player.spawnPoint(id);   // its own spawn point (the map's `heroes`), at creation and on respawn
     this.hero = new Hero(scene, this.heroKey, this.loadout, spot.x, spot.y);
+    this.hero.player = this;
     this.hero.spot = spot;
     this.economy = new Economy(scene, this, CONFIG.startGold);
     this.picks = new ItemPicks(scene, this);
     this.ascension = new Ascension(scene, this);
+    this.relics = new Relics(scene, this);
     this.bot = null;          // SimBot, set by GameScene once the world exists
     this.matchStats = null;   // MatchStats, set by GameScene once the players exist
   }
@@ -52,6 +54,7 @@ class Player {
     if (this.isLocal) Sfx.play('levelup');
     sc.events.emit('levelUp', h.level, this);
     if (h.level % CONFIG.heroCommon.ascensionEvery === 0) this.ascension.grant();
+    if (this.relics && this.relics.pending > 0 && !this.relics.choices && !this.ascension.choices) this.relics.offer();
     this.picks.grant();
   }
 }

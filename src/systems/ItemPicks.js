@@ -12,6 +12,7 @@ class ItemPicks {
     this.pending = 0;      // level-ups not yet picked
     this.choices = null;   // item keys on offer, or null
     this.rerolls = 0;      // re-rolls bought this run
+    this.freeRerolls = 0;  // free re-rolls granted by events
   }
 
   level(key) { return this.hero.itemLevels[key] || 0; }
@@ -29,12 +30,21 @@ class ItemPicks {
     return capped.length > 0 && capped.every(k => this.hero.stats[k] >= caps[k] - 1e-9);
   }
 
-  rerollCost() { const R = CONFIG.itemReroll; return Math.round(R.base * Math.pow(R.growth, this.rerolls)); }
+  rerollCost() {
+    if (this.freeRerolls > 0) return 0;
+    const R = CONFIG.itemReroll;
+    return Math.round(R.base * Math.pow(R.growth, this.rerolls));
+  }
 
-  // A fresh offer for gold (the player's button; the sim bot never re-rolls).
+  // A fresh offer for gold (or free reroll from events; the sim bot never re-rolls).
   reroll() {
-    if (!this.choices || !this.player.economy.spend(this.rerollCost(), 'reroll')) return false;
-    this.rerolls++;
+    if (!this.choices) return false;
+    if (this.freeRerolls > 0) {
+      this.freeRerolls--;
+    } else {
+      if (!this.player.economy.spend(this.rerollCost(), 'reroll')) return false;
+      this.rerolls++;
+    }
     this.choices = this.roll();
     Sfx.play('buy');
     this.scene.events.emit('itemChoices', this.choices, this.player);
@@ -58,8 +68,21 @@ class ItemPicks {
     if (!this.choices) this.offer();
   }
 
+  // Synergy badge hint for an item card: returns { name, ready } if picking `key` activates or advances a synergy.
+  synergyHint(key) {
+    const lv = this.level(key) + 1;
+    for (const id in CONFIG.synergies) {
+      const syn = CONFIG.synergies[id];
+      if (!syn.req.includes(key) || this.hero.hasSynergy(id)) continue;
+      const other = syn.req.find(k => k !== key), oLv = this.level(other);
+      if (lv >= 2 && oLv >= 2) return { id, name: syn.name, ready: true, color: syn.color };
+      if (oLv >= 1 || lv >= 2) return { id, name: syn.name, ready: false, color: syn.color };
+    }
+    return null;
+  }
+
   offer() {
-    if (this.player.ascension.choices) return;   // ascension comes first in the same pause
+    if (this.player.ascension.choices || (this.player.relics && this.player.relics.choices)) return;   // ascension and relics come first in the same pause
     const out = this.roll();
     if (!out.length) { this.pending = 0; return; }   // every item is maxed: nothing left to offer
     this.choices = out;

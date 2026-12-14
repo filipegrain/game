@@ -27,12 +27,16 @@ class Tower {
   }
 
   get range() { return CONFIG.tower.range; }
-  get damage() { return CONFIG.tower.damage * this.mul; }
+  get damage() {
+    const sc = this.scene, rel = typeof Relics !== 'undefined' ? Relics.structMul(sc) : 1;
+    return CONFIG.tower.damage * this.mul * rel * (sc.structureDmgMul || 1);
+  }
 
   // Keep level → stats. Gained max HP is also healed.
   applyKeepLevel(level) {
+    const rel = typeof Relics !== 'undefined' ? Relics.structMul(this.scene) : 1;
     this.mul = Keep.levelDef(level).towerMul;
-    Combat.setMaxHp(this, Math.round(CONFIG.tower.hp * this.mul));
+    Combat.setMaxHp(this, Math.round(CONFIG.tower.hp * this.mul * rel));
   }
 
   redraw(flash) {

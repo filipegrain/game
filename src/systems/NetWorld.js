@@ -165,6 +165,9 @@ class NetWorld {
       sc.stats.time = m.time;
       this.applyKeep(m.k);
       this.applyWaves(m.w);
+      if (sc.mapEvents && m.evObj !== undefined) sc.mapEvents.applyNet(m.evObj);
+      if (m.bet) { sc.waves._netCanBet = !!m.bet[0]; if (sc.waves.next) sc.waves.next.bet = !!m.bet[1]; }
+      if (m.end) { sc.waves.endless = !!m.end[0]; sc.victoryPending = !!m.end[1]; }
       for (const r of m.tw) this.applyTower(r);
       for (const r of m.b) this.applyBuilding(r);
       this.casts = m.c; this.zones = m.z;
@@ -196,9 +199,10 @@ class NetWorld {
     p.economy.gold = me.g;
     h.kills = me.k;
     SKILL_KEYS.forEach((k, i) => { h.cooldowns[k] = me.cd[i]; h.cdMax[k] = me.cm[i] || 1; });
-    h.syncBuild(h.level, me.tr, me.it);
-    p.picks.choices = me.ic; p.picks.pending = me.ip; p.picks.rerolls = me.rr;   // rerolls: the HUD prices the next one
+    h.syncBuild(h.level, me.tr, me.it, me.rl);
+    p.picks.choices = me.ic; p.picks.pending = me.ip; p.picks.rerolls = me.rr; p.picks.freeRerolls = me.fr || 0;
     p.ascension.choices = me.ac; p.ascension.pending = me.ap;
+    if (p.relics) { p.relics.choices = me.rlc || null; p.relics.pending = me.rlp || 0; }
   }
 
   // ---------------------------------------------------------------- puppets
@@ -352,7 +356,7 @@ class NetWorld {
     t.hp = r[1]; t.maxHp = r[2];
   }
 
-  // [id, type, tx, ty, level, hp, maxHp, owner]
+  // [id, type, tx, ty, level, hp, maxHp, owner, spec]
   applyBuilding(r) {
     const sc = this.sc;
     let b = this.builds.get(r[0]);
@@ -362,7 +366,9 @@ class NetWorld {
       this.builds.set(r[0], b);
       sc.addBuilding(b);
     }
-    b.setLevel(r[4]);
+    const changed = b.level !== r[4] || (b.spec || null) !== (r[8] || null);
+    b.setLevel(r[4], r[8] || null);
+    if (changed && sc.build.selected === b) sc.events.emit('selectionChanged');
     if (r[5] < b.hp) b.onDamaged();
     b.hp = r[5]; b.maxHp = r[6];
   }
@@ -428,7 +434,9 @@ class NetWorld {
     const g = this.zoneG, cg = this.castG;
     g.clear(); cg.clear();
     for (const [hid, x, y, r, skill] of this.zones) {
-      const h = this.heroIds.get(hid), def = h && skill && CONFIG.skills[h.heroKey][skill], c = def ? def.icon[1] : h ? h.color : 0xffffff;
+      const h = hid ? this.heroIds.get(hid) : null;
+      const def = h && typeof skill === 'string' && CONFIG.skills[h.heroKey][skill];
+      const c = typeof skill === 'number' && skill > 0 ? skill : def ? def.icon[1] : h ? h.color : 0xffffff;
       g.fillStyle(c, 0.14); g.fillCircle(x, y, r);
       g.lineStyle(2, c, 0.55); g.strokeCircle(x, y, r);
     }

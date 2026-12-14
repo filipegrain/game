@@ -25,7 +25,7 @@ class MatchStats {
       dmg: { attack: 0, skills: {}, other: 0, laneTowers: 0, creeps: 0, buildings: {}, keep: 0, teammates: 0 },
       crits: { n: 0, dmg: 0 }, best: { dmg: 0, src: null }, casts: {},
       taken: { hero: 0, keep: 0, towers: 0, buildings: 0, creeps: 0 }, takenBy: {},
-      deaths: 0, deadTime: 0, towersLost: 0, buildingsLost: 0,
+      deaths: 0, deadTime: 0, towersLost: 0, buildingsLost: 0, towersBuilt: 0,
       goldIn: { passive: 0, mines: 0, bounty: 0, wave: 0, skip: 0, sell: 0 }, goldOut: { build: 0, upgrade: 0, keep: 0, reroll: 0 },
       killsBy: { hero: 0, laneTowers: 0, creeps: 0, buildings: 0, keep: 0, teammates: 0, other: 0 },
       bosses: [], waves: [],
@@ -128,6 +128,14 @@ class MatchStats {
       wave: sc.waves.wave, wavesCleared: sc.stats.wavesCleared, level: h.level, kills: sc.stats.kills,
       unspent: me.economy.gold, score: score || 0, towersTotal: sc.towers.length,
       items: Object.assign({}, h.itemLevels), ascensions: Object.fromEntries(SKILL_KEYS.map(k => [h.skillIds[k], h.skillTiers[k] || 0])),
+      relics: me.relics ? me.relics.owned.slice() : [],
+      synergies: h.synergies ? [...h.synergies] : [],
+      eventsCompleted: sc.stats.eventsCompleted || 0,
+      mutators: CONFIG.activeMutators.slice(),
+      threat: CONFIG.threatLevel(),
+      endlessWave: sc.waves.endless ? sc.stats.wavesCleared : 0,
+      mapId: CONFIG.map.id,
+      difficulty: CONFIG.difficultyId,
     });
   }
 

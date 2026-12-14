@@ -15,6 +15,11 @@ class Building {
     this.radius = CONFIG.px(fp / 2);
     this.height = CONFIG.view.building;
     this.level = 1;
+    this.spec = null;        // 'a' | 'b' at level 3
+    this.boostT = 0;
+    this.boostMul = 1;
+    this.dmgBoostMul = 1;
+    this.shotCount = 0;
     this.invested = this.def.cost;
     this.alive = true;
     this.isStructure = true;
@@ -34,11 +39,49 @@ class Building {
     if (!this.img) Feel.popScale(this.gfx, 1.25, 100);
   }
 
-  get range() { return (this.def.range || 0) + CONFIG.buildings.levelMul.range[this.level - 1]; }
-  get damage() { return (this.def.damage || 0) * CONFIG.buildings.levelMul.damage[this.level - 1] * this.keepMul; }
-  get rate() { return (this.def.rate || 0) * CONFIG.buildings.levelMul.rate[this.level - 1]; }
+  get specDef() { return this.level >= 3 && this.spec && this.def.specs ? this.def.specs[this.spec] : null; }
+  get range() {
+    const sp = this.specDef;
+    return (this.def.range || 0) + CONFIG.buildings.levelMul.range[this.level - 1] + (sp && sp.rangeBonus || 0);
+  }
+  get damage() {
+    const sp = this.specDef, sc = this.scene, rel = typeof Relics !== 'undefined' ? Relics.structMul(sc) : 1;
+    return (this.def.damage || 0) * CONFIG.buildings.levelMul.damage[this.level - 1] * this.keepMul *
+      (sp && sp.dmgMul || 1) * rel * (sc.structureDmgMul || 1) * (this.boostT > 0 ? this.dmgBoostMul : 1);
+  }
+  get rate() {
+    const sp = this.specDef;
+    let aura = 1;
+    if (this.def.range && this.scene.buildings) {
+      for (const b of this.scene.buildings) {
+        if (!b.alive || b === this || b.type !== 'mine' || !b.specDef || !b.specDef.auraRadius) continue;
+        if (Math.hypot(b.x - this.x, b.y - this.y) <= b.specDef.auraRadius) aura = Math.max(aura, 1 + b.specDef.auraRate);
+      }
+    }
+    return (this.def.rate || 0) * CONFIG.buildings.levelMul.rate[this.level - 1] *
+      (sp && sp.rateMul || 1) * aura * (this.boostT > 0 ? this.boostMul : 1);
+  }
 
-  calcMaxHp() { return Math.round(this.def.hp * CONFIG.buildings.levelMul.hp[this.level - 1] * this.keepMul); }
+  mineTick() {
+    const sp = this.specDef;
+    return CONFIG.economy.mineTick[this.level - 1] * (sp && sp.incomeMul || 1);
+  }
+
+  mineIncome() {
+    const sp = this.specDef;
+    return Math.round(this.def.income[this.level - 1] * (sp && sp.incomeMul || 1));
+  }
+
+  applyBoost(dur, rateMul, dmgMul = 1) {
+    this.boostT = Math.max(this.boostT, dur);
+    this.boostMul = Math.max(this.boostMul, rateMul);
+    this.dmgBoostMul = Math.max(this.dmgBoostMul, dmgMul);
+  }
+
+  calcMaxHp() {
+    const rel = typeof Relics !== 'undefined' ? Relics.structMul(this.scene) : 1;
+    return Math.round(this.def.hp * CONFIG.buildings.levelMul.hp[this.level - 1] * this.keepMul * rel);
+  }
 
   // Keep level → HP and damage for defensive buildings. Gained max HP is also healed.
   applyKeepLevel(level) {
@@ -51,10 +94,12 @@ class Building {
     g.clear();
     if (this.img) {   // the still, with the level pips on the ground in front
       UnitSprite.flashProp(this.img, flash);
+      const sp = this.specDef, pipCol = sp ? sp.color : 0xffd23f;
+      if (sp) { g.lineStyle(2, pipCol, 0.75); g.strokeCircle(0, 0, h + 3); }
       for (let i = 0; i < this.level; i++) {
         const px = (i - (this.level - 1) / 2) * 10;
         g.fillStyle(0x1a1208, 0.8); g.fillRect(px - 4, h - 2, 8, 8);
-        g.fillStyle(0xffd23f, 1); g.fillRect(px - 3, h - 1, 6, 6);
+        g.fillStyle(pipCol, 1); g.fillRect(px - 3, h - 1, 6, 6);
       }
       return;
     }
@@ -89,6 +134,7 @@ class Building {
 
   update(dt) {
     if (!this.alive) return;
+    if (this.boostT > 0) { this.boostT -= dt; if (this.boostT <= 0) { this.boostMul = 1; this.dmgBoostMul = 1; } }
     if (this.type !== 'mine') Combat.regen(this, CONFIG.buildings.regenPct, dt);
     if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) this.redraw(); }
     if (!this.def.range) return;
@@ -101,37 +147,83 @@ class Building {
   }
 
   fire(target) {
-    const d = this.def, sc = this.scene;
+    const d = this.def, sc = this.scene, sp = this.specDef;
     const dmg = this.damage;
+    this.shotCount++;
     if (this.type === 'arrow') {
-      sc.spawnProjectile({
-        x: this.x, y: this.y, launchHeight: this.height, target, speed: d.projSpeed, color: 0xfef08a, kind: 'bolt',
-        onHit: (p, t) => { if (t) Combat.dealDamage(t, dmg, { source: this }); },
-      });
+      if (sp && sp.pierce) {
+        const dx = target.x - this.x, dy = target.y - this.y, l = Math.hypot(dx, dy) || 1;
+        sc.spawnProjectile({
+          x: this.x, y: this.y, launchHeight: this.height, dir: { x: dx / l, y: dy / l }, speed: d.projSpeed * 1.2,
+          maxDist: this.range + 40, hitTeam: 'enemy', color: sp.color, kind: 'bolt', radius: 4, pierce: sp.pierce,
+          onHit: (p, t) => { if (t) Combat.dealDamage(t, dmg, { source: this }); },
+        });
+      } else {
+        sc.spawnProjectile({
+          x: this.x, y: this.y, launchHeight: this.height, target, speed: d.projSpeed, color: sp ? sp.color : 0xfef08a, kind: 'bolt',
+          onHit: (p, t) => {
+            if (!t) return;
+            const mul = sp && sp.bossMul && (t.isBoss || (t.elite && t.elite.lt)) ? sp.bossMul : 1;
+            Combat.dealDamage(t, dmg * mul, { source: this });
+          },
+        });
+      }
       Sfx.play('arrow');
     } else if (this.type === 'cannon') {
-      // lead the target a bit
       const lead = Math.hypot(target.x - this.x, target.y - this.y) / d.projSpeed;
       const tx = target.x + target.vx * lead * 0.8, ty = target.y + target.vy * lead * 0.8;
+      const aoe = d.aoe + (sp && sp.aoeBonus || 0);
       sc.spawnProjectile({
-        x: this.x, y: this.y, launchHeight: this.height, tx, ty, speed: d.projSpeed, color: 0x222222, kind: 'ball', radius: 6,
+        x: this.x, y: this.y, launchHeight: this.height, tx, ty, speed: d.projSpeed, color: sp ? sp.color : 0x222222, kind: 'ball', radius: 6,
         onHit: (p, t, x, y) => {
-          for (const e of Combat.enemiesInRadius(x, y, d.aoe)) Combat.dealDamage(e, dmg, { source: this, knock: { x: e.x - x, y: e.y - y, force: 120 } });
-          Feel.ring(x, y, d.aoe, 0xff9a3c, { duration: 280, fill: true });
-          Feel.burst(x, y, 0xff9a3c, 10);
+          for (const e of Combat.enemiesInRadius(x, y, aoe)) {
+            const mul = sp && sp.shieldMul && e.shieldHp > 0 ? sp.shieldMul : 1;
+            Combat.dealDamage(e, dmg * mul, {
+              source: this, knock: { x: e.x - x, y: e.y - y, force: 120 },
+              elem: sp && sp.stun ? 'shock' : sp && sp.burnDps ? 'burn' : undefined,
+            });
+            if (e.alive && sp && sp.stun) e.applyStun(sp.stun);
+          }
+          if (sp && sp.burnDps && sc.zoneEffects) {
+            const zDmg = sp.burnDps * this.keepMul * 0.5, zr = aoe * 0.8;
+            const g = sc.add.graphics().setDepth(5);
+            const ze = {
+              x, y, r: zr, color: sp.color, left: sp.burnTime, tickT: 0, g,
+              update: (dt) => {
+                ze.left -= dt; ze.tickT -= dt;
+                while (ze.tickT <= 0) {
+                  ze.tickT += 0.5;
+                  for (const e of Combat.enemiesInRadius(x, y, zr)) Combat.dealDamage(e, zDmg, { source: this, elem: 'burn', color: '#ff9a3c' });
+                }
+                g.clear();
+                const fade = Math.max(0, Math.min(1, ze.left / 0.5));
+                g.fillStyle(0xff5030, 0.2 * fade); g.fillCircle(x, y, zr);
+                return ze.left > 0;
+              },
+            };
+            sc.zoneEffects.push(ze);
+          }
+          Feel.ring(x, y, aoe, sp ? sp.color : 0xff9a3c, { duration: 280, fill: true });
+          Feel.burst(x, y, sp ? sp.color : 0xff9a3c, 10);
           Feel.shake(0.003, 90);
           Sfx.play('cannon');
         },
       });
     } else if (this.type === 'frost') {
+      const aoe = d.aoe + (sp && sp.aoeBonus || 0);
+      const doFreeze = sp && sp.freezeEvery && (this.shotCount % sp.freezeEvery === 0);
       sc.spawnProjectile({
-        x: this.x, y: this.y, launchHeight: this.height, target, speed: d.projSpeed, color: 0x5ee0ff, kind: 'ball', radius: 5,
+        x: this.x, y: this.y, launchHeight: this.height, target, speed: d.projSpeed, color: sp ? sp.color : 0x5ee0ff, kind: 'ball', radius: 5,
         onHit: (p, t, x, y) => {
-          for (const e of Combat.enemiesInRadius(x, y, d.aoe)) {
+          for (const e of Combat.enemiesInRadius(x, y, aoe)) {
             Combat.dealDamage(e, dmg, { source: this, color: '#9fe9ff' });
-            if (e.alive) { e.applySlow(d.slow, d.slowTime); e.applyVuln(d.vuln, d.vulnTime); }
+            if (e.alive) {
+              e.applySlow(d.slow, d.slowTime);
+              e.applyVuln(sp && sp.vuln ? sp.vuln : d.vuln, d.vulnTime);
+              if (doFreeze) e.applyStun(sp.freezeTime, true);
+            }
           }
-          Feel.ring(x, y, d.aoe, 0x5ee0ff, { duration: 250 });
+          Feel.ring(x, y, aoe, sp ? sp.color : 0x5ee0ff, { duration: 250 });
         },
       });
       Sfx.play('shoot');
@@ -153,10 +245,11 @@ class Building {
     if (this.level >= Building.maxLevel()) return null;
     return Building.upgradePrice(this.type, this.level);
   }
-  upgrade() {
+  upgrade(spec) {
     const cost = this.upgradeCost();
     this.invested += cost;
     this.level++;
+    if (this.level >= 3 && !this.spec) this.spec = spec === 'b' ? 'b' : 'a';
     this.maxHp = this.calcMaxHp();
     this.hp = this.maxHp;   // a level-up repairs the building to full
     this.redraw();
@@ -167,21 +260,24 @@ class Building {
   sellValue() { return Math.floor(this.invested * CONFIG.buildings.sellRefund); }
 
   // Online client (NetWorld): the room's level, without upgrade()'s effects (those come as the room's events).
-  setLevel(level) {
-    if (level === this.level) return;
+  setLevel(level, spec = null) {
+    if (level === this.level && spec === this.spec) return;
     this.level = level;
+    this.spec = spec || null;
     this.invested = Building.costFor(this.type, level);
     this.redraw();
   }
 
   die() {
     if (!this.alive) return;
+    const sc = this.scene;
+    Relics.onBuildingDie(this);
     Feel.burst(this.x, this.y, 0x9ca3af, 24);
     Feel.shake(0.006, 200);
     Sfx.play('explode');
-    this.scene.events.emit('notice', this.def.name + ' destruída');
-    this.scene.events.emit('buildingLost', this);
-    this.scene.removeBuilding(this);
+    sc.events.emit('notice', this.def.name + ' destruída');
+    sc.events.emit('buildingLost', this);
+    sc.removeBuilding(this);
   }
 
   destroy() {

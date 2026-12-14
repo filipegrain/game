@@ -7,7 +7,7 @@ const ULT_KEY = SKILL_KEYS[SKILL_KEYS.length - 1];
 // How an ultimate stands out wherever skills are listed (menu, loading screen, HUD): accent text/badges/picked rim,
 // the HUD tile's fill and rim, and an unpicked menu card's rim.
 const ULT_STYLE = { accent: 0xffb347, css: '#ffb347', tile: 0x4a2a1c, rim: 0xff8c2a, idleRim: 0x6b3a14 };
-const HERO_KITS = { warrior: () => WarriorKit, mage: () => MageKit, archer: () => ArcherKit };   // kits load after Hero
+const HERO_KITS = { warrior: () => WarriorKit, mage: () => MageKit, archer: () => ArcherKit, engineer: () => EngineerKit };   // kits load after Hero
 
 class Hero extends Unit {
   // The valid ids of a list (default: the hero's whole skill table, in table order) split into regular skills and
@@ -23,6 +23,11 @@ class Hero extends Unit {
     const picked = Hero.splitSkills(heroKey, ids), all = Hero.splitSkills(heroKey);
     const reg = [...new Set([...picked.regular, ...all.regular])];
     return [...reg.slice(0, CONFIG.heroCommon.skillPicks), picked.ults[0] || all.ults[0]];
+  }
+
+  static randomLoadout(heroKey, r = Math.random) {
+    const sp = Hero.splitSkills(heroKey);
+    return [...Meta.shuffle(sp.regular, r).slice(0, CONFIG.heroCommon.skillPicks), sp.ults[Math.floor(r() * sp.ults.length)]];
   }
 
   // loadout: skill ids from CONFIG.skills[heroKey], bound to SKILL_KEYS in order (see Hero.loadout)
@@ -46,6 +51,16 @@ class Hero extends Unit {
       this.cooldowns[k] = 0; this.cdMax[k] = 1;
     });
     this.itemLevels = {};    // key -> level (owned items)
+    this.synergies = new Set();
+    this.tempoT = 0;
+    this.aegisMoveT = 0;
+    this.salvoT = 0;
+    this.skinTint = null;
+    this.skinRing = null;
+    if (typeof Meta !== 'undefined' && !scene.simJob && !scene.server) {
+      const sk = CONFIG.skins[Meta.skinFor(heroKey)];
+      if (sk) { this.skinTint = sk.tint || null; this.skinRing = sk.ring || null; }
+    }
     this.shieldHp = 0;       // Aegis Core shield
     this.shieldCd = 0;       // s until the next shield
     this.wardHp = 0;         // Runic Ward shield (a separate pool: it is spent before the Aegis shield)
@@ -88,7 +103,7 @@ class Hero extends Unit {
       if (!Feel.enabled) return;
       const sq = CONFIG.view.squash;
       drawShadow(g, 0, 0, r * 2.3, r * 2.3 * sq);
-      g.lineStyle(2, this.color, CONFIG.view.heroSprite.ringAlpha); g.strokeEllipse(0, 0, r * 2.1, r * 2.1 * sq);
+      g.lineStyle(2, this.skinRing || this.color, CONFIG.view.heroSprite.ringAlpha); g.strokeEllipse(0, 0, r * 2.1, r * 2.1 * sq);
       this.sprite.tint(color, this.status.frozen);
       return;
     }
@@ -118,6 +133,9 @@ class Hero extends Unit {
     return Math.min(hc.respawnBase + hc.respawnPerLevel * level, hc.respawnMax) + hc.respawnPerWave * Math.max(0, wave - hc.respawnWaveFrom);
   }
 
+  hasSynergy(id) { return this.synergies && this.synergies.has(id); }
+  hasRelic(id) { return !!(this.player && this.player.relics && this.player.relics.has(id)); }
+
   recalcStats() {
     const d = this.def;
     const s = {
@@ -136,6 +154,8 @@ class Hero extends Unit {
     }
     for (const k in CONFIG.itemCaps) s[k] = Math.min(CONFIG.itemCaps[k], s[k]);
     s.damage += s.itemDamage;   // Iron Sword: attack damage with its own cap
+    Relics.applyStats(this, s);
+    Synergies.sync(this);
     const oldMax = this.maxHp;
     this.stats = s;
     this.maxHp = Math.round(s.maxHp);
@@ -146,12 +166,12 @@ class Hero extends Unit {
   }
 
   get moveSpeed() {
-    return this.stats.speed * this.speedMul * this.kit.moveMul;
+    return this.stats.speed * this.speedMul * this.kit.moveMul * Synergies.moveMul(this);
   }
 
   // ------------------------------------------------------------ skill scaling by level
   skillDamage(base) {
-    return base * (1 + CONFIG.heroCommon.skillScaling.damage * (this.level - 1)) * (1 + this.stats.skillDamage);
+    return base * (1 + CONFIG.heroCommon.skillScaling.damage * (this.level - 1)) * (1 + this.stats.skillDamage) * Relics.heroDamageMul(this);
   }
   skillRadius(base) { return base * (1 + CONFIG.heroCommon.skillScaling.radius * (this.level - 1)); }
   skillDuration(base) { return base * (1 + CONFIG.heroCommon.skillScaling.duration * (this.level - 1)); }
@@ -177,11 +197,14 @@ class Hero extends Unit {
 
   // Online client (NetWorld): the room's level, skill tiers (by SKILL_KEYS order) and item levels for this hero. Stats
   // are recomputed for what the HUD reads (damage, ranges, cooldowns); HP stays the room's.
-  syncBuild(level, tiers, items) {
+  syncBuild(level, tiers, items, relics) {
     let changed = level !== this.level;
     this.level = level;
     if (tiers) SKILL_KEYS.forEach((k, i) => { if (this.skillTiers[k] !== tiers[i]) { this.skillTiers[k] = tiers[i]; changed = true; } });
     if (items && JSON.stringify(items) !== JSON.stringify(this.itemLevels)) { this.itemLevels = items; changed = true; }
+    if (relics && this.player && this.player.relics && JSON.stringify(relics) !== JSON.stringify(this.player.relics.owned)) {
+      this.player.relics.owned = relics; changed = true;
+    }
     if (!changed) return;
     const hp = this.hp, maxHp = this.maxHp;
     this.recalcStats();
@@ -262,11 +285,17 @@ class Hero extends Unit {
     }
     const cd = this.skillCooldown(key);
     this.cooldowns[key] = cd; this.cdMax[key] = cd;
+    Relics.onCast(this);
+    Synergies.onCast(this, def);
     if (this.stats.spellblade > 0) this.spellbladeT = CONFIG.items.spellblade.effect.window;
     if (this.stats.ward > 0) this.raiseWard();
     if (this.sprite) this.sprite.cast(def);
     ui.emit('skillCast', key, this);
     return true;
+  }
+
+  shieldRechargeTime() {
+    return Math.max(CONFIG.items.aegis.effect.minRecharge, CONFIG.items.aegis.effect.recharge - Synergies.shieldRechargeCut(this));
   }
 
   updateShield(dt) {
@@ -275,14 +304,15 @@ class Hero extends Unit {
     this.shieldCd -= dt;
     if (this.shieldCd > 0) return;
     this.shieldHp = Math.round(this.maxHp * this.stats.shield);
-    this.shieldCd = CONFIG.items.aegis.effect.recharge;
+    this.shieldCd = this.shieldRechargeTime();
     Feel.ring(this.x, this.y, 46, 0x93c5fd, { from: 6, duration: 300, width: 3 });
   }
 
   // Runic Ward: a successful skill cast sets the ward shield to its full size for effect.time s (no stacking).
   raiseWard() {
     this.wardHp = Math.round(this.maxHp * this.stats.ward);
-    this.wardT = CONFIG.items.ward.effect.time;
+    this.wardT = CONFIG.items.ward.effect.time * Synergies.wardTimeMul(this);
+    Synergies.onRaiseWard(this);
     Feel.ring(this.x, this.y, 42, CONFIG.items.ward.color, { from: 6, duration: 260, width: 3 });
   }
 
@@ -306,7 +336,7 @@ class Hero extends Unit {
       this.shieldHp -= a; absorbed += a;
       if (this.shieldHp <= 0) {
         this.shieldHp = 0;
-        this.shieldCd = CONFIG.items.aegis.effect.recharge;
+        this.shieldCd = this.shieldRechargeTime();
         Feel.floatText(this.x, headY(this) - 26, 'ESCUDO QUEBRADO', '#93c5fd', 12, 700);
       }
     }
@@ -316,8 +346,10 @@ class Hero extends Unit {
 
   // Combat.dealDamage calls this when this hero's hit killed something.
   onKill(target) {
-    if (target.isStructure || this.stats.killHeal <= 0) return;
-    this.heal(this.maxHp * this.stats.killHeal);
+    if (target.isStructure) return;
+    const healFrac = this.stats.killHeal + Relics.killHealFrac(this);
+    if (healFrac <= 0) return;
+    this.heal(this.maxHp * healFrac);
     Feel.ring(this.x, this.y, 36, 0xef4444, { from: 4, duration: 260, width: 2 });
   }
 
@@ -361,6 +393,9 @@ class Hero extends Unit {
       }
     }
     if (this.spellbladeT > 0) this.spellbladeT -= dt;
+    if (this.tempoT > 0) this.tempoT -= dt;
+    if (this.aegisMoveT > 0) this.aegisMoveT -= dt;
+    Relics.updateHero(this, dt);
     this.updateShield(dt);
     this.updateWard(dt);
 
@@ -494,7 +529,7 @@ class Hero extends Unit {
     const hc = CONFIG.heroCommon, k = this.kit;
     return {
       chance: Math.min(1, hc.critChance + this.stats.critChance + (attack ? k.bonusCritChance : 0)),
-      mult: hc.critMult + this.stats.critDamage + (attack ? k.bonusCritDamage : 0),
+      mult: hc.critMult + this.stats.critDamage + (attack ? k.bonusCritDamage : Synergies.skillCritBonus(this)),
     };
   }
   // One crit roll: the damage multiplier, 1 when it doesn't crit.
@@ -512,10 +547,12 @@ class Hero extends Unit {
     const critMul = this.rollCrit(true), crit = critMul > 1;
     const empowered = this.spellbladeT > 0 && this.stats.spellblade > 0;
     if (empowered) { this.spellbladeT = 0; Feel.ring(this.x, this.y, 55, 0xc084fc, { from: 8, duration: 260, width: 3 }); }
-    const dmg = this.stats.damage * critMul * (empowered ? 1 + this.stats.spellblade : 1);
+    const linkMul = Relics.heroDamageMul(this);
+    const dmg = this.stats.damage * critMul * (empowered ? 1 + this.stats.spellblade : 1) * linkMul;
     const struck = (e) => e.alive;
     const hit = (tgt, knock) => {
-      Combat.dealDamage(tgt, dmg, { source: this, crit, isAttack: true, knock });
+      const mul = d.shieldMul && tgt.shieldHp > 0 ? d.shieldMul : 1;
+      Combat.dealDamage(tgt, dmg * mul, { source: this, crit, isAttack: true, knock, elem: d.attack === 'cleave' ? 'impact' : undefined });
       this.kit.onBasicHit(tgt);
       if (crit) Feel.burst(tgt.x, tgt.y, 0xffd23f, 6);
     };
@@ -565,6 +602,7 @@ class Hero extends Unit {
     }
     this.attackCount++;
     this.kit.onAttack(t, dmg);
+    Synergies.onAttack(this, crit);
     if (this.stats.attackCdr > 0) {   // Swift Gloves: every basic attack winds the regular skills' cooldowns forward
       for (const k of REGULAR_KEYS) if (this.cooldowns[k] > 0) this.cooldowns[k] = Math.max(1e-3, this.cooldowns[k] - this.stats.attackCdr);
     }
@@ -573,19 +611,21 @@ class Hero extends Unit {
 
   frostfireNova(x, y) {
     const it = CONFIG.items.frostfire.effect;
+    const novaDmg = this.stats.frostfire * this.stats.damage;
     for (const e of Combat.enemiesInRadius(x, y, it.radius)) {
-      Combat.dealDamage(e, this.stats.frostfire * this.stats.damage, { source: this, isAttack: true, color: '#67e8f9' });
+      Combat.dealDamage(e, novaDmg, { source: this, isAttack: true, color: '#67e8f9' });
       if (e.alive) e.applySlow(it.slow, it.slowTime);
     }
+    Synergies.onFrostfireNova(this, x, y, novaDmg);
     Feel.ring(x, y, it.radius, 0x67e8f9, { from: 8, duration: 320, width: 4, fill: true });
     Feel.burst(x, y, 0x67e8f9, 12);
     Sfx.play('explode');
   }
 
-  chainFrom(first, dmg) {
-    const n = this.stats.chain;
+  chainFrom(first, dmg, countOverride) {
+    const n = countOverride != null ? countOverride : this.stats.chain;
     if (!n) return;
-    const hitSet = new Set([first]);
+    const hitSet = new Set(first.id ? [first] : []);
     let from = first;
     for (let i = 0; i < n; i++) {
       const next = Combat.enemiesByDistance(from.x, from.y, 200, hitSet)[0];
@@ -593,11 +633,12 @@ class Hero extends Unit {
       hitSet.add(next);
       const g = this.scene.add.graphics().setDepth(33);
       g.lineStyle(3, 0x7ee8ff, 1);
-      const fy = bodyY(from), ny = bodyY(next);   // body to body
+      const fy = first === from && !from.id ? from.y : bodyY(from), ny = bodyY(next);   // body to body
       const mx = (from.x + next.x) / 2 + (Math.random() - 0.5) * 30, my = (fy + ny) / 2 + (Math.random() - 0.5) * 30;
       g.beginPath(); g.moveTo(from.x, fy); g.lineTo(mx, my); g.lineTo(next.x, ny); g.strokePath();
       this.scene.tweens.add({ targets: g, alpha: 0, duration: 200, onComplete: () => g.destroy() });
-      Combat.dealDamage(next, dmg * CONFIG.items.storm.effect.chainMul, { source: this, color: '#7ee8ff' });
+      Combat.dealDamage(next, dmg * CONFIG.items.storm.effect.chainMul, { source: this, color: '#7ee8ff', elem: 'shock' });
+      Synergies.onChainHit(this, next);
       from = next;
     }
   }

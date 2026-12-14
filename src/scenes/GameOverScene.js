@@ -20,7 +20,12 @@ class GameOverScene extends Phaser.Scene {
     const d = this.data_, s = d.stats, t = MatchStats.totals(s), hd = CONFIG.heroes[d.hero];
     this.cameras.main.setBackgroundColor(d.won ? '#0b1622' : '#180b0e');
     this.g = this.add.graphics();
-    this.add.text(640, 30, d.won ? 'VITÓRIA' : 'A BASE DE DEFESA CAIU', { fontFamily: FONT, fontSize: '36px', color: d.won ? GO.gold : '#ff5050', fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5);
+    const titleTxt = d.won ? (d.endlessWave > 30 ? 'VITÓRIA · INFINITO ONDA ' + d.endlessWave : 'VITÓRIA') : 'A BASE DE DEFESA CAIU';
+    this.add.text(640, 26, titleTxt, { fontFamily: FONT, fontSize: '32px', color: d.won ? GO.gold : '#ff5050', fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5);
+    if (d.newlyUnlocked && d.newlyUnlocked.length) {
+      const names = d.newlyUnlocked.map(id => (CONFIG.achievements.find(a => a.id === id) || { name: id }).name).join(' · ');
+      this.add.text(640, 48, '★ NOVA MEDALHA: ' + names, { fontFamily: FONT, fontSize: '12px', color: '#38bdf8', fontStyle: 'bold' }).setOrigin(0.5);
+    }
 
     // summary strip
     const strip = [
@@ -29,11 +34,13 @@ class GameOverScene extends Phaser.Scene {
       ['Tempo', fmtT(s.time)],
       ['Abates', fmtN(s.kills)],
     ];
-    let x = 110;
+    if (s.threat > 0) strip.push(['Ameaça', String(s.threat), '#f97316']);
+    if (d.daily) strip.push(['Diário', d.daily, '#38bdf8']);
+    let x = 40;
     for (const [k, v, c] of strip) {
-      const a = this.add.text(x, 66, k, { fontFamily: FONT, fontSize: '15px', color: c || GO.label, fontStyle: c ? 'bold' : '' }).setOrigin(0, 0.5);
-      const b = this.add.text(a.x + a.width + 8, 66, v, { fontFamily: FONT, fontSize: '17px', color: GO.value, fontStyle: 'bold' }).setOrigin(0, 0.5);
-      x = b.x + b.width + 34;
+      const a = this.add.text(x, 68, k, { fontFamily: FONT, fontSize: '14px', color: c || GO.label, fontStyle: c ? 'bold' : '' }).setOrigin(0, 0.5);
+      const b = this.add.text(a.x + a.width + 6, 68, v, { fontFamily: FONT, fontSize: '15px', color: GO.value, fontStyle: 'bold' }).setOrigin(0, 0.5);
+      x = b.x + b.width + 22;
     }
     const score = this.add.text(980, 66, 'PONTOS ' + fmtN(d.score), { fontFamily: FONT, fontSize: '26px', color: GO.gold, fontStyle: 'bold', stroke: '#000', strokeThickness: 5 }).setOrigin(0.5);
     this.tweens.add({ targets: score, scale: { from: 0.6, to: 1 }, duration: 500, ease: 'Back.easeOut' });
@@ -53,7 +60,7 @@ class GameOverScene extends Phaser.Scene {
       r.on('pointerdown', () => { Sfx.play('click'); fn(); });
     };
     // an online room is over for everyone: Retry goes back to the lobby with this hero
-    const retry = () => d.online ? this.scene.start('LobbyScene', { hero: d.hero, skills: d.skills }) : this.scene.start('GameScene', { party: d.party });
+    const retry = () => d.online ? this.scene.start('LobbyScene', { hero: d.hero, skills: d.skills }) : this.scene.start('GameScene', { party: d.party, match: d.match });
     mk(420, 'Jogar Novamente', 0x7a2a2a, retry);
     mk(660, 'Menu', 0x1f2937, () => this.scene.start('MenuScene', { hero: d.hero }));
     this.input.keyboard.on('keydown-ENTER', retry);
@@ -195,6 +202,14 @@ class GameOverScene extends Phaser.Scene {
     this.head(p, 'MÓDULOS');
     const items = Object.keys(s.items).filter(k => s.items[k] > 0).sort((a, b) => s.items[b] - s.items[a]);
     this.note(p, items.length ? items.map(k => (CONFIG.items[k] ? CONFIG.items[k].name : k) + (s.items[k] > 1 ? ' ×' + s.items[k] : '')).join(', ') : 'Nenhum', items.length ? GO.value : GO.dim);
+    if (s.relics && s.relics.length) {
+      this.head(p, 'PROTOCOLOS');
+      this.note(p, s.relics.map(k => CONFIG.relics[k] ? CONFIG.relics[k].name : k).join(', '), '#38bdf8');
+    }
+    if (s.synergies && s.synergies.length) {
+      this.head(p, 'SINERGIAS');
+      this.note(p, s.synergies.map(k => CONFIG.synergies[k] ? CONFIG.synergies[k].name : k).join(', '), '#ffd23f');
+    }
   }
 
   // Stacked bars: hero damage on top of the team's, one bar per wave; a red tick marks waves with a hero death.

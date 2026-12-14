@@ -40,7 +40,7 @@ const GRACE_MS = Number(opts.grace) * 1000;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I/L
 const CODE_LEN = 4;
 
-loadGame(REPO, ['Hero']);   // CONFIG, MAPS and Hero.loadout, to check heroes, skills and maps in lobby messages
+loadGame(REPO, ['Hero', 'Meta']);   // CONFIG, MAPS, Hero.loadout/randomLoadout and Meta.rng, to check/prepare lobby and start messages
 const MAX_PLAYERS = CONFIG.coop.maxPlayers, S = CONFIG.server;
 const BACKLOG_MAX = S.backlog;   // a client this far behind skips snapshots until it catches up
 const PING_MS = S.pingEvery * 1000, IDLE_MS = S.idleAfter * 1000;
@@ -160,6 +160,11 @@ function attach(conn, room, seat) {
 function start(room, setup) {
   room.state = 'running';
   const party = room.seats.map(seatEntry);
+  if (room.match.mutators && room.match.mutators.includes('chaosLoadout')) {
+    const r = room.match.seed != null ? Meta.rng(room.match.seed + 77) : Math.random;
+    for (const e of party) e.skills = Hero.randomLoadout(e.hero, r);
+  }
+  room.party = party;
   room.worker = new Worker(new URL('./room.mjs', import.meta.url), { workerData: { repo: REPO, party, match: room.match, setup } });
   room.worker.on('message', (m) => onRoomMessage(room, m));
   room.worker.on('error', (err) => { console.error(`[${room.code}] room crashed:`, err); closeRoom(room, 'The game crashed'); });
@@ -265,7 +270,7 @@ function onMessage(conn, text) {
     attach(conn, r, s);
     if (r.state === 'running') {
       s.resync = true;   // snapshots already on their way were made for the old connection
-      send(conn, { t: 'start', you: r.seats.indexOf(s), match: r.match, players: r.seats.map(seatEntry) });
+      send(conn, { t: 'start', you: r.seats.indexOf(s), match: r.match, players: r.party || r.seats.map(seatEntry) });
       r.worker.postMessage({ t: 'online', pid: r.seats.indexOf(s), on: true });
     }
     return broadcastLobby(r);
@@ -284,6 +289,11 @@ function onMessage(conn, text) {
       if (room.seats[0] !== seat) return send(conn, { t: 'error', msg: 'Only the host picks the difficulty' });
       if (!CONFIG.isDifficulty(m.difficulty)) return send(conn, { t: 'error', msg: 'Unknown difficulty' });
       room.match.difficulty = m.difficulty;
+    }
+    if (m.mutators !== undefined) {   // the host's mutator picks
+      if (room.seats[0] !== seat) return send(conn, { t: 'error', msg: 'Only the host picks mutators' });
+      if (!Array.isArray(m.mutators)) return send(conn, { t: 'error', msg: 'Bad mutators' });
+      room.match.mutators = [...new Set(m.mutators.filter(id => typeof id === 'string' && Object.hasOwn(CONFIG.mutators, id)))];
     }
     Object.assign(seat, f);
     return broadcastLobby(room);

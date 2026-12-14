@@ -65,9 +65,10 @@ class WikiScene extends Phaser.Scene {
 
   buildTabs() {
     const n = this.tabs.length, W = (CONFIG.VIEW_W - WIKI.side * 2 - WIKI.tabGap * (n - 1)) / n;
+    const fsize = n > 11 ? 8.5 : 10;
     this.tabBtns = this.tabs.map((tab, i) => {
       const x = WIKI.side + i * (W + WIKI.tabGap);
-      const b = menuButton(this, this.tabLayer, x, WIKI.tabY, W, WIKI.tabH, tab.label, () => this.selectTab(i), 0x102033, 0x1e3a5f, 10);
+      const b = menuButton(this, this.tabLayer, x, WIKI.tabY, W, WIKI.tabH, tab.label, () => this.selectTab(i), 0x102033, 0x1e3a5f, fsize);
       if (tab.color != null) this.tabLayer.add(this.add.rectangle(x, WIKI.tabY, 5, WIKI.tabH, tab.color).setOrigin(0));
       return b;
     });
@@ -89,19 +90,20 @@ class WikiScene extends Phaser.Scene {
     this.show();
   }
 
-  // Cards per page for n entries: up to 3 across for a handful, 4 across for many; at most WIKI.maxRows rows.
-  grid(n) {
+  // Cards per page for n entries: hero cards get 2 full-height columns per page; others up to 3-4 across.
+  grid(n, entries) {
+    if (entries && entries[0] && entries[0].hero) return { cols: 2, rows: 1, per: 2 };
     const cols = n <= 3 ? Math.max(1, n) : n === 4 ? 2 : n <= 9 ? 3 : 4;
     const rows = Math.min(WIKI.maxRows, Math.ceil(n / cols));
     return { cols, rows, per: cols * rows };
   }
 
-  pageCount() { const n = this.tabs[this.tabIndex].entries.length; return Math.max(1, Math.ceil(n / this.grid(n).per)); }
+  pageCount() { const tab = this.tabs[this.tabIndex], n = tab.entries.length; return Math.max(1, Math.ceil(n / this.grid(n, tab.entries).per)); }
 
   show() {
     this.tabBtns.forEach((b, i) => b.r.setStrokeStyle(2, i === this.tabIndex ? 0xffd23f : 0x4b5563));
     this.content.removeAll(true);
-    const tab = this.tabs[this.tabIndex], n = tab.entries.length, { cols, rows, per } = this.grid(n);
+    const tab = this.tabs[this.tabIndex], n = tab.entries.length, { cols, rows, per } = this.grid(n, tab.entries);
     const W = (CONFIG.VIEW_W - WIKI.side * 2 - WIKI.colGap * (cols - 1)) / cols;
     const H = (WIKI.bottom - WIKI.top - WIKI.rowGap * (rows - 1)) / rows;
     this.content.add(this.add.text(WIKI.side, WIKI.top - 8, tab.caption || '', { fontFamily: FONT, fontSize: '11px', color: '#9ca3af' }).setOrigin(0, 1));
@@ -348,6 +350,10 @@ class WikiScene extends Phaser.Scene {
     }
     tabs.push({ label: 'MÓDULOS', caption: `Oferecidos ${CONFIG.itemPickCount} por vez ao subir de nível (SORTEAR gera nova oferta). Pegar um módulo repetido aumenta seu nível (até o limite); módulos no máximo param de aparecer.`,
       entries: CONFIG.itemOrder.map(k => WikiScene.itemEntry(k)) });
+    tabs.push({ label: 'PROTOCOLOS', color: 0x38bdf8, caption: 'Relíquias oferecidas ao derrotar um Kaiju chefe (1 de 3 escolhas). Alteram regras da partida.',
+      entries: Object.keys(CONFIG.relics).map(k => WikiScene.relicEntry(k)) });
+    tabs.push({ label: 'SINERGIAS', color: 0xffd23f, caption: 'Ativadas automaticamente quando dois módulos específicos atingem Nível 2+ na mesma partida.',
+      entries: Object.keys(CONFIG.synergies).map(k => WikiScene.synergyEntry(k)) });
     tabs.push({ label: 'KAIJUS', caption: 'Kaijus comuns. Vida, dano e velocidade aumentam a cada onda.',
       entries: Object.keys(CONFIG.enemies).map(k => WikiScene.enemyEntry(k)) });
     tabs.push({ label: 'ELITES', caption: WikiScene.eliteCaption(), entries: WikiScene.eliteEntries() });
@@ -355,8 +361,10 @@ class WikiScene extends Phaser.Scene {
       entries: Object.keys(CONFIG.bosses).map(k => WikiScene.bossEntry(k)) });
     tabs.push({ label: 'ALIADOS', caption: 'Suas forças nas avenidas: a Base de Defesa, as Baterias Costeiras e as tropas que avançam a cada onda.',
       entries: [WikiScene.keepEntry(), WikiScene.towerEntry(), ...Object.keys(CONFIG.allies).filter(k => CONFIG.allies[k] && CONFIG.allies[k].name).map(k => WikiScene.allyEntry(k))] });
-    tabs.push({ label: 'DEFESAS', caption: 'Construídas com créditos sobre praça/areia ou avenida. Cada uma pode evoluir duas vezes.',
+    tabs.push({ label: 'DEFESAS', caption: 'Construídas com créditos sobre praça/areia ou avenida. No Nível 3 escolhem entre duas especializações.',
       entries: Object.keys(CONFIG.buildings).filter(k => CONFIG.buildings[k] && CONFIG.buildings[k].name).map(k => WikiScene.buildingEntry(k)) });
+    tabs.push({ label: 'AMEAÇAS', color: 0xf97316, caption: 'Protocolos opcionais no Lobby que elevam o Nível de Ameaça e multiplicam a pontuação (+15% por ponto).',
+      entries: Object.keys(CONFIG.mutators).map(k => WikiScene.mutatorEntry(k)) });
     return tabs;
   }
 
@@ -525,6 +533,25 @@ class WikiScene extends Phaser.Scene {
     return {
       name: b.name, color: b.core != null ? b.core : b.color, sub: 'Custo ' + b.cost + ' créditos  ·  melhorias ' + ups.join(' / ') + ' créditos',
       stats: lines.join('\n'), desc: b.desc, pic: { prop: k },
+      extras: b.specs ? [
+        { head: 'NV 3 · A · ' + b.specs.a.name, color: '#38bdf8', text: b.specs.a.desc },
+        { head: 'NV 3 · B · ' + b.specs.b.name, color: '#facc15', text: b.specs.b.desc },
+      ] : [],
     };
+  }
+
+  static relicEntry(k) {
+    const r = CONFIG.relics[k];
+    return { name: r.name, color: r.color, sub: 'Protocolo de Chefe', desc: r.desc, pic: { item: { shape: 'hexagon', color: r.color } } };
+  }
+
+  static synergyEntry(k) {
+    const s = CONFIG.synergies[k], req = s.req.map(id => CONFIG.items[id].name).join(' + ');
+    return { name: s.name, color: s.color, sub: 'Requer Nv 2+: ' + req, desc: s.desc, pic: { item: { shape: 'diamond', color: s.color } } };
+  }
+
+  static mutatorEntry(k) {
+    const m = CONFIG.mutators[k];
+    return { name: m.name, color: 0xf97316, sub: '+' + m.pts + ' Nível de Ameaça', desc: m.desc, pic: { item: { shape: 'triangle', color: 0xf97316 } } };
   }
 }

@@ -34,7 +34,7 @@ class Ally extends Unit {
 
   // Keep level → HP and damage. Gained max HP is also healed.
   applyKeepLevel(level) {
-    const mul = Keep.levelDef(level).creepMul;
+    const mul = Keep.levelDef(level).creepMul * Relics.allyMul(this.scene);
     Combat.setMaxHp(this, Math.round(this.def.hp * mul));
     this.damage = this.def.damage * mul;
   }

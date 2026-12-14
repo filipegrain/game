@@ -1,6 +1,6 @@
 # Litoral Defense
 
-Jogo top-down 2D em pixel art de defesa costeira inspirado em *Pacific Rim* (Mechs vs Kaijus), construído com Phaser 4. Escolha seu Jaeger Mech (**Titã Brasa**, **Trovão Azul** ou **Falcão Costeiro**), selecione 3 habilidades e 1 suprema, e defenda a **Base de Defesa** na **Orla Atlântica** contra 30 ondas de kaijus emergindo do mar em três rotas. A onda 30 traz o kaiju chefe final (**Leviatã Alfa**). Você vence ao derrotá-lo e perde se a Base cair. Até 3 jogadores podem jogar juntos online ou com bots aliados.
+Jogo top-down 2D em pixel art de defesa costeira inspirado em *Pacific Rim* (Mechs vs Kaijus), construído com Phaser 4. Escolha seu Jaeger Mech (**Titã Brasa**, **Trovão Azul**, **Falcão Costeiro** ou **Forja Naval**), selecione 3 habilidades e 1 suprema, e defenda a **Base de Defesa** contra 30 ondas de kaijus emergindo do mar em três rotas (com opção de continuar no **Modo Infinito** após vencer). A onda 30 traz o kaiju chefe final (**Leviatã Alfa**). Você vence ao derrotá-lo e perde se a Base cair. Até 3 jogadores podem jogar juntos online ou com bots aliados.
 
 Não há arquivos externos de imagem ou som: toda a pixel art 2D (personagens em 128×128, estruturas, coqueiros e prédios costeiros) é gerada pelo script em `tools/pixelart/build.mjs` e embutida em base64, e todos os efeitos sonoros são sintetizados via WebAudio. Por isso o jogo roda direto de um arquivo local.
 
@@ -16,7 +16,10 @@ No menu (**LITORAL DEFENSE**), escolha um Mech, 3 habilidades regulares e 1 supr
 
 - **INICIAR** (ou **Enter**) começa a partida. Sozinho, roda no modo solo.
 - **DIFICULDADE** alterna entre **Normal** e **Difícil**.
-- **MAPA** seleciona o mapa **Orla Atlântica** (cidade litorânea brasileira com oceano ao norte, três fendas abissais nas praias, calçadão, avenidas urbanas e a Base de Defesa ao sul).
+- **MAPA** alterna entre **Orla Atlântica**, **Porto Industrial** (píeres estreitos e pontes) e **Baía Aberta** (terreno amplo para labirintos de torres).
+- **AMEAÇA** permite ativar/desativar Protocolos de Ameaça (mutadores como *Base Vulnerável*, *Maré Frenética*, *Economia de Guerra*, *Temporada de Chefes*, *Protocolo Caos* e *Surto de Elites*), multiplicando a pontuação.
+- **DESAFIO DIÁRIO** gera uma partida determinística diária com mapa, dificuldade e mutadores sorteados pela data.
+- **MEDALHAS & SKINS** no menu principal acompanham conquistas permanentes e liberam skins para os Jaegers.
 - **+ ADICIONAR BOT** adiciona até 2 bots aliados na equipe, permitindo configurar o Mech, habilidades (**MECH E HABS**) e estilo de jogo (**ESTILO**).
 - **Co-op Online**: digite seu nome e clique em **CRIAR SALA** ou digite um código e clique em **ENTRAR**.
 
@@ -44,7 +47,11 @@ As teclas (exceto Q/W/E/R) podem ser reconfiguradas em **CONTROLES** no menu ou 
 - **Modificadores de Onda:** a partir da onda 6, ondas periódicas ganham modificadores (**Frenesi**, **Carapaça**, **Enxame**).
 - **Rotas e Defesas:** cada rota possui Baterias Costeiras e Mechs aliados (Mech de Patrulha e Mech Artilheiro) que avançam a partir da Base. Enquanto qualquer Bateria Costeira estiver de pé, a Base de Defesa fica protegida por um escudo. Evoluir a Base também fortalece mechs aliados, baterias costeiras e torres construídas.
 - **Créditos:** obtidos passivamente, por abates, recompensas de onda e **Usinas de Energia**. Você gasta em torres de defesa, melhorias, evoluções da Base e sorteios de módulos.
-- **Módulos e Aprimoramentos:** ao limpar cada onda seu Mech sobe de nível e escolhe 1 módulo de melhoria; a cada 5 níveis também aprimora uma habilidade até o Tier III. Não há mana, apenas recargas.
+- **Módulos, Sinergias e Protocolos:** ao limpar cada onda seu Mech sobe de nível e escolhe 1 módulo de melhoria; combinar pares específicos no Nível 2+ ativa **Sinergias** automáticas. Ao derrotar chefes, você escolhe 1 **Protocolo de Chefe** (relíquia permanente na partida). A cada 5 níveis também aprimora uma habilidade até o Tier III. Não há mana, apenas recargas.
+- **Torres Nível 3 Ramificadas:** ao evoluir uma estrutura do nível 2 para o 3, escolha entre duas especializações (ex.: *Canhão Railgun* vs *Sniper Anti-Titã*, *Mísseis Napalm* vs *Morteiro EMP*, *Zero Nitrogênio* vs *Ruptura Tática*, *Subestação Tática* vs *Refinaria*).
+- **Combos Elementais:** combinar estados nos kaijus dispara reações automáticas: **Estilhaçar** (Congelado/Lento + Impacto), **Sobrecarga** (Vulnerável + Elétrico) e **Combustão** (Fogo + Tóxico).
+- **Eventos de Mapa e Apostas de Onda:** eventos secundários (*Cápsula de Suprimentos*, *Portador Dourado*, *Bateria Sob Cerco*) surgem periodicamente nas rotas. Nos intervalos elegíveis, **APOSTA +120% CR** aumenta a horda da próxima onda em troca de créditos extras e módulo bônus.
+- **Modo Infinito:** ao derrotar o Leviatã Alfa na onda 30, escolha entre encerrar com vitória ou continuar nas ondas 31+ com escalonamento contínuo.
 
 ## Co-op Online
 
@@ -70,8 +77,8 @@ node server/test-clients.mjs                # testes do servidor co-op
 ```
 src/scenes/     menu, lobby, loading, game, HUD, wiki, game over, editor de mapa
 src/entities/   mechs (heróis), kaijus, chefes, aliados, defesas, baterias, base, projéteis
-src/heroes/     kits de habilidades dos 3 mechs
-src/systems/    ondas, pathing, terreno pixel art 2D, combate, economia, módulos, rede
+src/heroes/     kits de habilidades dos 4 mechs
+src/systems/    ondas, eventos, pathing, terreno 2D, combate, economia, módulos, relíquias, meta, rede
 src/sim/        bot de simulação e relatórios
 server/         servidor co-op (WebSocket + salas)
 tools/          gerador de pixel art 2D (tools/pixelart/build.mjs) e CLI da simulação

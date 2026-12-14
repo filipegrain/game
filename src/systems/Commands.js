@@ -11,6 +11,8 @@ const Commands = {
     const isKey = (v) => SKILL_KEYS.includes(v);
     const isType = (v) => typeof v === 'string' && Object.hasOwn(CONFIG.buildings, v) && CONFIG.buildings[v].key != null;
     const isLevel = (v) => isInt(v) && v >= 1 && v <= Building.maxLevel();
+    const isBool = (v) => typeof v === 'boolean';
+    const isSpec = (v) => v === 'a' || v === 'b';
     const opt = (ok) => (v) => v === undefined || ok(v);
     const byId = (list, id) => list.find(o => o.alive && o.id === id) || null;
     return {
@@ -29,12 +31,15 @@ const Commands = {
         args: { type: isType, x: isNum, y: isNum, level: opt(isLevel) },
         run: (sc, p, m) => sc.build.place(m.type, sc.pathing.tileOf(m.x), sc.pathing.tileOf(m.y), p, m.level),
       },
-      upgrade: { args: { id: isInt }, run: (sc, p, m) => sc.build.upgradeBuilding(m.id === sc.keep.id ? sc.keep : byId(sc.buildings, m.id), p) },
+      upgrade: { args: { id: isInt, spec: opt(isSpec) }, run: (sc, p, m) => sc.build.upgradeBuilding(m.id === sc.keep.id ? sc.keep : byId(sc.buildings, m.id), p, m.spec) },
       sell: { args: { id: isInt }, run: (sc, p, m) => sc.build.sellBuilding(byId(sc.buildings, m.id), p) },
       keepUpgrade: { args: {}, run: (sc, p) => sc.upgradeKeep(p) },
       pickItem: { args: { i: isInt }, run: (sc, p, m) => !!p.picks.choices && p.picks.pick(p.picks.choices[m.i]) },
       reroll: { args: {}, run: (sc, p) => p.picks.reroll() },
       ascend: { args: { key: isKey }, run: (sc, p, m) => p.ascension.pick(m.key) },
+      pickRelic: { args: { i: isInt }, run: (sc, p, m) => !!p.relics && !!p.relics.choices && p.relics.pick(p.relics.choices[m.i]) },
+      waveBet: { args: {}, run: (sc) => sc.waves.activateBet() },
+      continueEndless: { args: { go: isBool }, run: (sc, p, m) => { if (sc.victoryPending) m.go ? sc.continueEndless() : sc.finishVictory(); } },
     };
   })(),
 

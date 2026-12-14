@@ -89,6 +89,7 @@ class MenuScene extends Phaser.Scene {
     this.skillGrid = null;
     this.controlsModal = null;
     this.controls = null;
+    this.medalsModal = null;
     const bg = this.add.graphics();
     bg.fillStyle(0x102033, 0.9);
     bg.fillRect(0, 0, CONFIG.VIEW_W, 28);       // top header bar
@@ -101,8 +102,11 @@ class MenuScene extends Phaser.Scene {
     bg.fillStyle(0x102033, 0.45);
     bg.fillRect(MENU.gridX(), MENU.top, CONFIG.VIEW_W - MENU.side - MENU.gridX(), MENU.bottom - MENU.top);   // skill grid backing
 
-    this.input.keyboard.on('keydown-ENTER', () => { if (this.controlsModal) return; this.confirm(); });
-    this.input.keyboard.on('keydown-ESC', () => { if (!this.controlsModal && this.botEdit) this.backToLobby(); });
+    this.input.keyboard.on('keydown-ENTER', () => { if (this.controlsModal || this.medalsModal) return; this.confirm(); });
+    this.input.keyboard.on('keydown-ESC', () => {
+      if (this.medalsModal) { this.closeMedals(); return; }
+      if (!this.controlsModal && this.botEdit) this.backToLobby();
+    });
     this.input.keyboard.on('keydown', (e) => this.onControlsKey(e));
 
     this.buildMenu();
@@ -153,7 +157,7 @@ class MenuScene extends Phaser.Scene {
       { fontFamily: FONT, fontSize: '11px', color: '#6b7280' }).setOrigin(1, 0.5));
 
     // Equal buttons along the bottom. PLAY opens the lobby (solo, local bots, online); bot mode has CANCEL / DONE.
-    const bw = 140, bh = 36, gap = 10, y = 652, count = this.botEdit ? 3 : 5;
+    const bw = this.botEdit ? 140 : 122, bh = 36, gap = this.botEdit ? 10 : 8, y = 652, count = this.botEdit ? 3 : 6;
     const x0 = (CONFIG.VIEW_W - (bw * count + gap * (count - 1))) / 2;
     const bx = (i) => x0 + i * (bw + gap);
     if (this.botEdit) {
@@ -161,11 +165,13 @@ class MenuScene extends Phaser.Scene {
       this.btn(L, bx(1), y, bw, bh, 'ALEATÓRIO', () => this.randomizeSkills(), 0x3a2f0a, 0xffd23f, 13);
       this.confirmBtn = this.btn(L, bx(2), y, bw, bh, 'CONCLUIR', () => this.confirm(), 0x24563a, 0x7cf29a, 13);
     } else {
-      this.btn(L, bx(0), y, bw, bh, 'EDITOR DE MAPA', () => this.scene.start('MapEditorScene'), 0x102033, 0x1e3a5f, 13);
-      this.btn(L, bx(1), y, bw, bh, 'CONTROLES', () => this.openControls(), 0x102033, 0x1e3a5f, 13);
-      this.btn(L, bx(2), y, bw, bh, 'WIKI', () => this.scene.start('WikiScene', { from: 'menu' }), 0x102033, 0x1e3a5f, 13);
-      this.btn(L, bx(3), y, bw, bh, 'ALEATÓRIO', () => this.randomizeSkills(), 0x3a2f0a, 0xffd23f, 13);
-      this.confirmBtn = this.btn(L, bx(4), y, bw, bh, 'JOGAR', () => this.confirm(), 0x7a2a2a, 0xff6060, 13);
+      const unlockedN = typeof Meta !== 'undefined' ? Meta.load().unlocked.length : 0;
+      this.btn(L, bx(0), y, bw, bh, 'EDITOR DE MAPA', () => this.scene.start('MapEditorScene'), 0x102033, 0x1e3a5f, 11);
+      this.btn(L, bx(1), y, bw, bh, 'CONTROLES', () => this.openControls(), 0x102033, 0x1e3a5f, 12);
+      this.btn(L, bx(2), y, bw, bh, `MEDALHAS (${unlockedN}/${CONFIG.achievements.length})`, () => this.openMedals(), 0x102033, 0x38bdf8, 11);
+      this.btn(L, bx(3), y, bw, bh, 'WIKI', () => this.scene.start('WikiScene', { from: 'menu' }), 0x102033, 0x1e3a5f, 12);
+      this.btn(L, bx(4), y, bw, bh, 'ALEATÓRIO', () => this.randomizeSkills(), 0x3a2f0a, 0xffd23f, 12);
+      this.confirmBtn = this.btn(L, bx(5), y, bw, bh, 'JOGAR', () => this.confirm(), 0x7a2a2a, 0xff6060, 13);
     }
 
     this.skillGrid = this.add.container(0, 0);
@@ -216,6 +222,47 @@ class MenuScene extends Phaser.Scene {
     if (this.controlsModal) { this.controlsModal.destroy(); this.controlsModal = null; }
   }
 
+  openMedals() {
+    if (this.medalsModal) return;
+    const L = this.medalsModal = this.layer().setDepth(1000);
+    L.add(this.add.rectangle(0, 0, 1280, 720, 0x000000, 0.78).setOrigin(0).setInteractive());
+    const X = 120, Y = 56, W = 1040, H = 608;
+    const bg = this.add.graphics();
+    bg.fillStyle(0x0f172a, 0.98); bg.fillRoundedRect(X, Y, W, H, 10);
+    bg.lineStyle(2, 0x38bdf8, 0.9); bg.strokeRoundedRect(X, Y, W, H, 10);
+    L.add(bg);
+    const m = Meta.load();
+    L.add(this.add.text(X + 24, Y + 18, `MEDALHAS E CONQUISTAS  (${m.unlocked.length}/${CONFIG.achievements.length})`,
+      { fontFamily: FONT, fontSize: '20px', color: '#38bdf8', fontStyle: 'bold' }));
+    const totalWins = Object.values(m.winsByHero).reduce((a, b) => a + b, 0);
+    L.add(this.add.text(X + W - 24, Y + 22,
+      `Vitórias: ${totalWins}  ·  Infinito Máx.: Onda ${m.maxEndlessWave || '-'}  ·  Ameaça Máx.: ${m.maxThreatWon || 0}  ·  Abates: ${m.totalKills}`,
+      { fontFamily: FONT, fontSize: '12px', color: '#cbd5e1' }).setOrigin(1, 0));
+
+    const cw = 486, ch = 82, gapX = 20, gapY = 10;
+    CONFIG.achievements.forEach((a, i) => {
+      const on = m.unlocked.includes(a.id);
+      const cx = X + 24 + (i % 2) * (cw + gapX), cy = Y + 64 + Math.floor(i / 2) * (ch + gapY);
+      const r = this.add.rectangle(cx, cy, cw, ch, on ? 0x162a3d : 0x111827).setOrigin(0).setStrokeStyle(2, on ? 0xffd23f : 0x374151);
+      L.add(r);
+      L.add(this.add.text(cx + 14, cy + 12, (on ? '★ ' : '○ ') + a.name,
+        { fontFamily: FONT, fontSize: '15px', color: on ? '#ffd23f' : '#9ca3af', fontStyle: 'bold' }));
+      L.add(this.add.text(cx + cw - 14, cy + 14, on ? 'DESBLOQUEADA' : 'BLOQUEADA',
+        { fontFamily: FONT, fontSize: '10px', color: on ? '#7cf29a' : '#6b7280', fontStyle: 'bold' }).setOrigin(1, 0));
+      L.add(this.add.text(cx + 14, cy + 36, a.desc,
+        { fontFamily: FONT, fontSize: '12px', color: on ? '#e5e7eb' : '#6b7280' }));
+      if (a.reward) {
+        L.add(this.add.text(cx + 14, cy + 56, 'Recompensa: ' + a.reward,
+          { fontFamily: FONT, fontSize: '11px', color: on ? '#38bdf8' : '#64748b', fontStyle: 'bold' }));
+      }
+    });
+    this.btn(L, 545, Y + H - 54, 190, 38, 'VOLTAR', () => this.closeMedals(), 0x7a2a2a, 0xff6060, 15);
+  }
+
+  closeMedals() {
+    if (this.medalsModal) { this.medalsModal.destroy(); this.medalsModal = null; }
+  }
+
   // A tab per hero: colour accent, name and picks count. Selecting it swaps the showcase and the skill grid.
   makeHeroTab(L, key, x, y, W, H) {
     const d = CONFIG.heroes[key];
@@ -231,8 +278,9 @@ class MenuScene extends Phaser.Scene {
     });
     const accent = this.add.rectangle(x, y, 6, H, d.color).setOrigin(0);
     L.add([r, accent]);
-    L.add(this.add.text(x + 11, y + H / 2, d.name, { fontFamily: FONT, fontSize: '11px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0, 0.5));
-    const count = this.add.text(x + W - 7, y + H / 2, '', { fontFamily: FONT, fontSize: '10px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(1, 0.5);
+    const short = Object.keys(CONFIG.heroes).length >= 4 ? d.name.split(' ')[0] : d.name;
+    L.add(this.add.text(x + 10, y + H / 2, short, { fontFamily: FONT, fontSize: '11px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0, 0.5));
+    const count = this.add.text(x + W - 6, y + H / 2, '', { fontFamily: FONT, fontSize: '10px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(1, 0.5);
     L.add(count);
     this.heroCards[key] = { r, accent };
     this.heroPicksText[key] = count;
@@ -250,14 +298,25 @@ class MenuScene extends Phaser.Scene {
     g.lineStyle(2, d.color, 0.6); g.strokeRect(x, y, W, H);
     S.add(g);
     const cx = x + W / 2, fy = y + H - 64;
+    const skId = typeof Meta !== 'undefined' ? Meta.skinFor(key) : 'default';
+    const sk = CONFIG.skins[skId] || CONFIG.skins.default;
     const s = addHeroOnRing(this, g, key, cx, fy, 200, V.menuScale);
     if (s) {
+      if (sk.tint) s.setTint(sk.tint).setTintMode(Phaser.TintModes.MULTIPLY);
       S.add(s);
     } else {
-      g.fillStyle(d.color, 1); g.fillCircle(cx, fy - 90, 80);
+      g.fillStyle(sk.tint || d.color, 1); g.fillCircle(cx, fy - 90, 80);
       g.lineStyle(4, 0xffffff, 1); g.strokeCircle(cx, fy - 90, 80);
     }
-    S.add(this.add.text(x + 18, y + 14, d.name.toUpperCase(), { fontFamily: FONT, fontSize: '30px', color: '#ffffff', fontStyle: 'bold' }));
+    S.add(this.add.text(x + 18, y + 14, d.name.toUpperCase(), { fontFamily: FONT, fontSize: '28px', color: '#ffffff', fontStyle: 'bold' }));
+    if (!this.botEdit && typeof Meta !== 'undefined') {
+      const unlocked = Meta.unlockedSkins();
+      this.btn(S, x + W - 134, y + 14, 120, 26, 'SKIN: ' + sk.name.toUpperCase(), () => {
+        if (unlocked.length <= 1) { Sfx.play('error'); return; }
+        Meta.cycleSkin(key);
+        this.buildShowcase();
+      }, 0x102033, sk.ring || 0x38bdf8, 9).set(unlocked.length > 1);
+    }
     S.add(this.add.text(x + 18, y + 54, d.tagline, { fontFamily: FONT, fontSize: '13px', color: '#9ca3af', wordWrap: { width: W - 36 } }));
     S.add(this.add.text(x + 18, y + H - 12, d.attackDesc, { fontFamily: FONT, fontSize: '11px', color: '#b9c3d1', wordWrap: { width: W - 36 } }).setOrigin(0, 1));
   }

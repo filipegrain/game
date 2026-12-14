@@ -19,6 +19,7 @@ const Combat = {
     const src = opts.source;
     if (target.isHero) { amount = target.kit.onIncoming(amount, opts); if (amount <= 0) return 0; }   // War Cry, Riposte
     if (target.vulnMul) amount *= target.vulnMul;   // War Banner, Hunter's Mark
+    amount *= Relics.damageMul(src, target);
     if (src && src.team === 'enemy' && this.scene.waves) amount *= this.scene.waves.enrageMul;   // a wave that drags on
     const armor = target.getArmor ? target.getArmor() : (target.armor || 0);
     let dmg = amount * this.armorMul(armor);
@@ -51,7 +52,14 @@ const Combat = {
     }
     // thorns (hero hit by melee)
     if (target.isHero && opts.melee && hpDmg > 0 && src && src.alive && target.stats.thorns > 0) {
-      this.dealDamage(src, hpDmg * target.stats.thorns, { source: target, noNumber: false, color: '#7cd67c', thorns: true });
+      const tDmg = hpDmg * target.stats.thorns;
+      this.dealDamage(src, tDmg, { source: target, noNumber: false, color: '#7cd67c', thorns: true });
+      Synergies.onThorns(target, tDmg);
+    }
+
+    // elemental combos & tags (enemies only, non-recursive)
+    if (target.team === 'enemy' && !opts.combo && !opts.thorns && hpDmg > 0) {
+      this.handleCombos(target, opts, dmg);
     }
 
     let killed = false;
@@ -60,6 +68,7 @@ const Combat = {
       target.die(src);
       killed = !target.alive;
     }
+    if (killed) Relics.onEnemyKill(src, target, opts);
     if (killed && src && src.onKill) src.onKill(target);
     for (const p of this.scene.players) p.matchStats.onDamage(target, Math.min(hpDmg, Math.max(0, hpBefore)), opts, killed);
     // balance simulation: attribute damage and kills to their source
@@ -128,5 +137,29 @@ const Combat = {
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
     return d;
+  },
+
+  handleCombos(target, opts, dmg) {
+    const s = target.status, C = CONFIG.combos;
+    const isImpact = opts.elem === 'impact' || (opts.knock && opts.knock.force >= C.impactKnockMin);
+    if (s.comboCd <= 0) {
+      let triggered = null, def = null;
+      if (isImpact && (s.frozen || s.slowT > 0)) { triggered = 'shatter'; def = C.shatter; }
+      else if ((opts.elem === 'shock' && (s.vulnT > 0 || s.markT > 0)) || ((opts.vuln || opts.mark) && s.shockT > 0)) { triggered = 'overload'; def = C.overload; }
+      else if ((opts.elem === 'burn' && s.toxicT > 0) || (opts.elem === 'toxic' && s.burnT > 0)) { triggered = 'combustion'; def = C.combustion; }
+      if (triggered) {
+        s.comboCd = C.cooldown;
+        const cDmg = Math.round(dmg * def.mul + def.bonusFlat);
+        for (const e of this.enemiesInRadius(target.x, target.y, def.radius)) {
+          this.dealDamage(e, cDmg, { source: opts.source, combo: true, color: def.color });
+          if (e.alive && def.stun) e.applyStun(def.stun);
+        }
+        Feel.ring(target.x, target.y, def.radius, def.ringColor, { from: 8, duration: 280, width: 5, fill: true });
+        Feel.floatText(target.x, headY(target) - 18, def.name + '!', def.color, 13, 750);
+      }
+    }
+    if (opts.elem === 'burn') s.burnT = C.tagDuration;
+    else if (opts.elem === 'toxic') s.toxicT = C.tagDuration;
+    else if (opts.elem === 'shock') s.shockT = C.tagDuration;
   },
 };

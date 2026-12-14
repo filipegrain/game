@@ -44,6 +44,7 @@ class BuildSystem {
     if (oob) return { ok: false, reason: 'Fora do mapa' };
     if (occupied) return { ok: false, reason: 'Espaço ocupado' };
     if (terrain) return { ok: false, reason: 'Construa em praça, areia ou avenida' };
+    if (type === 'mine' && CONFIG.hasMutator && CONFIG.hasMutator('warEconomy')) return { ok: false, reason: 'Economia de Guerra: Usinas desativadas' };
     if (nearKeep) return { ok: false, reason: 'Muito perto da Base' };
     const cx = tx + fp / 2, cy = ty + fp / 2;
     if (this.scene.towers.some(t => t.alive && Math.abs(t.x / T - cx) < fp && Math.abs(t.y / T - cy) < fp)) return { ok: false, reason: 'Espaço ocupado' };
@@ -92,10 +93,11 @@ class BuildSystem {
 
   // A paid-for building joins the world: `owner`'s, already at `level` (levelled before it joins the grid). place()
   // and the sim bot's own purchases (SimBot.resolve) both end here.
-  construct(type, tx, ty, owner, level = 1) {
+  construct(type, tx, ty, owner, level = 1, spec = null) {
     const b = new Building(this.scene, type, tx, ty, owner);
-    for (let lv = 1; lv < level; lv++) b.upgrade();
+    for (let lv = 1; lv < level; lv++) b.upgrade(lv + 1 >= 3 ? spec : null);
     this.scene.addBuilding(b);
+    if (type !== 'mine' && owner && owner.matchStats) owner.matchStats.d.towersBuilt = (owner.matchStats.d.towersBuilt || 0) + 1;
     return b;
   }
 
@@ -105,13 +107,13 @@ class BuildSystem {
 
   // Upgrade one building (or the Keep): the `upgrade` command (selection panel, upgrade chips). Notices on refusal.
   // Any player's building: the player pays, the owner keeps it.
-  upgradeBuilding(b, player) {
+  upgradeBuilding(b, player, spec = null) {
     if (!b || !b.alive) return false;
     if (b === this.keep) return this.scene.upgradeKeep(player);
     const cost = b.upgradeCost();
     if (cost == null) { Sfx.play('error'); this.scene.events.emit('notice', 'Nível máximo'); return false; }
     if (!player.economy.spend(cost, 'upgrade')) return false;
-    b.upgrade();
+    b.upgrade(spec);
     Sfx.play('build');
     this.scene.events.emit('selectionChanged');
     return true;

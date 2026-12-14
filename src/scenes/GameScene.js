@@ -15,9 +15,14 @@ class GameScene extends Phaser.Scene {
     this.simJob = data.sim || null;     // balance simulation run (see SimRunner)
     this.server = !!data.server;
     this.online = data.online || null;
+    this.match = this.online ? this.online.match : data.match || CONFIG.defaultMatch();
+    CONFIG.useMatch(this.match);
     const party = this.online ? this.online.players : data.party || [{ hero: data.hero || 'warrior', skills: data.skills }];
-    this.party = party.slice(0, CONFIG.coop.maxPlayers);
-    CONFIG.useMatch(this.online ? this.online.match : data.match);
+    this.party = party.slice(0, CONFIG.coop.maxPlayers).map(e => Object.assign({}, e));
+    if (!this.online && !this.server && !this.simJob && CONFIG.hasMutator('chaosLoadout')) {
+      const r = this.match && this.match.seed != null ? Meta.rng(this.match.seed + 77) : Math.random;
+      for (const e of this.party) e.skills = Hero.randomLoadout(e.hero, r);
+    }
   }
 
   // More than one player, or any online game: nothing pauses (level-up choices are made while the game runs) and wave
@@ -27,13 +32,21 @@ class GameScene extends Phaser.Scene {
 
   create() {
     if (this.simJob) SimRunner.beginRun(this);   // seeds Math.random before anything rolls dice
+    else if (!this.server && !this.online && this.match && this.match.seed != null) {
+      this._origRandom = Math.random;
+      Math.random = Meta.rng(this.match.seed);
+      this.events.once('shutdown', () => { if (this._origRandom) { Math.random = this._origRandom; this._origRandom = null; } });
+    }
     this.idSeq = 0;                // newId: every unit, structure and projectile gets the next one
     Feel.init(this);
     Combat.init(this);
     this.hitstop = 0;
     this.paused = false;
     this.ended = false;
+    this.victoryPending = false;
+    this.structureDmgMul = 1;
     this.timers = [];
+    this.zoneEffects = [];
     this.hazards = [];
     this.pings = [];
     this.enemies = [];
@@ -41,7 +54,7 @@ class GameScene extends Phaser.Scene {
     this.buildings = [];
     this.towers = [];
     this.projectiles = [];
-    this.stats = { kills: 0, time: 0, wavesCleared: 0 };
+    this.stats = { kills: 0, time: 0, wavesCleared: 0, eventsCompleted: 0 };
     this.nameTags = null;        // co-op player names above the heroes (drawNameTags); the scene object outlives a restart
     this.cursorMode = null;      // null | 'attack'
     this.camLocked = false;      // camera-lock key: follow the hero every frame (otherwise the camera is free)
@@ -66,6 +79,7 @@ class GameScene extends Phaser.Scene {
     for (const p of this.players) p.matchStats = new MatchStats(this, p);   // each player's game-over numbers
     this.build = new BuildSystem(this);
     this.waves = new WaveManager(this);
+    this.mapEvents = new MapEvents(this);
 
     this.hpG = this.add.graphics().setDepth(50);
     this.indG = this.add.graphics().setDepth(45);
@@ -477,10 +491,15 @@ class GameScene extends Phaser.Scene {
     this.scrollTo(v.x + (this.camTarget.x - v.x) * k, v.y + (this.camTarget.y - v.y) * k);
   }
 
+  hasTeamRelic(id) {
+    return !!(this.players && this.players.some(p => p.relics && p.relics.has(id)));
+  }
+
   // The Keep is shielded while any lane tower stands. Losing the last tower exposes it once.
   refreshKeepShield() {
     const k = this.keep;
     if (!k.alive) return;
+    if (CONFIG.hasMutator && CONFIG.hasMutator('noShield')) { k.invulnerable = false; return; }
     const shielded = this.towers.some(t => t.alive);
     k.invulnerable = shielded;
     if (!shielded && !this.keepExposed) {
@@ -541,23 +560,49 @@ class GameScene extends Phaser.Scene {
   onEnemyKilled(e, killer) {
     this.stats.kills++;
     if (killer && killer.isHero) killer.kills++;
-    for (const p of this.players) p.economy.addShare(e.gold, e.x, headY(e) - 4, 'bounty');
+    const mul = (CONFIG.hasMutator && CONFIG.hasMutator('warEconomy') ? CONFIG.mutators.warEconomy.bountyMul : 1) *
+      (this.hasTeamRelic('kaijuHarvest') ? 1 + CONFIG.relics.kaijuHarvest.bountyMul : 1);
+    for (const p of this.players) p.economy.addShare(e.gold * mul, e.x, headY(e) - 4, 'bounty');
+    if (this.mapEvents) this.mapEvents.onEnemyKilled(e, killer);
   }
 
   ping(x, y, color) { this.pings.push({ x, y, color, t: 2.5 }); }
 
-  // Single player: a level-up step (an ascension, then the item pick) is open and the world is frozen until it is
+  // Single player: a level-up step (an ascension, relic, then the item pick) is open and the world is frozen until it is
   // resolved. In co-op every player chooses while the game runs, so nothing is modal.
-  modalOpen() { return !this.coop && !!(this.me.picks.choices || this.me.ascension.choices); }
+  modalOpen() {
+    return !this.coop && !!(this.me.picks.choices || this.me.ascension.choices ||
+      (this.me.relics && this.me.relics.choices) || this.victoryPending);
+  }
 
   later(delay, fn) { this.timers.push({ t: delay, fn }); }
 
   newId() { return ++this.idSeq; }
 
-  gameOver() { this.endGame(false); }
+  gameOver() { this.endGame(!!(this.waves && this.waves.endless)); }
 
   // The final wave is cleared (WaveManager.clearWave).
   victory() { this.endGame(true); }
+
+  finishVictory() {
+    if (!this.victoryPending) return;
+    this.victoryPending = false;
+    this.victory();
+  }
+
+  continueEndless() {
+    if (!this.victoryPending) return;
+    this.victoryPending = false;
+    this.waves.endless = true;
+    this.waves.nextIn = CONFIG.waves.clearDelay;
+    this.waves.next = this.waves.planWave(this.waves.wave + 1);
+    for (const p of this.players) {
+      if (this.waves.curBet && CONFIG.waveBet.bonusPick) p.picks.grant();
+      p.levelUp();
+    }
+    this.events.emit('notice', 'MODO INFINITO ATIVADO! Ondas 31+ iniciando...');
+    Sfx.play('wave');
+  }
 
   endGame(won) {
     if (this.ended) return;
@@ -576,7 +621,8 @@ class GameScene extends Phaser.Scene {
     try { best = parseInt(localStorage.getItem(key) || '0', 10) || 0; } catch (e) { /* ignore */ }
     const newBest = data.score > best;
     if (newBest) { try { localStorage.setItem(key, String(data.score)); } catch (e) { /* ignore */ } best = data.score; }
-    Object.assign(data, { best, newBest });
+    const metaRes = typeof Meta !== 'undefined' ? Meta.evaluateRun(data) : { newlyUnlocked: [] };
+    Object.assign(data, { best, newBest, newlyUnlocked: metaRes.newlyUnlocked });
     if (won) this.cameras.main.flash(400, 255, 220, 120);
     else this.cameras.main.flash(400, 255, 80, 60);
     this.time.delayedCall(1800, () => {
@@ -588,9 +634,14 @@ class GameScene extends Phaser.Scene {
   // What GameOverScene shows one player (best / newBest are the browser's to add from its own history).
   endData(player, won) {
     const s = this.stats, sc = CONFIG.score, h = player.hero;   // every hero levels on the same wave clears
-    const score = Math.round(s.wavesCleared * sc.perWave + s.kills * sc.perKill + h.level * sc.perLevel + s.time * sc.perSecond);
+    const threat = CONFIG.threatLevel();
+    const rawScore = s.wavesCleared * sc.perWave + s.kills * sc.perKill + h.level * sc.perLevel + s.time * sc.perSecond;
+    const score = Math.round(rawScore * (1 + threat * sc.threatBonusPerLevel));
     return {
-      hero: player.heroKey, skills: player.loadout, party: this.players.map(p => p.entry), won, waves: s.wavesCleared, reached: this.waves.wave,
+      hero: player.heroKey, skills: player.loadout, party: this.players.map(p => p.entry), match: this.match,
+      daily: this.match && this.match.daily ? this.match.daily : null,
+      endlessWave: this.waves.endless ? s.wavesCleared : 0,
+      won, waves: s.wavesCleared, reached: this.waves.wave,
       time: s.time, kills: s.kills, level: h.level, score, stats: player.matchStats.finish(score),
     };
   }
@@ -643,9 +694,18 @@ class GameScene extends Phaser.Scene {
     // AUTO: the top bar's toggle starts each intermission immediately (same gold as pressing SKIP; never in co-op,
     // see WaveManager.skip). Never in a sim job — the bot skips on its own, so runs stay independent of the player's
     // saved toggle.
-    if (!this.simJob && Settings.data.autoSkip && this.waves.wave > 0) this.waves.skip();
+    if (!this.simJob && Settings.data.autoSkip && this.waves.wave > 0 && !this.victoryPending) this.waves.skip();
 
     this.waves.update(dt);
+    if (this.mapEvents) this.mapEvents.update(dt);
+    if (this.zoneEffects.length) {
+      const pending = this.zoneEffects;
+      this.zoneEffects = [];
+      for (const z of pending) {
+        if (z.update(dt)) this.zoneEffects.push(z);
+        else if (z.g) z.g.destroy();
+      }
+    }
 
     for (const h of this.heroes) h.update(dt);
     this.updateCorpses(dt);
@@ -728,6 +788,7 @@ class GameScene extends Phaser.Scene {
       if (h.stunned) { g.fillStyle(0xffd23f, 1); g.fillCircle(h.x - 6, headY(h) - 20, 3); g.fillCircle(h.x + 6, headY(h) - 20, 3); }
     }
     if (this.coop) this.drawNameTags(vis);
+    if (this.mapEvents) this.mapEvents.draw();
 
     // indicators
     const ig = this.indG;

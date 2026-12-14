@@ -66,6 +66,12 @@ const NetEvents = (() => {
     skillAscended: { send: (x, key, tier, p) => ({ to: p, a: [key, tier] }), recv: forMe },
     itemChoices: { send: (x, choices, p) => ({ to: p, a: [choices] }), recv: forMe },
     ascensionChoices: { send: (x, choices, p) => ({ to: p, a: [choices] }), recv: forMe },
+    relicChoices: { send: (x, choices, p) => ({ to: p, a: [choices] }), recv: forMe },
+    relicPicked: { send: (x, key, p) => ({ to: p, a: [key] }), recv: forMe },
+    synergyUnlocked: { send: (x, id, p) => ({ to: p, a: [id] }), recv: forMe },
+    mapEventChanged: { send: (x, ev) => ({ a: [ev] }) },
+    victoryChoice: { send: () => ({ a: [] }) },
+    waveBetActivated: { send: (x, n) => ({ a: [n] }) },
     inventoryChanged: { send: (x, p) => ({ to: p, a: [] }), recv: forMe },
     // the passive tick stays on the room (the gold itself comes in every snapshot)
     goldChanged: {

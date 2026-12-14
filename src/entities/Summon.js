@@ -101,11 +101,14 @@ class Summon extends Unit {
         this.vx = 0; this.vy = 0;
         this.facing = Math.atan2(t.y - this.y, t.x - this.x);
         if (this.atkCd <= 0) this.attack(t);
-      } else this.navigateTo(t.x, t.y, sp, dt, C.accel);
-    } else {
+      } else if (sp > 0) this.navigateTo(t.x, t.y, sp, dt, C.accel);
+      else { this.vx = 0; this.vy = 0; }
+    } else if (sp > 0) {
       const h = this.owner.hero, a = this.spec.follow && h.alive ? this.followSpot(h) : this.anchor;
       if (Math.hypot(a.x - this.x, a.y - this.y) > C.returnDist) this.navigateTo(a.x, a.y, sp, dt, C.accel, C.arriveDist);
       else { this.vx = 0; this.vy = 0; }
+    } else {
+      this.vx = 0; this.vy = 0;
     }
     this.syncGfx();
   }
@@ -120,6 +123,38 @@ class Summon extends Unit {
     const s = this.spec, def = this.def, kit = this.owner;
     this.atkCd = s.interval();
     this.playAttack();
+    if (s.ranged) {
+      const targets = [t];
+      if (s.multi && s.multi > 1) {
+        for (const e of Combat.enemiesByDistance(this.x, this.y, this.range, new Set([t])).slice(0, s.multi - 1)) targets.push(e);
+      }
+      for (const tgt of targets) {
+        const dx = tgt.x - this.x, dy = tgt.y - this.y, l = Math.hypot(dx, dy) || 1;
+        const projOpts = s.pierce ? {
+          x: this.x + dx / l * 12, y: this.y + dy / l * 12, dir: { x: dx / l, y: dy / l }, speed: s.projSpeed || 900,
+          maxDist: this.range + 40, hitTeam: 'enemy', color: s.projColor || 0xfbbf24, kind: 'bolt', radius: 4, pierce: s.pierce,
+          onHit: (p, e) => { if (e) kit.hit(e, this.damage, def, this.hitOpts); },
+        } : {
+          x: this.x + dx / l * 12, y: this.y + dy / l * 12, target: tgt, speed: s.projSpeed || 900,
+          color: s.projColor || 0xfbbf24, kind: 'bolt', radius: 4,
+          onHit: (p, e, px, py) => {
+            if (s.splash) {
+              for (const ao of Combat.enemiesInRadius(px, py, s.splash)) {
+                kit.hit(ao, this.damage, def, this.hitOpts);
+                if (ao.alive && s.slow) ao.applySlow(s.slow, s.slowTime || 1.5);
+              }
+              Feel.ring(px, py, s.splash, s.projColor || 0x67e8f9, { from: 4, duration: 180, width: 2 });
+            } else if (e) {
+              kit.hit(e, this.damage, def, this.hitOpts);
+              if (e.alive && s.slow) e.applySlow(s.slow, s.slowTime || 1.5);
+            }
+          },
+        };
+        this.scene.spawnProjectile(projOpts);
+      }
+      Sfx.play('arrow');
+      return;
+    }
     if (!s.arrows) {
       kit.hit(t, this.damage, def, { ...this.hitOpts, knock: { x: t.x - this.x, y: t.y - this.y, force: s.knock || 0 } });
       Sfx.play('thump');

@@ -22,6 +22,7 @@ class Unit {
       hasteMul: 1, hasteT: 0,
       atkBuffs: {}, armorBonus: 0, armorT: 0, frozen: false,
       vuln: 0, vulnT: 0, markVuln: 0, markT: 0, polyT: 0,   // extra damage taken (War Banner, Hunter's Mark); Polymorph
+      burnT: 0, toxicT: 0, shockT: 0, comboCd: 0,          // elemental combo tags
     };
     this.flashT = 0;
     this.gfx = scene.add.graphics();
@@ -104,6 +105,7 @@ class Unit {
     if (!b || bonus >= b.bonus) this.status.atkBuffs[source] = { bonus, t: Math.max(t, b ? b.t : 0) };
     else b.t = Math.max(b.t, t);
   }
+  applyArmor(bonus, t) { const s = this.status; s.armorBonus = Math.max(s.armorT > 0 ? s.armorBonus : 0, bonus); s.armorT = Math.max(s.armorT, t); }
   applyVuln(v, t) { const s = this.status; s.vuln = Math.max(s.vulnT > 0 ? s.vuln : 0, v); s.vulnT = Math.max(s.vulnT, t); }
   applyMark(v, t) { this.status.markVuln = v; this.status.markT = t; }
   applyPoly(t) { const s = this.status, was = s.polyT > 0; s.polyT = Math.max(s.polyT, t); if (!was) this.redraw(); }
@@ -127,6 +129,10 @@ class Unit {
     if (s.armorT > 0) s.armorT -= dt;
     if (s.vulnT > 0) s.vulnT -= dt;
     if (s.markT > 0) s.markT -= dt;
+    if (s.burnT > 0) s.burnT -= dt;
+    if (s.toxicT > 0) s.toxicT -= dt;
+    if (s.shockT > 0) s.shockT -= dt;
+    if (s.comboCd > 0) s.comboCd -= dt;
     if (s.polyT > 0) { s.polyT -= dt; if (s.polyT <= 0) this.redraw(); }
     if (s.stunT > 0) {
       s.stunT -= dt;

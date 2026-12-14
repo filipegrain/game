@@ -152,6 +152,9 @@ function world(sc, perf) {
         h.level, h.alive ? 1 : 0, round1(h.respawnT), h.atkN || 0];
     }),
     c: [], z: [], ev: fx.all,
+    evObj: sc.mapEvents ? sc.mapEvents.serialize() : null,
+    bet: [w.canBet() ? 1 : 0, w.next && w.next.bet ? 1 : 0],
+    end: [w.endless ? 1 : 0, sc.victoryPending ? 1 : 0],
   };
   for (const e of sc.enemies) if (e.casts) for (const c of e.casts) {
     const d = c.danger;
@@ -163,13 +166,16 @@ function world(sc, perf) {
   for (const h of sc.heroes) for (const z of h.kit.effects) {
     if (isNum(z.x) && isNum(z.y) && isNum(z.r)) s.z.push([h.id, Math.round(z.x), Math.round(z.y), Math.round(z.r), z.skill || 0]);
   }
+  for (const z of sc.zoneEffects) {
+    if (isNum(z.x) && isNum(z.y) && isNum(z.r)) s.z.push([0, Math.round(z.x), Math.round(z.y), Math.round(z.r), z.color || 0xff5030]);
+  }
   if (perf) s.pf = perf;
   const lists = {
     us: [...rows(sc.enemies, e => unitStatic(e, 0, e.type)), ...rows(sc.allies, a => unitStatic(a, 1, a.isCreep ? a.kind : a.def.id))],
     u: rows(units, unitDynamic),
     ps: rows(sc.projectiles, p => [p.id, p.kind, p.sprite || 0, p.color, p.radius, p.crit ? 1 : 0]),
     p: rows(sc.projectiles, p => [p.id, Math.round(p.x), Math.round(p.y), Math.round(p.height)]),
-    b: rows(sc.buildings, b => [b.id, b.type, b.tx, b.ty, b.level, Math.ceil(b.hp), Math.round(b.maxHp), b.owner.id]),
+    b: rows(sc.buildings, b => [b.id, b.type, b.tx, b.ty, b.level, Math.ceil(b.hp), Math.round(b.maxHp), b.owner.id, b.spec || 0]),
     tw: rows(sc.towers, t => [t.id, t.alive ? Math.ceil(t.hp) : 0, Math.round(t.maxHp)]),
   };
   return { body: JSON.stringify(s).slice(1, -1), lists };
@@ -181,7 +187,9 @@ function privateState(p) {
   return {
     g: p.economy.gold, gr: round1(p.economy.rate), k: h.kills,
     cd: SKILL_KEYS.map(k => round1(h.cooldowns[k])), cm: SKILL_KEYS.map(k => round1(h.cdMax[k])), tr: SKILL_KEYS.map(k => h.skillTiers[k]),
-    it: h.itemLevels, ic: p.picks.choices, ip: p.picks.pending, rr: p.picks.rerolls, ac: p.ascension.choices, ap: p.ascension.pending,
+    it: h.itemLevels, ic: p.picks.choices, ip: p.picks.pending, rr: p.picks.rerolls, fr: p.picks.freeRerolls || 0,
+    ac: p.ascension.choices, ap: p.ascension.pending,
+    rl: p.relics ? p.relics.owned : [], rlc: p.relics ? p.relics.choices : null, rlp: p.relics ? p.relics.pending : 0,
     ev: fx.to[p.id],
   };
 }

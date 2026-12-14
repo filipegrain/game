@@ -311,6 +311,59 @@ function drawHeroArcher(g) {
   g.hline(28, 30, 14, yelHi);
 }
 
+function drawHeroEngineer(g) {
+  const copper = '#d97706', copperDk = '#92400e', copperHi = '#fbbf24';
+  const steel = '#475569', steelHi = '#94a3b8', joint = '#1e293b';
+  const cyan = '#06b6d4', cyanHi = '#a5f3fc';
+
+  // Heavy industrial legs & magnetic boots (feet end at y=26 -> outline on 27)
+  g.rect(10, 18, 4, 6, copperDk);
+  g.rect(18, 18, 4, 6, copperDk);
+  g.rect(11, 19, 3, 2, steelHi);
+  g.rect(18, 19, 3, 2, steelHi);
+  g.rect(9, 24, 6, 3, steel);
+  g.rect(17, 24, 6, 3, steel);
+  g.hline(9, 14, 26, joint);
+  g.hline(17, 22, 26, joint);
+
+  // Broad utility torso + cyan fusion core
+  g.rect(12, 16, 8, 2, joint);
+  g.rect(9, 9, 14, 7, copper);
+  g.rect(11, 10, 10, 5, copperDk);
+  g.rect(11, 9, 10, 1, copperHi);
+  g.rect(14, 11, 4, 3, cyan);
+  g.rect(15, 12, 2, 1, cyanHi);
+
+  // Left shoulder turret pod & radar dish
+  g.rect(6, 5, 5, 5, steel);
+  g.rect(7, 4, 3, 2, cyan);
+  g.hline(4, 7, 7, steelHi);
+  g.px(4, 7, cyanHi);
+  // Right heavy pauldron
+  g.rect(21, 7, 5, 5, copper);
+  g.rect(22, 7, 3, 2, copperHi);
+  g.hline(21, 25, 10, cyan);
+
+  // Armored welding helmet + cyan visor
+  g.rect(13, 4, 6, 5, steelHi);
+  g.rect(14, 4, 4, 1, copperHi);
+  g.rect(13, 6, 6, 2, joint);
+  g.hline(14, 17, 6, cyan);
+  g.hline(15, 16, 6, cyanHi);
+
+  // Left arm (emitter gauntlet)
+  g.rect(6, 12, 3, 5, steel);
+  g.rect(5, 15, 3, 3, copper);
+  g.px(6, 17, cyanHi);
+
+  // Right arm & heavy plasma-wrench / arc cannon
+  g.rect(23, 12, 3, 5, steel);
+  g.rect(23, 16, 5, 3, steelHi);
+  g.rect(26, 14, 4, 2, copperHi);
+  g.rect(27, 13, 2, 1, cyanHi);
+  g.px(28, 17, cyan);
+}
+
 // ---------------------------------------------------------------------------
 // 2 Hero Projectiles (8x8 -> 16x16)
 // ---------------------------------------------------------------------------
@@ -492,6 +545,18 @@ const UNITS = {
   ally_soldier: makeUnit(0.38, g => drawPatrolMech(g, { color: '#2563eb', hi: '#93c5fd', shield: true })),
   ally_archer: makeUnit(0.36, g => drawPatrolMech(g, { color: '#0284c7', hi: '#7dd3fc', gun: true })),
   golem: makeUnit(0.52, g => drawPatrolMech(g, { color: '#475569', hi: '#94a3b8', heavy: true })),
+  turret: makeUnit(0.36, g => {
+    // Tripod autonomous plasma turret
+    g.line(16, 18, 10, 26, '#334155');
+    g.line(16, 18, 22, 26, '#334155');
+    g.vline(16, 18, 26, '#475569');
+    g.rect(11, 13, 10, 6, '#d97706');
+    g.rect(12, 11, 8, 4, '#fbbf24');
+    g.rect(18, 12, 8, 3, '#64748b');
+    g.rect(24, 12, 3, 3, '#22d3ee');
+    g.px(15, 13, '#a5f3fc');
+  }),
+  carrier: makeUnit(0.45, g => drawKaiju(g, { body: '#ca8a04', bodyHi: '#facc15', belly: '#713f12', eye: '#ffffff', spine: '#fef08a', bulk: 1, tall: 1, head: 'crest', core: 'acid' })),
 };
 
 // ---------------------------------------------------------------------------
@@ -693,6 +758,7 @@ const SPRITES = {
     warrior: makeHero(drawHeroWarrior),
     mage: makeHero(drawHeroMage),
     archer: makeHero(drawHeroArcher),
+    engineer: makeHero(drawHeroEngineer),
   },
   projectiles: {
     arrow: drawProjArrow(),

@@ -132,7 +132,7 @@ class WarriorKit extends HeroKit {
           const cr = h.skillRadius(def.radius) * (def.craterRadius || 1), dot = this.hero.skillDamage(def.craterDps) * 0.5;
           this.zone(lx, ly, cr, h.skillDuration(def.craterTime), 0.5, (z) => {
             for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) {
-              z.hit(e, dot, def, { color: '#ffb36b' });
+              z.hit(e, dot, def, { color: '#ffb36b', elem: 'burn' });
               if (e.alive) e.applySlow(def.craterSlow, 0.7);
             }
           }, (g, z, fade) => {

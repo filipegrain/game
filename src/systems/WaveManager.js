@@ -36,6 +36,9 @@ class WaveManager {
     this.gatherLeft = null;                      // per lane: s until it marches anyway, 0 once it has; null between waves
     this.curMods = this.mods(1);                 // the current wave's mods (bosses)
     this.regMods = this.curMods;                 // the same with co-op difficulty (regular enemies and boss summons)
+    this.endless = false;
+    this.curHadBoss = false;
+    this.curBet = false;
     this.next = this.planWave(1);
   }
 
@@ -47,7 +50,7 @@ class WaveManager {
     return {
       hp: (1 + E.mul * t) * W.enemyMul * (1 + W.hpLinear * e) * Math.pow(W.hpExp, e) * (D.hpMul || 1),
       dmg: W.enemyMul * (1 + W.dmgPerWave * e) * (1 + R.dmg[i] * late) * (D.dmgMul || 1),
-      speed: Math.min(W.speedCap, 1 + W.speedPerWave * e),
+      speed: Math.min(W.speedCap, 1 + W.speedPerWave * e) * (CONFIG.hasMutator && CONFIG.hasMutator('fastTide') ? CONFIG.mutators.fastTide.speedMul : 1),
       gold: 1 + W.goldPerWaveScaling * (n - 1),
       ramp: 1 + R.hp[i] * late,   // late-game HP ramp (regMods, Boss)
     };
@@ -62,7 +65,13 @@ class WaveManager {
   // Bag bosses on this wave: 0 on regular waves and the final one, else the last bossTiers entry whose `from` wave
   // has been reached.
   bossCount(n) {
-    if (n % CONFIG.waves.bossEvery !== 0 || n === CONFIG.waves.finalWave) return 0;
+    if (n === CONFIG.waves.finalWave) return 0;
+    if (n > CONFIG.waves.finalWave) {
+      if (n % CONFIG.endless.bossEvery !== 0 || n % CONFIG.endless.tyrantEvery === 0) return 0;
+      return Math.min(n >= CONFIG.endless.tripleBossFrom ? 3 : 2, CONFIG.map.spawns.length, WaveManager.bagTypes().length);
+    }
+    const every = CONFIG.hasMutator && CONFIG.hasMutator('bossRush') ? CONFIG.mutators.bossRush.bossEvery : CONFIG.waves.bossEvery;
+    if (n % every !== 0) return 0;
     let count = 0;
     for (const tier of CONFIG.waves.bossTiers) if (n >= tier.from) count = tier.count;
     return Math.min(count, CONFIG.map.spawns.length, WaveManager.bagTypes().length);
@@ -100,15 +109,20 @@ class WaveManager {
       const lanes = Phaser.Utils.Array.Shuffle(CONFIG.map.spawns.map((_, i) => i));
       for (let i = 0; i < count; i++) bossList.push({ type: types[i], lane: lanes[i] });
     }
-    if (n === W.finalWave) bossList.push({ type: WaveManager.finalBoss(), lane: Phaser.Math.Between(0, CONFIG.map.spawns.length - 1) });
+    if (n === W.finalWave || (n > W.finalWave && n % CONFIG.endless.tyrantEvery === 0)) {
+      bossList.push({ type: WaveManager.finalBoss(), lane: Phaser.Math.Between(0, CONFIG.map.spawns.length - 1) });
+    }
     const M = W.modifiers, EL = CONFIG.elites;
-    const modifier = !bossList.length && n >= M.from && n % M.every === 0 ? WaveManager.pick(Object.keys(M.types)) : null;
+    const modEvery = n > W.finalWave ? CONFIG.endless.modEvery : M.every;
+    const modifier = !bossList.length && n >= M.from && n % modEvery === 0 ? WaveManager.pick(Object.keys(M.types)) : null;
     const mod = modifier ? M.types[modifier] : {};
     const countMul = CONFIG.coop.enemyCount ? CONFIG.coop.enemyCount[this.scene.players.length - 1] : this.scene.players.length;
     const regular = Math.round(Math.max(0, W.baseCount + W.countPerWave * (n - 1) - bossList.length * W.bossReplaces) * countMul * (mod.count || 1));
     const pool = Object.keys(W.weights).filter(t => n >= W.unlocks[t]);
     const totalW = pool.reduce((s, t) => s + W.weights[t], 0);
-    const eliteChance = n >= EL.from ? Math.min(EL.max, EL.chance + EL.perWave * (n - EL.from)) * CONFIG.diff.elite : 0;
+    const surge = CONFIG.hasMutator && CONFIG.hasMutator('eliteSurge'), SM = CONFIG.mutators.eliteSurge;
+    const elFrom = surge ? SM.from : EL.from, elMax = n > W.finalWave ? CONFIG.endless.maxEliteChance : EL.max;
+    const eliteChance = n >= elFrom ? Math.min(elMax, EL.chance + EL.perWave * (n - elFrom)) * CONFIG.diff.elite * (surge ? SM.chanceMul : 1) : 0;
     const list = [];   // regular enemies: { type, elite?: [affixes] }
     for (let i = 0; i < regular; i++) {
       let r = Math.random() * totalW, pick = pool[0];
@@ -175,6 +189,8 @@ class WaveManager {
     this.waveT = 0;
     this.curMods = plan.mods;
     this.regMods = plan.regMods;
+    this.curHadBoss = plan.bossList.length > 0;
+    this.curBet = !!plan.bet;
 
     // enemies: round-robin over the spawns, each boss first in its own lane's queue
     const lists = this.queues.map(() => []);
@@ -210,21 +226,54 @@ class WaveManager {
     }
     if (lt) sc.events.emit('notice', 'UM KAIJU SUB-ALFA lidera a rota ' + (CONFIG.map.spawns[lt.lane].name || 'rota ' + (lt.lane + 1)));
     sc.events.emit('waveStart', this.wave, plan);
+    if (sc.mapEvents) sc.mapEvents.onWaveStart(this.wave);
     for (let l = 0; l < this.queues.length; l++) sc.ping(this.spawnPoint(l).x, this.spawnPoint(l).y, 0xff4040);
     for (const b of plan.bossList) sc.ping(this.spawnPoint(b.lane).x, this.spawnPoint(b.lane).y, 0xff2020);
-    this.next = this.wave < W.finalWave ? this.planWave(this.wave + 1) : null;
+    this.next = (this.endless || this.wave < W.finalWave) ? this.planWave(this.wave + 1) : null;
+  }
+
+  canBet() {
+    return this.nextIn != null && this.next && this.next.n >= CONFIG.waveBet.from &&
+      !this.next.bossList.length && !this.next.bet && !this.scene.victoryPending;
+  }
+
+  activateBet() {
+    if (!this.canBet()) return false;
+    const p = this.next, B = CONFIG.waveBet, EL = CONFIG.elites;
+    const extra = Math.max(4, Math.round(p.list.length * (B.countMul - 1)));
+    for (let i = 0; i < extra; i++) p.list.push(Object.assign({}, p.list[i % p.list.length]));
+    if (!p.lieutenant) {
+      p.lieutenant = { type: WaveManager.pick(EL.lieutenant.types), lane: Phaser.Math.Between(0, CONFIG.map.spawns.length - 1), elite: this.rollAffixes(EL.lieutenant.affixes), lt: true };
+    }
+    p.count = p.list.length + p.bossList.length + 1;
+    p.bet = true;
+    Sfx.play('boss');
+    this.scene.events.emit('notice', 'APOSTA ATIVADA! +40% kaijus e Sub-Alfa na onda ' + p.n + ' por +120% CR e Módulo bônus!');
+    this.scene.events.emit('waveBetActivated', p.n);
+    return true;
   }
 
   clearWave() {
-    const sc = this.scene, final = this.wave >= CONFIG.waves.finalWave;
+    const sc = this.scene, isFinal30 = this.wave === CONFIG.waves.finalWave && !this.endless;
     sc.stats.wavesCleared = this.wave;
     this.gatherLeft = null;
     this.recallLanes();   // survivors hold in front of their lane's outermost tower to meet the next wave's creeps
+    if (sc.mapEvents) sc.mapEvents.onWaveCleared();
     const paid = this.payout(this.wave);   // by player id: each HUD shows its own
     sc.events.emit('waveCleared', this.wave, paid);
-    if (final) { sc.victory(); return; }
+    if (isFinal30) {
+      if (sc.simJob) { sc.victory(); return; }
+      if (this.curHadBoss) for (const p of sc.players) if (p.relics) p.relics.grant();
+      sc.victoryPending = true;
+      sc.events.emit('victoryChoice');
+      return;
+    }
     this.nextIn = CONFIG.waves.clearDelay;
-    for (const p of sc.players) p.levelUp();
+    for (const p of sc.players) {
+      if (this.curHadBoss && p.relics) p.relics.grant();
+      if (this.curBet && CONFIG.waveBet.bonusPick) p.picks.grant();
+      p.levelUp();
+    }
   }
 
   // Start the next wave now, paying skipGoldMul × the seconds left on the interval. Returns false when no interval
@@ -249,11 +298,11 @@ class WaveManager {
     const W = CONFIG.waves, sc = this.scene, n = sc.players.length;
     let mines = 0;
     for (const b of sc.buildings) if (b.alive && b.type === 'mine') {
-      const g = b.def.income[b.level - 1];
+      const g = b.mineIncome ? b.mineIncome() : b.def.income[b.level - 1];
       mines += g;
       Feel.floatText(b.x, b.y - 16, '+' + g + ' CR' + (n > 1 ? ' equipe' : ''), '#ffd23f', 14, 1000);   // shares are fractions
     }
-    const gold = W.waveGoldBase + W.waveGoldPerWave * (wave - 1);
+    const gold = Math.round((W.waveGoldBase + W.waveGoldPerWave * (wave - 1)) * (this.curBet ? CONFIG.waveBet.goldMul : 1));
     return sc.players.map(p => {
       const before = p.economy.gold;
       p.economy.addShare(gold, null, null, 'wave');

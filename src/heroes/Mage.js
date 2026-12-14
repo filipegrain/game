@@ -103,7 +103,7 @@ class MageKit extends HeroKit {
     Sfx.play('meteor');
     const burn = this.tickDmg(def, def.burnDps);
     this.zone(x, y, r * 0.8, h.skillDuration(def.burnTime), def.tick, (z) => {
-      for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) z.hit(e, burn, def, { color: '#ff9a4a' });
+      for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) z.hit(e, burn, def, { color: '#ff9a4a', elem: 'burn' });
     }, (g, z, fade) => {
       g.fillStyle(0x5a2a1a, 0.4 * fade); g.fillCircle(z.x, z.y, z.r);
       g.fillStyle(0xff7a2a, 0.15 * fade * (0.7 + 0.3 * Math.sin(this.scene.stats.time * 9))); g.fillCircle(z.x, z.y, z.r * 0.7);
@@ -131,7 +131,7 @@ class MageKit extends HeroKit {
     let from = h, to = first, dmg = this.dmg(def), last = null;
     for (let i = 0; i <= def.jumps && to; i++) {
       this.bolt(from, to);
-      this.hit(to, dmg, def, { color: '#bff4ff' });
+      this.hit(to, dmg, def, { color: '#bff4ff', elem: 'shock' });
       if (to.alive && def.slow) to.applySlow(def.slow, def.slowTime);   // tier II: forked storm slows
       Feel.burst(to.x, to.y, 0x7ee8ff, 5);
       dmg *= def.falloff;
@@ -154,7 +154,7 @@ class MageKit extends HeroKit {
         const t = Combat.enemiesByDistance(c.x, c.y, def.cloudRange)[0];
         if (t) {
           this.bolt(c, t);
-          this.hit(t, this.dmg(def) * def.cloudMul, def, { color: '#bff4ff' });
+          this.hit(t, this.dmg(def) * def.cloudMul, def, { color: '#bff4ff', elem: 'shock' });
           Feel.burst(t.x, t.y, 0x7ee8ff, 4);
         }
       }
@@ -205,7 +205,7 @@ class MageKit extends HeroKit {
     };
     const z = this.zone(c.x, c.y, r, h.skillDuration(def.duration), def.tick, (z) => {
       for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) {
-        z.hit(e, dmg, def, { color: '#9be86a' });
+        z.hit(e, dmg, def, { color: '#9be86a', elem: 'toxic' });
         if (!e.alive) { if (def.bloom) this.poolBloom(def, e.x, e.y, z.r); continue; }   // tier III: toxic bloom
         e.applySlow(def.slow, def.tick + (def.linger || 0.15));
       }
@@ -225,7 +225,7 @@ class MageKit extends HeroKit {
     const bloomDmg = this.hero.skillDamage(def.dps) * def.tick * 0.7;
     this.zone(x, y, r * (def.bloomRadius || 0.5), this.hero.skillDuration(def.bloomTime), def.tick, (z) => {
       for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) {
-        z.hit(e, bloomDmg, def, { color: '#9be86a' });
+        z.hit(e, bloomDmg, def, { color: '#9be86a', elem: 'toxic' });
         if (e.alive) e.applySlow(def.slow, def.tick + 0.1);
       }
     }, (g, z, fade) => {

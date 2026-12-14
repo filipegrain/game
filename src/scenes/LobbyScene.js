@@ -22,6 +22,7 @@ const NAME_KEY = 'cd_name';
 const PARTY_KEY = 'cd_party';   // localStorage: the local game's bots, [{ hero, skills, strategy }]
 const MAP_KEY = 'cd_map';       // localStorage: the picked map's MAPS id
 const DIFF_KEY = 'cd_difficulty';   // localStorage: the picked CONFIG.difficulty key
+const MUTATORS_KEY = 'cd_mutators'; // localStorage: active mutator ids
 
 class LobbyScene extends Phaser.Scene {
   constructor() { super('LobbyScene'); }
@@ -37,7 +38,8 @@ class LobbyScene extends Phaser.Scene {
     this.bots = LobbyScene.loadBots();
     this.styleOpen = null;   // the bot whose STYLE select is open
     this.mapOpen = false;    // the MAP select is open
-    this.local = { map: LobbyScene.loadMap(), difficulty: LobbyScene.loadDifficulty() };   // the local game's match
+    this.mutOpen = false;    // the MUTATORS popover is open
+    this.local = { map: LobbyScene.loadMap(), difficulty: LobbyScene.loadDifficulty(), mutators: LobbyScene.loadMutators() };   // the local game's match
     const r = data.botResult, edited = r && this.bots[r.index];
     if (edited) { edited.hero = r.hero; edited.skills = Hero.loadout(r.hero, r.skills); LobbyScene.saveBots(this.bots); }
     this.focus = name ? 'code' : 'name';   // the text field keys type into
@@ -83,6 +85,12 @@ class LobbyScene extends Phaser.Scene {
     try { id = localStorage.getItem(DIFF_KEY); } catch (e) { /* ignore */ }
     return CONFIG.isDifficulty(id) ? id : CONFIG.defaultDifficulty;
   }
+  static loadMutators() {
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem(MUTATORS_KEY) || '[]'); } catch (e) { /* ignore */ }
+    return Array.isArray(list) ? list.filter(id => Object.prototype.hasOwnProperty.call(CONFIG.mutators, id)) : [];
+  }
+  static saveMutators(list) { try { localStorage.setItem(MUTATORS_KEY, JSON.stringify(list)); } catch (e) { /* ignore */ } }
 
   // The { map, difficulty } on show: the room's (the host's pick) while seated, else the local game's.
   get match() { return this.room ? this.room.match : this.local; }
@@ -131,13 +139,28 @@ class LobbyScene extends Phaser.Scene {
   }
 
   // The MAP select: open (or close) the list, then setMap picks one (in a room, only the host's pick counts).
-  openMap() { this.mapOpen = !this.mapOpen; this.render(); }
+  openMap() { this.mapOpen = !this.mapOpen; this.mutOpen = false; this.render(); }
   setMap(id) {
     this.mapOpen = false;
     if (!CONFIG.isMap(id)) return;
     if (this.room) this.net.send({ t: 'lobby', map: id });
     else { this.local.map = id; try { localStorage.setItem(MAP_KEY, id); } catch (e) { /* ignore */ } }
     this.render();
+  }
+
+  openMutators() { this.mutOpen = !this.mutOpen; this.mapOpen = false; this.render(); }
+  toggleMutator(id) {
+    const cur = (this.match.mutators || []).slice();
+    const idx = cur.indexOf(id);
+    if (idx >= 0) cur.splice(idx, 1); else cur.push(id);
+    if (this.room) this.net.send({ t: 'lobby', mutators: cur });
+    else { this.local.mutators = cur; LobbyScene.saveMutators(cur); }
+    this.render();
+  }
+
+  startDaily() {
+    if (this.room || typeof Meta === 'undefined') return;
+    this.startLocal(Meta.dailyMatch());
   }
 
   // DIFFICULTY: the next CONFIG.difficulty level (in a room, only the host's pick counts).
@@ -156,14 +179,14 @@ class LobbyScene extends Phaser.Scene {
   }
 
   // START: this browser plays the party, you first, then the bots (co-op rules once there is one).
-  startLocal() {
+  startLocal(match = { ...this.local }) {
     Sfx.resume();
     this.saveName();
     this.net.close();
     const party = [{ name: this.name || undefined, hero: this.hero, skills: this.skillsFor(this.hero) },
       ...this.bots.map((b, i) => ({ name: LobbyScene.botName(i), hero: b.hero, skills: b.skills, bot: true, strategy: b.strategy }))];
     Sfx.play('wave');
-    this.scene.start('LoadingScene', { party, match: { ...this.local } });
+    this.scene.start('LoadingScene', { party, match });
   }
 
   createRoom() { this.hello('create'); }
@@ -241,6 +264,7 @@ class LobbyScene extends Phaser.Scene {
   onKey(e) {
     Sfx.resume();
     if (this.mapOpen) { if (e.key === 'Escape' || e.key === 'Enter') this.openMap(); return; }
+    if (this.mutOpen) { if (e.key === 'Escape' || e.key === 'Enter') this.openMutators(); return; }
     if (this.room) return;
     if (this.styleOpen != null) { if (e.key === 'Escape' || e.key === 'Enter') this.closeStyle(); return; }
     if (e.key === 'Enter') { if (this.focus === 'code' && this.code) this.join(); else this.startLocal(); return; }
@@ -282,8 +306,41 @@ class LobbyScene extends Phaser.Scene {
     else this.renderHome(L, g, text);
     if (this.status) text(W / 2, 610, this.status, 14, this.statusBad ? '#ff7a7a' : '#9ca3af').setOrigin(0.5);
     menuButton(this, L, LOBBY.left, 652, 150, 36, this.room ? 'SAIR DA SALA' : 'VOLTAR', () => (this.room ? this.leaveRoom() : this.back()), 0x102033, 0x1e3a5f, 13);
+    const mutEditable = !this.room || this.room.you === this.room.host;
+    const mutList = this.match.mutators || [];
+    const threat = CONFIG.threatLevel(mutList);
+    const mb = menuButton(this, L, LOBBY.left, 584, 174, 36, `AMEAÇA: ${threat}  (${mutList.length})`, () => this.openMutators(), 0x2a1420, threat > 0 ? 0xf97316 : 0x4b5563, 12);
+    if (!mutEditable) mb.r.disableInteractive();
+    if (!this.room && typeof Meta !== 'undefined') {
+      const dm = Meta.dailyMatch(), db = Meta.dailyBestScore();
+      const dName = CONFIG.mapById(dm.map).name.split(' ')[0];
+      menuButton(this, L, LOBBY.left + 184, 584, 228, 36, `DESAFIO DIÁRIO · ${dName}` + (db ? ` (${db})` : ''), () => this.startDaily(), 0x162a3d, 0xffd23f, 11);
+    }
     if (!this.room && this.styleOpen != null && this.bots[this.styleOpen]) this.renderStyleSelect(L, text);
     if (this.mapOpen) this.renderMapSelect(L, text);
+    if (this.mutOpen) this.renderMutatorsSelect(L, text);
+  }
+
+  renderMutatorsSelect(L, text) {
+    const keys = Object.keys(CONFIG.mutators), cur = this.match.mutators || [];
+    const w = 480, rh = 54, x = LOBBY.left, y = 576 - keys.length * rh - 44;
+    const blocker = this.add.rectangle(0, 0, CONFIG.VIEW_W, CONFIG.VIEW_H, 0x000000, 0.35).setOrigin(0).setInteractive();
+    blocker.on('pointerdown', () => this.openMutators());
+    const back = this.add.rectangle(x, y, w, keys.length * rh + 40, 0x0b1220).setOrigin(0).setStrokeStyle(2, 0xf97316).setInteractive();
+    L.add([blocker, back]);
+    const threat = CONFIG.threatLevel(cur);
+    text(x + 14, y + 12, `PROTOCOLOS DE AMEAÇA  ·  NÍVEL ${threat}  (+${Math.round(threat * CONFIG.score.threatBonusPerLevel * 100)}% PONTOS)`, 11, '#f97316');
+    keys.forEach((id, i) => {
+      const mu = CONFIG.mutators[id], on = cur.includes(id), ry = y + 34 + i * rh;
+      const r = this.add.rectangle(x + 6, ry, w - 12, rh - 4, on ? 0x3b1a14 : 0x111827).setOrigin(0).setInteractive({ useHandCursor: true });
+      r.on('pointerover', () => r.setFillStyle(on ? 0x4a221a : 0x1f2937));
+      r.on('pointerout', () => r.setFillStyle(on ? 0x3b1a14 : 0x111827));
+      r.on('pointerdown', () => { Sfx.resume(); Sfx.play('click'); this.toggleMutator(id); });
+      L.add(r);
+      text(x + 16, ry + 8, (on ? '[✓] ' : '[ ] ') + mu.name, 13, on ? '#ffd23f' : '#ffffff');
+      text(x + w - 18, ry + 9, '+' + mu.pts + ' AMEAÇA', 11, '#f97316').setOrigin(1, 0);
+      text(x + 16, ry + 28, mu.desc, 11, '#9ca3af', false).setWordWrapWidth(w - 32);
+    });
   }
 
   // The bottom-right action row: the main button (START, or READY for a room's guest) in the corner, the MAP button
@@ -377,11 +434,13 @@ class LobbyScene extends Phaser.Scene {
 
   // Left: the hero tabs, the hero standing on its ring, its skills (picked on the menu).
   renderHero(L, g, text) {
-    const heroes = Object.keys(CONFIG.heroes), X = LOBBY.left, tw = 124;
+    const heroes = Object.keys(CONFIG.heroes), X = LOBBY.left;
+    const gap = 6, tw = Math.floor((396 - (heroes.length - 1) * gap) / heroes.length);
     text(X, LOBBY.top - 22, 'SEU MECH  (habilidades salvas do menu, VOLTAR para mudar)', 11, '#9ca3af');
     heroes.forEach((key, i) => {
       const d = CONFIG.heroes[key], on = key === this.hero;
-      const b = menuButton(this, L, X + i * (tw + 8), LOBBY.top, tw, 40, d.name.toUpperCase(), () => this.pickHero(key), on ? 0x1e3a5f : 0x102033, on ? d.color : 0x1e3a5f, 12);
+      const label = heroes.length >= 4 ? d.name.split(' ')[0].toUpperCase() : d.name.toUpperCase();
+      const b = menuButton(this, L, X + i * (tw + gap), LOBBY.top, tw, 40, label, () => this.pickHero(key), on ? 0x1e3a5f : 0x102033, on ? d.color : 0x1e3a5f, 11);
       b.r.setStrokeStyle(on ? 3 : 2, on ? d.color : 0x374151);
     });
     const ring = addHeroOnRing(this, g, this.hero, X + 196, 400, 150, SpriteBank.view(this.hero).loadingScale * 0.8);

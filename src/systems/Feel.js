@@ -76,6 +76,8 @@ const Sfx = {
       case 'explode': this.noise(0.3, 0.3, 900); this.tone(110, 0.25, 'sine', 0.25, 40); break;
       case 'meteor': this.noise(0.35, 0.32, 700); this.tone(80, 0.3, 'sine', 0.3, 30); break;
       case 'frost': this.tone(1400, 0.25, 'sine', 0.12, 600); this.noise(0.2, 0.1, 6000); break;
+      case 'lightning': this.noise(0.16, 0.24, 5000); this.tone(920, 0.14, 'sawtooth', 0.16, 220); break;
+      case 'shield': this.tone(360, 0.2, 'sine', 0.18, 620); this.tone(540, 0.18, 'triangle', 0.1, 780, 0.04); break;
       case 'blink': this.tone(400, 0.15, 'sine', 0.15, 1600); break;
       case 'cry': this.tone(220, 0.3, 'sawtooth', 0.2, 160); this.tone(330, 0.3, 'square', 0.08, 240); break;
       case 'death': this.tone(240, 0.12, 'square', 0.1, 60); break;

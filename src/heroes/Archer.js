@@ -188,7 +188,7 @@ class ArcherKit extends HeroKit {
     if (def.scorchTime) {   // tier III: scorched ground remains
       const burn = h.skillDamage(def.scorchDps) * 0.5;
       this.zone(trap.x, trap.y, r * 0.9, h.skillDuration(def.scorchTime), 0.5, (z) => {
-        for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) z.hit(e, burn, def, { color: '#fdba74' });
+        for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) z.hit(e, burn, def, { color: '#fdba74', elem: 'burn' });
       }, (g, z, fade) => {
         g.fillStyle(0x5a2a1a, 0.4 * fade); g.fillCircle(z.x, z.y, z.r);
         g.fillStyle(0xff7a2a, 0.15 * fade); g.fillCircle(z.x, z.y, z.r * 0.7);

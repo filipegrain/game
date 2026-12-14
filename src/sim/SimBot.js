@@ -430,9 +430,11 @@ class SimBot {
       return { cost, run: () => { this.pay('keep', cost, 'keep', 'level', k.level + 1); k.upgrade(); sc.events.emit('keepUpgraded', k.level); } };
     }
     if (!CONFIG.buildings[step]) return null;
+    if (step === 'mine' && CONFIG.hasMutator && CONFIG.hasMutator('warEconomy')) return null;
     const isTower = !!CONFIG.buildings[step].range;
     const up = this.upgradable(step);
-    const doUpgrade = () => { this.pay(step, up.upgradeCost(), 'upgrade', step, up.level + 1); up.upgrade(); };
+    const spec = up && up.level === 2 ? (this.rng() < 0.5 ? 'a' : 'b') : null;
+    const doUpgrade = () => { this.pay(step, up.upgradeCost(), 'upgrade', step, up.level + 1); up.upgrade(spec); };
     // towers: upgrade before building new; mines: build up to 4 first, then upgrade existing ones.
     // The spot is picked only when buying (the scan is expensive); no spot left → upgrade instead, or skip.
     if (isTower && up) return { cost: up.upgradeCost(), run: doUpgrade };
@@ -447,7 +449,7 @@ class SimBot {
         const spot = this.pickSpot(step);
         if (spot) {
           this.pay(step, plan.cost, 'build', step, plan.level);
-          sc.build.construct(step, spot.tx, spot.ty, this.player, plan.level);
+          sc.build.construct(step, spot.tx, spot.ty, this.player, plan.level, plan.level >= 3 ? (this.rng() < 0.5 ? 'a' : 'b') : null);
         }
         else if (up && this.player.economy.gold >= up.upgradeCost()) doUpgrade();
       },
@@ -466,6 +468,12 @@ class SimBot {
   // Level-up item pick: first offered item in the hero's priority list, else the first offered.
   chooseItem(choices) {
     return this.itemBuild.find(k => choices.includes(k)) || choices[0];
+  }
+
+  // Boss relic pick: first offered relic in priority order.
+  chooseRelic(choices) {
+    const order = ['kaijuHarvest', 'warEng', 'cryoShatter', 'kineticBarrier', 'orbitalSalvo', 'overclock', 'vanguardLink', 'unstable'];
+    return order.find(k => choices.includes(k)) || choices[0];
   }
 
   // Ascension pick: balance the picked skills, spending on the lowest tier first.
@@ -611,6 +619,30 @@ SimBot.SKILL_AI = {
     const t = this.threatsWithin(this.B.netThreat);
     return t.length ? t[0] : this.retreating ? null : this.lineAt(def, near);
   },
+  // engineer
+  turret(def, near) {
+    const h = this.hero, f = this.focus;
+    const at = (f && f.alive && Math.hypot(f.x - h.x, f.y - h.y) <= def.range) ? f : near[0];
+    if (!at) return null;
+    const dx = h.x - at.x, dy = h.y - at.y, l = Math.hypot(dx, dy) || 1;
+    return { x: at.x + dx / l * 80, y: at.y + dy / l * 80 };
+  },
+  overdrive(def) {
+    const h = this.hero, r = h.skillRadius(def.radius);
+    const hasDamagedBuild = this.scene.buildings.some(b => b.alive && b.edgeDist(h.x, h.y) <= r && (b.hp < b.maxHp * 0.9 || this.near(def.radius + 200).length > 0));
+    return hasDamagedBuild || h.hp < h.maxHp * 0.7 || this.selfCount(r) >= this.B.clusterMin ? h : null;
+  },
+  emp(def, near) { return this.areaAt(def, near); },
+  barricade(def, near) { return this.leadCluster(def, near, this.B.clusterMin, this.B.zoneLead); },
+  magnet(def, near) {
+    const t = this.threatsWithin(this.B.netThreat);
+    return t.length ? t[0] : this.retreating ? null : this.lineAt(def, near);
+  },
+  mechbay() {
+    const damaged = this.scene.buildings.some(b => b.alive && b.hp < b.maxHp * 0.8) || this.scene.towers.some(t => t.alive && t.hp < t.maxHp * 0.8);
+    return damaged || this.near(500).length >= this.B.clusterMin || this.near(700).some(e => e.isBoss) ? this.hero : null;
+  },
+  orbitalBeam(def, near) { return this.leadCluster(def, near, this.B.clusterMin, this.B.zoneLead); },
 };
 
 SimBot.dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

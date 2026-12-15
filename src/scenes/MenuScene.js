@@ -70,6 +70,7 @@ class MenuScene extends Phaser.Scene {
   }
 
   create() {
+    Resolution.fit(this);   // the VIEW_W × VIEW_H layout fills the canvas at the chosen resolution
     SpriteBank.install(this);   // textures are shared by every scene
     this.cameras.main.setBackgroundColor('#0b1622');
     this.input.mouse.disableContextMenu();
@@ -143,7 +144,7 @@ class MenuScene extends Phaser.Scene {
       { fontFamily: FONT, fontSize: '11px', color: '#6b7280' }).setOrigin(1, 0.5));
 
     // Equal buttons along the bottom. PLAY opens the lobby (solo, local bots, online); bot mode has CANCEL / DONE.
-    const bw = this.botEdit ? 160 : 136, bh = 36, gap = this.botEdit ? 12 : 10, y = 652, count = this.botEdit ? 2 : 5;
+    const bw = this.botEdit ? 160 : 136, bh = 36, gap = this.botEdit ? 12 : 10, y = 652, count = this.botEdit ? 2 : 6;
     const x0 = (CONFIG.VIEW_W - (bw * count + gap * (count - 1))) / 2;
     const bx = (i) => x0 + i * (bw + gap);
     if (this.botEdit) {
@@ -155,7 +156,12 @@ class MenuScene extends Phaser.Scene {
       this.btn(L, bx(1), y, bw, bh, 'CONTROLES', () => this.openControls(), 0x102033, 0x1e3a5f, 12);
       this.btn(L, bx(2), y, bw, bh, `MEDALHAS (${unlockedN}/${CONFIG.achievements.length})`, () => this.openMedals(), 0x102033, 0x38bdf8, 11);
       this.btn(L, bx(3), y, bw, bh, 'WIKI', () => this.scene.start('WikiScene', { from: 'menu' }), 0x102033, 0x1e3a5f, 12);
-      this.confirmBtn = this.btn(L, bx(4), y, bw, bh, 'JOGAR', () => this.confirm(), 0x7a2a2a, 0xff6060, 13);
+      // render resolution: resizes the canvas and updates cameras and texts in place
+      const resBtn = this.btn(L, bx(4), y, bw, bh, 'TELA ' + Resolution.label(), () => {
+        Resolution.cycle(this.game);
+        resBtn.t.setText('TELA ' + Resolution.label());
+      }, 0x102033, 0x1e3a5f, 11);
+      this.confirmBtn = this.btn(L, bx(5), y, bw, bh, 'JOGAR', () => this.confirm(), 0x7a2a2a, 0xff6060, 13);
     }
 
     this.skillGrid = this.add.container(0, 0);

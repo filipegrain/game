@@ -17,6 +17,7 @@ class GameOverScene extends Phaser.Scene {
   init(data) { this.data_ = data; }
 
   create() {
+    Resolution.fit(this);   // the VIEW_W × VIEW_H layout fills the canvas at the chosen resolution
     const d = this.data_, s = d.stats, t = MatchStats.totals(s), hd = CONFIG.heroes[d.hero];
     this.cameras.main.setBackgroundColor(d.won ? '#0b1622' : '#180b0e');
     this.g = this.add.graphics();

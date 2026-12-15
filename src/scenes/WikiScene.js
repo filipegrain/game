@@ -21,6 +21,7 @@ class WikiScene extends Phaser.Scene {
   }
 
   create() {
+    Resolution.fit(this);   // the VIEW_W × VIEW_H layout fills the canvas at the chosen resolution
     SpriteBank.install(this);
     // A near-opaque backdrop in the menu's colour; from the pause screen it also hides the paused game and its HUD.
     this.add.rectangle(0, 0, CONFIG.VIEW_W, CONFIG.VIEW_H, 0x0b1622, this.from === 'pause' ? 0.97 : 1).setOrigin(0).setInteractive();

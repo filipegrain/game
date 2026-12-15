@@ -26,6 +26,7 @@ class LoadingScene extends Phaser.Scene {
   }
 
   create() {
+    Resolution.fit(this);   // the VIEW_W × VIEW_H layout fills the canvas at the chosen resolution
     const hero = this.shown.hero, skills = Hero.loadout(hero, this.shown.skills), d = CONFIG.heroes[hero], W = CONFIG.VIEW_W;
     this.cameras.main.setBackgroundColor('#0b1622');
     const g = this.add.graphics();

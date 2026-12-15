@@ -51,6 +51,7 @@ class UIScene extends Phaser.Scene {
   init(data) { this.gs = data.game; }
 
   create() {
+    Resolution.fit(this);   // the VIEW_W × VIEW_H layout fills the canvas at the chosen resolution
     this.me = this.gs.me;
     this.hero = this.me.hero;
     this.regions = [];
@@ -238,6 +239,7 @@ class UIScene extends Phaser.Scene {
     if (!this.muteBtn) return;
     this.muteBtn.txt.setText(Settings.data.mute ? 'SOM: OFF' : 'SOM: ON');
     this.shakeBtn.txt.setText(Settings.data.shake ? 'TREMOR: ON' : 'TREMOR: OFF');
+    this.resBtn.txt.setText('TELA\n' + Resolution.label());
   }
 
   // ------------------------------------------------------------------ bottom panel (620×56)
@@ -342,7 +344,7 @@ class UIScene extends Phaser.Scene {
     bg.lineStyle(2, 0x3a4252, 1); bg.strokeRect(X - 4, Y - 4, W + 8, H + 8);
     this.mmG = this.add.graphics().setDepth(UI_DEPTH.content);
     const zone = this.add.zone(X, Y, W, H).setOrigin(0).setInteractive().setDepth(UI_DEPTH.content);
-    const toWorld = (p) => ({ x: (p.x - X) / s, y: (p.y - Y) / s });
+    const toWorld = (p) => ({ x: (Resolution.pointerX(p) - X) / s, y: (Resolution.pointerY(p) - Y) / s });
     zone.on('pointerdown', (ptr) => {
       Sfx.resume();
       const w = toWorld(ptr);
@@ -1058,7 +1060,7 @@ class UIScene extends Phaser.Scene {
       title: 'PAUSADO',
       footer: 'Esc cancela uma tecla pendente ou continua a partida. Atalhos salvos neste navegador.',
     });
-    const count = 7, bw = 100, bh = 34, gap = 8, bx = (i) => 640 - (bw * count + gap * (count - 1)) / 2 + i * (bw + gap), by = 522;
+    const count = 8, bw = 86, bh = 34, gap = 6, bx = (i) => 640 - (bw * count + gap * (count - 1)) / 2 + i * (bw + gap), by = 522;
     const depth = UI_DEPTH.window + 21;
     const leave = (scene, data) => {
       if (this.gs.online && !this.gs.ended) this.gs.online.net.leave();   // the hero stands idle; the others play on
@@ -1069,15 +1071,16 @@ class UIScene extends Phaser.Scene {
     };
     const keys = this.button(bx(0), by, bw, bh, 'CONTROLES\nPADRÃO', () => this.controlsUI.reset(), { size: 9, depth, tip: () => 'Restaurar controles padrão' });
     const restart = this.button(bx(1), by, bw, bh, 'REINICIAR', () => leave('LoadingScene', { party: this.gs.players.map(p => p.entry), match: this.gs.match }),
-      { size: 11, depth, tip: () => 'Recomeçar esta partida com os mesmos mechs, habilidades e bots' });
+      { size: 10, depth, tip: () => 'Recomeçar esta partida com os mesmos mechs, habilidades e bots' });
     if (this.gs.online) restart.setVisible(false);   // an online room is everyone's
-    const resume = this.button(bx(2), by, bw, bh, coop ? 'FECHAR' : 'CONTINUAR', () => this.togglePauseMenu(false), { size: 11, depth, color: 0x7a2a2a, hover: 0x963a3a, stroke: 0xff6060 });
+    const resume = this.button(bx(2), by, bw, bh, coop ? 'FECHAR' : 'CONTINUAR', () => this.togglePauseMenu(false), { size: 10, depth, color: 0x7a2a2a, hover: 0x963a3a, stroke: 0xff6060 });
     this.muteBtn = this.button(bx(3), by, bw, bh, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Som ligado/desligado (' + Keybinds.label('mute') + ')' });
-    this.shakeBtn = this.button(bx(4), by, bw, bh, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Tremor de tela ligado/desligado' });
-    const wiki = this.button(bx(5), by, bw, bh, 'WIKI', () => this.openWiki(), { size: 11, depth, tip: () => 'Mechs, habilidades, módulos, Kaijus, chefes e defesas' });
-    const quit = this.button(bx(6), by, bw, bh, 'MENU', () => leave('MenuScene'), { size: 11, depth, color: 0x5a2a2a, hover: 0x7a3a3a });
+    this.shakeBtn = this.button(bx(4), by, bw, bh, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 9, depth, tip: () => 'Tremor de tela ligado/desligado' });
+    this.resBtn = this.button(bx(5), by, bw, bh, '', () => { Resolution.cycle(this.game); this.refreshToggles(); }, { size: 9, depth, tip: () => 'Alternar resolução da tela' });
+    const wiki = this.button(bx(6), by, bw, bh, 'WIKI', () => this.openWiki(), { size: 10, depth, tip: () => 'Mechs, habilidades, módulos, Kaijus, chefes e defesas' });
+    const quit = this.button(bx(7), by, bw, bh, 'MENU', () => leave('MenuScene'), { size: 10, depth, color: 0x5a2a2a, hover: 0x7a3a3a });
     this.pauseLayer.add([keys.bg, keys.txt, restart.bg, restart.txt, resume.bg, resume.txt, this.muteBtn.bg, this.muteBtn.txt,
-    this.shakeBtn.bg, this.shakeBtn.txt, wiki.bg, wiki.txt, quit.bg, quit.txt]);
+    this.shakeBtn.bg, this.shakeBtn.txt, this.resBtn.bg, this.resBtn.txt, wiki.bg, wiki.txt, quit.bg, quit.txt]);
     this.region(0, 0, 1280, 720, () => this.overlayOpen());
     this.refreshToggles();
   }
@@ -1150,11 +1153,11 @@ class UIScene extends Phaser.Scene {
   hideTip() { this.tipShown = false; this.tipText.setVisible(false); this.tipBg.setVisible(false); }
 
   positionTip() {
-    const p = this.input.activePointer;
+    const p = this.input.activePointer, px = Resolution.pointerX(p), py = Resolution.pointerY(p);
     const w = this.tipText.width + 16, h = this.tipText.height + 12;
-    let x = p.x + 16, y = p.y - h - 10;
-    if (x + w > 1276) x = p.x - w - 10;
-    if (y < TOP_BAR + 4) y = p.y + 20;
+    let x = px + 16, y = py - h - 10;
+    if (x + w > 1276) x = px - w - 10;
+    if (y < TOP_BAR + 4) y = py + 20;
     if (y + h > PANEL_BOTTOM) y = PANEL_BOTTOM - h;
     this.tipBg.clear();
     this.tipBg.fillStyle(0x0b0e14, 0.95); this.tipBg.fillRoundedRect(x, y, w, h, 6);

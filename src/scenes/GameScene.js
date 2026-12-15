@@ -86,6 +86,8 @@ class GameScene extends Phaser.Scene {
     // Zoomed in (CONFIG.camera.zoom): the view shows viewW × viewH world px. camTarget is the view's top-left in the
     // world; Phaser zooms about the centre, so its scroll is that minus camOff.
     // The mouse wheel changes it (zoomTarget, eased in by updateZoom about the cursor).
+    // Canvas px per layout px (Resolution); the sim and server render nothing and keep 1.
+    this.renderScale = this.simJob || this.server ? 1 : Resolution.scale;
     const z = this.simJob ? 1 : this.clampZoom(CONFIG.camera.zoom);
     this.applyZoom(z);
     this.zoomTarget = z;
@@ -162,12 +164,13 @@ class GameScene extends Phaser.Scene {
       Sfx.resume();
       if (this.ended) return;
       this.pointerInside = true;
-      if (this.ui && this.ui.isOverUI(pointer.x, pointer.y)) return;
+      const sp = this.screenPt(pointer);
+      if (this.ui && this.ui.isOverUI(sp.x, sp.y)) return;
       const wx = pointer.worldX, wy = pointer.worldY;
       if (pointer.middleButtonDown()) {
         if (this.camLocked) this.setCamLocked(false);   // manual pan wins over the lock
         const v = this.view();
-        this.dragPan = { x: pointer.x, y: pointer.y, sx: v.x, sy: v.y };
+        this.dragPan = { x: sp.x, y: sp.y, sx: v.x, sy: v.y };
         return;
       }
       if (this.paused || this.modalOpen()) return;
@@ -202,8 +205,9 @@ class GameScene extends Phaser.Scene {
       this.pointerInside = true;
       if (this.dragPan) {
         if (!pointer.middleButtonDown()) { this.dragPan = null; return; }
-        this.camTarget.x = this.dragPan.sx - (pointer.x - this.dragPan.x) / this.zoom;
-        this.camTarget.y = this.dragPan.sy - (pointer.y - this.dragPan.y) / this.zoom;
+        const sp = this.screenPt(pointer);
+        this.camTarget.x = this.dragPan.sx - (sp.x - this.dragPan.x) / this.zoom;
+        this.camTarget.y = this.dragPan.sy - (sp.y - this.dragPan.y) / this.zoom;
         this.clampCamTarget();
         this.scrollTo(this.camTarget.x, this.camTarget.y);
       }
@@ -211,10 +215,11 @@ class GameScene extends Phaser.Scene {
 
     // mouse wheel: zoom in (up) and out (down) about the cursor
     this.input.on('wheel', (pointer, over, dx, dy) => {
-      if (this.ended || !dy || (this.ui && this.ui.isOverUI(pointer.x, pointer.y))) return;
+      const sp = this.screenPt(pointer);
+      if (this.ended || !dy || (this.ui && this.ui.isOverUI(sp.x, sp.y))) return;
       const C = CONFIG.camera, notches = Phaser.Math.Clamp(dy / C.wheelNotch, -C.wheelMaxNotches, C.wheelMaxNotches);
       this.zoomTarget = this.clampZoom(this.zoomTarget * Math.pow(C.zoomStep, -notches));
-      this.zoomAnchor = { x: pointer.x, y: pointer.y };
+      this.zoomAnchor = sp;
     });
 
     this.input.on('pointerup', (pointer) => {
@@ -225,8 +230,11 @@ class GameScene extends Phaser.Scene {
     kb.on('keydown', (e) => this.onKeyDown(e));
   }
 
+  // A pointer in screen (HUD layout) coordinates: Phaser's pointer.x/y are canvas px.
+  screenPt(p = this.input.activePointer) { return { x: p.x / this.renderScale, y: p.y / this.renderScale }; }
+
   pointerWorld() {
-    const p = this.input.activePointer, v = this.view();
+    const p = this.screenPt(), v = this.view();
     return { x: v.x + p.x / this.zoom, y: v.y + p.y / this.zoom };
   }
 
@@ -395,10 +403,20 @@ class GameScene extends Phaser.Scene {
   }
 
   // Set the camera zoom and the view size it implies (viewW × viewH world px; camOff: Phaser zooms about the centre).
+  // z is world px per layout px; the camera's own zoom also carries renderScale (the canvas is VIEW_W × renderScale).
   applyZoom(z) {
+    const S = this.renderScale;
     this.zoom = z; this.viewW = CONFIG.VIEW_W / z; this.viewH = CONFIG.VIEW_H / z;
-    this.camOff = { x: (CONFIG.VIEW_W - this.viewW) / 2, y: (CONFIG.VIEW_H - this.viewH) / 2 };
-    this.cameras.main.setZoom(z);
+    this.camOff = { x: (CONFIG.VIEW_W * S - this.viewW) / 2, y: (CONFIG.VIEW_H * S - this.viewH) / 2 };
+    this.cameras.main.setZoom(z * S);
+  }
+
+  onResolutionChanged() {
+    if (this.simJob || this.server) return;
+    const v = this.view();
+    this.renderScale = Resolution.scale;
+    this.applyZoom(this.zoom);
+    this.scrollTo(v.x, v.y);
   }
 
   // Ease the zoom toward zoomTarget, keeping the world point under zoomAnchor (a screen point) where it is.
@@ -468,7 +486,7 @@ class GameScene extends Phaser.Scene {
       this.jumpToHero();   // follow every frame (the Keep while the hero is dead)
     } else if (!this.dragPan && !this.paused && !this.modalOpen() && !this.ended) {
       // free camera: edge pan (middle-drag and the minimap also move it)
-      const p = this.input.activePointer, band = C.edgeBand, pf = this.playfield();
+      const p = this.screenPt(), band = C.edgeBand, pf = this.playfield();
       let mx = 0, my = 0;
       if (this.pointerInside && document.hasFocus() && !this.ui.isOverUI(p.x, p.y)) {
         // ramp 0 at the inner edge to 1 at the outer edge, then normalise the diagonal (no √2 corners)
@@ -659,7 +677,8 @@ class GameScene extends Phaser.Scene {
   // Holding right-click keeps a move order following the cursor.
   followCursor(dt) {
     const ptr = this.input.activePointer, me = this.me.hero;
-    if (this.rightHeld && ptr.rightButtonDown() && me.alive && !this.ui.isOverUI(ptr.x, ptr.y)) {
+    const sp = this.screenPt(ptr);
+    if (this.rightHeld && ptr.rightButtonDown() && me.alive && !this.ui.isOverUI(sp.x, sp.y)) {
       this.followT -= dt;
       if (this.followT <= 0) {
         this.followT = 0.07;

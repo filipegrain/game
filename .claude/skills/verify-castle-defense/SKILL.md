@@ -50,7 +50,7 @@ All coordinates are **game coordinates**: the 1280×720 canvas space that `CONFI
 | `logs [--clear]` | Console errors and warnings plus uncaught exceptions since launch |
 
 Key HUD positions in game coordinates, from `MenuScene` and `UIScene`:
-- Menu: hero tabs along the top of the left panel at (89|218|347, 61), the selected hero large below them, skill cards right of it in rows of up to three, regular skills first, then the Ultimate row (`MENU.layout(hero)` in `MenuScene.js` gives every card's rect), WIKI at (640, 670), PLAY at (940, 670) (`MenuScene.confirmBtn`). PLAY opens `LobbyScene`: its START (`LobbyScene.startBtn`) opens `LoadingScene` for about a second before `GameScene`.
+- Menu: hero tabs along the top of the left panel at (89|218|347, 61), the selected hero large below them, skill cards right of it in rows of up to three, regular skills first, then the Ultimate row (`MENU.layout(hero)` in `MenuScene.js` gives every card's rect), WIKI at (713, 670), TELA (render resolution) at (859, 670), PLAY at (1005, 670) (`MenuScene.confirmBtn`). PLAY opens `LobbyScene`: its START (`LobbyScene.startBtn`) opens `LoadingScene` for about a second before `GameScene`.
 - In game: pause (1254,16), minimap bottom-left (8..184, ~616..712; left-click moves the camera), BUILD (1240,78), KEEP upgrade (1240,143), skill icons Q/W/E/R at (620|660|700|744, 687), build cards at (1146|1194, 54|102) in `BUILD_TYPES` order with the MAX toggle at (1170,138), and item pick cards centred at (345|542|739|936, 271) with RE-ROLL at (940, 492).
 
 Skill input follows `CONFIG.skills[hero][id].cast` for the skill bound to the key (`hero.skillIds`):

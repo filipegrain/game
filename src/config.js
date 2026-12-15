@@ -5,6 +5,10 @@ const CONFIG = {
   TILE: 32,
   VIEW_W: 1280,
   VIEW_H: 720,
+  RESOLUTIONS: [
+    { id: '1920x1080', w: 1920, h: 1080 },   // the first is the default
+    { id: '1280x720', w: 1280, h: 720 },
+  ],
 
   camera: {             // free camera; the lock-camera key toggles locking it onto the hero
     edgeBand: 80,       // px inside the playfield rect where edge pan starts
@@ -151,8 +155,8 @@ const CONFIG = {
   // spawned, none alive). Clearing a wave levels the hero up once. Starting a wave also tops up every lane's creeps
   // from the Keep; clearing it pays wave gold plus Gold Mine income.
   waves: {
-    firstDelay: 10,
-    clearDelay: 8,             // s between a cleared wave and the next one
+    firstDelay: 15,
+    clearDelay: 15,             // s between a cleared wave and the next one
     // Late-game ramp: past wave `from` every enemy gets 1 + hp[N - 1] × (wave - from)^pow × HP and 1 + dmg[N - 1] × the
     // same × damage (N players; WaveManager.mods `ramp` and `dmg`).
     ramp: { from: 10, pow: 2, hp: [0.0175, 0.024, 0.032], dmg: [0.0085, 0.011, 0.014] },
@@ -565,7 +569,7 @@ const CONFIG = {
     regroupWait: 10,     // ...or this many s after the wave starts, whichever comes first
     regroupNear: 160,    // px from its hold slot where a creep leaves the Keep's flow field and walks straight to it
     regroupFlowSlack: 4, // (Ally.walkBack: it also leaves once no more than this much farther from the Keep, in flow
-                         // distance, than the slot, and paths to it from there)
+    // distance, than the slot, and paths to it from there)
     slotSnap: 12,        // px radius a hold or rally slot is moved by onto walkable ground (WaveManager.holdPoint/slotAround)
     regroupArrive: 4,    // px from its hold slot that counts as arrived
     soldier: { desc: 'Mech leve corpo a corpo. Sai da Base a cada onda e patrulha sua rota.', name: 'Mech de Patrulha', shape: 'circle', color: 0x4a8fe0, radius: 10, hp: 200, damage: 17, range: 22, rate: 1.0, armor: 3, speed: 110, aggro: 230 },

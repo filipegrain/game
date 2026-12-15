@@ -135,8 +135,9 @@ class MapEditorScene extends Phaser.Scene {
     if (MapFile.saved == null) { MapFile.saved = MapFile.serialize(MAPS); MapFile.savedData = JSON.stringify(MAPS); }
     Object.assign(this, { tool: 'paint', tile: 1, brushIdx: 0, lane: 0, player: 0, undo: [], drag: null, pan: null, spaceHeld: false, hover: null, labels: [] });
 
-    // world layers on the main camera, HUD on a fixed camera above it
-    this.uiCam = this.cameras.add(0, 0, VW, VH);
+    // world layers on the main camera, HUD on a fixed camera above it (both in canvas px: Resolution.scale per layout px)
+    const S = Resolution.scale;
+    this.uiCam = Resolution.fit(this, this.cameras.add(0, 0, VW * S, VH * S));
     this.tilesG = this.world(this.add.graphics());
     this.routeG = this.world(this.add.graphics());
     this.markG = this.world(this.add.graphics());
@@ -144,8 +145,8 @@ class MapEditorScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setBackgroundColor('#0b0d12');
     cam.setBounds(-T * 4, -T * 4, CONFIG.WORLD_W + T * 8, CONFIG.WORLD_H + T * 8);
-    cam.setZoom(Math.min(VW / CONFIG.WORLD_W, (VH - 116) / CONFIG.WORLD_H));
-    cam.centerOn(CONFIG.WORLD_W / 2, CONFIG.WORLD_H / 2 - 26 / cam.zoom);
+    cam.setZoom(S * Math.min(VW / CONFIG.WORLD_W, (VH - 116) / CONFIG.WORLD_H));
+    cam.centerOn(CONFIG.WORLD_W / 2, CONFIG.WORLD_H / 2 - 26 * S / cam.zoom);
 
     this.buildToolbar();
     this.status = this.ui(this.add.text(8, VH - 22, '', { fontFamily: FONT, fontSize: '13px', color: '#cbd5e1' }));
@@ -297,7 +298,7 @@ class MapEditorScene extends Phaser.Scene {
     this.input.on('pointerup', (p) => this.onUp(p));
     this.input.on('wheel', (p, objs, dx, dy) => {
       const cam = this.cameras.main, before = cam.getWorldPoint(p.x, p.y);
-      cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dy > 0 ? 0.85 : 1 / 0.85), 0.2, 2.5));
+      cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dy > 0 ? 0.85 : 1 / 0.85), 0.2 * Resolution.scale, 2.5 * Resolution.scale));
       cam.preRender();
       const after = cam.getWorldPoint(p.x, p.y);
       cam.scrollX += before.x - after.x; cam.scrollY += before.y - after.y;
@@ -333,7 +334,7 @@ class MapEditorScene extends Phaser.Scene {
     });
   }
 
-  isOverUI(p) { return p.y < 80 || p.y > CONFIG.VIEW_H - 28; }
+  isOverUI(p) { const y = Resolution.pointerY(p); return y < 80 || y > CONFIG.VIEW_H - 28; }
 
   pointerTile(p) {
     const w = this.cameras.main.getWorldPoint(p.x, p.y), T = CONFIG.TILE;
@@ -413,7 +414,7 @@ class MapEditorScene extends Phaser.Scene {
   }
 
   update(time, delta) {
-    const cam = this.cameras.main, k = this.keys || {}, v = 900 / cam.zoom * delta / 1000;
+    const cam = this.cameras.main, k = this.keys || {}, v = 900 * Resolution.scale / cam.zoom * delta / 1000;
     if (k.KeyA || k.ArrowLeft) cam.scrollX -= v;
     if (k.KeyD || k.ArrowRight) cam.scrollX += v;
     if (k.KeyW || k.ArrowUp) cam.scrollY -= v;

@@ -41,6 +41,7 @@ class LoadingScene extends Phaser.Scene {
     const tx = 600;
     this.add.text(tx, 120, d.name.toUpperCase(), { fontFamily: FONT, fontSize: '40px', color: '#ffffff', fontStyle: 'bold' });
     this.add.text(tx, 170, d.tagline, { fontFamily: FONT, fontSize: '14px', color: '#9ca3af' });
+    this.add.text(tx + 520, 172, NATIVE_NOTE, { fontFamily: FONT, fontSize: '12px', color: NATIVE_STYLE.css, fontStyle: 'bold' }).setOrigin(1, 0);
     skills.forEach((id, i) => {
       const def = CONFIG.skills[hero][id], y = 206 + i * 78;
       g.fillStyle(0x111827, 1); g.fillRect(tx, y, 520, 70);

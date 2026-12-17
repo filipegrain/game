@@ -346,8 +346,8 @@ class WikiScene extends Phaser.Scene {
       entries: Object.keys(CONFIG.heroes).map(k => WikiScene.heroEntry(k)) });
     for (const h in CONFIG.skills) {
       tabs.push({ label: 'HABS · ' + CONFIG.heroes[h].name.split(' ')[0].toUpperCase(), color: CONFIG.heroes[h].color,
-        caption: `Cada mech possui ${hc.skillPicks} habilidades (${REGULAR_KEYS.join(' / ')}) e 1 suprema (${ULT_KEY}). A cada ${hc.ascensionEvery} níveis, uma habilidade sobe de nível.`,
-        entries: (({ regular, ults }) => [...regular, ...ults])(Hero.splitSkills(h)).map(id => WikiScene.skillEntry(h, id)) });
+        caption: `Cada mech possui ${hc.skillPicks} habilidades (${REGULAR_KEYS.join(' / ')}) e 1 suprema (${ULT_KEY}). A cada ${hc.ascensionEvery} níveis, uma habilidade sobe de nível. A tecla ${NATIVE_KEY} é a ${CONFIG.jetpack.name} nativa, igual para todos os mechs.`,
+        entries: [...(({ regular, ults }) => [...regular, ...ults])(Hero.splitSkills(h)).map(id => WikiScene.skillEntry(h, id)), WikiScene.nativeEntry()] });
     }
     tabs.push({ label: 'MÓDULOS', caption: `Oferecidos ${CONFIG.itemPickCount} por vez ao subir de nível (SORTEAR gera nova oferta). Pegar um módulo repetido aumenta seu nível (até o limite); módulos no máximo param de aparecer.`,
       entries: CONFIG.itemOrder.map(k => WikiScene.itemEntry(k)) });
@@ -413,6 +413,7 @@ class WikiScene extends Phaser.Scene {
     const lists = [
       { head: 'HABILIDADES  ·  ' + REGULAR_KEYS.join(' / '), text: names(regular) },
       { head: 'SUPREMA  ·  ' + ULT_KEY, text: names(ults), color: ULT_STYLE.css },
+      { head: 'NATIVA  ·  ' + NATIVE_KEY, text: CONFIG.jetpack.name + ' (tecla ' + NATIVE_KEY + ', fixa e sem aprimoramentos)', color: '#' + CONFIG.jetpack.icon[1].toString(16).padStart(6, '0') },
       { head: 'MÓDULOS  ·  ' + items.length + ' DE ' + CONFIG.itemOrder.length, text: items.join(' · '), color: '#93c5fd' },
     ];
     return { name: d.name, sub: d.tagline, color: d.color, hero: k, rowGroups, lists, info, desc: d.desc || '' };
@@ -434,6 +435,14 @@ class WikiScene extends Phaser.Scene {
         head: 'NÍVEL ' + TIER_STYLE[i].label + '  ·  NV ' + hc.ascensionEvery * (i + 1) + '+  ·  ' + u.name,
         color: TIER_STYLE[i].color, text: u.desc,
       })),
+    };
+  }
+
+  static nativeEntry() {
+    const J = CONFIG.jetpack;
+    return {
+      name: J.name, color: J.icon[1], sub: 'NATIVA (' + NATIVE_KEY + ')  ·  Instantânea  ·  Recarga fixa ' + J.cd + 's  ·  ' + J.duration + 's de voo',
+      desc: J.desc, pic: { skill: J }, extras: [],
     };
   }
 

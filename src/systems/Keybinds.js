@@ -1,5 +1,5 @@
-// Rebindable gameplay keys. Skill keys stay fixed on Q / W / E and the ultimate on R; everything else the menu's
-// Controls screen can change. Bindings are event.code values, so they ignore keyboard layout.
+// Rebindable gameplay keys. Skill keys stay fixed on Q / W / E and the ultimate on R, and the native jetpack on D;
+// everything else the menu's Controls screen can change. Bindings are event.code values, so they ignore keyboard layout.
 
 const Keybinds = {
   // One row per editable action, in the order the Controls screen shows them.
@@ -18,6 +18,7 @@ const Keybinds = {
     KeyW: 'Habilidades ficam fixas em Q / W / E / R',
     KeyE: 'Habilidades ficam fixas em Q / W / E / R',
     KeyR: 'O supremo fica fixo em R',
+    KeyD: 'A Mochila a Jato fica fixa em D',
     Digit1: '1-4 constroem estruturas',
     Digit2: '1-4 constroem estruturas',
     Digit3: '1-4 constroem estruturas',

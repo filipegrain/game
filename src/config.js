@@ -408,6 +408,20 @@ const CONFIG = {
     totalCdrCap: 0.6,        // level cdr + item cdr combined
   },
 
+  // Native skill of every mech: fixed key, always available, not picked and with no ascension tiers. The mech flies
+  // toward the cursor at a constant speed for `duration` s, ignoring terrain (clamped to the map edge; lands on
+  // pathing.nearestWalkable if it ends over a blocked tile) and staying targetable/damageable. Item, relic, synergy
+  // and level bonuses never touch it: fixed cooldown, duration and speed.
+  jetpack: {
+    name: 'Mochila a Jato',
+    key: 'D',
+    desc: 'Decola e voa até o cursor a 850 px/s por 2s, ignorando terreno e construções; fica suspenso quando o cursor chega perto. Não pode atacar nem usar habilidades durante o voo; ordens guardadas esperam o pouso, e habilidades só disparam se pressionadas nos últimos 0,4s do voo. Recarga fixa de 10s, sem bônus de nível, módulos, protocolos ou sinergias, e sem aprimoramentos.',
+    cd: 10, duration: 2, speed: 850, hover: 20, lift: 28,
+    trail: 0.045, trailAlpha: 0.45, color: 0x38bdf8, landRing: 30,
+    steerInterval: 0.05,   // online: s between cursor steering commands sent to the room
+    icon: ['hexagon', 0x38bdf8],
+  },
+
   // Active skills per hero, regular and ultimate (`ult: true`) in one table. Before the run the player takes
   // heroCommon.skillPicks regular skills (Q/W/E in pick order) and one ultimate (R, a long cooldown).
   // cast: 'aim' = key then left-click at the cursor, 'instant' = fires on key press (toward the cursor).
@@ -819,6 +833,11 @@ const CONFIG = {
       kiteCdFrac: 0.4,       // ...or at least this fraction of attackInterval() (whichever is smaller)
       kiteOutrange: 20,      // ranged enemies targeting the hero are kited too when the hero outranges them by this many px,
       kiteRangedPad: 15,     // ...until it stands this far past their range
+      // native jetpack (escape only: retreat, telegraph dodge, kiting away from melee; never used offensively)
+      jetRetreatDist: 220,   // retreating: fly toward the Keep when farther than this from its front
+      jetDodgeDist: 130,     // in a telegraph: fly to the escape spot when it is farther than this to walk
+      jetKiteGap: 35,        // ranged: fly away when a kited melee threat is closer than this (edge to edge)...
+      jetKiteDist: 300,      // ...toward a spot this far away
       // spending & tower placement
       mineCap: 4,            // mines to build before upgrading existing ones
       coverMaxFd: 60,        // max Keep flow-distance for lane tiles counted in tower coverage

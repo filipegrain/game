@@ -262,6 +262,29 @@ class GameScene extends Phaser.Scene {
     h.aiming = key;
   }
 
+  // Native jetpack (fixed key D): starts the flight through the `jetpack` command; aiming/placing is dropped.
+  pressJetpack(x, y) {
+    const h = this.me.hero;
+    if (!h.alive) return;
+    if (h.aiming) h.aiming = null;
+    if (this.build.placing) this.build.cancel();
+    if (this.cursorMode) this.setCursorMode(null);
+    this.act({ c: 'jetpack', x, y });
+  }
+
+  // While airborne the local hero flies toward the cursor: the target is sent every frame locally and at
+  // CONFIG.jetpack.steerInterval online (the room runs the flight).
+  steerJetpack(dt) {
+    const h = this.me.hero;
+    if (!h.alive || h.jetT <= 0) { this.jetSendT = 0; return; }
+    if (this.online) {
+      if ((this.jetSendT -= dt) > 0) return;
+      this.jetSendT = CONFIG.jetpack.steerInterval;
+    }
+    const w = this.pointerWorld();
+    this.act({ c: 'jetSteer', x: w.x, y: w.y });
+  }
+
   // A target skill names the enemy it was aimed at: online, the room's copy of it has moved on from where it is drawn.
   castSkill(key, x, y) {
     const h = this.me.hero, def = h.skillDef(key), t = def.aim === 'target' && h.kit.pickTarget(x, y, def.range);
@@ -354,6 +377,12 @@ class GameScene extends Phaser.Scene {
     }
 
     const skillKey = code.startsWith('Key') ? code.slice(3) : '';
+    if (skillKey === NATIVE_KEY) {
+      if (e.repeat) return;
+      const w = this.pointerWorld();
+      this.pressJetpack(w.x, w.y);
+      return;
+    }
     if (SKILL_KEYS.includes(skillKey)) {
       if (e.repeat) return;
       const w = this.pointerWorld();
@@ -666,10 +695,11 @@ class GameScene extends Phaser.Scene {
     this.updateCamera(realDt);
     this.pings = this.pings.filter(p => (p.t -= realDt) > 0);
     if (this.ended) { this.drawOverlays(); return; }
-    if (this.online) { this.followCursor(realDt); this.net.update(realDt); this.drawOverlays(); return; }   // the room runs the game
+    if (this.online) { this.followCursor(realDt); this.steerJetpack(realDt); this.net.update(realDt); this.drawOverlays(); return; }   // the room runs the game
     if (this.paused || this.modalOpen()) { this.drawOverlays(); return; }   // level-up pick and ascension freeze too
     if (this.hitstop > 0) { this.hitstop -= realDt; this.drawOverlays(); return; }
     this.followCursor(realDt);
+    this.steerJetpack(realDt);
     this.step(realDt);
     this.drawOverlays();
   }

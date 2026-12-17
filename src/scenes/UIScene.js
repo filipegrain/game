@@ -123,6 +123,7 @@ class UIScene extends Phaser.Scene {
     });
 
     this.time.delayedCall(400, () => this.notice('Habilidades: ' + SKILL_KEYS.map(k => k + ' ' + this.hero.skillDefs[k].name).join(' · ') +
+      ' · ' + NATIVE_NOTE +
       '\nHabilidades miradas: aperte a tecla e clique com o esquerdo (direito / Esc cancela). Vença uma onda para subir de nível.', 5000));
   }
 
@@ -256,34 +257,38 @@ class UIScene extends Phaser.Scene {
     pg.lineStyle(2, 0xffffff, 1); pg.strokeCircle(X + 28, Y + 27, 11);
     pg.fillStyle(0xffffff, 1); pg.fillTriangle(X + 42, Y + 27, X + 37, Y + 23, X + 37, Y + 31);
     this.portraitLevel = this.text(X + 28, Y + 41, 'Nv 1', 9, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
-    // HP and ascension-progress bars (~208px)
+    // HP and ascension-progress bars (192px)
     this.barsG = this.add.graphics().setDepth(UI_DEPTH.content);
-    this.hpText = this.text(X + 160, Y + 15, '', 10, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5).setDepth(UI_DEPTH.content + 2);
-    this.ascText = this.text(X + 160, Y + 30, '', 8, '#d8b4fe').setOrigin(0.5);
-    // a 36px tile per skill key; the ultimate (R) sits a little apart in its own colours
+    this.hpText = this.text(X + 152, Y + 15, '', 10, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5).setDepth(UI_DEPTH.content + 2);
+    this.ascText = this.text(X + 152, Y + 30, '', 8, '#d8b4fe').setOrigin(0.5);
+    // a 36px tile per skill key (38px pitch); the ultimate (R) and everything after it sit a little apart, and the
+    // native jetpack (D) has its own slot at the end (Hero.skillSlot resolves def/name for every key in HUD_KEYS)
     this.skillG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.skillPulse = {};
     this.skillDenied = {};
     this.skillUI = {};
-    SKILL_KEYS.forEach((k, i) => {
-      const def = this.hero.skillDefs[k], sx = X + 272 + i * 40 + (def.ult ? 4 : 0), sy = Y + 9, S = 36;
+    const ultIdx = SKILL_KEYS.indexOf(ULT_KEY);
+    HUD_KEYS.forEach((k, i) => {
+      const slot = this.hero.skillSlot(k), def = slot.def;
+      const sx = X + 254 + i * 38 + (i >= ultIdx ? 4 : 0), sy = Y + 9, S = 36;
       this.skillPulse[k] = 0; this.skillDenied[k] = 0;
       const zone = this.add.zone(sx, sy, S, S).setOrigin(0).setInteractive().setDepth(UI_DEPTH.content);
       zone.on('pointerover', () => this.showTip(() => this.skillTip(k)));
       zone.on('pointerout', () => this.hideTip());
-      const keyT = this.text(sx + 2, sy + 1, k, 9, def.ult ? ULT_STYLE.css : '#ffffff', { fontStyle: 'bold' }).setDepth(UI_DEPTH.content + 3);
+      const keyT = this.text(sx + 2, sy + 1, k, 9, slot.native ? NATIVE_STYLE.css : def.ult ? ULT_STYLE.css : '#ffffff', { fontStyle: 'bold' }).setDepth(UI_DEPTH.content + 3);
       const nameT = this.text(sx + S / 2, sy + 28, def.name.split(' ')[0], 7, '#e5e7eb').setOrigin(0.5).setDepth(UI_DEPTH.content + 3);
       const cdT = this.text(sx + S / 2, sy + 17, '', 14, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.content + 4);
       const autoT = this.text(sx + S / 2, sy + 36, '', 7, '#7cf29a', { fontStyle: 'bold' }).setOrigin(0.5, 0).setDepth(UI_DEPTH.content + 3);
       this.skillUI[k] = { sx, sy, S, keyT, nameT, cdT, autoT };
     });
-    // owned items: 8 slots in one row
+    // owned items: 8 slots in one row (18px pitch, 18px icons), starting just past the last skill tile
     this.itemG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.itemSlots = [];
+    const lastTile = this.skillUI[NATIVE_KEY], itemsX = lastTile.sx + lastTile.S + 8;
     for (let i = 0; i < HERO_ITEM_SLOTS; i++) {
-      const ix = X + 276 + SKILL_KEYS.length * 40 + 4 + i * 22, iy = Y + 18;
-      this.ownedItemZone(ix, iy, 20, 20, i).setDepth(UI_DEPTH.content);
-      const lvT = this.text(ix + 10, iy + 10, '', 8, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5);
+      const ix = itemsX + i * 18, iy = Y + 19;
+      this.ownedItemZone(ix, iy, 18, 18, i).setDepth(UI_DEPTH.content);
+      const lvT = this.text(ix + 9, iy + 9, '', 7, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5);
       this.itemSlots.push({ x: ix, y: iy, lvT });
     }
   }
@@ -299,6 +304,16 @@ class UIScene extends Phaser.Scene {
   }
 
   skillTip(k) {
+    const slot = this.hero.skillSlot(k);
+    if (slot.native) {
+      const J = slot.def;
+      return J.name + '  [' + NATIVE_KEY + ']  ·  NATIVA' +
+        '\nAperte ' + NATIVE_KEY + ': voa até o cursor a ' + J.speed + ' px/s por ' + J.duration + 's, ignorando o terreno.' +
+        '\nPerto do cursor (' + J.hover + 'px) fica suspenso. Não ataca nem usa habilidades no ar.' +
+        '\nAo pousar, ordens guardadas executam; habilidades só disparam se pressionadas nos últimos ' +
+        CONFIG.heroCommon.skillBufferTime + 's do voo. Recarga fixa de ' + J.cd + 's.' +
+        '\nSem bônus de nível, módulos, protocolos ou sinergias; sem aprimoramentos.';
+    }
     const h = this.hero, base = h.skillDefs[k], def = h.skillDef(k), tier = h.skillTiers[k] || 0;
     const hc = CONFIG.heroCommon, max = hc.ascensionMax;
     const how = (def.ult ? 'SUPREMA · ' : '') + { aim: 'Aperte ' + k + ', depois clique com o esquerdo', instant: 'Aperte ' + k + ' para ativar' }[def.cast];
@@ -1332,7 +1347,7 @@ class UIScene extends Phaser.Scene {
     const h = this.hero, X = HERO_PANEL.x, Y = HERO_PANEL.y;
     const g = this.barsG;
     g.clear();
-    const bx = X + 56, bw = 208;
+    const bx = X + 56, bw = 192;
     g.fillStyle(0x000000, 0.6); g.fillRect(bx, Y + 8, bw, 13);
     g.fillStyle(0x22c55e, 1); g.fillRect(bx, Y + 8, bw * Math.max(0, h.hp / h.maxHp), 13);
     const asc = this.me.ascension, maxed = SKILL_KEYS.every(k => asc.tier(k) >= CONFIG.heroCommon.ascensionMax);
@@ -1346,38 +1361,39 @@ class UIScene extends Phaser.Scene {
     // skills
     const sg = this.skillG;
     sg.clear();
-    for (const k of SKILL_KEYS) {
-      const u = this.skillUI[k], def = h.skillDef(k), tier = h.skillTiers[k] || 0;
-      const cd = h.cooldowns[k];
+    for (const k of HUD_KEYS) {
+      const slot = h.skillSlot(k), u = this.skillUI[k];
+      const native = slot.native, def = slot.def, tier = slot.tier;
+      const cd = slot.cd, cdMax = slot.cdMax;
       this.skillPulse[k] = Math.max(0, this.skillPulse[k] - dt);
       this.skillDenied[k] = Math.max(0, this.skillDenied[k] - dt);
       const x = u.sx, y = u.sy, S = u.S;
-      sg.fillStyle(def.ult ? ULT_STYLE.tile : 0x2a3a5c, 1); sg.fillRoundedRect(x, y, S, S, 5);
+      sg.fillStyle(native ? NATIVE_STYLE.tile : def.ult ? ULT_STYLE.tile : 0x2a3a5c, 1); sg.fillRoundedRect(x, y, S, S, 5);
       drawSkillIcon(sg, def, x + S / 2, y + S / 2 - 5, 9);
-      if (cd > 0) this.sweep(sg, x, y, S, cd / h.cdMax[k]);
-      if (h.aiming === k) { sg.lineStyle(3, 0xffffff, 1); sg.strokeRoundedRect(x - 1, y - 1, S + 2, S + 2, 5); }
+      if (cd > 0) this.sweep(sg, x, y, S, cd / cdMax);
+      if (!native && h.aiming === k) { sg.lineStyle(3, 0xffffff, 1); sg.strokeRoundedRect(x - 1, y - 1, S + 2, S + 2, 5); }
       const pulse = this.skillPulse[k];
-      const rim = tier > 1 ? 0xc084fc : tier ? 0xffd23f : def.ult ? ULT_STYLE.rim : 0x5b7bb5;
+      const rim = native ? NATIVE_STYLE.rim : tier > 1 ? 0xc084fc : tier ? 0xffd23f : def.ult ? ULT_STYLE.rim : 0x5b7bb5;
       sg.lineStyle(2, this.skillDenied[k] > 0 ? 0xef4444 : pulse > 0 ? 0xffffff : rim, 1);
       sg.strokeRoundedRect(x, y, S, S, 5);
       if (pulse > 0) { sg.lineStyle(4, 0xffffff, pulse / 0.35); sg.strokeRoundedRect(x - 4 * (1 - pulse / 0.35), y - 4 * (1 - pulse / 0.35), S + 8 * (1 - pulse / 0.35), S + 8 * (1 - pulse / 0.35), 7); }
-      for (let i = 0; i < CONFIG.heroCommon.ascensionMax; i++) {   // ascension pips
+      if (!native) for (let i = 0; i < CONFIG.heroCommon.ascensionMax; i++) {   // ascension pips (never on the native slot)
         sg.fillStyle(i < tier ? (i === 0 ? 0xffd23f : 0xc084fc) : 0x1a2030, 1);
         sg.fillCircle(x + S - 5, y + 5 + i * 6, 2.2);
       }
       this.setText(u.cdT, 'cd' + k, cd > 0 ? (cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd))) : '');
-      this.setText(u.autoT, 'auto' + k, h.kit.skillLabel(k));
+      this.setText(u.autoT, 'auto' + k, native ? (h.flying ? 'VOO' : '') : h.kit.skillLabel(k));
       u.autoT.setColor('#fde68a');
-      this.setText(u.nameT, 'nm' + k, (tier >= CONFIG.heroCommon.ascensionMax ? def.tierName : def.name).split(' ')[0]);
+      this.setText(u.nameT, 'nm' + k, native ? def.name.split(' ')[0] : (tier >= CONFIG.heroCommon.ascensionMax ? def.tierName : def.name).split(' ')[0]);
     }
 
-    // items (one row of 8)
+    // items (one row of 8, 18px slots)
     const ig = this.itemG, owned = this.ownedItems();
     ig.clear();
     this.itemSlots.forEach((sl, i) => {
       const key = owned[i];
-      if (key) this.drawItemIcon(ig, sl.x + 10, sl.y + 10, CONFIG.items[key], 8);
-      else { ig.fillStyle(0x161a22, 1); ig.fillRect(sl.x + 1, sl.y + 1, 18, 18); }
+      if (key) this.drawItemIcon(ig, sl.x + 9, sl.y + 9, CONFIG.items[key], 7);
+      else { ig.fillStyle(0x161a22, 1); ig.fillRect(sl.x + 1, sl.y + 1, 16, 16); }
       this.setText(sl.lvT, 'ilv' + i, key ? String(this.me.picks.level(key)) : '');
     });
   }

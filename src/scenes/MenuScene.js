@@ -142,6 +142,8 @@ class MenuScene extends Phaser.Scene {
     L.add(this.add.text(MENU.side, MENU.footerY, 'RECORDE  ' + best, { fontFamily: FONT, fontSize: '14px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0, 0.5));
     L.add(this.add.text(CONFIG.VIEW_W - MENU.side, MENU.footerY, this.botEdit ? 'ENTER: CONCLUIR  ·  ESC: CANCELAR' : 'ENTER PARA JOGAR',
       { fontFamily: FONT, fontSize: '11px', color: '#6b7280' }).setOrigin(1, 0.5));
+    L.add(this.add.text(CONFIG.VIEW_W / 2, 703, NATIVE_NOTE,
+      { fontFamily: FONT, fontSize: '11px', color: NATIVE_STYLE.css, fontStyle: 'bold' }).setOrigin(0.5));
 
     // Equal buttons along the bottom. PLAY opens the lobby (solo, local bots, online); bot mode has CANCEL / DONE.
     const bw = this.botEdit ? 160 : 136, bh = 36, gap = this.botEdit ? 12 : 10, y = 652, count = this.botEdit ? 2 : 6;

@@ -20,6 +20,9 @@ const Commands = {
       attack: { args: { id: isInt }, run: (sc, p, m) => { const e = byId(sc.enemies, m.id); if (e) p.hero.commandAttack(e); } },
       attackMove: { args: { x: isNum, y: isNum }, run: (sc, p, m) => p.hero.commandAttackMove(m.x, m.y) },
       stop: { args: {}, run: (sc, p) => p.hero.commandStop() },
+      // native jetpack (fixed key D, all mechs): start the flight toward (x, y) and steer its cursor target
+      jetpack: { args: { x: isNum, y: isNum }, run: (sc, p, m) => p.hero.commandJetpack(m.x, m.y) },
+      jetSteer: { args: { x: isNum, y: isNum }, run: (sc, p, m) => p.hero.setJetTarget(m.x, m.y) },
       // an aimed skill's confirm or an instant skill's press; `id`: the enemy a target skill was aimed at (its
       // position on the sender's screen lags the room's)
       cast: {

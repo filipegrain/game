@@ -14,7 +14,7 @@ class ControlsUI {
     bg.lineStyle(2, 0xffd23f, 1); bg.strokeRoundedRect(260, 80, 760, 560, 8);
     layer.add(bg);
     this.text(640, 112, opts.title || 'CONTROLES', 26, '#ffd23f', { fontStyle: 'bold' }).setOrigin(0.5);
-    this.text(640, 146, 'Clique em uma tecla para redefinir. Habilidades ficam em Q / W / E.', 13, '#9ca3af').setOrigin(0.5);
+    this.text(640, 146, 'Clique em uma tecla para redefinir. Q / W / E / R e ' + CONFIG.jetpack.key + ' são fixas.', 13, '#9ca3af').setOrigin(0.5);
     this.text(300, 184, 'EDITÁVEIS', 14, '#9ca3af', { fontStyle: 'bold' });
     this.text(660, 184, 'FIXAS', 14, '#9ca3af', { fontStyle: 'bold' });
 
@@ -36,6 +36,7 @@ class ControlsUI {
 
     const fixed = [
       ['Habilidades / supremo', REGULAR_KEYS.join(' / ') + '  ·  ' + ULT_KEY],
+      ['Mochila a Jato (nativa)', NATIVE_KEY],
       ['Construir estrutura', '1 / 2 / 3 / 4'],
       ['Cancelar / pausar', 'Esc'],
       ['Mover / atacar', 'Botão direito'],

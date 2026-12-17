@@ -187,6 +187,7 @@ function privateState(p) {
   return {
     g: p.economy.gold, gr: round1(p.economy.rate), k: h.kills,
     cd: SKILL_KEYS.map(k => round1(h.cooldowns[k])), cm: SKILL_KEYS.map(k => round1(h.cdMax[k])), tr: SKILL_KEYS.map(k => h.skillTiers[k]),
+    jc: round1(h.jetCd),
     it: h.itemLevels, ic: p.picks.choices, ip: p.picks.pending, rr: p.picks.rerolls, fr: p.picks.freeRerolls || 0,
     ac: p.ascension.choices, ap: p.ascension.pending,
     rl: p.relics ? p.relics.owned : [], rlc: p.relics ? p.relics.choices : null, rlp: p.relics ? p.relics.pending : 0,

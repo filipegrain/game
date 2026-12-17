@@ -74,6 +74,7 @@ class NetWorld {
     // between snapshots: cooldowns and the wave timer run down here
     const h = sc.me.hero;
     for (const k of SKILL_KEYS) if (h.cooldowns[k] > 0) h.cooldowns[k] = Math.max(0, h.cooldowns[k] - dt);
+    if (h.jetCd > 0) h.jetCd = Math.max(0, h.jetCd - dt);
     if (sc.waves.nextIn != null) sc.waves.nextIn = Math.max(0, sc.waves.nextIn - dt);
     if (h.respawnT > 0) h.respawnT -= dt;
   }
@@ -199,6 +200,7 @@ class NetWorld {
     p.economy.gold = me.g;
     h.kills = me.k;
     SKILL_KEYS.forEach((k, i) => { h.cooldowns[k] = me.cd[i]; h.cdMax[k] = me.cm[i] || 1; });
+    if (me.jc != null) h.jetCd = me.jc;
     h.syncBuild(h.level, me.tr, me.it, me.rl);
     p.picks.choices = me.ic; p.picks.pending = me.ip; p.picks.rerolls = me.rr; p.picks.freeRerolls = me.fr || 0;
     p.ascension.choices = me.ac; p.ascension.pending = me.ap;
@@ -291,6 +293,9 @@ class NetWorld {
     h.shieldHp = f & F.SHIELD ? 1 : 0;
     h.wardHp = h.wardT = f & F.WARD ? 1 : 0;
     h.kit.motion = f & F.BUSY ? NET_MOTION : null;
+    const jet = !!(f & F.JET);
+    h.jetT = jet ? 1 : 0;   // the client's "airborne" flag (the room runs the flight)
+    if (jet !== h.netJet) { h.netJet = jet; h.setAir(jet ? CONFIG.jetpack.lift : 0, 1); }
     const windup = !!(f & F.WINDUP);
     if (h.sprite && windup && !h.netWindup) h.sprite.attack(h.attackTiming());   // the swing starts
     h.netWindup = windup;
@@ -491,6 +496,10 @@ class NetWorld {
       const t = this.units.get(cmd.id);
       h.order = t ? { type: 'attack', target: t } : null;
     } else if (cmd.c === 'stop' || cmd.c === 'cast') h.order = null;
+    else if (cmd.c === 'jetpack') {
+      h.jetCd = CONFIG.jetpack.cd; h.jetT = 1; h.order = null; h.path = null;
+      if (!h.netJet) { h.netJet = true; h.setAir(CONFIG.jetpack.lift, 1); }
+    }
   }
 
   // What the top bar shows: snapshots per second, round trip, and how long the connection has been lost.

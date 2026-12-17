@@ -7,6 +7,11 @@ const ULT_KEY = SKILL_KEYS[SKILL_KEYS.length - 1];
 // How an ultimate stands out wherever skills are listed (menu, loading screen, HUD): accent text/badges/picked rim,
 // the HUD tile's fill and rim, and an unpicked menu card's rim.
 const ULT_STYLE = { accent: 0xffb347, css: '#ffb347', tile: 0x4a2a1c, rim: 0xff8c2a, idleRim: 0x6b3a14 };
+// Every mech's native skill (CONFIG.jetpack): fixed key, not part of SKILL_KEYS (never picked or ascended).
+const NATIVE_KEY = CONFIG.jetpack.key;
+const NATIVE_NOTE = NATIVE_KEY + ' · ' + CONFIG.jetpack.name + ' (nativa)';
+const NATIVE_STYLE = { tile: 0x123a46, rim: CONFIG.jetpack.icon[1], css: '#7dd3fc' };   // the native slot's HUD colours, wherever it is listed
+const HUD_KEYS = [...SKILL_KEYS, NATIVE_KEY];   // every skill slot the HUD draws, in order (the native jetpack last)
 const HERO_KITS = { warrior: () => WarriorKit, mage: () => MageKit, archer: () => ArcherKit, engineer: () => EngineerKit };   // kits load after Hero
 
 class Hero extends Unit {
@@ -39,6 +44,8 @@ class Hero extends Unit {
     this.skillTiers = {};    // key -> ascension tier (0 base, 1, 2)
     this.cooldowns = {};
     this.cdMax = {};
+    // Native jetpack (CONFIG.jetpack): its own fixed cooldown, flight time and steering target
+    this.jetCd = 0; this.jetT = 0; this.jetX = 0; this.jetY = 0; this.jetA = Math.PI; this.jetTrailT = 0;
     SKILL_KEYS.forEach((k, i) => {
       this.skillIds[k] = loadout[i];
       this.skillDefs[k] = CONFIG.skills[heroKey][loadout[i]];
@@ -190,6 +197,13 @@ class Hero extends Unit {
     return def;
   }
 
+  // One HUD slot's state for any key in HUD_KEYS. The native jetpack has no picked def, tiers or learned cooldown,
+  // so its slot reads CONFIG.jetpack and jetCd; a picked skill reads its merged def (skillDef) and cooldown.
+  skillSlot(key) {
+    if (key === NATIVE_KEY) return { native: true, def: CONFIG.jetpack, tier: 0, cd: this.jetCd, cdMax: CONFIG.jetpack.cd };
+    return { native: false, def: this.skillDef(key), tier: this.skillTiers[key] || 0, cd: this.cooldowns[key] || 0, cdMax: this.cdMax[key] || 1 };
+  }
+
   // Online client (NetWorld): the room's level, skill tiers (by SKILL_KEYS order) and item levels for this hero. Stats
   // are recomputed for what the HUD reads (damage, ranges, cooldowns); HP stays the room's.
   syncBuild(level, tiers, items, relics) {
@@ -212,6 +226,8 @@ class Hero extends Unit {
     this.scene.events.emit('skillReady', key, this);
   }
 
+  get flying() { return this.jetT > 0; }
+
   // ------------------------------------------------------------ orders
   planPath(x, y) {
     const p = this.scene.pathing;
@@ -228,10 +244,19 @@ class Hero extends Unit {
     this.windupT = 0; this.windupTarget = null;
   }
 
+  // A move order clicked mid-flight: the destination is snapped now, the path is planned when it lands (land()).
+  queueAirOrder(type, x, y) {
+    const dest = this.scene.pathing.nearestWalkable(x, y, this.radius, this.ghost);
+    this.order = { type, x: dest.x, y: dest.y };
+    this.path = null;
+    return dest;
+  }
+
   commandMove(x, y) {
     if (!this.alive) return null;
     this.cancelWindup();
     this.autoTarget = null;
+    if (this.flying) return this.queueAirOrder('move', x, y);
     const dest = this.planPath(x, y);
     this.order = { type: 'move', x: dest.x, y: dest.y };
     return dest;
@@ -247,9 +272,10 @@ class Hero extends Unit {
   commandAttackMove(x, y) {
     if (!this.alive) return null;
     this.cancelWindup();
+    this.autoTarget = null;
+    if (this.flying) return this.queueAirOrder('amove', x, y);
     const dest = this.planPath(x, y);
     this.order = { type: 'amove', x: dest.x, y: dest.y };
-    this.autoTarget = null;
     return dest;
   }
 
@@ -261,15 +287,98 @@ class Hero extends Unit {
     this.vx = 0; this.vy = 0;
   }
 
+  // ------------------------------------------------------------ native skill: jetpack (CONFIG.jetpack)
+  // Fixed-key flight: ignores terrain, steered toward (x, y) every frame. It is not a kit cast, so items, relics,
+  // synergies and ascension never apply to it; while airborne `flying` blocks attacks and other skills (casts buffer).
+  commandJetpack(x, y) {
+    const ui = this.scene.events;
+    if (!this.alive) return false;
+    if (this.jetCd > 0) { ui.emit('skillDenied', NATIVE_KEY, this); return false; }
+    if (this.jetT > 0) return false;                      // airborne: cannot cancel or restart it
+    if (this.kit.motion || this.stunned) { ui.emit('skillDenied', NATIVE_KEY, this); return false; }   // not during Charge/Leap or a stun
+    const J = CONFIG.jetpack;
+    this.cancelWindup();
+    this.order = null; this.path = null; this.autoTarget = null;
+    this.vx = 0; this.vy = 0; this.kvx = 0; this.kvy = 0;
+    this.jetT = J.duration; this.jetCd = J.cd;
+    this.jetX = x; this.jetY = y;
+    const dx = x - this.x, dy = y - this.y, d = Math.hypot(dx, dy);
+    this.jetA = d > J.hover ? Math.atan2(dy, dx) : this.facing;
+    this.facing = this.jetA;
+    this.jetTrailT = 0;
+    this.setAir(J.lift, 1);
+    Sfx.play('dash');
+    this.syncGfx();
+    return true;
+  }
+
+  // Steering target while airborne (the local player's cursor, a bot's escape point, or the online `jetSteer` command).
+  setJetTarget(x, y) {
+    if (this.jetT <= 0) return;
+    this.jetX = x; this.jetY = y;
+  }
+
+  updateJetpack(dt) {
+    const J = CONFIG.jetpack, r = this.radius;
+    this.jetT -= dt;
+    let ux = 0, uy = 0, moving = false, step = J.speed * dt;
+    if (this.stunned) {   // a stun neither cancels nor stops the flight: it keeps its last heading
+      ux = Math.cos(this.jetA); uy = Math.sin(this.jetA); moving = true;
+    } else {
+      const dx = this.jetX - this.x, dy = this.jetY - this.y, d = Math.hypot(dx, dy);
+      if (d > J.hover) {
+        this.jetA = Math.atan2(dy, dx);
+        ux = dx / d; uy = dy / d; moving = true;
+        step = Math.min(step, d - J.hover);
+      }
+    }
+    if (moving && step > 0) {
+      this.x = Phaser.Math.Clamp(this.x + ux * step, r, CONFIG.WORLD_W - r);
+      this.y = Phaser.Math.Clamp(this.y + uy * step, r, CONFIG.WORLD_H - r);
+      this.facing = this.jetA;
+      this.vx = ux * J.speed; this.vy = uy * J.speed;
+    } else { this.vx = 0; this.vy = 0; }
+    this.jetTrailT -= dt;
+    if (this.jetTrailT <= 0) {
+      this.jetTrailT = J.trail;
+      this.afterimage(J.color, J.trailAlpha, this.x, this.y - this.airLift);
+    }
+    if (this.jetT <= 0) { this.jetT = 0; this.land(); }
+  }
+
+  land() {
+    const J = CONFIG.jetpack, dest = this.scene.pathing.nearestWalkable(this.x, this.y, this.radius, this.ghost);
+    this.x = dest.x; this.y = dest.y;
+    this.vx = 0; this.vy = 0; this.kvx = 0; this.kvy = 0;
+    this.setAir();
+    const o = this.order;   // a move queued mid-flight starts from the landing tile
+    if (o && (o.type === 'move' || o.type === 'amove')) {
+      const d = this.planPath(o.x, o.y);
+      o.x = d.x; o.y = d.y;
+    }
+    Feel.ring(this.x, this.y, J.landRing, J.color, { from: 6, duration: 260, width: 3 });
+    Feel.burst(this.x, this.y, J.color, 8);
+    Sfx.play('swoosh');
+    this.syncGfx();
+  }
+
   // ------------------------------------------------------------ skills
-  // The cast itself (GameScene.pressSkill turns key presses into it, through the `cast` command). A stunned or busy
-  // hero buffers it for skillBufferTime s.
+  // Run down a buffered cast press. It expires after skillBufferTime s even while the hero cannot cast (in flight
+  // or stunned), so a stale press never fires seconds later; mid-motion it is preserved (update returns on busy).
+  tickBuffered(dt) {
+    if (!this.buffered) return;
+    this.buffered.t -= dt;
+    if (this.buffered.t <= 0) this.buffered = null;
+  }
+
+  // The cast itself (GameScene.pressSkill turns key presses into it, through the `cast` command). A stunned, flying
+  // or busy hero buffers it for skillBufferTime s.
   tryCast(key, x, y, fromBuffer = false) {
     if (!this.alive) return false;
     const def = this.skillDef(key);
     const ui = this.scene.events;
     if (this.cooldowns[key] > 0) { if (!fromBuffer) ui.emit('skillDenied', key, this); return false; }
-    if (this.stunned || this.kit.busy) {
+    if (this.stunned || this.flying || this.kit.busy) {
       if (!fromBuffer) this.buffered = { key, x, y, t: CONFIG.heroCommon.skillBufferTime };
       return false;
     }
@@ -387,6 +496,10 @@ class Hero extends Unit {
         if (this.cooldowns[k] <= 0) this.resetCooldown(k);
       }
     }
+    if (this.jetCd > 0) {
+      this.jetCd -= dt;
+      if (this.jetCd <= 0) { this.jetCd = 0; this.scene.events.emit('skillReady', NATIVE_KEY, this); }
+    }
     if (this.spellbladeT > 0) this.spellbladeT -= dt;
     if (this.tempoT > 0) this.tempoT -= dt;
     if (this.aegisMoveT > 0) this.aegisMoveT -= dt;
@@ -395,16 +508,14 @@ class Hero extends Unit {
     this.updateWard(dt);
 
     this.kit.update(dt);
+    if (this.jetT > 0) { this.tickBuffered(dt); this.updateJetpack(dt); this.syncGfx(); return; }
     if (this.kit.busy) { this.syncGfx(); return; }
     this.integrateKnock(dt);
 
-    if (this.buffered) {
-      this.buffered.t -= dt;
-      if (this.buffered.t <= 0) this.buffered = null;
-      else if (!this.stunned) {
-        const b = this.buffered;
-        if (this.tryCast(b.key, b.x, b.y, true) || this.cooldowns[b.key] > 0) this.buffered = null;
-      }
+    this.tickBuffered(dt);
+    if (this.buffered && !this.stunned) {
+      const b = this.buffered;
+      if (this.tryCast(b.key, b.x, b.y, true) || this.cooldowns[b.key] > 0) this.buffered = null;
     }
 
     if (this.stunned) { this.vx = 0; this.vy = 0; this.syncGfx(); return; }
@@ -650,6 +761,7 @@ class Hero extends Unit {
     this.spellbladeT = 0; this.attackCount = 0;
     this.alive = false;
     this.kit.cancel();
+    this.jetT = 0; this.setAir();
     this.order = null; this.path = null; this.cancelWindup(); this.buffered = null; this.aiming = null;
     this.respawnT = Hero.respawnTime(this.level, this.scene.waves.wave);
     this.gfx.setVisible(false);
@@ -666,6 +778,7 @@ class Hero extends Unit {
     this.hp = this.maxHp;
     this.status.stunT = 0; this.status.slowT = 0;
     this.kvx = 0; this.kvy = 0;
+    this.jetT = 0; this.setAir();
     this.gfx.setVisible(true);
     if (this.sprite) this.sprite.reset();
     this.syncGfx();

@@ -52,11 +52,16 @@ class SimBot {
   // ================================================================ movement
   home() { return this.scene.keep.front; }
 
+  // The native jetpack is escape-only for bots: ready, grounded, not stunned or mid kit motion.
+  canJetpack() { const h = this.hero; return h.alive && h.jetT <= 0 && h.jetCd <= 0 && !h.kit.motion && !h.stunned; }
+
   dodgeTelegraph() {
     const h = this.hero, B = this.B, o = h.order;
+    if (h.flying) return;   // already escaping by jetpack (the flight cannot be cancelled)
     const dodging = o && o.type === 'move' && o === this.dodgeTo;
     if (dodging && !this.inDanger(o.x, o.y)) return;   // already walking to a safe spot
-    const spot = this.escapeSpot();
+    const spot = this.escapeSpot(), d = SimBot.dist(h, spot);
+    if (this.canJetpack() && d > B.jetDodgeDist) { h.commandJetpack(spot.x, spot.y); this.dodgeTo = null; return; }   // walking would be too slow
     if (!(dodging && SimBot.dist(o, spot) < B.telegraphReorder)) { h.commandMove(spot.x, spot.y); this.dodgeTo = h.order; }
   }
 
@@ -81,7 +86,11 @@ class SimBot {
       return;
     }
     if (this.retreating) {
-      if (dist(h, home) > B.homeRadius && (!h.order || h.order.type !== 'move')) h.commandMove(home.x, home.y);
+      const d = dist(h, home);
+      if (!h.flying && d > B.homeRadius) {
+        if (this.canJetpack() && d > B.jetRetreatDist) h.commandJetpack(home.x, home.y);
+        else if (!h.order || h.order.type !== 'move') h.commandMove(home.x, home.y);
+      }
       return;
     }
 
@@ -243,6 +252,11 @@ class SimBot {
       if (!shotReady && outranged && gap <= e.range + B.kiteRangedPad) threats.push(e);
     }
     if (!threats.length) return false;
+    if (this.canJetpack() && threats.some(e => !e.def.ranged && e.edgeDist(h.x, h.y) - h.radius <= B.jetKiteGap)) {
+      const far = this.awayFrom(threats, B.jetKiteDist);   // a melee threat is too close to walk away from
+      h.commandJetpack(far.x, far.y);
+      return true;
+    }
     const spot = this.awayFrom(threats, B.kiteStep);
     h.commandMove(spot.x, spot.y);
     return true;
@@ -274,7 +288,7 @@ class SimBot {
 
   useSkills() {
     const h = this.hero, B = this.B;
-    if (!h.alive || h.kit.busy || h.stunned) return;
+    if (!h.alive || h.flying || h.kit.busy || h.stunned) return;
     const inDanger = this.inDanger(h.x, h.y);
     if (inDanger) return;
     const near = this.near(B.scanRange);

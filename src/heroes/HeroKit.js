@@ -15,7 +15,7 @@ class HeroKit {
     this.effects = [];
   }
 
-  get busy() { return !!this.motion; }
+  get busy() { return !!this.motion; }   // one kit motion at a time (the native jetpack flight is Hero.flying, not a kit motion)
   get moveMul() { return 1; }          // hero move speed multiplier (Whirlwind)
   get moveShoot() { return false; }    // hero may attack while walking (Rapid Fire)
   onBasicHit(e) {}                     // a basic attack landed (Rapid Fire's suppressing arrows)

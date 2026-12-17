@@ -439,12 +439,13 @@ class LobbyScene extends Phaser.Scene {
     });
     const ring = addHeroOnRing(this, g, this.hero, X + 196, 400, 150, SpriteBank.view(this.hero).loadingScale * 0.8);
     if (ring) L.add(ring);
-    const skills = Hero.loadout(this.hero), S = CONFIG.skills[this.hero];
+    const skills = Hero.loadout(this.hero), S = CONFIG.skills[this.hero], y0 = 452;
     skills.forEach((id, i) => {
-      const def = S[id], y = 470 + i * 26;
+      const def = S[id], y = y0 + i * 26;
       drawSkillIcon(g, def, X + 12, y + 9, 8);
       text(X + 28, y, SKILL_KEYS[i] + '  ' + def.name, 14, def.ult ? ULT_STYLE.css : '#e5e7eb');
     });
+    text(X + 28, y0 + skills.length * 26 + 4, NATIVE_NOTE, 11, NATIVE_STYLE.css);
   }
 
   field(L, g, text, x, y, w, label, value, key) {

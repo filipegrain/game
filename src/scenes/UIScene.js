@@ -90,8 +90,7 @@ class UIScene extends Phaser.Scene {
     });
     on('waveCleared', (n, paid) => n >= CONFIG.waves.finalWave
       ? this.banner('VITÓRIA', 'a onda final foi vencida', '#ffd23f')
-      : this.banner('ONDA ' + n + ' VENCIDA', '+1 NÍVEL   ·   +' + paid[this.me.id] + ' CR   ·   ' +
-        (Settings.data.autoSkip && !this.gs.coop ? 'pulo automático ativo' : 'próxima onda em ' + CONFIG.waves.clearDelay + 's'), '#7cf29a'));
+      : this.banner('ONDA ' + n + ' VENCIDA', '+1 NÍVEL   ·   +' + paid[this.me.id] + ' CR   ·   próxima onda em ' + CONFIG.waves.clearDelay + 's', '#7cf29a'));
     on('levelUp', (lv, p) => { if (p === this.me) Feel.popScale(this.portraitLevel, 1.6, 150); });
     on('goldChanged', (amt, source, p) => { if (p === this.me && amt > 0 && source !== 'tick') Feel.popScale(this.goldText, 1.25, 80); });
     on('keepHit', () => {
@@ -209,16 +208,8 @@ class UIScene extends Phaser.Scene {
     this.betBtn.setVisible(false);
     this.keepBarG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.keepHpText = this.text(820, mid, '', 9, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
-    this.skipBtn = this.button(928, 2, 86, 20, '', () => this.gs.waves.skip(), { size: 9, color: 0x3a2f0a, hover: 0x574714, stroke: 0xffd23f, tip: () => 'Pular a espera e iniciar a próxima onda agora: paga ' + CONFIG.waves.skipGoldMul + '× os segundos restantes em créditos' });
-    this.autoBtn = this.button(1018, 2, 74, 20, '', () => {
-      Settings.toggle('autoSkip');
-      this.refreshToggles();
-    }, { size: 9, color: AUTO_OFF, tip: () => 'Auto-pular: inicia a próxima onda imediatamente com o mesmo bônus de créditos' });
-    const pauseTip = () => this.gs.coop ? 'Menu, a partida continua (' + Keybinds.label('pause') + ')' : 'Pausar (' + Keybinds.label('pause') + ' / Esc)';
-    this.pauseBtn = this.gs.coop
-      ? this.button(1222, 2, 52, 20, 'MENU', () => this.togglePauseMenu(), { size: 10, tip: pauseTip })
-      : this.button(1242, 2, 32, 20, 'II', () => this.togglePauseMenu(), { size: 10, tip: pauseTip });
-    if (this.gs.coop) for (const b of [this.skipBtn, this.autoBtn]) b.setVisible(false);
+    const pauseTip = () => 'Menu, a partida continua (' + Keybinds.label('pause') + ' / Esc)';
+    this.pauseBtn = this.button(1222, 2, 52, 20, 'MENU', () => this.togglePauseMenu(), { size: 10, tip: pauseTip });
     if (this.gs.online) this.netText = this.text(940, mid, '', 10, '#9ca3af', { fontStyle: 'bold' }).setOrigin(0, 0.5);
   }
 
@@ -230,18 +221,12 @@ class UIScene extends Phaser.Scene {
     if (!this.gs.ended) this.setText(this.netLost, 'netLost', st.lost != null ? 'CONEXÃO PERDIDA\nreconectando… ' + Math.floor(st.lost) + 's' : '');
   }
 
-  // Sound and screen-shake live in the pause overlay; AUTO lives in the top bar.
+  // Sound, screen-shake and resolution live in the menu overlay.
   refreshToggles() {
-    if (this.autoBtn) {
-      const on = !!Settings.data.autoSkip;
-      this.autoBtn.txt.setText(on ? 'AUTO ON' : 'AUTO OFF');
-      this.autoBtn.setColor(on ? AUTO_ON : AUTO_OFF);   // setColor, so the hover-out restores the right tint
-      this.autoBtn.bg.setStrokeStyle(2, on ? 0x7cf29a : 0x4b5563);
-    }
     if (!this.muteBtn) return;
     this.muteBtn.txt.setText(Settings.data.mute ? 'SOM: OFF' : 'SOM: ON');
     this.shakeBtn.txt.setText(Settings.data.shake ? 'TREMOR: ON' : 'TREMOR: OFF');
-    this.resBtn.txt.setText('TELA\n' + Resolution.label());
+    this.resBtn.txt.setText('TELA: ' + Resolution.label());
   }
 
   // ------------------------------------------------------------------ bottom panel (620×56)
@@ -1066,19 +1051,13 @@ class UIScene extends Phaser.Scene {
     this.vigG = this.add.graphics().setDepth(UI_DEPTH.panel - 2);
 
     this.pauseLayer = this.add.container(0, 0).setDepth(UI_DEPTH.window + 20).setVisible(false);
-    const coop = this.gs.coop;
-    const dim = this.add.rectangle(0, 0, 1280, 720, 0x000000, coop ? 0.6 : 0.72).setOrigin(0).setInteractive();
+    const dim = this.add.rectangle(0, 0, 1280, 720, 0x000000, 0.65).setOrigin(0).setInteractive();
     this.pauseLayer.add(dim);
-    // The pause screen is the menu's CONTROLS screen, with the run's own actions along the bottom. In co-op it is a
-    // menu over the running game (nothing pauses there).
-    this.controlsUI = new ControlsUI(this, this.pauseLayer, coop ? {
-      title: 'MENU — a partida continua',
+    // In-game menu overlay over the running match: controls editor + two clean rows of actions and settings.
+    this.controlsUI = new ControlsUI(this, this.pauseLayer, {
+      title: 'MENU — a partida continua em tempo real',
       footer: 'Esc cancela uma tecla pendente ou fecha o menu. Atalhos salvos neste navegador.',
-    } : {
-      title: 'PAUSADO',
-      footer: 'Esc cancela uma tecla pendente ou continua a partida. Atalhos salvos neste navegador.',
     });
-    const count = 8, bw = 86, bh = 34, gap = 6, bx = (i) => 640 - (bw * count + gap * (count - 1)) / 2 + i * (bw + gap), by = 522;
     const depth = UI_DEPTH.window + 21;
     const leave = (scene, data) => {
       if (this.gs.online && !this.gs.ended) this.gs.online.net.leave();   // the hero stands idle; the others play on
@@ -1087,29 +1066,35 @@ class UIScene extends Phaser.Scene {
       this.scene.stop('GameScene');
       this.scene.start(scene, data);
     };
-    const keys = this.button(bx(0), by, bw, bh, 'CONTROLES\nPADRÃO', () => this.controlsUI.reset(), { size: 9, depth, tip: () => 'Restaurar controles padrão' });
-    const restart = this.button(bx(1), by, bw, bh, 'REINICIAR', () => leave('LoadingScene', { party: this.gs.players.map(p => p.entry), match: this.gs.match }),
-      { size: 10, depth, tip: () => 'Recomeçar esta partida com os mesmos mechs, habilidades e bots' });
-    if (this.gs.online) restart.setVisible(false);   // an online room is everyone's
-    const resume = this.button(bx(2), by, bw, bh, coop ? 'FECHAR' : 'CONTINUAR', () => this.togglePauseMenu(false), { size: 10, depth, color: 0x7a2a2a, hover: 0x963a3a, stroke: 0xff6060 });
-    this.muteBtn = this.button(bx(3), by, bw, bh, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Som ligado/desligado (' + Keybinds.label('mute') + ')' });
-    this.shakeBtn = this.button(bx(4), by, bw, bh, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 9, depth, tip: () => 'Tremor de tela ligado/desligado' });
-    this.resBtn = this.button(bx(5), by, bw, bh, '', () => { Resolution.cycle(this.game); this.refreshToggles(); }, { size: 9, depth, tip: () => 'Alternar resolução da tela' });
-    const wiki = this.button(bx(6), by, bw, bh, 'WIKI', () => this.openWiki(), { size: 10, depth, tip: () => 'Mechs, habilidades, módulos, Kaijus, chefes e defesas' });
-    const quit = this.button(bx(7), by, bw, bh, 'MENU', () => leave('MenuScene'), { size: 10, depth, color: 0x5a2a2a, hover: 0x7a3a3a });
-    this.pauseLayer.add([keys.bg, keys.txt, restart.bg, restart.txt, resume.bg, resume.txt, this.muteBtn.bg, this.muteBtn.txt,
-    this.shakeBtn.bg, this.shakeBtn.txt, this.resBtn.bg, this.resBtn.txt, wiki.bg, wiki.txt, quit.bg, quit.txt]);
+
+    // Row 1: Primary actions (centered, generous sizing)
+    const actions = [
+      { label: 'FECHAR', fn: () => this.togglePauseMenu(false), opts: { size: 12, depth, color: 0x24563a, hover: 0x2e6f4b, stroke: 0x7cf29a } },
+      ...(!this.gs.online ? [{ label: 'REINICIAR', fn: () => leave('LoadingScene', { party: this.gs.players.map(p => p.entry), match: this.gs.match }), opts: { size: 12, depth, tip: () => 'Recomeçar esta partida com os mesmos mechs e bots' } }] : []),
+      { label: 'WIKI', fn: () => this.openWiki(), opts: { size: 12, depth, tip: () => 'Mechs, habilidades, módulos, Kaijus, chefes e defesas' } },
+      { label: 'SAIR', fn: () => leave('MenuScene'), opts: { size: 12, depth, color: 0x5a2a2a, hover: 0x7a3a3a, stroke: 0xff6060 } },
+    ];
+    const aw = 148, ah = 36, agap = 12, ax0 = 640 - (aw * actions.length + agap * (actions.length - 1)) / 2;
+    actions.forEach((a, i) => {
+      const b = this.button(ax0 + i * (aw + agap), 514, aw, ah, a.label, a.fn, a.opts);
+      this.pauseLayer.add([b.bg, b.txt]);
+    });
+
+    // Row 2: Quick settings strip
+    const sw = 148, sh = 28, sgap = 12, sx0 = 640 - (sw * 4 + sgap * 3) / 2, sy = 560;
+    this.muteBtn = this.button(sx0, sy, sw, sh, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Som ligado/desligado (' + Keybinds.label('mute') + ')' });
+    this.shakeBtn = this.button(sx0 + (sw + sgap), sy, sw, sh, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Tremor de tela ligado/desligado' });
+    this.resBtn = this.button(sx0 + (sw + sgap) * 2, sy, sw, sh, '', () => { Resolution.cycle(this.game); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Alternar resolução da tela' });
+    const keys = this.button(sx0 + (sw + sgap) * 3, sy, sw, sh, 'CONTROLES PADRÃO', () => this.controlsUI.reset(), { size: 10, depth, tip: () => 'Restaurar controles padrão' });
+    this.pauseLayer.add([this.muteBtn.bg, this.muteBtn.txt, this.shakeBtn.bg, this.shakeBtn.txt, this.resBtn.bg, this.resBtn.txt, keys.bg, keys.txt]);
     this.region(0, 0, 1280, 720, () => this.overlayOpen());
     this.refreshToggles();
   }
 
-  overlayOpen() { return this.gs.paused || this.menuOpen; }
+  overlayOpen() { return this.menuOpen; }
 
-  // The pause button and key: single player pauses the game (GameScene.togglePause shows the overlay through
-  // pauseChanged); co-op opens the same overlay as a menu and the game runs on. While it is open
-  // GameScene.onKeyDown forwards every key to pauseKey, as it does while paused, so none reaches the hero.
+  // Opens or closes the in-game menu overlay while the match keeps running.
   togglePauseMenu(force) {
-    if (!this.gs.coop) { this.gs.togglePause(force); return; }
     this.menuOpen = force != null ? force : !this.menuOpen;
     if (!this.menuOpen) this.controlsUI.cancel();
     this.hideTip();
@@ -1206,9 +1191,7 @@ class UIScene extends Phaser.Scene {
         + (wv.next && wv.next.bet ? '  [APOSTA]' : '')
       : 'Limpa!');
     const canBet = this.gs.online ? !!wv._netCanBet : wv.canBet();
-    this.betBtn.setVisible(canBet && !gs.modalOpen() && !gs.coop);
-    this.skipBtn.setVisible(wv.nextIn != null && !gs.coop && !gs.modalOpen());
-    this.setText(this.skipBtn.txt, 'skiplbl', 'PULAR +' + wv.skipGold() + ' CR');
+    this.betBtn.setVisible(canBet);
     const ev = gs.mapEvents && gs.mapEvents.current();
     this.eventBg.setVisible(!!ev); this.eventText.setVisible(!!ev);
     if (ev) {

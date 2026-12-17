@@ -130,7 +130,6 @@ const Meta = {
       check('win_hard', (s.difficulty || CONFIG.difficultyId) === 'hard');
       check('win_all_heroes', Object.keys(CONFIG.heroes).every(h => (m.winsByHero[h] || 0) > 0));
       check('threat_4', threat >= 4);
-      check('all_maps', MAPS.every(mp => (m.winsByMap[mp.id] || 0) > 0));
       check('full_shield', (s.towersLost || 0) === 0);
       check('no_towers', (s.towersBuilt || 0) === 0);
     }

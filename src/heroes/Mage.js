@@ -45,7 +45,7 @@ class MageKit extends HeroKit {
         for (const e of seen) {
           if (e.alive) { if (!e.status.frozen) seen.delete(e); continue; }
           seen.delete(e);
-          this.areaHit(e.x, e.y, h.skillRadius(def.shatterRadius), dmg * 0.5, def, { stun: h.skillDuration(def.shatterStun) });
+          this.areaHit(e.x, e.y, h.skillRadius(def.shatterRadius), dmg * def.shatterMul, def, { stun: h.skillDuration(def.shatterStun) });
           Feel.ring(e.x, e.y, h.skillRadius(def.shatterRadius), 0x9fe9ff, { from: 4, duration: 280, width: 5, fill: true });
           Feel.burst(e.x, e.y, 0x9fe9ff, 10);
           Sfx.play('frost');
@@ -151,8 +151,8 @@ class MageKit extends HeroKit {
       c.left -= dt; c.tickT -= dt;
       if (c.tickT <= 0) {
         c.tickT += def.cloudEvery;
-        const t = Combat.enemiesByDistance(c.x, c.y, def.cloudRange)[0];
-        if (t) {
+        const targets = Combat.enemiesByDistance(c.x, c.y, def.cloudRange).slice(0, def.cloudTargets || 1);
+        for (const t of targets) {
           this.bolt(c, t);
           this.hit(t, this.dmg(def) * def.cloudMul, def, { color: '#bff4ff', elem: 'shock' });
           Feel.burst(t.x, t.y, 0x7ee8ff, 4);

@@ -66,7 +66,7 @@ class WikiScene extends Phaser.Scene {
 
   buildTabs() {
     const n = this.tabs.length, W = (CONFIG.VIEW_W - WIKI.side * 2 - WIKI.tabGap * (n - 1)) / n;
-    const fsize = n > 11 ? 8.5 : 10;
+    const fsize = 11;
     this.tabBtns = this.tabs.map((tab, i) => {
       const x = WIKI.side + i * (W + WIKI.tabGap);
       const b = menuButton(this, this.tabLayer, x, WIKI.tabY, W, WIKI.tabH, tab.label, () => this.selectTab(i), 0x102033, 0x1e3a5f, fsize);
@@ -341,32 +341,33 @@ class WikiScene extends Phaser.Scene {
   // ---------------------------------------------------------------- entries, all read from CONFIG
   static tabs() {
     const hc = CONFIG.heroCommon, W = CONFIG.waves;
-    const tabs = [];
-    tabs.push({ label: 'MECHS', caption: 'Escolha um antes da partida. Os atributos sobem a cada nível; o mech sobe de nível ao vencer cada onda.',
-      entries: Object.keys(CONFIG.heroes).map(k => WikiScene.heroEntry(k)) });
+    const allSkills = [];
     for (const h in CONFIG.skills) {
-      tabs.push({ label: 'HABS · ' + CONFIG.heroes[h].name.split(' ')[0].toUpperCase(), color: CONFIG.heroes[h].color,
-        caption: `Cada mech possui ${hc.skillPicks} habilidades (${REGULAR_KEYS.join(' / ')}) e 1 suprema (${ULT_KEY}). A cada ${hc.ascensionEvery} níveis, uma habilidade sobe de nível. A tecla ${NATIVE_KEY} é a ${CONFIG.jetpack.name} nativa, igual para todos os mechs.`,
-        entries: [...(({ regular, ults }) => [...regular, ...ults])(Hero.splitSkills(h)).map(id => WikiScene.skillEntry(h, id)), WikiScene.nativeEntry()] });
+      const { regular, ults } = Hero.splitSkills(h);
+      for (const id of [...regular, ...ults]) {
+        const entry = WikiScene.skillEntry(h, id);
+        entry.color = CONFIG.heroes[h].color;
+        entry.sub = CONFIG.heroes[h].name + '  ·  ' + entry.sub;
+        allSkills.push(entry);
+      }
     }
-    tabs.push({ label: 'MÓDULOS', caption: `Oferecidos ${CONFIG.itemPickCount} por vez ao subir de nível (SORTEAR gera nova oferta). Pegar um módulo repetido aumenta seu nível (até o limite); módulos no máximo param de aparecer.`,
-      entries: CONFIG.itemOrder.map(k => WikiScene.itemEntry(k)) });
-    tabs.push({ label: 'PROTOCOLOS', color: 0x38bdf8, caption: 'Relíquias oferecidas ao derrotar um Kaiju chefe (1 de 3 escolhas). Alteram regras da partida.',
-      entries: Object.keys(CONFIG.relics).map(k => WikiScene.relicEntry(k)) });
-    tabs.push({ label: 'SINERGIAS', color: 0xffd23f, caption: 'Ativadas automaticamente quando dois módulos específicos atingem Nível 2+ na mesma partida.',
-      entries: Object.keys(CONFIG.synergies).map(k => WikiScene.synergyEntry(k)) });
-    tabs.push({ label: 'KAIJUS', caption: 'Kaijus comuns. Vida, dano e velocidade aumentam a cada onda.',
-      entries: Object.keys(CONFIG.enemies).map(k => WikiScene.enemyEntry(k)) });
-    tabs.push({ label: 'ELITES', caption: WikiScene.eliteCaption(), entries: WikiScene.eliteEntries() });
-    tabs.push({ label: 'CHEFES', caption: `Um Kaiju chefe a cada ${W.bossEvery} ondas; cada chefe lidera uma avenida. A onda ${W.finalWave}, a última, traz o chefe final sozinho.`,
-      entries: Object.keys(CONFIG.bosses).map(k => WikiScene.bossEntry(k)) });
-    tabs.push({ label: 'ALIADOS', caption: 'Suas forças nas avenidas: a Base de Defesa, as Baterias Costeiras e as tropas que avançam a cada onda.',
-      entries: [WikiScene.keepEntry(), WikiScene.towerEntry(), ...Object.keys(CONFIG.allies).filter(k => CONFIG.allies[k] && CONFIG.allies[k].name).map(k => WikiScene.allyEntry(k))] });
-    tabs.push({ label: 'DEFESAS', caption: 'Construídas com créditos sobre praça/areia ou avenida. No Nível 3 escolhem entre duas especializações.',
-      entries: Object.keys(CONFIG.buildings).filter(k => CONFIG.buildings[k] && CONFIG.buildings[k].name).map(k => WikiScene.buildingEntry(k)) });
-    tabs.push({ label: 'AMEAÇAS', color: 0xf97316, caption: 'Protocolos opcionais no Lobby que elevam o Nível de Ameaça e multiplicam a pontuação (+15% por ponto).',
-      entries: Object.keys(CONFIG.mutators).map(k => WikiScene.mutatorEntry(k)) });
-    return tabs;
+    allSkills.push(WikiScene.nativeEntry());
+    return [
+      { label: 'MECHS', caption: 'Escolha seu Mech antes da partida. Os atributos sobem a cada onda vencida.',
+        entries: Object.keys(CONFIG.heroes).map(k => WikiScene.heroEntry(k)) },
+      { label: 'HABILIDADES', caption: `Cada Mech tem ${hc.skillPicks} habilidades (${REGULAR_KEYS.join('/')}), 1 suprema (${ULT_KEY}) e a ${CONFIG.jetpack.name} nativa (${NATIVE_KEY}). Aprimoramentos a cada ${hc.ascensionEvery} níveis.`,
+        entries: allSkills },
+      { label: 'MÓDULOS', color: 0xffd23f, caption: `Oferecidos ${CONFIG.itemPickCount} por nível (SORTEAR gera nova oferta). Dois módulos específicos no Nível 2+ ativam Sinergias automaticamente.`,
+        entries: [...CONFIG.itemOrder.map(k => WikiScene.itemEntry(k)), ...Object.keys(CONFIG.synergies).map(k => WikiScene.synergyEntry(k))] },
+      { label: 'PROTOCOLOS', color: 0x38bdf8, caption: 'Relíquias de Chefe (1 de 3 ao abater chefes) e Protocolos de Ameaça opcionais no Lobby (+15% pontos por nível).',
+        entries: [...Object.keys(CONFIG.relics).map(k => WikiScene.relicEntry(k)), ...Object.keys(CONFIG.mutators).map(k => WikiScene.mutatorEntry(k))] },
+      { label: 'KAIJUS', caption: WikiScene.eliteCaption(),
+        entries: [...Object.keys(CONFIG.enemies).map(k => WikiScene.enemyEntry(k)), ...WikiScene.eliteEntries()] },
+      { label: 'CHEFES', color: 0xff5050, caption: `Um Kaiju chefe a cada ${W.bossEvery} ondas; cada chefe lidera uma avenida. A onda ${W.finalWave} traz o chefe final sozinho.`,
+        entries: Object.keys(CONFIG.bosses).map(k => WikiScene.bossEntry(k)) },
+      { label: 'DEFESAS', color: 0x6fb6ff, caption: 'Base de Defesa, Baterias Costeiras, tropas aliadas e torres construíveis (com especialização no Nível 3).',
+        entries: [WikiScene.keepEntry(), WikiScene.towerEntry(), ...Object.keys(CONFIG.allies).filter(k => CONFIG.allies[k] && CONFIG.allies[k].name).map(k => WikiScene.allyEntry(k)), ...Object.keys(CONFIG.buildings).filter(k => CONFIG.buildings[k] && CONFIG.buildings[k].name).map(k => WikiScene.buildingEntry(k))] },
+    ];
   }
 
   static unitStats(d) {

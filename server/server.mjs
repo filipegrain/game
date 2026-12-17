@@ -40,7 +40,7 @@ const GRACE_MS = Number(opts.grace) * 1000;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I/L
 const CODE_LEN = 4;
 
-loadGame(REPO, ['Hero', 'Meta']);   // CONFIG, MAPS, Hero.loadout/randomLoadout and Meta.rng, to check/prepare lobby and start messages
+loadGame(REPO, ['Hero', 'Meta', 'Player']);   // CONFIG, MAPS, Hero.loadout, Player.fillParty and Meta.rng, to check/prepare lobby and start messages
 const MAX_PLAYERS = CONFIG.coop.maxPlayers, S = CONFIG.server;
 const BACKLOG_MAX = S.backlog;   // a client this far behind skips snapshots until it catches up
 const PING_MS = S.pingEvery * 1000, IDLE_MS = S.idleAfter * 1000;
@@ -159,7 +159,7 @@ function attach(conn, room, seat) {
 
 function start(room, setup) {
   room.state = 'running';
-  const party = room.seats.map(seatEntry);
+  const party = Player.fillParty(room.seats.map(seatEntry));
   room.party = party;
   room.worker = new Worker(new URL('./room.mjs', import.meta.url), { workerData: { repo: REPO, party, match: room.match, setup } });
   room.worker.on('message', (m) => onRoomMessage(room, m));

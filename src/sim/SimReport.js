@@ -261,7 +261,8 @@ const SimReport = {
       for (const r of rep.runs) if (r.hero + '/' + r.loadout === c.build && r.strategy === c.strategy) n[r.end] = (n[r.end] || 0) + 1;
       return Object.entries(n).map(([k, v]) => (k === 'keep' ? 'Keep lost' : k) + ' ' + v).join(', ');
     };
-    const L = [`Waves cleared (cap ${rep.settings.waveCap}, ${rep.settings.players || 1} player(s)): mean [min-max] · run ends · hero deaths per run · AI behaviour (wasted skill casts, idle hero, boss telegraph damage taken, enemy retargets, creeps off lane) · Keep damage by enemy · damage dealt by source`];
+    const diffLabel = rep.settings.match && rep.settings.match.difficulty ? `, ${rep.settings.match.difficulty}` : '';
+    const L = [`Waves cleared (cap ${rep.settings.waveCap}, ${rep.settings.players || CONFIG.coop.minPlayers} player(s)${diffLabel}): mean [min-max] · run ends · hero deaths per run · AI behaviour (wasted skill casts, idle hero, boss telegraph damage taken, enemy retargets, creeps off lane) · Keep damage by enemy · damage dealt by source`];
     for (const c of rep.combos) {
       const w = c.waves;
       L.push(`${pad(this.heroName(c.build), 18)} ${pad(this.stratName(c.strategy), 10)} ${pad(`${w.mean} [${w.min}-${w.max}]`, 13)} ${pad(ends(c), 20)} `

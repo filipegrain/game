@@ -1,6 +1,6 @@
 # Litoral Defense
 
-Jogo top-down 2D em pixel art de defesa costeira inspirado em *Pacific Rim* (Mechs vs Kaijus), construído com Phaser 4. Escolha seu Jaeger Mech (**Titã Brasa**, **Trovão Azul**, **Falcão Costeiro** ou **Forja Naval**), cada um com 3 habilidades e 1 suprema fixas (mais a habilidade nativa **Mochila a Jato** em **D**), e defenda a **Base de Defesa** contra 30 ondas de kaijus emergindo do mar em três rotas (com opção de continuar no **Modo Infinito** após vencer). A onda 30 traz o kaiju chefe final (**Leviatã Alfa**). Você vence ao derrotá-lo e perde se a Base cair. Até 6 jogadores podem jogar juntos online ou com bots aliados, cada um com sua cor de assento.
+Jogo top-down 2D em pixel art de defesa costeira inspirado em *Pacific Rim* (Mechs vs Kaijus), construído com Phaser 4. Escolha seu Jaeger Mech (**Titã Brasa**, **Trovão Azul**, **Falcão Costeiro** ou **Forja Naval**), cada um com 3 habilidades e 1 suprema fixas (mais a habilidade nativa **Mochila a Jato** em **D**), e defenda a **Base de Defesa** contra 30 ondas de kaijus emergindo do mar em três rotas (com opção de continuar no **Modo Infinito** após vencer). A onda 30 traz o kaiju chefe final (**Leviatã Alfa**). Você vence ao derrotá-lo e perde se a Base cair. De 3 a 6 jogadores jogam juntos online ou com bots aliados (bots completam o esquadrão automaticamente até no mínimo 3 Mechs), cada um com sua cor de assento.
 
 Não há arquivos externos de imagem ou som: toda a pixel art 2.5D (personagens e kaijus em 64×64→128×128, torretas em 32×32→64×64, chefes em 96×96→192×192 e o Leviatã Alfa em 128×128→256×256 com animação em 8 direções, além de estruturas, coqueiros e prédios costeiros) é gerada pelo script em `tools/pixelart/build.mjs` e embutida em base64, e todos os efeitos sonoros são sintetizados via WebAudio. Por isso o jogo roda direto de um arquivo local.
 
@@ -14,13 +14,12 @@ python -m http.server   # depois abra http://localhost:8000
 
 No menu (**LITORAL DEFENSE**), escolha um Mech para ver suas 3 habilidades e 1 suprema (a grade continua 3+1; a Mochila a Jato é nativa, fixa em **D**), e pressione **Enter** ou **JOGAR** para abrir o lobby:
 
-- **INICIAR** (ou **Enter**) começa a partida. Sozinho, roda no modo solo.
+- **INICIAR** (ou **Enter**) começa a partida (co-op em tempo real de 3 a 6 Mechs; bots completam o esquadrão automaticamente até no mínimo 3 Mechs).
 - **DIFICULDADE** alterna entre **Normal** e **Difícil**.
-- **MAPA** alterna entre **Orla Atlântica**, **Porto Industrial** (píeres estreitos e pontes) e **Baía Aberta** (terreno amplo para labirintos de torres).
 - **AMEAÇA** permite ativar/desativar Protocolos de Ameaça (mutadores como *Base Vulnerável*, *Maré Frenética*, *Economia de Guerra*, *Temporada de Chefes* e *Surto de Elites*), multiplicando a pontuação.
-- **DESAFIO DIÁRIO** gera uma partida determinística diária com mapa, dificuldade e mutadores sorteados pela data.
+- **DESAFIO DIÁRIO** gera uma partida determinística diária com dificuldade e mutadores sorteados pela data.
 - **MEDALHAS & SKINS** no menu principal acompanham conquistas permanentes e liberam skins para os Jaegers.
-- **+ ADICIONAR BOT** adiciona até 5 bots aliados na equipe, permitindo configurar o Mech (**TROCAR MECH**) e estilo de jogo (**ESTILO**).
+- **+ ADICIONAR BOT** adiciona bots aliados na equipe (de 2 a 5 bots no lobby local), permitindo configurar o Mech (**TROCAR MECH**) e estilo de jogo (**ESTILO**).
 - **Co-op Online**: digite seu nome e clique em **CRIAR SALA** ou digite um código e clique em **ENTRAR**.
 
 ## Controles
@@ -37,14 +36,14 @@ No menu (**LITORAL DEFENSE**), escolha um Mech para ver suas 3 habilidades e 1 s
 | V, 1–4 | Menu de construção: Torre Balística / Bateria de Mísseis / Torre Criogênica / Usina de Energia |
 | Clique esquerdo | Selecionar estrutura ou Base de Defesa (evoluir/vender), ou inspecionar unidade |
 | U | Evoluir a Base de Defesa |
-| P / Esc | Pausar · **M** silencia |
+| P / Esc | Abrir menu da partida (sem pausa; o jogo continua em tempo real) · **M** silencia |
 | Botão de tela cheia (canto superior direito) | Entrar / sair da tela cheia — sempre visível no menu, no lobby, durante a partida e na tela de fim de jogo |
 
-As teclas (exceto Q/W/E/R e D) podem ser reconfiguradas em **CONTROLES** no menu ou na tela de pausa.
+As teclas (exceto Q/W/E/R e D) podem ser reconfiguradas em **CONTROLES** no menu ou no menu da partida.
 
 ## Mecânicas
 
-- **Ondas:** cada nova onda começa 8 s após a anterior ser eliminada. **PULAR** inicia imediatamente pagando créditos bônus; **AUTO** pula automaticamente. A cada 5 ondas surge um Kaiju Chefe (Maremoto, Abissal, Trovoada, Tubarão-Titã ou Quebra-Mar), e na onda 30 chega o **Leviatã Alfa**.
+- **Ondas:** cada nova onda começa 8 s após a anterior ser eliminada. A cada 5 ondas surge um Kaiju Chefe (Maremoto, Abissal, Trovoada, Tubarão-Titã ou Quebra-Mar), e na onda 30 chega o **Leviatã Alfa**.
 - **Elites e Sub-Alfas:** a partir da onda 8, kaijus podem surgir como elites (**Acelerado**, **Blindado**, **Parasita**, **Volátil**). A partir da onda 11, ondas sem chefe trazem um kaiju **Sub-Alfa** liderando uma rota.
 - **Modificadores de Onda:** a partir da onda 6, ondas periódicas ganham modificadores (**Frenesi**, **Carapaça**, **Enxame**).
 - **Rotas e Defesas:** cada rota possui Baterias Costeiras e Mechs aliados (Mech de Patrulha e Mech Artilheiro) que avançam a partir da Base. Enquanto qualquer Bateria Costeira estiver de pé, a Base de Defesa fica protegida por um escudo. Evoluir a Base também fortalece mechs aliados, baterias costeiras e torres construídas.

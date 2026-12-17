@@ -57,6 +57,7 @@ class Hero extends Unit {
     this.tempoT = 0;
     this.aegisMoveT = 0;
     this.salvoT = 0;
+    this.cryoShatterCd = 0;
     this.skinTint = null;
     this.skinRing = null;
     if (typeof Meta !== 'undefined' && !scene.simJob && !scene.server) {
@@ -656,7 +657,7 @@ class Hero extends Unit {
     const empowered = this.spellbladeT > 0 && this.stats.spellblade > 0;
     if (empowered) { this.spellbladeT = 0; Feel.ring(this.x, this.y, 55, 0xc084fc, { from: 8, duration: 260, width: 3 }); }
     const linkMul = Relics.heroDamageMul(this);
-    const dmg = this.stats.damage * critMul * (empowered ? 1 + this.stats.spellblade : 1) * linkMul;
+    const dmg = this.stats.damage * critMul * (empowered ? 1 + this.stats.spellblade : 1) * linkMul * this.kit.basicDmgMul;
     const struck = (e) => e.alive;
     const hit = (tgt, knock) => {
       const mul = d.shieldMul && tgt.shieldHp > 0 ? d.shieldMul : 1;

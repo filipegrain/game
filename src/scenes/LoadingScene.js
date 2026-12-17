@@ -5,10 +5,10 @@
 const LOADING_TIPS = [
   'Enquanto alguma Bateria Costeira estiver de pé, a Base de Defesa fica protegida.',
   'Usinas de Energia geram créditos por segundo e um bônus a cada onda.',
-  'Pule o intervalo entre ondas para ganhar créditos extras, ou ative AUTO para pular sempre.',
   'A cada poucos níveis, aprimore uma habilidade escolhida para o próximo nível de poder.',
   'Kaijus chefes telegrafam seus golpes pesados: saia da área marcada.',
   'Tropas aliadas marcham pelas avenidas a cada onda. Lute ao lado delas.',
+  'Cada partida conta com no mínimo 3 Mechs: bots completam a equipe automaticamente.',
 ];
 
 class LoadingScene extends Phaser.Scene {
@@ -17,9 +17,11 @@ class LoadingScene extends Phaser.Scene {
   // data: the lobby's local { party, match } (you first, then the bots; match: { map, difficulty }), { hero, skills } for a party of
   // one, or { online } from the lobby (GameScene.init); shown for this browser's player. A party of one gets the ?players=N dev teammates.
   init(data) {
-    const party = data.party || (data.online ? null : [{ hero: data.hero, skills: Hero.loadout(data.hero, data.skills) }]);
-    const me = data.online ? data.online.players[data.online.you] : party[0];
-    this.startData = data.online ? { online: data.online } : { party: party.length > 1 ? party : [me, ...LoadingScene.devTeammates(me)], match: data.match };
+    const rawParty = data.party || (data.online ? null : [{ hero: data.hero, skills: Hero.loadout(data.hero, data.skills) }]);
+    const me = data.online ? data.online.players[data.online.you] : rawParty[0];
+    const targetN = Math.max(CONFIG.coop.minPlayers, Math.min(CONFIG.coop.maxPlayers, Number(new URLSearchParams(location.search).get('players')) || CONFIG.coop.minPlayers));
+    const party = data.online ? null : Player.fillParty(rawParty, Math.max(rawParty.length, targetN));
+    this.startData = data.online ? { online: data.online } : { party, match: data.match };
     this.shown = me;
     this.elapsed = 0;
     this.frames = 0;
@@ -62,12 +64,6 @@ class LoadingScene extends Phaser.Scene {
     this.status = this.add.text(W / 2, 556, 'ATIVANDO DEFESAS COSTEIRAS', { fontFamily: FONT, fontSize: '12px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(0.5);
     const tip = LOADING_TIPS[Math.floor(Math.random() * LOADING_TIPS.length)];
     this.add.text(W / 2, 622, 'DICA  ·  ' + tip, { fontFamily: FONT, fontSize: '13px', color: '#ffd23f' }).setOrigin(0.5);
-  }
-
-  // Dev: index.html?players=N (up to CONFIG.coop.maxPlayers) adds N-1 bot teammates with the same hero and skills.
-  static devTeammates(me) {
-    const n = Math.min(CONFIG.coop.maxPlayers, Number(new URLSearchParams(location.search).get('players')) || 1);
-    return Array.from({ length: n - 1 }, () => ({ ...me, bot: true }));
   }
 
   update(time, delta) {

@@ -1,5 +1,6 @@
-// Balance simulation CLI: runs hero × loadout × strategy × seed jobs in Node worker threads (no browser), merges
-// them into a report under .verify/artifacts/ and prints a per-build summary.
+// Balance simulation CLI: runs hero × loadout × strategy × seed jobs in Node worker threads (no browser),
+// always across 4 scenarios (3 mechs normal/hard and 4 mechs normal/hard), merges them into a report under
+// .verify/artifacts/ and prints a per-scenario summary.
 //
 //   node tools/sim.mjs --hero mage --waves 30 --quick
 //
@@ -9,10 +10,6 @@
 //   --seeds N         runs per combination (default: CONFIG.sim.defaultSeeds; --quick: CONFIG.sim.quick.seeds)
 //   --waves N         wave cap: a run that clears this many waves ends as "cap" (default: CONFIG.sim.defaultWaveCap);
 //                     clearing CONFIG.waves.finalWave ends it as "won"
-//   --players N       co-op: N heroes in one game (1..CONFIG.coop.maxPlayers, default 1), each playing the job's hero and
-//                     loadout with its own SimBot and wallet. Waves scale with N; nobody skips wave intervals
-//   --map id          the map to play (a MAPS id in src/map.js; default: the first)
-//   --difficulty d    a CONFIG.difficulty key (default: the first, normal)
 //   --quick           the CONFIG.sim.quick preset, for a fast check after a change
 //   --workers N       worker threads (default: one per logical core)
 //   --profile         run serially on this thread under the V8 profiler; print the top self-time functions
@@ -46,24 +43,30 @@ loadGame(REPO);
 applyOverrides(CONFIG, overrides);
 const S = CONFIG.sim, preset = a.quick ? S.quick : {};
 const heroes = a.hero ? list(a.hero) : Object.keys(CONFIG.heroes);
-const settings = {
+const baseSettings = {
   heroes,
   strategies: a.strategy ? list(a.strategy) : preset.strategies || Object.keys(S.strategies),
   seeds: Number(a.seeds || preset.seeds || S.defaultSeeds),
   waveCap: Number(a.waves || S.defaultWaveCap),
-  players: Number(a.players || 1),
-  match: { map: a.map, difficulty: a.difficulty },   // unset fields: CONFIG.defaultMatch
 };
 if (a.loadout) {
   const want = list(a.loadout);
-  settings.loadouts = {};
+  baseSettings.loadouts = {};
   for (const h of heroes) {
     const have = want.filter(l => S.loadouts[h] && S.loadouts[h][l]);
     if (!have.length) throw new Error(`no loadout of ${h} is named ${want.join(' or ')} (have: ${Object.keys(S.loadouts[h] || {}).join(', ')})`);
-    settings.loadouts[h] = have;
+    baseSettings.loadouts[h] = have;
   }
 }
-const jobs = SimRunner.jobsFor(settings);
+
+const slices = [];
+const jobs = [];
+for (const sc of S.scenarios) {
+  const scSettings = { ...baseSettings, players: sc.players, match: { map: CONFIG.defaultMatch().map, difficulty: sc.difficulty } };
+  const scJobs = SimRunner.jobsFor(scSettings);
+  slices.push({ sc, settings: scSettings, start: jobs.length, count: scJobs.length });
+  jobs.push(...scJobs);
+}
 const workers = a.profile ? 0 : Math.min(jobs.length, Number(a.workers) || os.availableParallelism());
 
 const progress = (done) => { if (process.stderr.isTTY) process.stderr.write(`\r[sim] ${done}/${jobs.length} runs`); };
@@ -72,13 +75,20 @@ const runs = a.profile ? await profiled(jobs) : await pooled(jobs, workers);
 const realTime = (performance.now() - t0) / 1000;
 if (process.stderr.isTTY) process.stderr.write('\r');
 
-const rep = SimReport.build(runs, settings, { realTime, planned: jobs.length, workers });
+const reports = slices.map(({ sc, settings: scSettings, start, count }) => ({
+  sc,
+  rep: SimReport.build(runs.slice(start, start + count), scSettings, { realTime, planned: count, workers }),
+}));
+const generated = reports[0].rep.generated;
 fs.mkdirSync(OUT, { recursive: true });
-const stem = path.join(OUT, 'balance-report-' + rep.generated.slice(0, 19).replace(/[:T]/g, '-'));
-fs.writeFileSync(stem + '.json', JSON.stringify(rep, null, 2));
-fs.writeFileSync(stem + '.md', SimReport.markdown(rep));
+const stem = path.join(OUT, 'balance-report-' + generated.slice(0, 19).replace(/[:T]/g, '-'));
+fs.writeFileSync(stem + '.json', JSON.stringify({ version: 2, generated, scenarios: reports.map(x => x.rep) }, null, 2));
+fs.writeFileSync(stem + '.md', reports.map(({ sc, rep }) => `<!-- ${sc.players}p ${sc.difficulty} -->\n## Scenario: ${sc.players} Mechs · ${sc.difficulty}\n\n` + SimReport.markdown(rep)).join('\n\n---\n\n'));
 const gameS = runs.reduce((s, r) => s + r.time, 0);
-console.log(SimReport.summary(rep));
+for (const { sc, rep } of reports) {
+  console.log(`\n=== ${sc.players} Mechs · ${sc.difficulty.toUpperCase()} ===`);
+  console.log(SimReport.summary(rep));
+}
 console.log(`\n${runs.length} runs · ${workers ? workers + ' worker(s)' : 'profiled on 1 thread'} · ${realTime.toFixed(1)} s real · ${Math.round(gameS / realTime)} game-s per real s`);
 console.log(`report: ${path.relative(REPO, stem)}.md (+ .json)`);
 if (runs.some(r => r.error)) process.exitCode = 1;

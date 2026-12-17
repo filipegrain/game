@@ -17,14 +17,13 @@ class GameScene extends Phaser.Scene {
     this.online = data.online || null;
     this.match = this.online ? this.online.match : data.match || CONFIG.defaultMatch();
     CONFIG.useMatch(this.match);
-    const party = this.online ? this.online.players : data.party || [{ hero: data.hero || 'warrior', skills: data.skills }];
+    const rawParty = this.online ? this.online.players : data.party || [{ hero: data.hero || 'warrior', skills: data.skills }];
+    const party = this.online || this.simJob ? rawParty : Player.fillParty(rawParty);
     this.party = party.slice(0, CONFIG.coop.maxPlayers).map(e => Object.assign({}, e));
   }
 
-  // More than one player, or any online game: nothing pauses (level-up choices are made while the game runs) and wave
-  // intervals can't be skipped. Co-op scaling (CONFIG.coop: enemy counts, creeps, enemy and boss HP/damage, the HP
-  // ramp, the spawn window) reads players.length instead, so a one-seat online room plays at solo difficulty.
-  get coop() { return this.players.length > 1 || !!this.online; }
+  // Solo mode is removed: every run is a 3+ player co-op match (bots fill empty seats up to CONFIG.coop.minPlayers).
+  get coop() { return true; }
 
   create() {
     if (this.simJob) SimRunner.beginRun(this);   // seeds Math.random before anything rolls dice
@@ -101,18 +100,19 @@ class GameScene extends Phaser.Scene {
     this.events.on('heroRespawn', this.onHeroRespawn);
     this.events.once('shutdown', () => this.events.off('heroRespawn', this.onHeroRespawn));
 
+    if (this.simJob) {
+      for (const p of this.players) p.bot = new SimBot(this, p, this.simJob.strategy, this.simJob.seed + p.id * 0x10000);
+    } else {
+      // the lobby's local bots, server-filled bots, and ?players=N dev teammates: bot-driven heroes beside the humans
+      for (const p of this.players) if (this.party[p.id].bot) p.bot = new SimBot(this, p, p.strategy || CONFIG.coop.botStrategy, p.id);
+    }
     if (this.simJob || this.server) {
       // no HUD, no local input. In the sim a bot drives every hero (bot i rolls its own dice from the job's seed).
       this.ui = { isOverUI: () => false, toggleBuildPanel() { }, pauseKey() { } };
       this.cameras.main.setVisible(false);
-      if (this.simJob) {
-        this.recorder = new SimRecorder(this);
-        for (const p of this.players) p.bot = new SimBot(this, p, this.simJob.strategy, this.simJob.seed + p.id * 0x10000);
-      }
+      if (this.simJob) this.recorder = new SimRecorder(this);
       return;
     }
-    // the lobby's local bots and the ?players=N dev teammates (LoadingScene): bot-driven heroes beside the local player
-    for (const p of this.players) if (this.party[p.id].bot) p.bot = new SimBot(this, p, p.strategy || CONFIG.coop.botStrategy, p.id);
 
     this.setupInput();
 
@@ -406,12 +406,9 @@ class GameScene extends Phaser.Scene {
     }
   }
 
-  // Single player only: in co-op the pause key and button do nothing.
+  // Opens the in-game menu overlay while the match keeps running.
   togglePause(force) {
-    if (this.coop) { this.ui.togglePauseMenu(force); return; }   // co-op: the same overlay as a menu, the game runs on
-    this.paused = force != null ? force : !this.paused;
-    this.tweens.timeScale = this.paused ? 0 : 1;
-    this.events.emit('pauseChanged', this.paused);
+    this.ui.togglePauseMenu(force);
   }
 
   // The player pays; the Keep is everyone's.
@@ -611,12 +608,8 @@ class GameScene extends Phaser.Scene {
 
   ping(x, y, color) { this.pings.push({ x, y, color, t: 2.5 }); }
 
-  // Single player: a level-up step (an ascension, relic, then the item pick) is open and the world is frozen until it is
-  // resolved. In co-op every player chooses while the game runs, so nothing is modal.
-  modalOpen() {
-    return !this.coop && !!(this.me.picks.choices || this.me.ascension.choices ||
-      (this.me.relics && this.me.relics.choices) || this.victoryPending);
-  }
+  // Level-up choices are made while the game runs, so nothing is modal.
+  modalOpen() { return false; }
 
   later(delay, fn) { this.timers.push({ t: delay, fn }); }
 
@@ -735,11 +728,6 @@ class GameScene extends Phaser.Scene {
       this.timers = this.timers.filter(t => { t.t -= dt; if (t.t <= 0) { due.push(t); return false; } return true; });
       due.forEach(t => t.fn());
     }
-
-    // AUTO: the top bar's toggle starts each intermission immediately (same gold as pressing SKIP; never in co-op,
-    // see WaveManager.skip). Never in a sim job — the bot skips on its own, so runs stay independent of the player's
-    // saved toggle.
-    if (!this.simJob && Settings.data.autoSkip && this.waves.wave > 0 && !this.victoryPending) this.waves.skip();
 
     this.waves.update(dt);
     if (this.mapEvents) this.mapEvents.update(dt);

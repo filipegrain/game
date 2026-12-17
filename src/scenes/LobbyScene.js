@@ -17,10 +17,9 @@
 // data: { hero } (the menu's pick; its skills are the saved picks), botResult (MenuScene bot mode's DONE: { index,
 // hero, skills } for that bot), error (why the last online game ended).
 
-const LOBBY = { left: 60, right: 520, top: 110, width: 700, actionW: 240, mapW: 260, actionGap: 12, actionH: 48, actionY: 640, rowH: 44, rowGap: 4, fieldH: 44, nameMax: 16, codeLen: 4, codeChars: /^[A-HJKMNP-Z2-9]$/ };
+const LOBBY = { left: 60, right: 520, top: 110, width: 700, actionW: 240, actionGap: 12, actionH: 48, actionY: 640, rowH: 44, rowGap: 4, fieldH: 44, nameMax: 16, codeLen: 4, codeChars: /^[A-HJKMNP-Z2-9]$/ };
 const NAME_KEY = 'cd_name';
 const PARTY_KEY = 'cd_party';   // localStorage: the local game's bots, [{ hero, skills, strategy }]
-const MAP_KEY = 'cd_map';       // localStorage: the picked map's MAPS id
 const DIFF_KEY = 'cd_difficulty';   // localStorage: the picked CONFIG.difficulty key
 const MUTATORS_KEY = 'cd_mutators'; // localStorage: active mutator ids
 
@@ -41,11 +40,10 @@ class LobbyScene extends Phaser.Scene {
     try { name = localStorage.getItem(NAME_KEY) || ''; } catch (e) { /* ignore */ }
     this.name = name;
     this.code = '';
-    this.bots = LobbyScene.loadBots();
+    this.bots = LobbyScene.loadBots(this.hero);
     this.styleOpen = null;   // the bot whose STYLE select is open
-    this.mapOpen = false;    // the MAP select is open
     this.mutOpen = false;    // the MUTATORS popover is open
-    this.local = { map: LobbyScene.loadMap(), difficulty: LobbyScene.loadDifficulty(), mutators: LobbyScene.loadMutators() };   // the local game's match
+    this.local = { map: CONFIG.defaultMatch().map, difficulty: LobbyScene.loadDifficulty(), mutators: LobbyScene.loadMutators() };   // the local game's match
     const r = data.botResult, edited = r && this.bots[r.index];
     if (edited) { edited.hero = r.hero; edited.skills = Hero.loadout(r.hero, r.skills); LobbyScene.saveBots(this.bots); }
     this.focus = name ? 'code' : 'name';   // the text field keys type into
@@ -66,27 +64,23 @@ class LobbyScene extends Phaser.Scene {
     addFullscreenButtonWide(this, 8, 28);   // always-visible fullscreen toggle (above the rebuilt layer)
   }
 
-  // The local game's bots (PARTY_KEY), cleaned up: known heroes, full loadouts, known playstyles.
-  static loadBots() {
+  // The local game's bots (PARTY_KEY), cleaned up and padded to at least CONFIG.coop.minPlayers - 1 bots.
+  static loadBots(playerHero = 'warrior') {
     let saved = [];
     try { saved = JSON.parse(localStorage.getItem(PARTY_KEY) || '[]'); } catch (e) { /* ignore */ }
-    if (!Array.isArray(saved)) return [];
-    return saved.filter(b => b && CONFIG.heroes[b.hero]).slice(0, CONFIG.coop.maxPlayers - 1).map(b => ({
-      hero: b.hero, skills: Hero.loadout(b.hero, b.skills),
-      strategy: CONFIG.sim.strategies[b.strategy] ? b.strategy : CONFIG.coop.botStrategy,
-    }));
+    const list = Array.isArray(saved)
+      ? saved.filter(b => b && CONFIG.heroes[b.hero]).slice(0, CONFIG.coop.maxPlayers - 1).map(b => ({
+        hero: b.hero, skills: Hero.loadout(b.hero, b.skills),
+        strategy: CONFIG.sim.strategies[b.strategy] ? b.strategy : CONFIG.coop.botStrategy,
+      }))
+      : [];
+    return Player.fillParty([{ hero: playerHero }, ...list]).slice(1).map(({ hero, skills, strategy }) => ({ hero, skills, strategy }));
   }
   // A bot's name by its index in the party's bots (player 1 is you).
   static botName(i) { return 'Bot ' + (i + 2); }
   // A bot's default skills for a hero: its first balance-sim loadout (unknown heroes get Hero.loadout's defaults).
   static botSkills(hero) { return Object.values(CONFIG.sim.loadouts[hero] || {})[0]; }
   static saveBots(bots) { try { localStorage.setItem(PARTY_KEY, JSON.stringify(bots)); } catch (e) { /* ignore */ } }
-  // The saved map pick (MAP_KEY) if MAPS still has it, else the first map.
-  static loadMap() {
-    let id = null;
-    try { id = localStorage.getItem(MAP_KEY); } catch (e) { /* ignore */ }
-    return CONFIG.mapById(id).id;
-  }
   // The saved difficulty pick (DIFF_KEY) if CONFIG.difficulty still has it, else the default.
   static loadDifficulty() {
     let id = null;
@@ -126,7 +120,10 @@ class LobbyScene extends Phaser.Scene {
     this.render();
   }
 
-  removeBot(i) { this.bots.splice(i, 1); LobbyScene.saveBots(this.bots); this.render(); }
+  removeBot(i) {
+    if (this.bots.length <= CONFIG.coop.minPlayers - 1) return;
+    this.bots.splice(i, 1); LobbyScene.saveBots(this.bots); this.render();
+  }
 
   // The STYLE select: open (or close) bot i's list of playstyles, then setStyle picks one of them.
   openStyle(i) { this.styleOpen = this.styleOpen === i ? null : i; this.render(); }
@@ -139,17 +136,7 @@ class LobbyScene extends Phaser.Scene {
     this.render();
   }
 
-  // The MAP select: open (or close) the list, then setMap picks one (in a room, only the host's pick counts).
-  openMap() { this.mapOpen = !this.mapOpen; this.mutOpen = false; this.render(); }
-  setMap(id) {
-    this.mapOpen = false;
-    if (!CONFIG.isMap(id)) return;
-    if (this.room) this.net.send({ t: 'lobby', map: id });
-    else { this.local.map = id; try { localStorage.setItem(MAP_KEY, id); } catch (e) { /* ignore */ } }
-    this.render();
-  }
-
-  openMutators() { this.mutOpen = !this.mutOpen; this.mapOpen = false; this.render(); }
+  openMutators() { this.mutOpen = !this.mutOpen; this.render(); }
   toggleMutator(id) {
     const cur = (this.match.mutators || []).slice();
     const idx = cur.indexOf(id);
@@ -264,7 +251,6 @@ class LobbyScene extends Phaser.Scene {
   // ---------------------------------------------------------------- keyboard
   onKey(e) {
     Sfx.resume();
-    if (this.mapOpen) { if (e.key === 'Escape' || e.key === 'Enter') this.openMap(); return; }
     if (this.mutOpen) { if (e.key === 'Escape' || e.key === 'Enter') this.openMutators(); return; }
     if (this.room) return;
     if (this.styleOpen != null) { if (e.key === 'Escape' || e.key === 'Enter') this.closeStyle(); return; }
@@ -313,12 +299,10 @@ class LobbyScene extends Phaser.Scene {
     const mb = menuButton(this, L, LOBBY.left, 584, 174, 36, `AMEAÇA: ${threat}  (${mutList.length})`, () => this.openMutators(), 0x2a1420, threat > 0 ? 0xf97316 : 0x4b5563, 12);
     if (!mutEditable) mb.r.disableInteractive();
     if (!this.room && typeof Meta !== 'undefined') {
-      const dm = Meta.dailyMatch(), db = Meta.dailyBestScore();
-      const dName = CONFIG.mapById(dm.map).name.split(' ')[0];
-      menuButton(this, L, LOBBY.left + 184, 584, 228, 36, `DESAFIO DIÁRIO · ${dName}` + (db ? ` (${db})` : ''), () => this.startDaily(), 0x162a3d, 0xffd23f, 11);
+      const db = Meta.dailyBestScore();
+      menuButton(this, L, LOBBY.left + 184, 584, 212, 36, 'DESAFIO DIÁRIO' + (db ? ` (${db})` : ''), () => this.startDaily(), 0x162a3d, 0xffd23f, 12);
     }
     if (!this.room && this.styleOpen != null && this.bots[this.styleOpen]) this.renderStyleSelect(L, text);
-    if (this.mapOpen) this.renderMapSelect(L, text);
     if (this.mutOpen) this.renderMutatorsSelect(L, text);
   }
 
@@ -344,71 +328,15 @@ class LobbyScene extends Phaser.Scene {
     });
   }
 
-  // The bottom-right action row: the main button (START, or READY for a room's guest) in the corner, the MAP button
-  // on its left and the DIFFICULTY button left of that. → the main button.
-  actionRow(L, text, label, fn, fill, stroke, mapEditable) {
+  // The bottom-right action row: DIFFICULTY + main action button (START / READY). → the main button.
+  actionRow(L, text, label, fn, fill, stroke, editable) {
     const A = LOBBY, x = A.right + A.width - A.actionW;
     const b = menuButton(this, L, x, A.actionY, A.actionW, A.actionH, label, fn, fill, stroke, 18);
-    const mapRight = x - A.actionGap;
-    this.mapButton(L, text, mapRight, A.actionY, A.actionH, mapEditable);
-    const dx = A.right, dw = mapRight - A.mapW - A.actionGap - dx, d = CONFIG.difficulty[this.match.difficulty] || CONFIG.diff;
-    const db = menuButton(this, L, dx, A.actionY, dw, A.actionH, d.name.toUpperCase() + (mapEditable ? '  ⟳' : ''), () => this.cycleDifficulty(), 0x3a1a2a, 0xff7ab0, 14);
-    if (!mapEditable) db.r.disableInteractive();
-    text(dx, A.actionY - 22, 'DIFICULDADE · ' + d.desc, 11, '#9ca3af', false);
+    const dx = A.right, dw = x - A.actionGap - dx, d = CONFIG.difficulty[this.match.difficulty] || CONFIG.diff;
+    const db = menuButton(this, L, dx, A.actionY, dw, A.actionH, 'DIFICULDADE: ' + d.name.toUpperCase() + (editable ? '  ⟳' : ''), () => this.cycleDifficulty(), 0x3a1a2a, 0xff7ab0, 14);
+    if (!editable) db.r.disableInteractive();
+    text(dx, A.actionY - 22, d.desc, 11, '#9ca3af', false);
     return b;
-  }
-
-  // The MAP button (right-aligned at `right`, row y): the open select opens above it. Read-only for a room's guests.
-  mapButton(L, text, right, y, h, editable) {
-    const d = CONFIG.mapById(this.match.map), w = LOBBY.mapW;
-    const b = menuButton(this, L, right - w, y, w, h, 'MAPA: ' + d.name.toUpperCase() + (editable ? (this.mapOpen ? '  ▾' : '  ▴') : ''), () => this.openMap(), 0x102033, 0x38bdf8, 14);
-    if (!editable) b.r.disableInteractive();
-    this.mapAnchor = { right, top: y - 4 };
-  }
-
-  // The open MAP select, drawn over everything: one row per MAPS entry (a picture of its tiles, name, size and desc),
-  // the current one marked. A click outside the list closes it.
-  renderMapSelect(L, text) {
-    const cur = this.match.map, w = 460, rh = 64, x = this.mapAnchor.right - w;
-    const y = Math.max(12, this.mapAnchor.top - MAPS.length * rh - 8);
-    const blocker = this.add.rectangle(0, 0, CONFIG.VIEW_W, CONFIG.VIEW_H, 0x000000, 0.25).setOrigin(0).setInteractive();
-    blocker.on('pointerdown', () => this.openMap());
-    const back = this.add.rectangle(x, y, w, MAPS.length * rh + 8, 0x0b1220).setOrigin(0).setStrokeStyle(2, 0x7cf29a).setInteractive();
-    L.add([blocker, back]);
-    MAPS.forEach((m, i) => {
-      const on = m.id === cur, ry = y + 4 + i * rh;
-      const r = this.add.rectangle(x + 4, ry, w - 8, rh - 2, on ? 0x1e3a2f : 0x0b1220).setOrigin(0).setInteractive({ useHandCursor: true });
-      r.on('pointerover', () => r.setFillStyle(on ? 0x285040 : 0x1f2937));
-      r.on('pointerout', () => r.setFillStyle(on ? 0x1e3a2f : 0x0b1220));
-      r.on('pointerdown', () => { Sfx.resume(); Sfx.play('click'); this.setMap(m.id); });
-      L.add(r);
-      const g = this.add.graphics();
-      L.add(g);
-      LobbyScene.drawMapThumb(g, m, x + 10, ry + 5, 96, rh - 12);
-      text(x + 118, ry + 8, (on ? '✓ ' : '') + m.name, 14, on ? '#38bdf8' : '#ffffff');
-      text(x + w - 12, ry + 9, m.grid[0].length + '×' + m.grid.length + ' · ' + m.spawns.length + ' rotas', 10, '#6b7280', false).setOrigin(1, 0);
-      text(x + 118, ry + 30, m.desc || '', 11, '#9ca3af', false).setWordWrapWidth(w - 130);
-    });
-  }
-
-  // A small picture of map m's tiles (one rect per run of equal tiles), the Keep in gold and the spawns in red, fitted
-  // into w × h at (x, y).
-  static drawMapThumb(g, m, x, y, w, h) {
-    const W = m.grid[0].length, H = m.grid.length, s = Math.min(w / W, h / H), ox = x + (w - W * s) / 2, oy = y + (h - H * s) / 2;
-    const colors = Object.fromEntries(EDITOR_TILES.map(d => [d.ch, d.color]));   // the map editor's palette
-    m.grid.forEach((row, ty) => {
-      for (let tx = 0; tx < row.length;) {
-        let e = tx + 1;
-        while (e < row.length && row[e] === row[tx]) e++;
-        g.fillStyle(colors[row[tx]] ?? 0x3f454d, 1).fillRect(ox + tx * s, oy + ty * s, (e - tx) * s + 0.5, s + 0.5);
-        tx = e;
-      }
-    });
-    const k = m.keep;
-    g.fillStyle(0xffd23f, 1).fillRect(ox + k.x * s, oy + k.y * s, k.w * s, k.h * s);
-    g.fillStyle(0xff5050, 1);
-    for (const sp of m.spawns) g.fillCircle(ox + sp.x * s, oy + sp.y * s, 2.5);
-    g.lineStyle(1, 0x374151, 1).strokeRect(ox, oy, W * s, H * s);
   }
 
   // The open STYLE select, drawn over everything: one row per CONFIG.sim.strategies entry (name and what it does), the
@@ -466,8 +394,8 @@ class LobbyScene extends Phaser.Scene {
 
   // The local party (you, the bots, an ADD BOT seat) and START, then online co-op below it.
   renderHome(L, g, text) {
-    const X = LOBBY.right, W = LOBBY.width, max = CONFIG.coop.maxPlayers, rowY = (i) => LOBBY.top + i * (LOBBY.rowH + LOBBY.rowGap);
-    text(X, LOBBY.top - 22, 'EQUIPE  ·  VOCÊ + ATÉ ' + (max - 1) + ' BOTS  ·  ESTE COMPUTADOR', 11, '#9ca3af');
+    const X = LOBBY.right, W = LOBBY.width, max = CONFIG.coop.maxPlayers, minBots = CONFIG.coop.minPlayers - 1, rowY = (i) => LOBBY.top + i * (LOBBY.rowH + LOBBY.rowGap);
+    text(X, LOBBY.top - 22, 'ESQUADRÃO  ·  MÍNIMO ' + CONFIG.coop.minPlayers + ' MECHS (ATÉ ' + max + ')', 11, '#9ca3af');
     const skillLine = (hero, ids) => ids.map(id => CONFIG.skills[hero][id].name).join('  ·  ');
     for (let i = 0; i < max; i++) {
       const y = rowY(i), bot = i > 0 ? this.bots[i - 1] : null;
@@ -489,12 +417,11 @@ class LobbyScene extends Phaser.Scene {
       const st = CONFIG.sim.strategies[bot.strategy], k = i - 1;
       menuButton(this, L, X + 386, y + 9, 104, 26, 'TROCAR MECH', () => this.editBot(k), 0x1e3a5f, 0x38bdf8, 10);
       menuButton(this, L, X + 498, y + 9, 156, 26, 'ESTILO: ' + st.label.toUpperCase() + (this.styleOpen === k ? '  ▴' : '  ▾'), () => this.openStyle(k), 0x3a2f0a, 0xffd23f, 10);
-      menuButton(this, L, X + 662, y + 9, 28, 26, 'X', () => this.removeBot(k), 0x5a2a2a, 0xff6060, 11);
+      if (this.bots.length > minBots) menuButton(this, L, X + 662, y + 9, 28, 26, 'X', () => this.removeBot(k), 0x5a2a2a, 0xff6060, 11);
     }
     const sy = rowY(max) + 2;
     this.startBtn = this.actionRow(L, text, 'INICIAR', () => this.startLocal(), 0x7a2a2a, 0xff6060, true);
-    text(X, sy + 4, this.bots.length ? 'regras co-op, igual online: sem pausa, sem pular ondas, créditos divididos'
-      : 'solo: pausa e pular ondas liberados', 12, '#9ca3af', false);
+    text(X, sy + 4, 'co-op em tempo real: sem pausa, créditos divididos entre o esquadrão', 12, '#9ca3af', false);
 
     const oy = sy + 34, online = NetClient.available();
     text(X, oy, 'CO-OP ONLINE', 11, '#9ca3af');
@@ -532,11 +459,12 @@ class LobbyScene extends Phaser.Scene {
     if (host) {
       const ok = others.every(p => p.ready) && m.players.every(p => p.online);
       this.actionRow(L, text, 'INICIAR', () => this.net.send({ t: 'start' }), 0x7a2a2a, 0xff6060, true).set(ok);
-      text(X, sy, ok ? (others.length ? 'todos estão prontos' : 'inicie solo ou aguarde seus amigos') : 'aguardando todos ficarem PRONTO', 13, '#9ca3af', false);
+      const fillNote = m.players.length < CONFIG.coop.minPlayers ? ` (${CONFIG.coop.minPlayers - m.players.length} bot(s) completam o esquadrão)` : '';
+      text(X, sy, ok ? 'pronto para iniciar' + fillNote : 'aguardando todos ficarem PRONTO', 13, '#9ca3af', false);
     } else {
       this.actionRow(L, text, me.ready ? 'NÃO PRONTO' : 'PRONTO', () => this.net.send({ t: 'lobby', ready: !me.ready }),
         me.ready ? 0x102033 : 0x24563a, me.ready ? 0x1e3a5f : 0x7cf29a, false);
-      text(X, sy, 'o anfitrião escolhe o mapa e a dificuldade e inicia a partida', 13, '#9ca3af', false);
+      text(X, sy, 'o anfitrião escolhe a dificuldade e inicia a partida', 13, '#9ca3af', false);
     }
   }
 }

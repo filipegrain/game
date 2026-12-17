@@ -29,6 +29,25 @@ class Player {
     return { x: CONFIG.px(s.x), y: CONFIG.px(s.y) };
   }
 
+  // Pad a party to at least `min` players with bot teammates (picking unused heroes first).
+  static fillParty(party, min = CONFIG.coop.minPlayers) {
+    const out = party.map(e => Object.assign({}, e));
+    const heroes = Object.keys(CONFIG.heroes);
+    while (out.length < min) {
+      const used = out.map(p => p.hero);
+      const hero = heroes.find(h => !used.includes(h)) || heroes[out.length % heroes.length];
+      const defSkills = Object.values(CONFIG.sim.loadouts[hero] || {})[0];
+      out.push({
+        name: 'Bot ' + (out.length + 1),
+        hero,
+        skills: Hero.loadout(hero, defSkills),
+        bot: true,
+        strategy: CONFIG.coop.botStrategy,
+      });
+    }
+    return out;
+  }
+
   // This screen's player: its feedback (sounds, gold pop-ups, refusals) plays here. On the online server that is the
   // player whose command is running (server/room.mjs sets scene.me), and player 0 otherwise, so feedback every player
   // shares (a level-up, a bounty) is recorded once for everyone.

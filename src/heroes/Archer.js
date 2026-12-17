@@ -12,6 +12,7 @@ class ArcherKit extends HeroKit {
 
   get moveShoot() { return this.rapidT > 0; }
   get moveMul() { return this.rapidT > 0 && this.rapidDef && this.rapidDef.moveBoost ? 1 + this.rapidDef.moveBoost : 1; }
+  get basicDmgMul() { return this.rapidT > 0 && this.rapidDef && this.rapidDef.dmgBonus ? 1 + this.rapidDef.dmgBonus : 1; }
 
   onBasicHit(e) {
     if (this.rapidT > 0 && this.rapidDef.suppress && e.alive) e.applySlow(this.rapidDef.suppress, this.rapidDef.suppressTime);
@@ -24,7 +25,7 @@ class ArcherKit extends HeroKit {
     const extras = Combat.enemiesInRadius(t.x, t.y, d.multiRange).filter(e => e !== t).slice(0, d.multi);
     for (const e of extras) {
       const dir = { x: e.x - h.x, y: e.y - h.y }, l = Math.hypot(dir.x, dir.y) || 1;
-      this.arrow(d, { x: dir.x / l, y: dir.y / l }, d.multiSpeed, d.multiDist, dmg * d.multiMul, { color: 0xfde047 });
+      this.arrow(d, { x: dir.x / l, y: dir.y / l }, d.multiSpeed, d.multiDist, dmg * d.multiMul, { color: 0xfde047, pierce: d.multiPierce || 0 });
     }
   }
 

@@ -166,7 +166,7 @@ const CONFIG = {
     clearDelay: 15,             // s between a cleared wave and the next one
     // Late-game ramp: past wave `from` every enemy gets 1 + hp[N - 1] × (wave - from)^pow × HP and 1 + dmg[N - 1] × the
     // same × damage (N players; WaveManager.mods `ramp` and `dmg`).
-    ramp: { from: 10, pow: 2, hp: [0.0175, 0.024, 0.032, 0.04, 0.048, 0.056], dmg: [0.0085, 0.011, 0.014, 0.017, 0.02, 0.023] },
+    ramp: { from: 10, pow: 2, hp: [0.022, 0.029, 0.037, 0.045, 0.053, 0.061], dmg: [0.012, 0.015, 0.018, 0.021, 0.024, 0.027] },
     // Wave modifiers: from wave `from`, every `every`th wave that brings no boss gets one of `types` (random), announced at
     // its start (WaveManager.planWave → plan.modifier). They change regular enemies only: `count` × enemies, and
     // `hp`, `gold`, `speed`, `rate` (attack speed) multipliers and flat `armor` on their mods.
@@ -183,7 +183,7 @@ const CONFIG = {
     earlyHp: { mul: 0.15, holdWaves: 2, fadeToWave: 8 },   // waves 1-2 have +15% HP, fading linearly to +0% at wave 8
     baseCount: 38,             // enemies in wave 1 (all spawns together)
     countPerWave: 12,          // + this many per wave after
-    enemyMul: 1.05,            // flat multiplier on enemy hp and damage
+    enemyMul: 1.15,            // flat multiplier on enemy hp and damage
     scaling: 1.0,              // how fast waves ramp: e = (wave-1) * scaling
     hpLinear: 0.14,            // hp mul = enemyMul * (1 + hpLinear*e) * hpExp^e
     hpExp: 1.115,
@@ -213,7 +213,7 @@ const CONFIG = {
   enemies: {
     grunt: { desc: 'Kaiju Categoria I de ataque corpo a corpo. Avança em bando.', name: 'Rastejante', shape: 'circle', color: 0xd94040, radius: 11, hp: 35, speed: 138, damage: 3, range: 22, rate: 1.0, armor: 0, aggro: 160, gold: 2 / 3 },
     runner: { desc: 'Kaiju veloz e frágil, o primeiro a alcançar a avenida.', name: 'Celeris', shape: 'triangle', color: 0xff5a5a, radius: 9, hp: 20, speed: 233, damage: 2, range: 20, rate: 1.4, armor: 0, aggro: 140, gold: 1 / 3 },
-    brute: { desc: 'Kaiju blindado lento de alto impacto.', name: 'Couraçado', shape: 'square', color: 0x8b1a1a, radius: 16, hp: 140, speed: 87, damage: 9, range: 24, rate: 0.7, armor: 6, aggro: 150, gold: 5 / 3 },
+    brute: { desc: 'Kaiju blindado lento de alto impacto.', name: 'Couraçado', shape: 'square', color: 0x8b1a1a, radius: 16, hp: 115, speed: 87, damage: 7, range: 24, rate: 0.7, armor: 4, aggro: 150, gold: 5 / 3 },
     archer: { desc: 'Kaiju que cospe ácido à distância atrás da linha de frente.', name: 'Ácido-Spitter', shape: 'diamond', color: 0xe0505a, radius: 10, hp: 28, speed: 126, damage: 3, range: 220, rate: 0.8, armor: 0, aggro: 240, gold: 2 / 3, ranged: true, projSpeed: 520, keepRange: 110, kiteMul: 0.8 },   // backs away from units inside keepRange px, still shooting
     sapper: { desc: 'Ignora mechs e avança contra torres e usinas, causando dano extra a estruturas.', name: 'Demolidor', shape: 'square', color: 0xe0802a, radius: 11, hp: 48, speed: 129, damage: 4, range: 24, rate: 1.0, armor: 2, aggro: 120, gold: 1, structureMul: 4, structureBreaker: 520, prefers: 'mine' },   // ignores hero/creeps, rushes structures within this range (else the Keep), a Gold Mine in range first
     shaman: {
@@ -252,7 +252,7 @@ const CONFIG = {
   // CONFIG.waves.ramp's hp and dmg coefficients, `elite` the elite chance, `hpMul` / `dmgMul` scale all enemy HP / dmg.
   difficulty: {
     normal: { name: 'Normal', desc: 'Desafio equilibrado até a onda 30. Bons builds e posicionamento vencem o Leviatã Alfa.', ramp: 1, elite: 1, hpMul: 1, dmgMul: 1 },
-    hard: { name: 'Difícil', desc: 'Kaijus mais resistentes e letais, com elites mais frequentes. Exige domínio para vencer.', ramp: 1.6, elite: 1.6, hpMul: 1.4, dmgMul: 1.35 },
+    hard: { name: 'Difícil', desc: 'Kaijus mais resistentes e letais, com elites mais frequentes. Exige domínio para vencer.', ramp: 1.25, elite: 1.45, hpMul: 1.2, dmgMul: 1.25 },
   },
 
   // ---------------------------------------------------------------- BOSSES
@@ -337,12 +337,12 @@ const CONFIG = {
     },
     tyrant: {
       desc: 'O Kaiju Categoria V final. Varre o litoral com Sopro Atômico, rompe o solo em fissuras tectônicas e libera o Pulso de Extinção.',
-      name: 'Leviatã Alfa', shape: 'hexagon', color: 0x3a1010, radius: 46, hp: 4800, speed: 72, damage: 125, range: 44, rate: 0.5,
-      armor: 8, aggro: 340, gold: 600, boss: true, final: true, structureMul: 1,
+      name: 'Leviatã Alfa', shape: 'hexagon', color: 0x3a1010, radius: 46, hp: 3300, speed: 72, damage: 125, range: 44, rate: 0.5,
+      armor: 5, aggro: 340, gold: 600, boss: true, final: true, structureMul: 1,
       hint: 'suas escamas resistem a tudo — vigie o instante em que o reator ventila calor',
       mechanics: ['atomicBreath', 'tectonicRift', 'extinctionPulse', 'enrage'],
       spriteScale: 1,         // native 128x128 -> 256x256 box already scales 2x over regular units
-      scalesMul: 0.72,
+      scalesMul: 0.84,
       breathEvery: 11, breathWindup: 1.2, breathDuration: 2.8, breathLen: 480, breathWidth: 38, breathArc: 2.45,
       breathTick: 0.2, breathDps: 135, breathStructMul: 0.6,
       breathTrailFirst: 0.45, breathTrailEvery: 0.55, breathTrailRadius: 52, breathTrailTime: 5.0, breathTrailDps: 32,
@@ -364,10 +364,10 @@ const CONFIG = {
   // spawnWindow: a co-op wave (bosses included) spawns within this many s.
   // botStrategy: a new lobby bot's playstyle and the ?players=N dev teammates' (a CONFIG.sim.strategies key).
   coop: {
-    maxPlayers: 6, botStrategy: 'turtle',
+    minPlayers: 3, maxPlayers: 6, botStrategy: 'turtle',
     enemyCount: [1, 1.9, 2.8, 3.7, 4.6, 5.5],
     enemyHp: [1, 1.15, 1.25, 1.35, 1.45, 1.55],
-    bossHp: [1, 1.9, 2.8, 3.7, 4.6, 5.5],
+    bossHp: [1, 1.65, 2.3, 2.95, 3.6, 4.25],
     bossDmg: [1, 1.15, 1.25, 1.35, 1.45, 1.55],
     goldScale: [1, 1.35, 1.65, 1.9, 2.1, 2.3],
     playerColors: [0xffd23f, 0x38bdf8, 0x7cf29a, 0xff7ad9, 0xff9f43, 0xb18cff],
@@ -386,38 +386,38 @@ const CONFIG = {
     warrior: {
       name: 'Titã Brasa', tagline: 'Corpo a corpo · tanque · corta tudo à frente', color: 0x3b82f6, radius: 15,
       hp: 780, hpRegen: 5,
-      damage: 36, attackRate: 0.9, windup: 0.24, range: 34, armor: 6,
+      damage: 46, attackRate: 0.9, windup: 0.24, range: 34, armor: 6,
       speed: 255, accel: 9000, acquireRange: 220,
-      perLevel: { hp: 85, hpRegen: 0.6, damage: 4.8, attackSpeed: 0.035, speed: 0.008 },
-      attack: 'cleave', cleaveReach: 70, cleaveArc: 120, cleaveKnock: 60, attackDesc: 'Ataque: Lâmina de Plasma atinge todos os kaijus em cone à frente',
+      perLevel: { hp: 85, hpRegen: 0.6, damage: 7.5, attackSpeed: 0.035, speed: 0.008 },
+      attack: 'cleave', cleaveReach: 82, cleaveArc: 120, cleaveKnock: 60, attackDesc: 'Ataque: Lâmina de Plasma atinge todos os kaijus em cone à frente',
       desc: 'Jaeger de combate corpo a corpo com Lâmina de Plasma e blindagem pesada. A maior vida e armadura permitem segurar uma rota sozinho enquanto propulsões, saltos, o sinalizador tático e o ciclone de plasma dominam a linha de frente.',
     },
     mage: {
       name: 'Trovão Azul', tagline: 'Artilharia · frágil · ágil · esferas explosivas', color: 0xa855f7, radius: 13,
       hp: 600, hpRegen: 2.5,
-      damage: 28, attackRate: 1.05, windup: 0.2, range: 230, armor: 3,
+      damage: 36, attackRate: 1.05, windup: 0.2, range: 230, armor: 3,
       speed: 290, accel: 9000, acquireRange: 300,
-      perLevel: { hp: 75, hpRegen: 0.35, damage: 4.8, attackSpeed: 0.04, speed: 0.015 },
-      attack: 'splash', splashRadius: 56, projSpeed: 820, attackDesc: 'Ataque: esfera de plasma que explode em pequena área',
+      perLevel: { hp: 75, hpRegen: 0.35, damage: 7.0, attackSpeed: 0.04, speed: 0.015 },
+      attack: 'splash', splashRadius: 68, projSpeed: 820, attackDesc: 'Ataque: esfera de plasma que explode em pequena área',
       desc: 'Jaeger de artilharia de plasma, esferas explosivas, criogenia e arcos elétricos. Com a menor vida do trio, sobrevive mantendo distância e reposicionando antes que a horda alcance seu chassi.',
     },
     archer: {
       name: 'Falcão Costeiro', tagline: 'Longo alcance · canhão duplo · disparos divididos', color: 0x22c55e, radius: 13,
       hp: 540, hpRegen: 2.8,
-      damage: 22, attackRate: 1.7, windup: 0.16, range: 260, armor: 3,
+      damage: 32, attackRate: 1.7, windup: 0.16, range: 260, armor: 3,
       speed: 270, accel: 9000, acquireRange: 400,
-      perLevel: { hp: 68, hpRegen: 0.45, damage: 3.8, attackSpeed: 0.045, speed: 0.011 },
-      attack: 'arrow', projSpeed: 1800, split: 1, splitMul: 0.7, splitRange: 260,
-      attackDesc: 'Ataque: disparo eletromagnético veloz; um segundo projétil acerta um kaiju próximo com 70% do dano',
+      perLevel: { hp: 68, hpRegen: 0.45, damage: 6.8, attackSpeed: 0.045, speed: 0.011 },
+      attack: 'arrow', projSpeed: 1800, split: 2, splitMul: 0.75, splitRange: 260,
+      attackDesc: 'Ataque: disparo eletromagnético veloz; dois projéteis extras acertam kaijus próximos com 75% do dano',
       desc: 'Jaeger tático de longo alcance com canhão eletromagnético duplo e poder de fogo pesado. O disparo mais rápido e de maior alcance derrete enxames e chefes de longe enquanto salvas, chuvas de fragmentação e minas varrem as rotas.',
     },
     engineer: {
       name: 'Forja Naval', tagline: 'Engenheiro tático · torretas · controle de área', color: 0xf59e0b, radius: 14,
       hp: 640, hpRegen: 4,
-      damage: 25, attackRate: 1.25, windup: 0.18, range: 215, armor: 5,
+      damage: 34, attackRate: 1.25, windup: 0.18, range: 215, armor: 5,
       speed: 265, accel: 9000, acquireRange: 300,
-      perLevel: { hp: 74, hpRegen: 0.45, damage: 4.0, attackSpeed: 0.04, speed: 0.01 },
-      attack: 'splash', splashRadius: 42, projSpeed: 960, shieldMul: 2.0,
+      perLevel: { hp: 74, hpRegen: 0.45, damage: 6.5, attackSpeed: 0.04, speed: 0.01 },
+      attack: 'splash', splashRadius: 56, projSpeed: 960, shieldMul: 2.0,
       attackDesc: 'Ataque: carga de plasma que explode em pequena área e causa o dobro de dano a escudos',
       desc: 'Jaeger de engenharia naval focado em controle de área: implanta torretas autônomas, ergue campos de contenção, desestabiliza escudos kaijus com pulsos EMP e dispara o Canhão Solar.',
     },
@@ -437,8 +437,8 @@ const CONFIG = {
     ascensionEvery: 5,
     ascensionMax: 2,
     // Skills scale with hero level (per level above 1)
-    skillScaling: { damage: 0.08, radius: 0.015, duration: 0.025, cdr: 0.015, cdrCap: 0.3 },
-    totalCdrCap: 0.6,        // level cdr + item cdr combined
+    skillScaling: { damage: 0.065, radius: 0.015, duration: 0.018, cdr: 0.015, cdrCap: 0.3 },
+    totalCdrCap: 0.5,        // level cdr + item cdr combined
   },
 
   // Native skill of every mech: fixed key, always available, not picked and with no ascension tiers. The mech flies
@@ -496,26 +496,26 @@ const CONFIG = {
     },
     mage: {
       lightning: {
-        name: 'Arco Tesla', cast: 'aim', aim: 'target', cd: 5.5, range: 560, damage: 255, jumps: 8, jumpRange: 240, falloff: 0.9,
-        icon: ['triangle', 0x7ee8ff], desc: 'Dispara um arco elétrico que salta entre até 9 kaijus, um pouco mais fraco a cada salto.',
-        up: [{ name: 'Tempestade de Íons', desc: 'Mais três saltos com maior alcance; kaijus atingidos ficam lentos.', jumps: 11, jumpRange: 320, slow: 0.7, slowTime: 1 },
-        { name: 'Nuvem Ionizada', desc: 'Uma nuvem elétrica permanece sobre o último alvo, atingindo kaijus próximos por 3s.', cloudTime: 3, cloudRange: 220, cloudEvery: 0.4, cloudMul: 0.35 }]
+        name: 'Arco Tesla', cast: 'aim', aim: 'target', cd: 5.5, range: 560, damage: 255, adMul: 0.8, jumps: 10, jumpRange: 240, falloff: 0.9,
+        icon: ['triangle', 0x7ee8ff], desc: 'Dispara um arco elétrico que salta entre até 11 kaijus, um pouco mais fraco a cada salto.',
+        up: [{ name: 'Tempestade de Íons', desc: 'Mais quatro saltos com maior alcance; kaijus atingidos ficam lentos.', jumps: 14, jumpRange: 320, slow: 0.7, slowTime: 1 },
+        { name: 'Nuvem Ionizada', desc: 'Uma nuvem elétrica permanece sobre o último alvo, atingindo até 3 kaijus próximos por 3,5s.', cloudTime: 3.5, cloudRange: 230, cloudEvery: 0.4, cloudMul: 0.45, cloudTargets: 3 }]
       },
       freeze: {
-        name: 'Descarga Criogênica', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 13, range: 500, radius: 130, damage: 55, freeze: 1.2,
+        name: 'Descarga Criogênica', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 13, range: 500, radius: 130, damage: 95, adMul: 0.8, freeze: 1.2,
         icon: ['hexagon', 0x5ee0ff], desc: 'Congela kaijus na área, prendendo-os no lugar.',
-        up: [{ name: 'Permafrost', desc: 'Deixa um campo criogênico por 2,5s que desacelera em 60% e causa dano contínuo a quem entrar.', fieldTime: 2.5, fieldTick: 0.5, fieldSlow: 0.4, fieldDps: 25 },
-        { name: 'Zero Absoluto', desc: 'Kaijus congelados que morrem estilhaçam, congelando e ferindo os próximos; kaijus congelados recebem 20% mais dano.', shatter: true, shatterRadius: 120, shatterStun: 0.5, bonusVuln: 0.2 }]
+        up: [{ name: 'Permafrost', desc: 'Deixa um campo criogênico por 2,5s que desacelera em 60% e causa dano contínuo a quem entrar.', fieldTime: 2.5, fieldTick: 0.5, fieldSlow: 0.4, fieldDps: 40 },
+        { name: 'Zero Absoluto', desc: 'Kaijus congelados que morrem estilhaçam, congelando e ferindo os próximos; kaijus congelados recebem 20% mais dano.', shatter: true, shatterRadius: 120, shatterStun: 0.5, shatterMul: 0.85, bonusVuln: 0.2 }]
       },
       pool: {
-        name: 'Vazamento Tóxico', cast: 'aim', aim: 'circle', cd: 10, range: 450, radius: 115, duration: 5, dps: 34, tick: 0.5, slow: 0.7,
+        name: 'Vazamento Tóxico', cast: 'aim', aim: 'circle', cd: 10, range: 450, radius: 115, duration: 5, dps: 42, tick: 0.5, slow: 0.7,
         icon: ['circle', 0x7cd63c], desc: 'Contamina o solo por 5s: dano contínuo e desaceleração de 30%.',
         up: [{ name: 'Mancha Corrosiva', desc: 'A poça desliza em direção ao kaiju mais próximo e a lentidão persiste após sair.', creep: 45, linger: 2 },
         { name: 'Ruptura Química', desc: 'Kaijus abatidos dentro da área geram poças menores; a poça explode ao expirar.', bloom: true, bloomRadius: 0.5, bloomTime: 2, erupt: 1.4, eruptSlowTime: 2 }]
       },
       meteor: {
-        name: 'Bombardeio Orbital', ult: true, anim: 'spell2', cast: 'aim', aim: 'circle', cd: 24, range: 620, radius: 150, warn: 0.75, damage: 320, knock: 220, burnDps: 50, burnTime: 3, tick: 0.5,
-        icon: ['circle', 0xff5030], desc: 'Um projétil orbital telegrafado por 0,75s. Dano em área massivo e o solo arde em plasma por 3s.',
+        name: 'Bombardeio Orbital', ult: true, anim: 'spell2', cast: 'aim', aim: 'circle', cd: 24, range: 620, radius: 150, warn: 0.55, damage: 360, adMul: 1.5, knock: 220, burnDps: 65, burnTime: 3, tick: 0.5,
+        icon: ['circle', 0xff5030], desc: 'Um projétil orbital telegrafado por 0,55s. Dano em área massivo e o solo arde em plasma por 3s.',
         up: [{ name: 'Chuva Orbital', desc: 'Três bombardeios caem em sequência ao redor do alvo.', shower: 3, showerDelay: 0.3, showerMul: 0.7, showerRadius: 0.75 },
         { name: 'Extinção', desc: 'A cratera entra em erupção mais duas vezes, marcando sobreviventes para receber +25% de dano.', eruptions: 2, eruptionDelay: 0.9, scorch: 0.25, scorchTime: 3 }]
       },
@@ -540,10 +540,10 @@ const CONFIG = {
         { name: 'Rede de Demolição', desc: 'Uma mina detona todas as minas armadas e as explosões deixam o solo incendiado.', network: true, scorchTime: 3, scorchDps: 40 }]
       },
       rapid: {
-        name: 'Sobrecarga Balística', ult: true, cast: 'instant', cd: 30, duration: 6, atkSpeed: 1, utility: true,
-        icon: ['circle', 0xfde047], desc: 'Dobra a cadência de disparo por 6s e permite atirar em movimento.',
-        up: [{ name: 'Fogo Supressor', desc: 'Seus disparos desaceleram e a Sobrecarga dura 2s a mais.', duration: 8, suppress: 0.7, suppressTime: 1 },
-        { name: 'Tempestade de Chumbo', desc: 'Cada ataque dispara em mais dois kaijus próximos e você se move 20% mais rápido.', multi: 2, moveBoost: 0.2, multiRange: 340, multiSpeed: 1300, multiDist: 520, multiMul: 0.7 }]
+        name: 'Sobrecarga Balística', ult: true, cast: 'instant', cd: 26, duration: 7, atkSpeed: 1.2, dmgBonus: 0.35, utility: true,
+        icon: ['circle', 0xfde047], desc: 'Aumenta em 120% a cadência e em 35% o dano dos disparos por 7s, permitindo atirar em movimento.',
+        up: [{ name: 'Fogo Supressor', desc: 'Seus disparos desaceleram e a Sobrecarga dura 2s a mais.', duration: 9, suppress: 0.7, suppressTime: 1 },
+        { name: 'Tempestade de Chumbo', desc: 'Cada ataque dispara projéteis perfurantes em mais três kaijus próximos e você se move 20% mais rápido.', multi: 3, moveBoost: 0.2, multiRange: 340, multiSpeed: 1300, multiDist: 520, multiMul: 0.85, multiPierce: 2 }]
       },
     },
     engineer: {
@@ -555,25 +555,25 @@ const CONFIG = {
         { name: 'Munição Criogênica', desc: 'Os disparos da torreta explodem em pequena área e desaceleram kaijus em 30%.', splash: 68, slow: 0.7, slowTime: 1.5 }]
       },
       emp: {
-        name: 'Granada EMP', cast: 'aim', aim: 'circle', cd: 12, range: 520, radius: 145, damage: 95, adMul: 1.1,
-        stun: 1.1, shieldMul: 3.0, vuln: 0.25, vulnTime: 4, elem: 'shock',
-        icon: ['hexagon', 0x22d3ee], desc: 'Detona um pulso eletromagnético: atordoa por 1,1s, causa dano triplo a escudos e deixa kaijus 25% mais vulneráveis.',
+        name: 'Granada EMP', cast: 'aim', aim: 'circle', cd: 13.5, range: 520, radius: 145, damage: 95, adMul: 1.1,
+        stun: 0.85, shieldMul: 3.0, vuln: 0.25, vulnTime: 4, elem: 'shock',
+        icon: ['hexagon', 0x22d3ee], desc: 'Detona um pulso eletromagnético: atordoa por 0,85s, causa dano triplo a escudos e deixa kaijus 25% mais vulneráveis.',
         up: [{ name: 'Campo Estático', desc: 'Deixa uma zona ionizada por 3,5s que fere e desacelera kaijus dentro.', zoneTime: 3.5, zoneDps: 30, zoneSlow: 0.65 },
-        { name: 'Curto-Circuito', desc: 'Cada kaiju atingido libera uma onda elétrica secundária em área.', chainBurst: true, chainRadius: 110, chainDamage: 65 }]
+        { name: 'Curto-Circuito', desc: 'Cada kaiju atingido libera uma onda elétrica secundária em área.', chainBurst: true, chainRadius: 110, chainDamage: 45, chainMax: 4 }]
       },
       barricade: {
-        name: 'Campo de Contenção', cast: 'aim', aim: 'circle', cd: 14, range: 460, radius: 135, duration: 4.5,
+        name: 'Campo de Contenção', cast: 'aim', aim: 'circle', cd: 15, range: 460, radius: 135, duration: 4.5,
         slow: 0.45, dps: 26, tick: 0.5, allyShield: 0.25,
         icon: ['hexagon', 0x60a5fa], desc: 'Cria uma barreira de plasma por 4,5s que retém kaijus (-55% velocidade), causa dano contínuo e protege aliados dentro.',
-        up: [{ name: 'Âncora Gravitacional', desc: 'Puxa levemente os kaijus para o centro e aumenta o dano contínuo.', pull: 95, dps: 42 },
-        { name: 'Colapso Térmico', desc: 'Ao expirar, o campo explode causando dano pesado e atordoando por 0,8s.', detonate: true, detonateDmg: 140, detonateStun: 0.8 }]
+        up: [{ name: 'Âncora Gravitacional', desc: 'Puxa levemente os kaijus para o centro e aumenta o dano contínuo.', pull: 95, dps: 34 },
+        { name: 'Colapso Térmico', desc: 'Ao expirar, o campo explode causando dano pesado e atordoando por 0,6s.', detonate: true, detonateDmg: 140, detonateStun: 0.6 }]
       },
       orbitalBeam: {
         name: 'Canhão Solar', ult: true, cast: 'aim', aim: 'circle', cd: 34, range: 600, radius: 115, duration: 5,
-        dps: 125, tick: 0.25, chase: 115, chaseRange: 380, elem: 'burn',
+        dps: 100, tick: 0.25, chase: 115, chaseRange: 380, elem: 'burn',
         icon: ['circle', 0xff7a1a], desc: 'Foca um feixe solar contínuo por 5s que persegue o kaiju mais próximo e incendeia o alvo.',
-        up: [{ name: 'Fusão Intensa', desc: 'Feixe mais largo e deixa o solo queimando com dano adicional.', radius: 145, burnDps: 30, burnTime: 3, burnEvery: 1.0, burnTick: 0.5, burnRadiusMul: 0.75 },
-        { name: 'Feixes Gêmeos', desc: 'Um segundo feixe menor surge ao lado e ambos detonam em explosão solar ao terminar.', twin: true, twinDx: 90, twinDy: -45, twinRadiusMul: 0.65, twinDmgMul: 0.6, finaleDmg: 280, finaleRadius: 175 }]
+        up: [{ name: 'Fusão Intensa', desc: 'Feixe mais largo e deixa o solo queimando com dano adicional.', radius: 145, burnDps: 22, burnTime: 3, burnEvery: 1.4, burnTick: 0.5, burnRadiusMul: 0.75 },
+        { name: 'Feixes Gêmeos', desc: 'Um segundo feixe menor surge ao lado e ambos detonam em explosão solar ao terminar.', twin: true, twinDx: 90, twinDy: -45, twinRadiusMul: 0.65, twinDmgMul: 0.45, finaleDmg: 210, finaleRadius: 175 }]
       },
     },
   },
@@ -587,19 +587,19 @@ const CONFIG = {
     hp: 1600, hpPerLevel: 400,
     unlockEvery: 5,                  // waves per new level: level 2 at wave 5, level 3 at wave 10, ...
     cost: { base: 400, growth: 1.4 },
-    creepScaling: 0.28,              // creep hp/damage multiplier per level above 1 (geometric)
-    towerScaling: 0.30,              // lane tower hp/damage multiplier per level above 1 (geometric)
+    creepScaling: 0.42,              // creep hp/damage multiplier per level above 1 (geometric)
+    towerScaling: 0.42,              // lane tower hp/damage multiplier per level above 1 (geometric)
     buildingScaling: 0.20,           // built tower hp/damage multiplier per level above 1 (geometric)
     attack: {
-      from: 2, damage: 85, damageGrowth: 0.32, range: 1080, rangePerLevel: 30, rangeMax: 1320,
-      rate: 1.0, ratePerLevel: 0.05, rateMax: 1.8, shotsEvery: 5
+      from: 2, damage: 160, damageGrowth: 0.42, range: 1080, rangePerLevel: 30, rangeMax: 1320,
+      rate: 1.35, ratePerLevel: 0.05, rateMax: 1.8, shotsEvery: 2
     },   // +1 shot every shotsEvery levels
     repair: { from: 4, base: 10, perLevel: 2 },   // HP/s to the Keep and structures within repairRadius
     repairRadius: 1200,  // a repairing Keep also repairs structures this close (px), same HP/s
   },
   tower: {               // allied lane tower (fixed on the map; destroyed for good)
     desc: 'Bateria Costeira fixa na rota, destruída em definitivo se cair. Enquanto alguma estiver de pé, a Base fica protegida.',
-    hp: 1600, armor: 6, range: 390, damage: 48, rate: 1.0, projSpeed: 750,
+    hp: 1600, armor: 6, range: 390, damage: 78, rate: 1.2, projSpeed: 750,
     regenPct: 0.02,      // allied lane towers: max HP per second, always on
   },
   allies: {              // lane creeps: spawned at the Keep when a wave starts, march down their lane toward the enemy spawn
@@ -619,8 +619,8 @@ const CONFIG = {
     // distance, than the slot, and paths to it from there)
     slotSnap: 12,        // px radius a hold or rally slot is moved by onto walkable ground (WaveManager.holdPoint/slotAround)
     regroupArrive: 4,    // px from its hold slot that counts as arrived
-    soldier: { desc: 'Mech leve corpo a corpo. Sai da Base a cada onda e patrulha sua rota.', name: 'Mech de Patrulha', shape: 'circle', color: 0x4a8fe0, radius: 10, hp: 200, damage: 17, range: 22, rate: 1.0, armor: 3, speed: 110, aggro: 230 },
-    archer: { desc: 'Mech artilheiro à distância: um para cada grupo de Mechs de Patrulha na rota.', name: 'Mech Artilheiro', shape: 'diamond', color: 0x6fb6ff, radius: 9, hp: 120, damage: 16, range: 210, rate: 0.9, armor: 1, speed: 110, aggro: 260, ranged: true, projSpeed: 600 },
+    soldier: { desc: 'Mech leve corpo a corpo. Sai da Base a cada onda e patrulha sua rota.', name: 'Mech de Patrulha', shape: 'circle', color: 0x4a8fe0, radius: 10, hp: 320, damage: 32, range: 22, rate: 1.0, armor: 3, speed: 110, aggro: 230 },
+    archer: { desc: 'Mech artilheiro à distância: um para cada grupo de Mechs de Patrulha na rota.', name: 'Mech Artilheiro', shape: 'diamond', color: 0x6fb6ff, radius: 9, hp: 190, damage: 30, range: 210, rate: 0.9, armor: 1, speed: 110, aggro: 260, ranged: true, projSpeed: 600 },
   },
   // Hero summons (Stone Golem, Mirror Image; src/entities/Summon.js). Per-summon numbers are in the skill defs.
   summon: {
@@ -681,17 +681,17 @@ const CONFIG = {
   // stats: per item level, summed by Hero.recalcStats and capped by itemCaps.
   // effect: per-item behaviour settings that do not scale with item level (read by the entity that implements it).
   items: {
-    sword: { name: 'Lâmina de Titânio', color: 0xc0c6d0, shape: 'triangle', heroes: ['warrior', 'archer', 'engineer'], stats: { itemDamage: 20 } },   // itemDamage: capped attack damage
+    sword: { name: 'Lâmina de Titânio', color: 0xc0c6d0, shape: 'triangle', heroes: ['warrior', 'archer', 'engineer'], stats: { itemDamage: 28 } },   // itemDamage: capped attack damage
     gloves: { name: 'Servomotores Rápidos', color: 0xf2c14e, shape: 'circle', stats: { attackSpeed: 0.3, attackCdr: 0.05 } },   // attackCdr: s off Q/W/E cooldowns per basic attack
     stalker: { name: 'Propulsores Costeiros', color: 0x38bdf8, shape: 'square', stats: { speed: 25, critChance: 0.12 } },
     edge: { name: 'Mira Crítica', color: 0xfb7185, shape: 'triangle', stats: { critDamage: 0.3 } },
     aegis: { name: 'Escudo Égide', color: 0x93c5fd, shape: 'hexagon', heroes: ['warrior', 'engineer'], stats: { armor: 8, hp: 180, shield: 0.08, thorns: 0.2 }, effect: { recharge: 12, minRecharge: 2 } },
     bloodstone: { name: 'Nanorrobôs de Reparo', color: 0xef4444, shape: 'diamond', heroes: ['warrior', 'engineer'], stats: { hp: 150, hpRegen: 5, damage: 14, killHeal: 0.006 } },
     hourglass: { name: 'Resfriador de Núcleo', color: 0xe8d9a0, shape: 'hexagon', stats: { cdr: 0.12 } },
-    fang: { name: 'Sifão Bioenergético', color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.12, skillLifesteal: 0.035 } },   // lifesteal: basic attacks; skillLifesteal: skill hits
+    fang: { name: 'Sifão Bioenergético', color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.10, skillLifesteal: 0.02 } },   // lifesteal: basic attacks; skillLifesteal: skill hits
     storm: { name: 'Bobina Tesla', color: 0x7ee8ff, shape: 'diamond', heroes: ['archer'], stats: { damage: 12, chain: 2 }, effect: { chainMul: 0.7 } },
     spellblade: { name: 'Capacitor de Pulso', color: 0xc084fc, shape: 'triangle', heroes: ['warrior', 'mage', 'engineer'], stats: { spellblade: 1 }, effect: { window: 4 } },
-    sigil: { name: 'Amplificador de Plasma', color: 0xc77dff, shape: 'circle', stats: { skillDamage: 0.3 } },
+    sigil: { name: 'Amplificador de Plasma', color: 0xc77dff, shape: 'circle', stats: { skillDamage: 0.24 } },
     frostfire: { name: 'Módulo Termo-Crio', color: 0x67e8f9, shape: 'circle', heroes: ['mage', 'archer', 'engineer'], stats: { frostfire: 1.5 }, effect: { every: 4, radius: 140, slow: 0.6, slowTime: 2 } },   // frostfire: nova damage × attack damage
     ward: { name: 'Barreira de Pulso', color: 0x818cf8, shape: 'square', heroes: ['mage', 'archer', 'engineer'], stats: { hp: 60, ward: 0.08 }, effect: { time: 3 } },   // each skill cast: a ward x max HP shield for time s
   },
@@ -699,7 +699,7 @@ const CONFIG = {
   itemPickCount: 4,   // offered per pick; items whose capped stats are all at itemCaps are never offered
   itemReroll: { base: 50, growth: 1.5 },   // a new offer costs base x growth^(re-rolls already bought this run) gold
   itemPickOwnedWeight: 1,   // pick weight = 1 + item level x this (owned items show up more)
-  itemCaps: { cdr: 0.4, lifesteal: 0.35, skillLifesteal: 0.10, thorns: 0.8, critChance: 0.6, critDamage: 0.6, shield: 0.36, ward: 0.24, killHeal: 0.05, spellblade: 3, chain: 6, skillDamage: 1.5, itemDamage: 200, attackCdr: 0.15, frostfire: 4.5 },
+  itemCaps: { cdr: 0.4, lifesteal: 0.28, skillLifesteal: 0.06, thorns: 0.8, critChance: 0.6, critDamage: 0.6, shield: 0.36, ward: 0.18, killHeal: 0.05, spellblade: 3, chain: 6, skillDamage: 1.2, itemDamage: 280, attackCdr: 0.15, frostfire: 4.5 },
 
   // ---------------------------------------------------------------- BOSS RELICS
   // Offered once per boss wave cleared (1 of relicPickCount random unowned relics).
@@ -707,11 +707,11 @@ const CONFIG = {
   relics: {
     overclock: { name: 'Sobrecarga de Proximidade', color: 0x38bdf8, desc: 'Usar uma habilidade acelera todas as torres em 320px em +45% de cadência por 3s.', radius: 320, rateMul: 0.45, duration: 3 },
     unstable: { name: 'Reator Instável', color: 0xf97316, desc: '+15% de redução de recarga e +20% de dano de habilidades, mas cada conjuração consome 6% da vida atual.', cdr: 0.15, skillDmg: 0.2, hpCost: 0.06 },
-    cryoShatter: { name: 'Estilhaço Criogênico', color: 0x67e8f9, desc: 'Kaijus desacelerados ou congelados sofrem +15% de dano e explodem ao morrer causando dano em área.', slowVuln: 0.15, shatterRadius: 85, shatterMul: 0.22, shatterCapBase: 100, shatterCapPerLevel: 14 },
+    cryoShatter: { name: 'Estilhaço Criogênico', color: 0x67e8f9, desc: 'Kaijus desacelerados ou congelados sofrem +15% de dano e explodem ao morrer causando dano em área.', slowVuln: 0.15, shatterRadius: 75, shatterMul: 0.14, shatterCapBase: 65, shatterCapPerLevel: 8, shatterCd: 0.35 },
     warEng: { name: 'Engenharia de Guerra', color: 0xfacc15, desc: 'Estruturas têm +20% de vida e dano. Torres destruídas explodem em área e devolvem 45% do custo.', structMul: 0.2, explodeRadius: 150, explodeDmg: 180, refund: 0.45 },
     kaijuHarvest: { name: 'Colheita Abissal', color: 0x4ade80, desc: '+15% de créditos por abates e eliminações restauram 0,6% da vida máxima do Mech.', bountyMul: 0.15, killHeal: 0.006 },
     kineticBarrier: { name: 'Blindagem Cinética', color: 0x93c5fd, desc: 'Ganha +12 de armadura e todo ataque básico reduz a recarga das habilidades em 0,08s extra.', armor: 12, attackCdr: 0.08 },
-    orbitalSalvo: { name: 'Salva Orbital', color: 0xef4444, desc: 'A cada 8s um raio orbital cai sobre o kaiju mais forte próximo causando dano massivo em área.', every: 8, range: 650, radius: 130, dmgBase: 140, adMul: 1.5 },
+    orbitalSalvo: { name: 'Salva Orbital', color: 0xef4444, desc: 'A cada 10s um raio orbital cai sobre o kaiju mais forte próximo causando dano massivo em área.', every: 10, range: 650, radius: 130, dmgBase: 110, adMul: 1.1 },
     vanguardLink: { name: 'Elo de Vanguarda', color: 0xc084fc, desc: 'Mechs de patrulha aliados recebem +50% de vida e dano, e você recebe +15% de dano perto de aliados.', allyMul: 0.5, auraRange: 260, heroDmg: 0.15 },
   },
 
@@ -764,7 +764,6 @@ const CONFIG = {
     { id: 'win_all_heroes', name: 'Esquadrão Jaeger', desc: 'Vença com todos os 4 Mechs.', reward: 'Skin Obsidiana' },
     { id: 'endless_40', name: 'Além do Horizonte', desc: 'Alcance a onda 40 no Modo Infinito.' },
     { id: 'threat_4', name: 'Protocolo Extremo', desc: 'Vença com Nível de Ameaça 4 ou maior.' },
-    { id: 'all_maps', name: 'Estrategista Naval', desc: 'Vença nos 3 mapas disponíveis.' },
     { id: 'full_shield', name: 'Linha Intacta', desc: 'Vença sem perder nenhuma Bateria Costeira.' },
     { id: 'synergy_master', name: 'Fusão Completa', desc: 'Ative 2 ou mais Sinergias em uma mesma partida.' },
     { id: 'event_hunter', name: 'Caçador Tático', desc: 'Complete 3 eventos de mapa em uma única partida.' },
@@ -913,6 +912,14 @@ const CONFIG = {
       balanced: { label: 'Equilibrado', desc: 'torres e níveis da Base alternados', hero: 'active', opening: ['arrow', 'keep', 'arrow'], loop: ['cannon', 'keep', 'arrow', 'frost'] },
       idle: { label: 'Mech Parado', desc: 'fica na Base e constrói como Retranca', hero: 'idle', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'] },
     },
+
+    // Scenarios swept by tools/sim.mjs (each entry runs hero × loadout × strategy × seeds).
+    scenarios: [
+      { players: 3, difficulty: 'normal' },
+      { players: 3, difficulty: 'hard' },
+      { players: 4, difficulty: 'normal' },
+      { players: 4, difficulty: 'hard' },
+    ],
 
     // Report flags
     flags: {

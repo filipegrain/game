@@ -254,8 +254,10 @@ async function rooms(url) {
   await sleep(Math.max(0, stopAt - performance.now()));
   stops.forEach(s => s());
   const a = A.clients[0].snap, b = B.clients[0].snap, ab = [...A.clients[0].b.values()], bb = [...B.clients[0].b.values()];
-  check(a.h.length === 3 && b.h.length === 2, `room A sees 3 heroes, room B sees 2`);
-  check(ab.some(x => x[1] === 'arrow') && ab.every(x => x[1] !== 'cannon') && bb.some(x => x[1] === 'cannon') && bb.every(x => x[1] !== 'arrow'), "neither room sees the other's building");
+  const minP = CONFIG.coop.minPlayers;
+  check(a.h.length === 3 && b.h.length === minP && B.starts[0].players[minP - 1].bot, `room A sees 3 heroes, room B auto-filled to ${minP} with a bot`);
+  const aHumanB = ab.filter(x => x[7] < 3), bHumanB = bb.filter(x => x[7] < 2);
+  check(aHumanB.some(x => x[1] === 'arrow') && aHumanB.every(x => x[1] !== 'cannon') && bHumanB.some(x => x[1] === 'cannon') && bHumanB.every(x => x[1] !== 'arrow'), "neither room sees the other's building");
   check(Math.abs(a.tick - b.tick) < 30 * 5, `both clocks ran in real time (ticks ${a.tick}, ${b.tick})`);
   for (const c of all) check(Math.abs(c.rate - 15) < 1.5, `${c.label} snapshots at ${c.rate.toFixed(2)} Hz`);
   report('rooms', [A.clients[0], B.clients[0]]);

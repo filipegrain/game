@@ -87,7 +87,7 @@ class EngineerKit extends HeroKit {
 
     if (def.chainBurst && hitList.length) {   // tier III: short-circuit secondary shockwaves
       const cr = h.skillRadius(def.chainRadius), cdmg = h.skillDamage(def.chainDamage);
-      for (const src of hitList.slice(0, 6)) {
+      for (const src of hitList.slice(0, def.chainMax)) {
         if (!src.alive) continue;
         this.areaHit(src.x, src.y, cr, cdmg, def, { hit: { color: '#7ee8ff', elem: 'shock' } });
         Feel.ring(src.x, src.y, cr, 0x7ee8ff, { from: 6, duration: 240, width: 3 });

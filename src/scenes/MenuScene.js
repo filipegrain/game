@@ -140,31 +140,29 @@ class MenuScene extends Phaser.Scene {
 
     let best = 0;
     try { best = parseInt(localStorage.getItem(CONFIG.score.bestKey) || '0', 10) || 0; } catch (e) { /* ignore */ }
-    L.add(this.add.text(MENU.side, MENU.footerY, 'RECORDE  ' + best, { fontFamily: FONT, fontSize: '14px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0, 0.5));
-    L.add(this.add.text(CONFIG.VIEW_W - MENU.side, MENU.footerY, this.botEdit ? 'ENTER: CONCLUIR  ·  ESC: CANCELAR' : 'ENTER PARA JOGAR',
-      { fontFamily: FONT, fontSize: '11px', color: '#6b7280' }).setOrigin(1, 0.5));
-    L.add(this.add.text(CONFIG.VIEW_W / 2, 703, NATIVE_NOTE,
-      { fontFamily: FONT, fontSize: '11px', color: NATIVE_STYLE.css, fontStyle: 'bold' }).setOrigin(0.5));
+    L.add(this.add.text(MENU.side, 668, 'RECORDE  ' + best, { fontFamily: FONT, fontSize: '14px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0, 0.5));
+    L.add(this.add.text(MENU.side, 694, NATIVE_NOTE,
+      { fontFamily: FONT, fontSize: '11px', color: NATIVE_STYLE.css, fontStyle: 'bold' }).setOrigin(0, 0.5));
 
-    // Equal buttons along the bottom. PLAY opens the lobby (solo, local bots, online); bot mode has CANCEL / DONE.
-    const bw = this.botEdit ? 160 : 136, bh = 36, gap = this.botEdit ? 12 : 10, y = 652, count = this.botEdit ? 2 : 6;
-    const x0 = (CONFIG.VIEW_W - (bw * count + gap * (count - 1))) / 2;
-    const bx = (i) => x0 + i * (bw + gap);
+    // Clean footer bar: utility buttons in the center, primary JOGAR CTA on the right.
+    const bh = 38, y = 656;
     if (this.botEdit) {
-      this.btn(L, bx(0), y, bw, bh, 'CANCELAR', () => this.backToLobby(), 0x102033, 0x1e3a5f, 13);
-      this.confirmBtn = this.btn(L, bx(1), y, bw, bh, 'CONCLUIR', () => this.confirm(), 0x24563a, 0x7cf29a, 13);
+      const bw = 160, gap = 14, x0 = (CONFIG.VIEW_W - (bw * 2 + gap)) / 2;
+      this.btn(L, x0, y, bw, bh, 'CANCELAR', () => this.backToLobby(), 0x102033, 0x1e3a5f, 13);
+      this.confirmBtn = this.btn(L, x0 + bw + gap, y, bw, bh, 'CONCLUIR', () => this.confirm(), 0x24563a, 0x7cf29a, 13);
     } else {
       const unlockedN = typeof Meta !== 'undefined' ? Meta.load().unlocked.length : 0;
-      this.btn(L, bx(0), y, bw, bh, 'EDITOR DE MAPA', () => this.scene.start('MapEditorScene'), 0x102033, 0x1e3a5f, 11);
-      this.btn(L, bx(1), y, bw, bh, 'CONTROLES', () => this.openControls(), 0x102033, 0x1e3a5f, 12);
-      this.btn(L, bx(2), y, bw, bh, `MEDALHAS (${unlockedN}/${CONFIG.achievements.length})`, () => this.openMedals(), 0x102033, 0x38bdf8, 11);
-      this.btn(L, bx(3), y, bw, bh, 'WIKI', () => this.scene.start('WikiScene', { from: 'menu' }), 0x102033, 0x1e3a5f, 12);
-      // render resolution: resizes the canvas and updates cameras and texts in place
-      const resBtn = this.btn(L, bx(4), y, bw, bh, 'TELA ' + Resolution.label(), () => {
+      const bw = 138, gap = 10, x0 = 330;
+      this.btn(L, x0, y, bw, bh, 'CONTROLES', () => this.openControls(), 0x102033, 0x1e3a5f, 12);
+      this.btn(L, x0 + (bw + gap), y, bw, bh, `MEDALHAS (${unlockedN}/${CONFIG.achievements.length})`, () => this.openMedals(), 0x102033, 0x38bdf8, 11);
+      this.btn(L, x0 + (bw + gap) * 2, y, bw, bh, 'WIKI', () => this.scene.start('WikiScene', { from: 'menu' }), 0x102033, 0x1e3a5f, 12);
+      const resBtn = this.btn(L, x0 + (bw + gap) * 3, y, bw, bh, 'TELA ' + Resolution.label(), () => {
         Resolution.cycle(this.game);
         resBtn.t.setText('TELA ' + Resolution.label());
       }, 0x102033, 0x1e3a5f, 11);
-      this.confirmBtn = this.btn(L, bx(5), y, bw, bh, 'JOGAR', () => this.confirm(), 0x7a2a2a, 0xff6060, 13);
+      // Subtle map editor shortcut in the header bar, keeping the main footer focused.
+      this.btn(L, CONFIG.VIEW_W - MENU.side - 208, 3, 94, 22, 'EDITOR', () => this.scene.start('MapEditorScene'), 0x0b1622, 0x1e3a5f, 10);
+      this.confirmBtn = this.btn(L, CONFIG.VIEW_W - MENU.side - 190, y - 3, 190, 44, 'JOGAR  ▸', () => this.confirm(), 0x7a2a2a, 0xff6060, 16);
     }
 
     this.skillGrid = this.add.container(0, 0);

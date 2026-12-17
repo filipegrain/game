@@ -106,6 +106,7 @@ class Relics {
   }
 
   static updateHero(hero, dt) {
+    if (hero.cryoShatterCd > 0) hero.cryoShatterCd = Math.max(0, hero.cryoShatterCd - dt);
     if (!hero.hasRelic('orbitalSalvo')) return;
     const os = CONFIG.relics.orbitalSalvo;
     hero.salvoT -= dt;
@@ -140,6 +141,8 @@ class Relics {
     if (!src || !src.isHero || !src.hasRelic || !src.hasRelic('cryoShatter')) return;
     if (target.team !== 'enemy' || opts.combo || !(target.status.slowT > 0 || target.status.frozen)) return;
     const R = CONFIG.relics.cryoShatter;
+    if (R.shatterCd && src.cryoShatterCd > 0) return;
+    if (R.shatterCd) src.cryoShatterCd = R.shatterCd;
     const sDmg = Math.min(R.shatterCapBase + src.level * R.shatterCapPerLevel, Math.round(target.maxHp * R.shatterMul));
     for (const e of Combat.enemiesInRadius(target.x, target.y, R.shatterRadius)) {
       if (e !== target) Combat.dealDamage(e, sDmg, { source: src, combo: true, relic: true, color: '#67e8f9' });

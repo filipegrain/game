@@ -31,6 +31,13 @@ const CONFIG = {
     heroH: 56,          // ...and height (the playfield ends at its top edge)
     chipLift: 22,       // world px a building's upgrade chip floats above its head (headY)
     loadingTime: 1.0,   // s the loading screen's bar takes to fill before GameScene starts
+    // The always-visible DOM fullscreen toggle (addFullscreenButton in Resolution.js; menu, lobby, HUD, game over).
+    fullscreen: {
+      wideW: 150, wideDepth: 900, wideRight: 28,   // the wide (labelled) button pinned top-right: width, depth, right margin (y/h stay per screen)
+      bg: 0x0f172a, bgHover: 0x1e3a5f, stroke: 0x38bdf8, alpha: 0.9,
+      labelMinW: 100,                              // buttons at least this wide get a text label (narrow ones are icon-only)
+      labelSize: 11, labelMinSize: 8,              // px; the label shrinks toward the minimum instead of overflowing its button
+    },
   },
 
   // 2.5D view (rendering only): every x,y stays a ground-plane point. Things that stand on the ground draw a shadow

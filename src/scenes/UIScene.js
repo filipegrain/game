@@ -426,7 +426,8 @@ class UIScene extends Phaser.Scene {
   // Two 54×54 icon buttons top-right; the build popover is a 2×2 grid of 44px cards to their left, same corner.
   createRightColumn() {
     const X = 1218, W = 54, Y = TOP_BAR + 8;
-    this.region(X - 2, TOP_BAR + 4, W + 4, 56 + W + 8);
+    const FS_H = 36, FS_Y = Y + 56 + W + 4;   // the fullscreen button below BASE; its bottom ends the right-column region
+    this.region(X - 2, TOP_BAR + 4, W + 4, FS_Y + FS_H - TOP_BAR - 4);
     const buildKey = Keybinds.label('build');
     this.colBtns = {
       build: this.button(X, Y, W, W, buildKey.length <= 5 ? 'CONSTR.\n' + buildKey : 'CONSTR.', () => this.toggleBuildPanel(), { size: 8, tip: () => 'Painel de construção (' + buildKey + ')\nTeclas 1-4 posicionam defesas' }),
@@ -434,6 +435,7 @@ class UIScene extends Phaser.Scene {
     };
     this.colBtns.keep.txt.setPosition(X + W / 2, Y + 76);
     this.keepCostT = this.text(X + W / 2, Y + 94, '', 8, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5);
+    addFullscreenButton(this, { x: X, y: FS_Y, w: W, h: FS_H, depth: UI_DEPTH.window + 40 });   // always visible, even above the pause overlay
   }
 
   keepTip() {

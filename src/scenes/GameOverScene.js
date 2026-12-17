@@ -64,6 +64,7 @@ class GameOverScene extends Phaser.Scene {
     const retry = () => d.online ? this.scene.start('LobbyScene', { hero: d.hero, skills: d.skills }) : this.scene.start('GameScene', { party: d.party, match: d.match });
     mk(420, 'Jogar Novamente', 0x7a2a2a, retry);
     mk(660, 'Menu', 0x1f2937, () => this.scene.start('MenuScene', { hero: d.hero }));
+    addFullscreenButtonWide(this, 8, 28);
     this.input.keyboard.on('keydown-ENTER', retry);
   }
 

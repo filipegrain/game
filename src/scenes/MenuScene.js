@@ -98,6 +98,7 @@ class MenuScene extends Phaser.Scene {
     this.input.keyboard.on('keydown', (e) => this.onControlsKey(e));
 
     this.buildMenu();
+    addFullscreenButtonWide(this, 2, 24, MENU.side);   // always-visible fullscreen toggle, in the header bar
   }
 
   layer() { return this.add.container(0, 0); }

@@ -63,6 +63,7 @@ class LobbyScene extends Phaser.Scene {
     this.layer = null;
     this.input.keyboard.on('keydown', (e) => this.onKey(e));
     this.render();
+    addFullscreenButtonWide(this, 8, 28);   // always-visible fullscreen toggle (above the rebuilt layer)
   }
 
   // The local game's bots (PARTY_KEY), cleaned up: known heroes, full loadouts, known playstyles.

@@ -38,6 +38,7 @@ No menu (**LITORAL DEFENSE**), escolha um Mech para ver suas 3 habilidades e 1 s
 | Clique esquerdo | Selecionar estrutura ou Base de Defesa (evoluir/vender), ou inspecionar unidade |
 | U | Evoluir a Base de Defesa |
 | P / Esc | Pausar · **M** silencia |
+| Botão de tela cheia (canto superior direito) | Entrar / sair da tela cheia — sempre visível no menu, no lobby, durante a partida e na tela de fim de jogo |
 
 As teclas (exceto Q/W/E/R e D) podem ser reconfiguradas em **CONTROLES** no menu ou na tela de pausa.
 

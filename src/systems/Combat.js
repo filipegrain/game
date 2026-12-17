@@ -12,15 +12,25 @@ const Combat = {
   // Structure HP regeneration, the inverse of dealDamage: `pct` is the fraction of max HP restored per second.
   regen(obj, pct, dt) { if (obj.hp < obj.maxHp) obj.hp = Math.min(obj.maxHp, obj.hp + obj.maxHp * pct * dt); },
 
-  // opts: { source, melee, crit, skill, summon, knock: {x, y, force}, structureMul, noNumber, lifesteal, color, isAttack, thorns }
+  // opts: { source, melee, crit, skill, summon, knock: {x, y, force}, structureMul, noNumber, lifesteal, color, isAttack, thorns, trueDamage }
   // target hooks: absorb(dmg, opts) -> damage a shield soaks before HP, onDamaged(dmg, opts), onKill(target) for a source's kill.
   dealDamage(target, amount, opts = {}) {
     if (!target || !target.alive || target.invulnerable) return 0;
     const src = opts.source;
-    if (target.vulnMul) amount *= target.vulnMul;   // War Banner, Hunter's Mark
-    amount *= Relics.damageMul(src, target);
-    if (src && src.team === 'enemy' && this.scene.waves) amount *= this.scene.waves.enrageMul;   // a wave that drags on
-    const armor = target.getArmor ? target.getArmor() : (target.armor || 0);
+    let color = opts.color;
+    if (!opts.trueDamage) {
+      if (target.vulnMul) amount *= target.vulnMul;   // War Banner, Hunter's Mark
+      if (target.modifyIncomingDamage) {
+        const mod = target.modifyIncomingDamage(amount, opts);
+        if (mod != null) {
+          if (typeof mod === 'object') { amount = mod.amount; if (mod.color) color = mod.color; }
+          else amount = mod;
+        }
+      }
+      amount *= Relics.damageMul(src, target);
+      if (src && src.team === 'enemy' && this.scene.waves) amount *= this.scene.waves.enrageMul;   // a wave that drags on
+    }
+    const armor = opts.trueDamage ? 0 : (target.getArmor ? target.getArmor() : (target.armor || 0));
     let dmg = amount * this.armorMul(armor);
     if (target.isStructure && opts.structureMul) dmg *= opts.structureMul;
     dmg = Math.max(1, Math.round(dmg));
@@ -33,7 +43,7 @@ const Combat = {
     // damage numbers
     if (!opts.noNumber) {
       if (target.team === 'enemy') {
-        Feel.damageNumber(target.x, headY(target) - 6, dmg, { crit: opts.crit, color: opts.color, small: !opts.source || !opts.source.isHero && !opts.skill });
+        Feel.damageNumber(target.x, headY(target) - 6, dmg, { crit: opts.crit, color, small: !opts.source || !opts.source.isHero && !opts.skill });
       } else if (target.isHero && hpDmg > 0) {
         Feel.damageNumber(target.x, headY(target) - 6, hpDmg, { color: '#ff5c5c' });
       }

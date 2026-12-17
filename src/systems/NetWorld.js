@@ -447,7 +447,11 @@ class NetWorld {
     }
     for (const c of this.casts) {
       if (c[1] === 'c') drawCircleTelegraph(cg, c[2], c[3], c[4], c[5], c[6] || 0xff3030);
-      else drawBeam(cg, c[2], c[3], c[4], c[5], c[6] * 2, c[8] || 0xff5030, 0.12 + 0.2 * c[7]);
+      else if (c[1] === 's') {
+        const flat = c[7] || [], safes = [];
+        for (let i = 0; i + 2 < flat.length; i += 3) safes.push({ x: flat[i], y: flat[i + 1], r: flat[i + 2] });
+        drawSafeZoneTelegraph(cg, c[2], c[3], c[4], c[5], c[6] || 0x38bdf8, safes);
+      } else drawBeam(cg, c[2], c[3], c[4], c[5], c[6] * 2, c[8] || 0xff5030, 0.12 + 0.2 * c[7]);
     }
   }
 

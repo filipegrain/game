@@ -156,12 +156,26 @@ function world(sc, perf) {
     bet: [w.canBet() ? 1 : 0, w.next && w.next.bet ? 1 : 0],
     end: [w.endless ? 1 : 0, sc.victoryPending ? 1 : 0],
   };
-  for (const e of sc.enemies) if (e.casts) for (const c of e.casts) {
-    const d = c.danger;
-    if (!d) continue;
-    const prog = round2(1 - Math.max(0, c.t) / c.total);
-    s.c.push(d.kind === 'circle' ? [e.id, 'c', Math.round(d.x), Math.round(d.y), Math.round(d.r), prog, d.color]
-      : [e.id, 'l', Math.round(d.x), Math.round(d.y), round2(d.a), Math.round(d.len), Math.round(d.w), prog, d.color]);
+  for (const e of sc.enemies) {
+    if (e.casts) for (const c of e.casts) {
+      const d = c.danger;
+      if (!d) continue;
+      const prog = round2(1 - Math.max(0, c.t) / c.total);
+      if (d.kind === 'circle') {
+        s.c.push([e.id, 'c', Math.round(d.x), Math.round(d.y), Math.round(d.r), prog, d.color]);
+      } else if (d.kind === 'safeZone') {
+        const flat = [];
+        for (const sf of d.safes) flat.push(Math.round(sf.x), Math.round(sf.y), Math.round(sf.r));
+        s.c.push([e.id, 's', Math.round(d.x), Math.round(d.y), Math.round(d.r), prog, d.color, flat]);
+      } else {
+        s.c.push([e.id, 'l', Math.round(d.x), Math.round(d.y), round2(d.a), Math.round(d.len), Math.round(d.w), prog, d.color]);
+      }
+    }
+    if (e.activeBeams) {
+      for (const b of e.activeBeams()) {
+        s.c.push([e.id, 'l', Math.round(b.x), Math.round(b.y), round2(b.a), Math.round(b.len), Math.round(b.w * 0.5), 1, b.color]);
+      }
+    }
   }
   for (const h of sc.heroes) for (const z of h.kit.effects) {
     if (isNum(z.x) && isNum(z.y) && isNum(z.r)) s.z.push([h.id, Math.round(z.x), Math.round(z.y), Math.round(z.r), z.skill || 0]);

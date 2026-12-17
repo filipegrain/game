@@ -371,13 +371,28 @@ class SimBot {
         if (Math.hypot(x - z.x, y - z.y) <= z.r + pad) return true;
       }
     }
+    if (this.scene.zoneEffects) {
+      for (const z of this.scene.zoneEffects) {
+        if (z.bossHazard && Math.hypot(x - z.x, y - z.y) <= z.r + pad * 0.5) return true;
+      }
+    }
     return false;
   }
 
   // The nearest spot in a straight walkable line clear of every pending telegraph (rings of B.dodgeRings px, slightly toward the Keep);
-  // none in reach: straight away from the telegraphs.
+  // if a safeZone storm/pulse is active, prioritize running into its nearest safe pocket; none in reach: straight away.
   escapeSpot() {
     const h = this.hero, B = this.B, home = this.home();
+    // Prefer an active safe pocket if one is nearby
+    let bestPocket = null, bestPD = Infinity;
+    for (const e of this.scene.enemies) {
+      if (!e.alive || !e.isBoss || !e.safePockets) continue;
+      for (const p of e.safePockets()) {
+        const d = Math.hypot(p.x - h.x, p.y - h.y);
+        if (d < bestPD && !this.scene.pathing.circleBlocked(p.x, p.y, h.radius, h.ghost)) { bestPD = d; bestPocket = p; }
+      }
+    }
+    if (bestPocket && bestPD <= B.safePocketRange) return { x: bestPocket.x, y: bestPocket.y };
     const ha = Math.atan2(home.y - h.y, home.x - h.x);
     let best = null, bestS = Infinity;
     for (const r of B.dodgeRings) {

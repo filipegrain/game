@@ -6,10 +6,11 @@
 const FONT = 'Arial, Helvetica, sans-serif';
 // Off-screen arrows (bosses, teammates): inset of the arrow line from the playfield edges, and the gap between arrows.
 const EDGE = { x: 30, top: 22, bottom: 24, spread: 36 };
-// Edge marker looks: disc radius r, arrow colour, unit-colour dot radius dr, label set back from the edge by (lx, ly).
+// Edge marker looks: disc radius r, arrow colour (a mate's is its seat colour, passed per marker), unit-colour
+// dot radius dr, label set back from the edge by (lx, ly).
 const EDGE_MARK = {
   boss: { r: 18, color: 0xff3030, dr: 5, lx: 38, ly: 26 },
-  mate: { r: 16, color: 0x38bdf8, dr: 4, lx: 34, ly: 24 },
+  mate: { r: 16, dr: 4, lx: 34, ly: 24 },
   event: { r: 16, color: 0xfacc15, dr: 4, lx: 36, ly: 24 },
 };
 const UI_DEPTH = { panel: 10, content: 20, window: 50, tooltip: 100 };
@@ -308,11 +309,11 @@ class UIScene extends Phaser.Scene {
     if (slot.native) {
       const J = slot.def;
       return J.name + '  [' + NATIVE_KEY + ']  ·  NATIVA' +
-        '\nAperte ' + NATIVE_KEY + ': voa até o cursor a ' + J.speed + ' px/s por ' + J.duration + 's, ignorando o terreno.' +
+        '\nAperte ' + NATIVE_KEY + ': voa até o cursor a ' + J.speedMul + '× a velocidade normal por ' + J.duration + 's, ignorando o terreno.' +
         '\nPerto do cursor (' + J.hover + 'px) fica suspenso. Não ataca nem usa habilidades no ar.' +
         '\nAo pousar, ordens guardadas executam; habilidades só disparam se pressionadas nos últimos ' +
         CONFIG.heroCommon.skillBufferTime + 's do voo. Recarga fixa de ' + J.cd + 's.' +
-        '\nSem bônus de nível, módulos, protocolos ou sinergias; sem aprimoramentos.';
+        '\nSem aprimoramentos nem efeitos de conjuração de itens/protocolos.';
     }
     const h = this.hero, base = h.skillDefs[k], def = h.skillDef(k), tier = h.skillTiers[k] || 0;
     const hc = CONFIG.heroCommon, max = hc.ascensionMax;
@@ -395,9 +396,9 @@ class UIScene extends Phaser.Scene {
       const r = e.isBoss ? 3 : 1.5;
       g.fillRect(X + e.x * s - r, Y + e.y * s - r, r * 2, r * 2);
     }
-    for (const h of gs.heroes) {   // the local hero white-rimmed and on top, teammates blue-rimmed
+    for (const h of gs.heroes) {   // the local hero white-rimmed and on top, teammates rimmed in their seat colour
       if (!h.alive || h === this.hero) continue;
-      g.fillStyle(0x38bdf8, 1); g.fillCircle(X + h.x * s, Y + h.y * s, 3.2); g.fillStyle(h.color, 1); g.fillCircle(X + h.x * s, Y + h.y * s, 2);
+      g.fillStyle(h.player ? h.player.color : 0x38bdf8, 1); g.fillCircle(X + h.x * s, Y + h.y * s, 3.2); g.fillStyle(h.color, 1); g.fillCircle(X + h.x * s, Y + h.y * s, 2);
     }
     const h = this.hero;
     if (h.alive) { g.fillStyle(0xffffff, 1); g.fillCircle(X + h.x * s, Y + h.y * s, 3.5); g.fillStyle(h.color, 1); g.fillCircle(X + h.x * s, Y + h.y * s, 2.2); }
@@ -1059,7 +1060,7 @@ class UIScene extends Phaser.Scene {
     this.netLost = this.text(640, 380, '', 26, '#ff6b6b', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window + 6);
     this.edgeG = this.add.graphics().setDepth(UI_DEPTH.panel - 1);
     this.edgeLabels = [0, 1, 2, 3].map(() => this.text(0, 0, '', 12, '#ff8a8a', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.panel - 1));
-    this.mateLabels = this.gs.players.map(p => this.text(0, 0, p.name, 11, '#93c5fd', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.panel - 1).setVisible(false));
+    this.mateLabels = this.gs.players.map(p => this.text(0, 0, p.name, 11, p.colorCss, { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.panel - 1).setVisible(false));
     this.vigG = this.add.graphics().setDepth(UI_DEPTH.panel - 2);
 
     this.pauseLayer = this.add.container(0, 0).setDepth(UI_DEPTH.window + 20).setVisible(false);
@@ -1449,8 +1450,8 @@ class UIScene extends Phaser.Scene {
 
   // One edge marker in an EDGE_MARK `look`: spread clear of the `placed` ones, a dark disc, the arrow at `alpha`, a
   // `dot` of the unit's colour and its `label` set back from the edge.
-  drawEdgeMarker(g, edge, placed, look, alpha, dot, label) {
-    const { r, color, dr, lx, ly } = look;
+  drawEdgeMarker(g, edge, placed, look, alpha, dot, label, color = look.color) {
+    const { r, dr, lx, ly } = look;
     this.spreadEdge(edge, placed);
     g.fillStyle(0x000000, 0.6); g.fillCircle(edge.x, edge.y, r);
     this.drawEdgeArrow(g, edge, r - 3, color, alpha);
@@ -1484,7 +1485,7 @@ class UIScene extends Phaser.Scene {
     g.fillStyle(color, alpha); g.fillTriangle(tip.x, tip.y, l1.x, l1.y, l2.x, l2.y);
   }
 
-  // Co-op: a blue arrow with the name at the playfield edge toward every living teammate off screen (on screen, its
+  // Co-op: a seat-coloured arrow with the name at the playfield edge toward every living teammate off screen (on screen, its
   // name tag shows instead, GameScene.drawNameTags). Arrows that would overlap are spread along their edge.
   drawTeammateArrows(g, placed = []) {
     const gs = this.gs;
@@ -1496,7 +1497,7 @@ class UIScene extends Phaser.Scene {
       const { x: sx, y: sy } = gs.toScreen(h.x, headY(h));
       const edge = this.edgePoint(sx, sy);
       if (!edge) return;
-      this.drawEdgeMarker(g, edge, placed, EDGE_MARK.mate, 1, h.color, this.mateLabels[i]);
+      this.drawEdgeMarker(g, edge, placed, EDGE_MARK.mate, 1, h.color, this.mateLabels[i], p.color);
     });
   }
 }

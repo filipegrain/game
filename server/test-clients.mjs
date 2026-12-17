@@ -1,13 +1,14 @@
 // Headless clients for the co-op server (Node's built-in WebSocket): play real rooms over the protocol and assert
 // what players would notice. With no --url it starts its own server (server/server.mjs --setup --grace 3).
 //
-//   node server/test-clients.mjs [--url ws://host/ws] [--scenario main|rooms|late|all] [--seconds 60] [--late-wave 28]
+//   node server/test-clients.mjs [--url ws://host/ws] [--scenario main|rooms|late|six|all] [--seconds 60] [--late-wave 28]
 //
 //   main   3 players (two on the same hero) create / join by code / ready / start, then move, attack-move and cast
 //          for --seconds; P2 builds an Arrow Tower, P1 tries to sell it, P3 builds a Gold Mine, P3 drops and rejoins
 //          with its token. Asserts ~15 Hz snapshots, the gold rules (split income, a shared mine), ownership and the rejoin.
 //   rooms  two rooms at once (different parties, different builds) for --seconds / 2: nothing leaks between them.
 //   late   3 bot-driven heroes from --late-wave (needs a server started with --setup): bytes/s at a heavy wave.
+//   six    6 seats fill the room (a 7th join is refused), then everyone starts and plays a few seconds.
 // Prints bytes/s per client and the server's ms per tick (the snapshots' `pf`).
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -190,8 +191,8 @@ async function main(url) {
   p1.cmd('sell', { id: tower[0] });
   await sleep(1000);
   check(p1.b.has(tower[0]), 'P1 cannot sell it: the tower still stands');
-  check(p1.notices.slice(before).some(n => /only its owner/.test(n)), 'P1 was told only its owner can sell it');
-  check(!p2.notices.some(n => /only its owner/.test(n)), "P2 did not get P1's private notice");
+  check(p1.notices.slice(before).some(n => /só o dono/.test(n)), 'P1 was told only its owner can sell it');
+  check(!p2.notices.some(n => /só o dono/.test(n)), "P2 did not get P1's private notice");
   const [s1b, s2b] = await sameTick(p1, p2);
   check(s1b.me.g - s2b.me.g === cost, 'the refused sale moved no gold');
 
@@ -274,6 +275,43 @@ async function late(url) {
   await Promise.all(clients.map(c => c.close()));
 }
 
+async function six(url) {
+  console.log(`\n== six: 6 players, room full at 6`);
+  const heroes = ['mage', 'mage', 'archer', 'warrior', 'archer', 'warrior'];
+  const party = heroes.map((hero, i) => ({ name: 'S' + (i + 1), hero }));
+  const host = await connect(url, 'S1');
+  host.send({ t: 'create', ...party[0] });
+  const joined = await host.wait(m => m.t === 'joined', 5000, 'joined');
+  host.token = joined.token;
+  const clients = [host];
+  const ready = host.wait(m => m.t === 'lobby' && m.players.length === 6 && m.players.slice(1).every(p => p.ready), 15000, 'everyone ready');
+  for (const p of party.slice(1)) {
+    const c = await connect(url, p.name);
+    c.send({ t: 'join', code: joined.code, ...p });
+    c.token = (await c.wait(m => m.t === 'joined', 5000, 'joined')).token;
+    c.send({ t: 'lobby', ready: true });
+    clients.push(c);
+  }
+  await ready;
+  const seventh = await connect(url, 'S7');
+  seventh.send({ t: 'join', code: joined.code, name: 'S7', hero: 'mage' });
+  const err = await seventh.wait(m => m.t === 'error', 5000, 'room full error');
+  check(/full/.test(err.msg), `7th seat refused: ${err.msg}`);
+  await seventh.close();
+  const started = clients.map(c => c.wait(m => m.t === 'start', 10000, 'start'));
+  host.send({ t: 'start' });
+  const starts = await Promise.all(started);
+  check(starts.map(s => s.you).join() === '0,1,2,3,4,5', 'all 6 seats started as players 0-5');
+  await Promise.all(clients.map(c => c.wait(m => m.t === 'snap', 15000, 'first snapshot')));
+  check(clients.every(c => c.snap.h.length === 6), 'every client sees 6 heroes');
+  const stops = clients.map(c => play(c, performance.now() + 4000));
+  await sleep(4000);
+  stops.forEach(s => s());
+  check(clients.every(c => c.snaps > 10), 'every client kept receiving snapshots while playing');
+  report('six', clients);
+  await Promise.all(clients.map(c => c.close()));
+}
+
 // ------------------------------------------------------------------ map scouting (same files as the server)
 // The Keep's front and two free 2×2 spots near it, found with the game's own placement rule.
 function scoutMap() {
@@ -302,8 +340,8 @@ if (!url) {
 }
 console.log(`server: ${url}`);
 try {
-  const want = a.scenario === 'all' ? ['main', 'rooms', 'late'] : a.scenario.split(',');
-  for (const s of want) await { main, rooms, late }[s](url);
+  const want = a.scenario === 'all' ? ['main', 'rooms', 'late', 'six'] : a.scenario.split(',');
+  for (const s of want) await { main, rooms, late, six }[s](url);
 } catch (err) {
   failures++;
   console.log('FAIL ', err.message);

@@ -159,7 +159,7 @@ const CONFIG = {
     clearDelay: 15,             // s between a cleared wave and the next one
     // Late-game ramp: past wave `from` every enemy gets 1 + hp[N - 1] × (wave - from)^pow × HP and 1 + dmg[N - 1] × the
     // same × damage (N players; WaveManager.mods `ramp` and `dmg`).
-    ramp: { from: 10, pow: 2, hp: [0.0175, 0.024, 0.032], dmg: [0.0085, 0.011, 0.014] },
+    ramp: { from: 10, pow: 2, hp: [0.0175, 0.024, 0.032, 0.04, 0.048, 0.056], dmg: [0.0085, 0.011, 0.014, 0.017, 0.02, 0.023] },
     // Wave modifiers: from wave `from`, every `every`th wave that brings no boss gets one of `types` (random), announced at
     // its start (WaveManager.planWave → plan.modifier). They change regular enemies only: `count` × enemies, and
     // `hp`, `gold`, `speed`, `rate` (attack speed) multipliers and flat `armor` on their mods.
@@ -326,18 +326,20 @@ const CONFIG = {
 
   // ---------------------------------------------------------------- CO-OP
   // N players (1..maxPlayers, GameScene.players.length): enemyCount[N-1]× regular enemies per wave and N× creeps per lane.
-  // Gold is scaled by goldScale[N-1]/N per wallet (so 2-3p have enough gold to build defenses together).
+  // Gold is scaled by goldScale[N-1]/N per wallet (so 2-6p have enough gold to build defenses together).
+  // playerColors[N-1] is each seat's identity colour (name tags, HP bars, edge arrows, minimap, lobby seats).
   // Tables below are indexed by N - 1 (1 = solo): regular enemies (boss summons too) get enemyHp × HP, bosses
   // bossHp × HP and bossDmg × damage. The late-game ramp is CONFIG.waves.ramp.
   // spawnWindow: a co-op wave (bosses included) spawns within this many s.
   // botStrategy: a new lobby bot's playstyle and the ?players=N dev teammates' (a CONFIG.sim.strategies key).
   coop: {
-    maxPlayers: 3, botStrategy: 'turtle',
-    enemyCount: [1, 1.9, 2.8],
-    enemyHp: [1, 1.15, 1.25],
-    bossHp: [1, 1.9, 2.8],
-    bossDmg: [1, 1.15, 1.25],
-    goldScale: [1, 1.35, 1.65],
+    maxPlayers: 6, botStrategy: 'turtle',
+    enemyCount: [1, 1.9, 2.8, 3.7, 4.6, 5.5],
+    enemyHp: [1, 1.15, 1.25, 1.35, 1.45, 1.55],
+    bossHp: [1, 1.9, 2.8, 3.7, 4.6, 5.5],
+    bossDmg: [1, 1.15, 1.25, 1.35, 1.45, 1.55],
+    goldScale: [1, 1.35, 1.65, 1.9, 2.1, 2.3],
+    playerColors: [0xffd23f, 0x38bdf8, 0x7cf29a, 0xff7ad9, 0xff9f43, 0xb18cff],
     spawnWindow: 10,
   },
 
@@ -409,14 +411,14 @@ const CONFIG = {
   },
 
   // Native skill of every mech: fixed key, always available, not picked and with no ascension tiers. The mech flies
-  // toward the cursor at a constant speed for `duration` s, ignoring terrain (clamped to the map edge; lands on
-  // pathing.nearestWalkable if it ends over a blocked tile) and staying targetable/damageable. Item, relic, synergy
-  // and level bonuses never touch it: fixed cooldown, duration and speed.
+  // toward the cursor at speedMul × its normal move speed for `duration` s, ignoring terrain (clamped to the map
+  // edge; lands on pathing.nearestWalkable if it ends over a blocked tile) and staying targetable/damageable.
+  // Fixed cooldown and duration; it is not a skill cast, so no cast effects apply to it.
   jetpack: {
     name: 'Mochila a Jato',
     key: 'D',
-    desc: 'Decola e voa até o cursor a 850 px/s por 2s, ignorando terreno e construções; fica suspenso quando o cursor chega perto. Não pode atacar nem usar habilidades durante o voo; ordens guardadas esperam o pouso, e habilidades só disparam se pressionadas nos últimos 0,4s do voo. Recarga fixa de 10s, sem bônus de nível, módulos, protocolos ou sinergias, e sem aprimoramentos.',
-    cd: 10, duration: 2, speed: 850, hover: 20, lift: 28,
+    desc: 'Decola e voa até o cursor a 1,5× a velocidade normal do mech por 2s, ignorando terreno e construções; fica suspenso quando o cursor chega perto. Não pode atacar nem usar habilidades durante o voo; ordens guardadas esperam o pouso, e habilidades só disparam se pressionadas nos últimos 0,4s do voo. Recarga fixa de 10s e sem aprimoramentos.',
+    cd: 10, duration: 2, speedMul: 1.5, hover: 20, lift: 28,
     trail: 0.045, trailAlpha: 0.45, color: 0x38bdf8, landRing: 30,
     steerInterval: 0.05,   // online: s between cursor steering commands sent to the room
     icon: ['hexagon', 0x38bdf8],
@@ -906,13 +908,16 @@ for (const def of [
 
 // Convenience tile → pixel helpers
 CONFIG.px = (t) => t * CONFIG.TILE;
+// Seat `id`'s identity colour (0xffd23f for player 1, ...): name tags, HP bars, edge arrows, minimap, lobby seats.
+CONFIG.playerColor = (id) => CONFIG.coop.playerColors[((id % CONFIG.coop.playerColors.length) + CONFIG.coop.playerColors.length) % CONFIG.coop.playerColors.length];
 // The MAPS entry with this id (the saved pick, a room's map, sim --map), else the first map; isMap: is it a MAPS id.
 CONFIG.mapById = (id) => MAPS.find(m => m.id === id) || MAPS[0];
 CONFIG.isMap = (id) => MAPS.some(m => m.id === id);
 // Map `id` (a MAPS id; an unknown one picks the first) becomes CONFIG.map, the one every system reads, with its sizes.
 // The fields are the MAPS entry's own arrays and objects, so the map editor's edits reach MAPS too. → the id used.
-// A map without grid, keep, spawns or towers throws; missing rally points and hero spawns are added beside the Keep
-// (one per lane / per possible player), so no field of the previous map is left behind.
+// A map without grid, keep, spawns or towers throws; missing rally points are added beside the Keep and missing
+// hero spawns in a north arc skipping blocked tiles (one per lane / per possible player), so no field of the
+// previous map is left behind.
 CONFIG.useMap = (id) => {
   const m = CONFIG.mapById(id), k = m.keep;
   for (const f of ['grid', 'keep', 'spawns', 'towers']) if (!m[f]) throw new Error(`map '${m.id}' has no ${f}`);
@@ -921,7 +926,14 @@ CONFIG.useMap = (id) => {
   m.heroes = m.heroes || [];
   while (m.rally.length < m.spawns.length) m.rally.push({ x: k.x - 1, y: k.y + 1 + m.rally.length });
   m.rally.length = m.spawns.length;
-  while (m.heroes.length < CONFIG.coop.maxPlayers) m.heroes.push({ x: k.x + 1 + m.heroes.length * 1.5, y: k.y + k.h + 1 });
+  // Missing hero spawns arc north of the Keep, skipping blocked tiles (the current maps carry all six).
+  const heroSpots = [];
+  for (let dy = 1; dy <= 6 && heroSpots.length < CONFIG.coop.maxPlayers; dy++)
+    for (let dx = -(CONFIG.coop.maxPlayers - 1); dx < CONFIG.coop.maxPlayers && heroSpots.length < CONFIG.coop.maxPlayers; dx += 2) {
+      const x = k.x + k.w / 2 + dx, y = k.y - dy, row = m.grid[Math.floor(y)];
+      if (row && '.:='.includes(row[Math.floor(x)])) heroSpots.push({ x, y });
+    }
+  while (m.heroes.length < CONFIG.coop.maxPlayers) m.heroes.push(heroSpots[m.heroes.length] || { x: k.x + k.w / 2, y: k.y - 1 });
   m.heroes.length = CONFIG.coop.maxPlayers;
   Object.assign(CONFIG.map, m);
   CONFIG.MAP_W = m.grid[0].length;

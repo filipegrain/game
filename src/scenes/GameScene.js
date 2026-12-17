@@ -772,12 +772,12 @@ class GameScene extends Phaser.Scene {
     if (this.build.selected && !this.build.selected.alive) this.build.selected = null;
   }
 
-  // Co-op: every hero's player name above its HP bar (yours gold, teammates blue). Browser only (drawOverlays).
+  // Co-op: every hero's player name above its HP bar, in its seat colour. Browser only (drawOverlays).
   drawNameTags(vis) {
     if (!this.nameTags) {
       this.nameTags = this.players.map(p => this.add.text(0, 0, p.name, {
         fontFamily: FONT, fontSize: '11px', fontStyle: 'bold',
-        color: p === this.me ? '#ffd23f' : '#93c5fd', stroke: '#000000', strokeThickness: 3,
+        color: p.colorCss, stroke: '#000000', strokeThickness: 3,
       }).setOrigin(0.5, 1).setDepth(50));
     }
     this.players.forEach((p, i) => {
@@ -824,7 +824,7 @@ class GameScene extends Phaser.Scene {
     for (const s of this.buildings) if (s.alive && s.hp < s.maxHp && vis(s.x, s.y)) bar(s.x, headY(s) - 6, 44, 4, s.hp / s.maxHp, 0x4ade80);
     for (const h of this.heroes) {
       if (!h.alive || !vis(h.x, h.y)) continue;
-      bar(h.x, headY(h) - 12, 44, 5, h.hp / h.maxHp, h === this.me.hero ? 0x22c55e : 0x38bdf8);   // teammates: blue
+      bar(h.x, headY(h) - 12, 44, 5, h.hp / h.maxHp, h.player ? h.player.color : 0x38bdf8);   // seat colour
       if (h.status.armorT > 0) { g.lineStyle(3, 0xffb347, 0.7); g.strokeCircle(h.x, h.y, h.radius + 5); }
       if (h.shieldHp > 0) { g.lineStyle(2, 0x93c5fd, 0.85); g.strokeCircle(h.x, h.y, h.radius + 8); }
       if (h.wardHp > 0) {   // Runic Ward: fades over its last second

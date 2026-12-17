@@ -34,6 +34,9 @@ class Player {
   // shares (a level-up, a bounty) is recorded once for everyone.
   get isLocal() { return this === this.scene.me; }
 
+  get color() { return CONFIG.playerColor(this.id); }
+  get colorCss() { return '#' + this.color.toString(16).padStart(6, '0'); }
+
   // The party entry that rebuilds this player (GameOverScene's retry).
   get entry() { return { name: this.name, hero: this.heroKey, skills: this.loadout, bot: !!this.bot, strategy: this.strategy }; }
 

@@ -17,12 +17,18 @@
 // data: { hero } (the menu's pick; its skills are the saved picks), botResult (MenuScene bot mode's DONE: { index,
 // hero, skills } for that bot), error (why the last online game ended).
 
-const LOBBY = { left: 60, right: 520, top: 110, width: 700, actionW: 240, mapW: 260, actionGap: 12, actionH: 48, actionY: 640, rowH: 58, rowGap: 8, fieldH: 44, nameMax: 16, codeLen: 4, codeChars: /^[A-HJKMNP-Z2-9]$/ };
+const LOBBY = { left: 60, right: 520, top: 110, width: 700, actionW: 240, mapW: 260, actionGap: 12, actionH: 48, actionY: 640, rowH: 44, rowGap: 4, fieldH: 44, nameMax: 16, codeLen: 4, codeChars: /^[A-HJKMNP-Z2-9]$/ };
 const NAME_KEY = 'cd_name';
 const PARTY_KEY = 'cd_party';   // localStorage: the local game's bots, [{ hero, skills, strategy }]
 const MAP_KEY = 'cd_map';       // localStorage: the picked map's MAPS id
 const DIFF_KEY = 'cd_difficulty';   // localStorage: the picked CONFIG.difficulty key
 const MUTATORS_KEY = 'cd_mutators'; // localStorage: active mutator ids
+
+// A lobby seat's dot: the seat's colour ring with the hero's colour inside.
+function seatDot(g, x, y, seat, heroColor) {
+  g.fillStyle(CONFIG.playerColor(seat), 1); g.fillCircle(x, y, 12);
+  g.fillStyle(heroColor, 1); g.fillCircle(x, y, 7);
+}
 
 class LobbyScene extends Phaser.Scene {
   constructor() { super('LobbyScene'); }
@@ -468,22 +474,21 @@ class LobbyScene extends Phaser.Scene {
         g.lineStyle(1, 0x1e3a5f, 1); g.strokeRect(X, y, W, LOBBY.rowH);
         if (i - 1 === this.bots.length) {
           text(X + 20, y + LOBBY.rowH / 2, 'vaga livre', 14, '#4b5563', false).setOrigin(0, 0.5);
-          menuButton(this, L, X + W - 168, y + 11, 156, 36, '+ ADICIONAR BOT', () => this.addBot(), 0x24563a, 0x7cf29a, 13);
+          menuButton(this, L, X + W - 168, y + 4, 156, 36, '+ ADICIONAR BOT', () => this.addBot(), 0x24563a, 0x7cf29a, 13);
         }
         continue;
       }
       const hero = bot ? bot.hero : this.hero, d = CONFIG.heroes[hero];
       g.fillStyle(i === 0 ? 0x142840 : 0x102033, 1); g.fillRect(X, y, W, LOBBY.rowH);
       g.lineStyle(2, i === 0 ? 0x38bdf8 : 0x1e3a5f, 1); g.strokeRect(X, y, W, LOBBY.rowH);
-      g.fillStyle(d.color, 1); g.fillCircle(X + 30, y + LOBBY.rowH / 2, 12);
-      text(X + 54, y + 8, (bot ? LobbyScene.botName(i - 1) : this.name ? this.name + ' (você)' : 'Você') + '  ·  ' + d.name, 16);
-      text(X + 54, y + 33, skillLine(hero, bot ? bot.skills : Hero.loadout(hero)), 11, '#9ca3af', false);
+      seatDot(g, X + 30, y + LOBBY.rowH / 2, i, d.color);
+      text(X + 54, y + 5, (bot ? LobbyScene.botName(i - 1) : this.name ? this.name + ' (você)' : 'Você') + '  ·  ' + d.name, 16);
+      text(X + 54, y + 25, skillLine(hero, bot ? bot.skills : Hero.loadout(hero)), 11, '#9ca3af', false);
       if (!bot) continue;
       const st = CONFIG.sim.strategies[bot.strategy], k = i - 1;
-      menuButton(this, L, X + 386, y + 6, 104, 26, 'TROCAR MECH', () => this.editBot(k), 0x1e3a5f, 0x38bdf8, 10);
-      menuButton(this, L, X + 498, y + 6, 156, 26, 'ESTILO: ' + st.label.toUpperCase() + (this.styleOpen === k ? '  ▴' : '  ▾'), () => this.openStyle(k), 0x3a2f0a, 0xffd23f, 10);
-      menuButton(this, L, X + 662, y + 6, 28, 26, 'X', () => this.removeBot(k), 0x5a2a2a, 0xff6060, 11);
-      text(X + 690, y + 38, st.desc || '', 10, '#9ca3af', false).setOrigin(1, 0);
+      menuButton(this, L, X + 386, y + 9, 104, 26, 'TROCAR MECH', () => this.editBot(k), 0x1e3a5f, 0x38bdf8, 10);
+      menuButton(this, L, X + 498, y + 9, 156, 26, 'ESTILO: ' + st.label.toUpperCase() + (this.styleOpen === k ? '  ▴' : '  ▾'), () => this.openStyle(k), 0x3a2f0a, 0xffd23f, 10);
+      menuButton(this, L, X + 662, y + 9, 28, 26, 'X', () => this.removeBot(k), 0x5a2a2a, 0xff6060, 11);
     }
     const sy = rowY(max) + 2;
     this.startBtn = this.actionRow(L, text, 'INICIAR', () => this.startLocal(), 0x7a2a2a, 0xff6060, true);
@@ -508,28 +513,29 @@ class LobbyScene extends Phaser.Scene {
     text(X, LOBBY.top - 22, 'CÓDIGO DA SALA', 11, '#9ca3af');
     text(X, LOBBY.top - 6, m.code, 44, '#ffd23f');
     text(X + 150, LOBBY.top + 14, 'compartilhe: até ' + (m.max - 1) + ' amigos podem entrar', 13, '#9ca3af', false);
+    const seatY = (i) => LOBBY.top + 76 + i * 64;
     for (let i = 0; i < m.max; i++) {
-      const p = m.players[i], y = LOBBY.top + 76 + i * 64;
+      const p = m.players[i], y = seatY(i);
       g.fillStyle(i === m.you ? 0x142840 : 0x102033, 1); g.fillRect(X, y, 700, 56);
       g.lineStyle(2, i === m.you ? 0x38bdf8 : 0x1e3a5f, 1); g.strokeRect(X, y, 700, 56);
       if (!p) { text(X + 20, y + 28, 'vaga livre', 14, '#4b5563', false).setOrigin(0, 0.5); continue; }
       const d = CONFIG.heroes[p.hero];
-      g.fillStyle(d.color, 1); g.fillCircle(X + 30, y + 28, 12);
+      seatDot(g, X + 30, y + 28, i, d.color);
       text(X + 54, y + 10, p.name + (i === m.you ? ' (você)' : ''), 18);
       text(X + 54, y + 34, d.name, 12, '#9ca3af', false);
       const tags = [i === m.host ? ['ANFITRIÃO', '#93c5fd'] : p.ready ? ['PRONTO', '#7cf29a'] : ['NÃO PRONTO', '#9ca3af']];
       if (!p.online) tags.push(['OFFLINE', '#ef4444']);
       tags.forEach(([t, c], k) => text(X + 690 - k * 110, y + 28, t, 14, c).setOrigin(1, 0.5));
     }
-    const others = m.players.filter((p, i) => i !== m.host);
+    const others = m.players.filter((p, i) => i !== m.host), sy = seatY(m.max) + 10;
     if (host) {
       const ok = others.every(p => p.ready) && m.players.every(p => p.online);
       this.actionRow(L, text, 'INICIAR', () => this.net.send({ t: 'start' }), 0x7a2a2a, 0xff6060, true).set(ok);
-      text(X, LOBBY.top + 290, ok ? (others.length ? 'todos estão prontos' : 'inicie solo ou aguarde seus amigos') : 'aguardando todos ficarem PRONTO', 13, '#9ca3af', false);
+      text(X, sy, ok ? (others.length ? 'todos estão prontos' : 'inicie solo ou aguarde seus amigos') : 'aguardando todos ficarem PRONTO', 13, '#9ca3af', false);
     } else {
       this.actionRow(L, text, me.ready ? 'NÃO PRONTO' : 'PRONTO', () => this.net.send({ t: 'lobby', ready: !me.ready }),
         me.ready ? 0x102033 : 0x24563a, me.ready ? 0x1e3a5f : 0x7cf29a, false);
-      text(X, LOBBY.top + 290, 'o anfitrião escolhe o mapa e a dificuldade e inicia a partida', 13, '#9ca3af', false);
+      text(X, sy, 'o anfitrião escolhe o mapa e a dificuldade e inicia a partida', 13, '#9ca3af', false);
     }
   }
 }

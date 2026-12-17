@@ -228,6 +228,9 @@ class Hero extends Unit {
 
   get flying() { return this.jetT > 0; }
 
+  // Flight speed: speedMul × this mech's normal move speed (speed items, synergies and slow count through moveSpeed, as on foot).
+  get jetSpeed() { return this.moveSpeed * CONFIG.jetpack.speedMul; }
+
   // ------------------------------------------------------------ orders
   planPath(x, y) {
     const p = this.scene.pathing;
@@ -319,9 +322,9 @@ class Hero extends Unit {
   }
 
   updateJetpack(dt) {
-    const J = CONFIG.jetpack, r = this.radius;
+    const J = CONFIG.jetpack, r = this.radius, spd = this.jetSpeed;
     this.jetT -= dt;
-    let ux = 0, uy = 0, moving = false, step = J.speed * dt;
+    let ux = 0, uy = 0, moving = false, step = spd * dt;
     if (this.stunned) {   // a stun neither cancels nor stops the flight: it keeps its last heading
       ux = Math.cos(this.jetA); uy = Math.sin(this.jetA); moving = true;
     } else {
@@ -336,7 +339,7 @@ class Hero extends Unit {
       this.x = Phaser.Math.Clamp(this.x + ux * step, r, CONFIG.WORLD_W - r);
       this.y = Phaser.Math.Clamp(this.y + uy * step, r, CONFIG.WORLD_H - r);
       this.facing = this.jetA;
-      this.vx = ux * J.speed; this.vy = uy * J.speed;
+      this.vx = ux * spd; this.vy = uy * spd;
     } else { this.vx = 0; this.vy = 0; }
     this.jetTrailT -= dt;
     if (this.jetTrailT <= 0) {

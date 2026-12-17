@@ -1,4 +1,4 @@
-// 2.5D top-down chunky retro pixel-art Mechs (64x64 -> 128x128, 32x32 -> 64x64 turret).
+// 2.5D top-down chunky retro pixel-art Mechs (64x64 -> 128x128).
 // Rows: 0=S, 1=SE, 2=E, 3=NE, 4=N. SW/W/NW mirror SE/E/NE via flipX.
 
 import { buildSheet, DIR_VECS } from './canvas.mjs';
@@ -26,14 +26,6 @@ const PALETTES = {
     steel: '#334155', steelHi: '#94a3b8', joint: '#0f172a',
     core: '#eab308', coreHi: '#fef08a', coreWhite: '#fefce8',
     visor: '#facc15', visorHi: '#fef9c3',
-    stencil: '#f8fafc',
-  },
-  engineer: {
-    main: '#d97706', hi: '#fbbf24', dk: '#92400e',
-    trim: '#f59e0b', trimHi: '#fde68a',
-    steel: '#475569', steelHi: '#cbd5e1', joint: '#1e293b',
-    core: '#06b6d4', coreHi: '#67e8f9', coreWhite: '#ecfeff',
-    visor: '#22d3ee', visorHi: '#a5f3fc',
     stencil: '#f8fafc',
   },
 };
@@ -270,95 +262,6 @@ const MECH_PARTS = {
       g.px(cx + 19, ty - 14, p.coreWhite);
     },
   },
-  engineer: {
-    torsoW: 22, torsoH: 13, baseTy: 21, baseHy: 13, heavy: true,
-    head(f, cx, vc) {
-      const { g, hy, dir, p } = f;
-      // Forja Naval armored welding dome
-      const ox = dir === 2 ? 1 : 0;
-      g.bevelRect(cx - 7 + ox, hy + 4, 14, 4, p.dk, p.hi, p.joint);
-      g.shadedEllipse(cx + ox, hy + 2, 6, 5, p.main, p.hi, p.dk);
-      g.rect(cx - 3 + ox, hy - 3, 6, 2, p.steelHi);
-      if (dir <= 2) {
-        const vx = dir === 0 ? cx - 4 : dir === 1 ? cx - 2 : cx;
-        g.rect(vx, hy + 1, 7, 3, p.joint);
-        g.hline(vx + 1, vx + 5, hy + 2, vc);
-      }
-    },
-    backpack(f, bx, bw, topY) {
-      const { g, dir, p, pulse, skill } = f;
-      // Broadhorn/Forja Naval twin-vented orange furnace backpack + copper hoses
-      g.bevelRect(bx, topY, bw, 14, p.dk, p.main, p.joint);
-      if (dir >= 3) {
-        g.rect(bx + 3, topY + 3, 5, 7, p.joint);
-        g.rect(bx + bw - 8, topY + 3, 5, 7, p.joint);
-        g.rect(bx + 4, topY + 4, 3, 5, pulse || skill ? p.trimHi : p.trim);
-        g.rect(bx + bw - 7, topY + 4, 3, 5, pulse || skill ? p.trimHi : p.trim);
-        g.thickLine(bx + 2, topY + 12, bx + 4, topY + 16, 1, p.trimHi);
-        g.thickLine(bx + bw - 3, topY + 12, bx + bw - 5, topY + 16, 1, p.trimHi);
-      } else {
-        g.rect(bx + 1, topY + 4, 3, 6, p.trim);
-        g.thickLine(bx + 2, topY + 12, bx + 8, topY + 15, 1, p.trimHi);
-      }
-    },
-    shoulder(f, sx, sy, side) {
-      const { g, dir, p, pulse, skill } = f;
-      // Forja Naval: left-shoulder sensor/turret pod, right chunky copper pauldron
-      if (side === 'left' || (dir >= 1 && dir <= 3 && side === 'far')) {
-        g.bevelRect(sx, sy + 1, 8, 7, p.steel, p.steelHi, p.joint);
-        g.bevelRect(sx + 1, sy - 6, 6, 7, p.steelHi, '#e2e8f0', p.steel);
-        g.rect(sx + 2, sy - 4, 3, 3, pulse || skill ? p.coreWhite : p.core);
-        g.vline(sx + 5, sy - 9, sy - 5, p.steelHi);
-      } else {
-        g.bevelRect(sx, sy, 9, 9, p.main, p.hi, p.dk);
-        g.hline(sx + 1, sx + 7, sy + 7, p.core);
-        if (dir <= 2) g.rect(sx + 2, sy + 2, 4, 3, p.stencil);
-      }
-    },
-    weaponArm(f, ax, ay, dx, dy) {
-      const { g, cx, dir, p, atk, skl } = f;
-      // Forja Naval heavy two-handed / underslung Arc-Plasma Siege Launcher
-      g.bevelRect(ax - 3, ay, 6, 8, p.steel, p.steelHi, p.dk);
-      if (dir === 0) {
-        // Wide underslung siege cannon across the front waist
-        g.bevelRect(cx - 11, ay + 4, 24, 6, p.steel, p.steelHi, p.joint);
-        g.rect(cx - 5, ay + 5, 11, 4, p.core);
-        g.hline(cx - 4, cx + 4, ay + 6, atk || skl ? p.coreWhite : p.coreHi);
-        g.rect(cx + 11, ay + 4, 4, 6, p.steelHi);
-        g.rect(cx + 13, ay + 5, 2, 4, atk || skl ? p.coreWhite : p.coreHi);
-        g.thickLine(cx - 12, ay + 5, cx - 10, ay - 2, 1.1, p.trimHi);
-        if (atk) {
-          g.ellipse(cx + 18, ay + 7, 4, 3, p.coreHi);
-          g.ellipse(cx + 18, ay + 7, 2, 2, p.coreWhite);
-        }
-      } else {
-        const gx = ax + dx * 1, gy = ay + 5 + dy;
-        const tx = gx + dx * 14, ty = gy + Math.round(dy * 7);
-        g.thickLine(gx - dx * 3, gy, tx, ty, 2.5, p.steel);
-        g.thickLine(gx - dx * 2, gy - 1, tx - dx, ty - 1, 1.5, p.steelHi);
-        g.line(gx, gy, tx - dx * 2, ty, p.coreHi);
-        g.rect(tx - 1, ty - 1, 4, 4, atk || skl ? p.coreWhite : p.core);
-        if (atk) {
-          g.ellipse(tx + dx * 5, ty + dy * 3, 4, 3, p.coreHi);
-          g.ellipse(tx + dx * 5, ty + dy * 3, 2, 2, p.coreWhite);
-        }
-      }
-    },
-    offHandArm(f, ax, ay) {
-      const { g, p } = f;
-      g.bevelRect(ax - 3, ay, 5, 8, p.steel, p.steelHi, p.dk);
-      g.rect(ax - 2, ay + 6, 4, 3, p.main);
-      g.px(ax, ay + 7, p.coreHi);
-    },
-    skillFx(f) {
-      const { g, cx, ty, p } = f;
-      // Forja Naval EMP / Solar surge halo
-      g.ellipse(cx, ty + 6, 17, 9, '#22d3ee44');
-      g.hline(cx - 16, cx + 16, ty + 12, p.coreHi);
-      g.px(cx - 16, ty + 11, p.coreWhite);
-      g.px(cx + 16, ty + 11, p.coreWhite);
-    },
-  },
 };
 
 function drawBackpack(parts, f) {
@@ -489,7 +392,7 @@ export function buildHeroMechs() {
 }
 
 // ---------------------------------------------------------------------------
-// Allied Patrol Mechs, Stone Golem, and 32x32->64x64 Autonomous Plasma Turret
+// Allied Patrol Mechs and Stone Golem
 // ---------------------------------------------------------------------------
 function drawAllyUnit(g, kind, dir, col) {
   const cx = 32;
@@ -550,28 +453,6 @@ function drawAllyUnit(g, kind, dir, col) {
   }
 }
 
-function drawTurret32(g, dir, col) {
-  // 32x32 -> 64x64 autonomous copper-amber tripod plasma turret
-  const cx = 16, cy = 20;
-  const bob = col === 1 ? -1 : 0;
-  const atk = col === 3;
-  // Tripod legs
-  g.line(cx, cy, cx - 7, 27, '#334155');
-  g.line(cx, cy, cx + 7, 27, '#334155');
-  g.vline(cx, cy, 27, '#475569');
-  g.rect(cx - 8, 26, 3, 2, '#94a3b8');
-  g.rect(cx + 5, 26, 3, 2, '#94a3b8');
-  // Copper housing
-  g.bevelRect(cx - 5, 12 + bob, 10, 7, '#d97706', '#fbbf24', '#92400e');
-  g.rect(cx - 3, 10 + bob, 6, 3, '#fbbf24');
-  const dirVec = DIR_VECS[dir];
-  const bx = cx + dirVec[0] * 8, by = 14 + bob + dirVec[1] * 5;
-  g.thickLine(cx, 14 + bob, bx, by, 1.3, '#64748b');
-  g.px(bx, by, atk ? '#ecfeff' : '#22d3ee');
-  if (atk) g.ellipse(bx + dirVec[0] * 2, by + dirVec[1] * 2, 2, 2, '#67e8f9');
-  if (dir <= 2) g.rect(cx - 1, 14 + bob, 2, 2, '#a5f3fc');
-}
-
 export function buildAllyMechs() {
   return {
     ally_soldier: buildSheet({
@@ -585,10 +466,6 @@ export function buildAllyMechs() {
     golem: buildSheet({
       cols: 4, rows: 5, cellW: 64, cellH: 64, upscale: 2, ox: 64, oy: 112, scale: 0.58, outlineMaxY: 56,
       drawCell: (g, row, col) => drawAllyUnit(g, 'golem', row, col),
-    }),
-    turret: buildSheet({
-      cols: 4, rows: 5, cellW: 32, cellH: 32, upscale: 2, ox: 32, oy: 56, scale: 0.625, outlineMaxY: 28,
-      drawCell: (g, row, col) => drawTurret32(g, row, col),
     }),
   };
 }

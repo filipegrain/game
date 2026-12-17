@@ -227,9 +227,8 @@ const unitsRaw = { ...buildKaijus(), ...buildAllyMechs() };
 if (PREVIEW) {
   const previewPath = path.join(ROOT, '.verify/artifacts/sprite-preview.png');
   writePreviewSheet(previewPath, [
-    heroesRaw.warrior, heroesRaw.mage, heroesRaw.archer, heroesRaw.engineer,
+    heroesRaw.warrior, heroesRaw.mage, heroesRaw.archer,
     unitsRaw.brute, unitsRaw.necromancer, unitsRaw.stormcaller, unitsRaw.tyrant,
-    unitsRaw.turret,
   ]);
   console.log('Generated preview:', previewPath);
 }

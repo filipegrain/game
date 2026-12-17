@@ -12,7 +12,7 @@ const NATIVE_KEY = CONFIG.jetpack.key;
 const NATIVE_NOTE = NATIVE_KEY + ' · ' + CONFIG.jetpack.name + ' (nativa)';
 const NATIVE_STYLE = { tile: 0x123a46, rim: CONFIG.jetpack.icon[1], css: '#7dd3fc' };   // the native slot's HUD colours, wherever it is listed
 const HUD_KEYS = [...SKILL_KEYS, NATIVE_KEY];   // every skill slot the HUD draws, in order (the native jetpack last)
-const HERO_KITS = { warrior: () => WarriorKit, mage: () => MageKit, archer: () => ArcherKit, engineer: () => EngineerKit };   // kits load after Hero
+const HERO_KITS = { warrior: () => WarriorKit, mage: () => MageKit, archer: () => ArcherKit };   // kits load after Hero
 
 class Hero extends Unit {
   // The valid ids of a list (default: the hero's whole skill table, in table order) split into regular skills and
@@ -660,8 +660,7 @@ class Hero extends Unit {
     const dmg = this.stats.damage * critMul * (empowered ? 1 + this.stats.spellblade : 1) * linkMul * this.kit.basicDmgMul;
     const struck = (e) => e.alive;
     const hit = (tgt, knock) => {
-      const mul = d.shieldMul && tgt.shieldHp > 0 ? d.shieldMul : 1;
-      Combat.dealDamage(tgt, dmg * mul, { source: this, crit, isAttack: true, knock, elem: d.attack === 'cleave' ? 'impact' : undefined });
+      Combat.dealDamage(tgt, dmg, { source: this, crit, isAttack: true, knock, elem: d.attack === 'cleave' ? 'impact' : undefined });
       this.kit.onBasicHit(tgt);
       if (crit) Feel.burst(tgt.x, tgt.y, 0xffd23f, 6);
     };

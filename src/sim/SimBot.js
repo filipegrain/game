@@ -606,17 +606,6 @@ SimBot.SKILL_AI = {
     return { x: f.x + (f.vx || 0) * lead, y: f.y + (f.vy || 0) * lead };   // in the path of the lead enemy
   },
   rapid(def) { const h = this.hero; return this.near(h.def.range).length ? h : null; },
-  // engineer
-  turret(def, near) {
-    const h = this.hero, f = this.focus;
-    const at = (f && f.alive && Math.hypot(f.x - h.x, f.y - h.y) <= def.range) ? f : near[0];
-    if (!at) return null;
-    const dx = h.x - at.x, dy = h.y - at.y, l = Math.hypot(dx, dy) || 1;
-    return { x: at.x + dx / l * 80, y: at.y + dy / l * 80 };
-  },
-  emp(def, near) { return this.areaAt(def, near); },
-  barricade(def, near) { return this.leadCluster(def, near, this.B.clusterMin, this.B.zoneLead); },
-  orbitalBeam(def, near) { return this.leadCluster(def, near, this.B.clusterMin, this.B.zoneLead); },
 };
 
 SimBot.dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

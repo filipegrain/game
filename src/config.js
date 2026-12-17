@@ -94,7 +94,6 @@ const CONFIG = {
         warrior: { skillAnim: 'attack', impactFrame: 0 },
         mage: { skillAnim: 'spell', impactFrame: 0 },
         archer: { skillAnim: 'attack2', impactFrame: 0 },
-        engineer: { skillAnim: 'attack', impactFrame: 0 },
       },
     },
     frozenTint: 0x9fe9ff,   // icy tint on frozen units (shape and sprite)
@@ -411,16 +410,6 @@ const CONFIG = {
       attackDesc: 'Ataque: disparo eletromagnético veloz; dois projéteis extras acertam kaijus próximos com 75% do dano',
       desc: 'Jaeger tático de longo alcance com canhão eletromagnético duplo e poder de fogo pesado. O disparo mais rápido e de maior alcance derrete enxames e chefes de longe enquanto salvas, chuvas de fragmentação e minas varrem as rotas.',
     },
-    engineer: {
-      name: 'Forja Naval', tagline: 'Engenheiro tático · torretas · controle de área', color: 0xf59e0b, radius: 14,
-      hp: 640, hpRegen: 4,
-      damage: 34, attackRate: 1.25, windup: 0.18, range: 215, armor: 5,
-      speed: 265, accel: 9000, acquireRange: 300,
-      perLevel: { hp: 74, hpRegen: 0.45, damage: 6.5, attackSpeed: 0.04, speed: 0.01 },
-      attack: 'splash', splashRadius: 56, projSpeed: 960, shieldMul: 2.0,
-      attackDesc: 'Ataque: carga de plasma que explode em pequena área e causa o dobro de dano a escudos',
-      desc: 'Jaeger de engenharia naval focado em controle de área: implanta torretas autônomas, ergue campos de contenção, desestabiliza escudos kaijus com pulsos EMP e dispara o Canhão Solar.',
-    },
   },
   heroCommon: {
     critChance: 0.12,
@@ -546,36 +535,6 @@ const CONFIG = {
         { name: 'Tempestade de Chumbo', desc: 'Cada ataque dispara projéteis perfurantes em mais três kaijus próximos e você se move 20% mais rápido.', multi: 3, moveBoost: 0.2, multiRange: 340, multiSpeed: 1300, multiDist: 520, multiMul: 0.85, multiPierce: 2 }]
       },
     },
-    engineer: {
-      turret: {
-        name: 'Torreta Autônoma', summon: true, cast: 'aim', aim: 'circle', cd: 11, range: 420, radius: 36,
-        life: 18, max: 2, hp: 360, hit: 44, rate: 1.45, turretRange: 290, projSpeed: 950, armor: 4, speed: 0, aggro: 300,
-        icon: ['square', 0xf59e0b], desc: 'Implanta uma torreta autônoma fixa por 18s (até 2). Dispara rajadas de plasma nos kaijus ao redor.',
-        up: [{ name: 'Bateria Dupla', desc: 'Permite até 3 torretas ativas e cada torreta dispara em 2 alvos ao mesmo tempo.', max: 3, multi: 2 },
-        { name: 'Munição Criogênica', desc: 'Os disparos da torreta explodem em pequena área e desaceleram kaijus em 30%.', splash: 68, slow: 0.7, slowTime: 1.5 }]
-      },
-      emp: {
-        name: 'Granada EMP', cast: 'aim', aim: 'circle', cd: 13.5, range: 520, radius: 145, damage: 95, adMul: 1.1,
-        stun: 0.85, shieldMul: 3.0, vuln: 0.25, vulnTime: 4, elem: 'shock',
-        icon: ['hexagon', 0x22d3ee], desc: 'Detona um pulso eletromagnético: atordoa por 0,85s, causa dano triplo a escudos e deixa kaijus 25% mais vulneráveis.',
-        up: [{ name: 'Campo Estático', desc: 'Deixa uma zona ionizada por 3,5s que fere e desacelera kaijus dentro.', zoneTime: 3.5, zoneDps: 30, zoneSlow: 0.65 },
-        { name: 'Curto-Circuito', desc: 'Cada kaiju atingido libera uma onda elétrica secundária em área.', chainBurst: true, chainRadius: 110, chainDamage: 45, chainMax: 4 }]
-      },
-      barricade: {
-        name: 'Campo de Contenção', cast: 'aim', aim: 'circle', cd: 15, range: 460, radius: 135, duration: 4.5,
-        slow: 0.45, dps: 26, tick: 0.5, allyShield: 0.25,
-        icon: ['hexagon', 0x60a5fa], desc: 'Cria uma barreira de plasma por 4,5s que retém kaijus (-55% velocidade), causa dano contínuo e protege aliados dentro.',
-        up: [{ name: 'Âncora Gravitacional', desc: 'Puxa levemente os kaijus para o centro e aumenta o dano contínuo.', pull: 95, dps: 34 },
-        { name: 'Colapso Térmico', desc: 'Ao expirar, o campo explode causando dano pesado e atordoando por 0,6s.', detonate: true, detonateDmg: 140, detonateStun: 0.6 }]
-      },
-      orbitalBeam: {
-        name: 'Canhão Solar', ult: true, cast: 'aim', aim: 'circle', cd: 34, range: 600, radius: 115, duration: 5,
-        dps: 100, tick: 0.25, chase: 115, chaseRange: 380, elem: 'burn',
-        icon: ['circle', 0xff7a1a], desc: 'Foca um feixe solar contínuo por 5s que persegue o kaiju mais próximo e incendeia o alvo.',
-        up: [{ name: 'Fusão Intensa', desc: 'Feixe mais largo e deixa o solo queimando com dano adicional.', radius: 145, burnDps: 22, burnTime: 3, burnEvery: 1.4, burnTick: 0.5, burnRadiusMul: 0.75 },
-        { name: 'Feixes Gêmeos', desc: 'Um segundo feixe menor surge ao lado e ambos detonam em explosão solar ao terminar.', twin: true, twinDx: 90, twinDy: -45, twinRadiusMul: 0.65, twinDmgMul: 0.45, finaleDmg: 210, finaleRadius: 175 }]
-      },
-    },
   },
 
   // ---------------------------------------------------------------- KEEP, TOWERS & CREEPS
@@ -681,19 +640,19 @@ const CONFIG = {
   // stats: per item level, summed by Hero.recalcStats and capped by itemCaps.
   // effect: per-item behaviour settings that do not scale with item level (read by the entity that implements it).
   items: {
-    sword: { name: 'Lâmina de Titânio', color: 0xc0c6d0, shape: 'triangle', heroes: ['warrior', 'archer', 'engineer'], stats: { itemDamage: 28 } },   // itemDamage: capped attack damage
+    sword: { name: 'Lâmina de Titânio', color: 0xc0c6d0, shape: 'triangle', heroes: ['warrior', 'archer'], stats: { itemDamage: 28 } },   // itemDamage: capped attack damage
     gloves: { name: 'Servomotores Rápidos', color: 0xf2c14e, shape: 'circle', stats: { attackSpeed: 0.3, attackCdr: 0.05 } },   // attackCdr: s off Q/W/E cooldowns per basic attack
     stalker: { name: 'Propulsores Costeiros', color: 0x38bdf8, shape: 'square', stats: { speed: 25, critChance: 0.12 } },
     edge: { name: 'Mira Crítica', color: 0xfb7185, shape: 'triangle', stats: { critDamage: 0.3 } },
-    aegis: { name: 'Escudo Égide', color: 0x93c5fd, shape: 'hexagon', heroes: ['warrior', 'engineer'], stats: { armor: 8, hp: 180, shield: 0.08, thorns: 0.2 }, effect: { recharge: 12, minRecharge: 2 } },
-    bloodstone: { name: 'Nanorrobôs de Reparo', color: 0xef4444, shape: 'diamond', heroes: ['warrior', 'engineer'], stats: { hp: 150, hpRegen: 5, damage: 14, killHeal: 0.006 } },
+    aegis: { name: 'Escudo Égide', color: 0x93c5fd, shape: 'hexagon', heroes: ['warrior'], stats: { armor: 8, hp: 180, shield: 0.08, thorns: 0.2 }, effect: { recharge: 12, minRecharge: 2 } },
+    bloodstone: { name: 'Nanorrobôs de Reparo', color: 0xef4444, shape: 'diamond', heroes: ['warrior'], stats: { hp: 150, hpRegen: 5, damage: 14, killHeal: 0.006 } },
     hourglass: { name: 'Resfriador de Núcleo', color: 0xe8d9a0, shape: 'hexagon', stats: { cdr: 0.12 } },
     fang: { name: 'Sifão Bioenergético', color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.10, skillLifesteal: 0.02 } },   // lifesteal: basic attacks; skillLifesteal: skill hits
     storm: { name: 'Bobina Tesla', color: 0x7ee8ff, shape: 'diamond', heroes: ['archer'], stats: { damage: 12, chain: 2 }, effect: { chainMul: 0.7 } },
-    spellblade: { name: 'Capacitor de Pulso', color: 0xc084fc, shape: 'triangle', heroes: ['warrior', 'mage', 'engineer'], stats: { spellblade: 1 }, effect: { window: 4 } },
+    spellblade: { name: 'Capacitor de Pulso', color: 0xc084fc, shape: 'triangle', heroes: ['warrior', 'mage'], stats: { spellblade: 1 }, effect: { window: 4 } },
     sigil: { name: 'Amplificador de Plasma', color: 0xc77dff, shape: 'circle', stats: { skillDamage: 0.24 } },
-    frostfire: { name: 'Módulo Termo-Crio', color: 0x67e8f9, shape: 'circle', heroes: ['mage', 'archer', 'engineer'], stats: { frostfire: 1.5 }, effect: { every: 4, radius: 140, slow: 0.6, slowTime: 2 } },   // frostfire: nova damage × attack damage
-    ward: { name: 'Barreira de Pulso', color: 0x818cf8, shape: 'square', heroes: ['mage', 'archer', 'engineer'], stats: { hp: 60, ward: 0.08 }, effect: { time: 3 } },   // each skill cast: a ward x max HP shield for time s
+    frostfire: { name: 'Módulo Termo-Crio', color: 0x67e8f9, shape: 'circle', heroes: ['mage', 'archer'], stats: { frostfire: 1.5 }, effect: { every: 4, radius: 140, slow: 0.6, slowTime: 2 } },   // frostfire: nova damage × attack damage
+    ward: { name: 'Barreira de Pulso', color: 0x818cf8, shape: 'square', heroes: ['mage', 'archer'], stats: { hp: 60, ward: 0.08 }, effect: { time: 3 } },   // each skill cast: a ward x max HP shield for time s
   },
   itemOrder: ['sword', 'gloves', 'hourglass', 'fang', 'aegis', 'bloodstone', 'stalker', 'edge', 'spellblade', 'sigil', 'frostfire', 'storm', 'ward'],
   itemPickCount: 4,   // offered per pick; items whose capped stats are all at itemCaps are never offered
@@ -761,7 +720,7 @@ const CONFIG = {
   achievements: [
     { id: 'win_any', name: 'Guardião da Costa', desc: 'Vença uma partida até a onda 30.', reward: 'Skin Ouro Solar' },
     { id: 'win_hard', name: 'Defensor de Ferro', desc: 'Vença na dificuldade Difícil.', reward: 'Skin Abissal' },
-    { id: 'win_all_heroes', name: 'Esquadrão Jaeger', desc: 'Vença com todos os 4 Mechs.', reward: 'Skin Obsidiana' },
+    { id: 'win_all_heroes', name: 'Esquadrão Jaeger', desc: 'Vença com todos os 3 Mechs.', reward: 'Skin Obsidiana' },
     { id: 'endless_40', name: 'Além do Horizonte', desc: 'Alcance a onda 40 no Modo Infinito.' },
     { id: 'threat_4', name: 'Protocolo Extremo', desc: 'Vença com Nível de Ameaça 4 ou maior.' },
     { id: 'full_shield', name: 'Linha Intacta', desc: 'Vença sem perder nenhuma Bateria Costeira.' },
@@ -888,7 +847,6 @@ const CONFIG = {
       warrior: { default: ['charge', 'leap', 'banner', 'whirlwind'] },
       mage: { default: ['lightning', 'freeze', 'pool', 'meteor'] },
       archer: { default: ['volley', 'rain', 'trap', 'rapid'] },
-      engineer: { default: ['turret', 'emp', 'barricade', 'orbitalBeam'] },
     },
 
     // Item pick priority per hero (only items in that hero's pool): on level-up the bot takes the first offered item in this list (else the first offered).
@@ -896,7 +854,6 @@ const CONFIG = {
       warrior: ['hourglass', 'sigil', 'fang', 'stalker', 'edge', 'sword', 'bloodstone', 'gloves', 'spellblade', 'aegis'],
       mage: ['hourglass', 'sigil', 'ward', 'fang', 'stalker', 'edge', 'frostfire', 'gloves', 'spellblade'],
       archer: ['hourglass', 'sigil', 'storm', 'fang', 'stalker', 'edge', 'ward', 'gloves', 'frostfire', 'sword'],
-      engineer: ['hourglass', 'sigil', 'fang', 'ward', 'aegis', 'stalker', 'edge', 'gloves', 'frostfire', 'sword', 'bloodstone', 'spellblade'],
     },
 
     // Spending policies. The bot runs `opening` once, then repeats `loop`, saving up for each step.

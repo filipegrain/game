@@ -241,7 +241,7 @@ class GameOverScene extends Phaser.Scene {
     const cur = { score: s.score, wave: s.wave, heroDmg: t.hero, dps: t.dps, gold: t.goldIn, deaths: s.deaths };
     const metrics = [['Pontos', 'score', fmtN], ['Onda', 'wave', String], ['Dano mech', 'heroDmg', fmtN],
       ['DPS', 'dps', (v) => String(Math.round(v))], ['Créditos', 'gold', fmtN], ['Quedas', 'deaths', String, true]];
-    const heads = ['Esta', prev && prev.hero !== s.heroKey ? 'Ant. (' + CONFIG.heroes[prev.hero].name + ')' : 'Ant.', 'Recorde'];
+    const heads = ['Esta', prev && prev.hero !== s.heroKey && CONFIG.heroes[prev.hero] ? 'Ant. (' + CONFIG.heroes[prev.hero].name + ')' : 'Ant.', 'Recorde'];
     const small = { fontFamily: FONT, fontSize: '11px', color: GO.dim, fontStyle: 'bold' };
     const tw = (p.w - 24) / 2, colR = [150, 215, 280];
     for (let half = 0; half < 2; half++) {

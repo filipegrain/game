@@ -31,6 +31,8 @@ class GameScene extends Phaser.Scene {
 
   // Solo mode is removed: every run is a 3+ player co-op match (bots fill empty seats up to CONFIG.coop.minPlayers).
   get coop() { return true; }
+  // Balance sim and server room: no graphics, sprites, HUD or input.
+  get headless() { return !!(this.simJob || this.server); }
 
   create() {
     if (this.simJob) SimRunner.beginRun(this);   // seeds Math.random before anything rolls dice
@@ -73,7 +75,7 @@ class GameScene extends Phaser.Scene {
     this.me = this.players[this.online ? this.online.you : 0];   // the local player: input, camera, HUD, build tool
     this.heroes = this.players.map(p => p.hero);      // every hero, for anything that targets or counts heroes
     this.laneGuess = new Map();                       // Player → the lane SimBot.heroLane last put its hero in
-    for (const p of this.players) p.matchStats = new MatchStats(this, p);   // each player's game-over numbers
+    if (!this.simJob) for (const p of this.players) p.matchStats = new MatchStats(this, p);   // each player's game-over numbers (sim uses SimRecorder)
     this.build = new BuildSystem(this);
     this.waves = new WaveManager(this);
     this.mapEvents = new MapEvents(this);
@@ -88,7 +90,7 @@ class GameScene extends Phaser.Scene {
     // world; Phaser zooms about the centre, so its scroll is that minus camOff.
     // The mouse wheel changes it (zoomTarget, eased in by updateZoom about the cursor).
     // Canvas px per layout px (Resolution); the sim and server render nothing and keep 1.
-    this.renderScale = this.simJob || this.server ? 1 : Resolution.scale;
+    this.renderScale = this.headless ? 1 : Resolution.scale;
     const z = this.simJob ? 1 : this.clampZoom(CONFIG.camera.zoom);
     this.applyZoom(z);
     this.zoomTarget = z;
@@ -108,7 +110,7 @@ class GameScene extends Phaser.Scene {
       // the lobby's local bots, server-filled bots, and ?players=N dev teammates: bot-driven heroes beside the humans
       for (const p of this.players) if (this.party[p.id].bot) p.bot = new SimBot(this, p, p.strategy || CONFIG.coop.botStrategy, p.id);
     }
-    if (this.simJob || this.server) {
+    if (this.headless) {
       // no HUD, no local input. In the sim a bot drives every hero (bot i rolls its own dice from the job's seed).
       this.ui = { isOverUI: () => false, toggleBuildPanel() { }, pauseKey() { } };
       this.cameras.main.setVisible(false);
@@ -134,7 +136,7 @@ class GameScene extends Phaser.Scene {
   // The painted ground with its trees and rocks (Terrain). The sim draws nothing: its camera is invisible.
   drawMap() {
     this.gridG = this.add.graphics().setDepth(1).setVisible(false);
-    if (!this.simJob && !this.server) Terrain.paint(this);
+    if (!this.headless) Terrain.paint(this);
   }
 
   drawBuildGrid() {
@@ -451,7 +453,7 @@ class GameScene extends Phaser.Scene {
   }
 
   onResolutionChanged() {
-    if (this.simJob || this.server) return;
+    if (this.headless) return;
     const v = this.view();
     this.renderScale = Resolution.scale;
     this.applyZoom(this.zoom);
@@ -729,19 +731,22 @@ class GameScene extends Phaser.Scene {
   step(dt) {
     this.pathing.flush();
     Combat.rebuildEnemies(); Combat.rebuildPlayers();
+    const e0 = this.enemies.length, a0 = this.allies.length;
     for (const p of this.players) if (p.bot) p.bot.update(dt);   // bots decide first, like a player's input
     this.stats.time += dt;
     for (const p of this.players) p.economy.update(dt);   // passive + Gold Mine tick (frozen by pause/hitstop/modal like everything else)
 
     // timers
+    let hadTimers = false;
     if (this.timers.length) {
       const due = [];
       this.timers = this.timers.filter(t => { t.t -= dt; if (t.t <= 0) { due.push(t); return false; } return true; });
-      due.forEach(t => t.fn());
+      if (due.length) { hadTimers = true; due.forEach(t => t.fn()); }
     }
 
     this.waves.update(dt);
-    Combat.rebuildEnemies(); Combat.rebuildPlayers();
+    if (hadTimers || this.enemies.length !== e0) Combat.rebuildEnemies();
+    if (hadTimers || this.allies.length !== a0) Combat.rebuildPlayers();
     if (this.mapEvents) this.mapEvents.update(dt);
     if (this.zoneEffects.length) {
       const pending = this.zoneEffects;

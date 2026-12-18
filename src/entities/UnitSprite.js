@@ -6,7 +6,7 @@ class UnitSprite {
   // The unit's body, or null in the sim or when the sheet is missing.
   static make(unit, name) {
     const sc = unit.scene;
-    if (sc.simJob || !WORLD_SPRITES.units[name] || !sc.textures.exists(SpriteBank.unitKey(name))) return null;
+    if (sc.headless || typeof WORLD_SPRITES === 'undefined' || !WORLD_SPRITES.units[name] || !sc.textures.exists(SpriteBank.unitKey(name))) return null;
     return new UnitSprite(unit, name);
   }
 
@@ -85,8 +85,9 @@ class UnitSprite {
   // A structure's still (WORLD_SPRITES.props) standing at (x, y) with `depth`, or null in the sim or without the
   // texture. `drawnHeight` is its height above the ground point in world px.
   static prop(scene, name, x, y, depth) {
+    if (scene.headless || typeof WORLD_SPRITES === 'undefined') return null;
     const p = WORLD_SPRITES.props[name], key = SpriteBank.propKey(name);
-    if (scene.simJob || !p || !scene.textures.exists(key)) return null;
+    if (!p || !scene.textures.exists(key)) return null;
     const k = p.scale != null ? p.scale : 1;
     const img = scene.add.image(x, y, key).setOrigin(p.ox / p.w, p.oy / p.h).setScale(k).setDepth(depth);
     img.drawnHeight = p.height * k;

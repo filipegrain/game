@@ -7,17 +7,52 @@ const SimReport = {
   // the middle one or two items of `a` ordered by key(item): the items the median averages
   medianItems(a, key = (x) => x) { const s = a.slice().sort((x, y) => key(x) - key(y)), m = s.length >> 1; return s.length % 2 ? [s[m]] : s.slice(m - 1, m + 1); },
   median(a) { return this.mean(this.medianItems(a)); },
-  // A stat is { mean, se }: a mean over seeds and its standard error.
-  // mean of independent stats, with the standard error carried through
-  meanStat(a) { return { mean: this.mean(a.map(x => x.mean)), se: Math.hypot(...a.map(x => x.se)) / (a.length || 1) }; },
+  // A stat is { mean, se, bySeed? }: a mean over seeds, its standard error, and optionally the per-seed values.
+  // mean of stats, with the standard error carried through (paired by seed when every stat has bySeed)
+  meanStat(a) {
+    if (!a.length) return { mean: 0, se: 0 };
+    let bySeed = null;
+    if (a.every(s => s.bySeed)) {
+      const keys = Object.keys(a[0].bySeed);
+      if (keys.length && a.every(s => keys.every(k => k in s.bySeed))) {
+        bySeed = {};
+        for (const k of keys) bySeed[k] = this.mean(a.map(s => s.bySeed[k]));
+      }
+    }
+    const mean = this.mean(a.map(x => x.mean));
+    if (bySeed) return { mean, se: this.se(Object.values(bySeed)), bySeed };
+    return { mean, se: Math.hypot(...a.map(x => x.se)) / a.length };
+  },
   // median of stats (the mean of the middle one or two)
   medianStat(a) { return this.meanStat(this.medianItems(a, x => x.mean)); },
+  // Per-seed paired differences a - b over shared seeds, or null when fewer than two seeds overlap.
+  pairedDiffs(a, b) {
+    if (!a.bySeed || !b.bySeed) return null;
+    const keys = Object.keys(a.bySeed).filter(k => k in b.bySeed);
+    return keys.length >= 2 ? keys.map(k => a.bySeed[k] - b.bySeed[k]) : null;
+  },
+  // Standard error of the paired difference a - b over their shared seeds (falls back to independent SEs).
+  differenceSe(a, b) {
+    const diffs = this.pairedDiffs(a, b);
+    return diffs ? this.se(diffs) : Math.hypot(a.se, b.se);
+  },
   // is the gap between two stats beyond `k` standard errors of the difference? (smaller gaps are seed luck)
-  beyondNoise(a, b, k) { return Math.abs(a.mean - b.mean) > k * Math.hypot(a.se, b.se); },
+  beyondNoise(a, b, k) {
+    const diffs = this.pairedDiffs(a, b);
+    if (diffs) {
+      const dse = this.se(diffs);
+      return dse > 0 ? Math.abs(this.mean(diffs)) > k * dse : Math.abs(this.mean(diffs)) > 0;
+    }
+    return Math.abs(a.mean - b.mean) > k * Math.hypot(a.se, b.se);
+  },
   sumInto(dst, src) { for (const k in src) dst[k] = (dst[k] || 0) + src[k]; return dst; },
   pct(x, total) { return total > 0 ? Math.round(x / total * 1000) / 10 : 0; },
-  // k: a hero key or a build 'hero/loadout'
-  heroName(k) { const [h, l] = k.split('/'); return (CONFIG.heroes[h] ? CONFIG.heroes[h].name : h) + (l ? ' · ' + l : ''); },
+  // k: a hero key or a build 'hero/loadout' ('mixed/warrior+mage+archer' for a mixed party)
+  heroName(k) {
+    const [h, l] = k.split('/');
+    if (h === 'mixed') return 'Party · ' + (l || '').split('+').map(x => CONFIG.heroes[x] ? CONFIG.heroes[x].name : x).join(' + ');
+    return (CONFIG.heroes[h] ? CONFIG.heroes[h].name : h) + (l ? ' · ' + l : '');
+  },
   skillName(h, id) { return CONFIG.skills[h] && CONFIG.skills[h][id] ? CONFIG.skills[h][id].name : id; },
   isSkillDamage(k) { return k.startsWith('hero:') && !['hero:attack', 'hero:chain', 'hero:thorns', 'hero:combo', 'hero:relic'].includes(k); },
   stratName(k) { return CONFIG.sim.strategies[k] ? CONFIG.sim.strategies[k].label : k; },
@@ -64,10 +99,23 @@ const SimReport = {
   aggregate(c, settings) {
     const R = c.runs, waves = R.map(r => r.wavesCleared);
     const dmg = {}, kills = {}, keepDmg = {}, heroDmg = {}, casts = {}, goldIn = {}, goldOut = {};
+    const relics = {}, synergies = {}, towerSpecDamage = {}, towerSpecs = {};
+    const mapEvents = { total: 0, success: 0, byType: {} };
     for (const r of R) {
       this.sumInto(dmg, r.damage); this.sumInto(kills, r.kills_by); this.sumInto(keepDmg, r.keepDamage);
       this.sumInto(heroDmg, r.heroDamage); this.sumInto(casts, r.casts); this.sumInto(goldIn, r.goldIn); this.sumInto(goldOut, r.goldOut);
+      this.sumInto(relics, r.relics || {}); this.sumInto(synergies, r.synergies || {}); this.sumInto(towerSpecDamage, r.towerSpecDamage || {});
+      this.sumInto(towerSpecs, r.towerSpecs || {});
+      if (r.mapEvents) {
+        mapEvents.total += r.mapEvents.total || 0; mapEvents.success += r.mapEvents.success || 0;
+        for (const [t, v] of Object.entries(r.mapEvents.byType || {})) {
+          const o = mapEvents.byType[t] = mapEvents.byType[t] || { total: 0, success: 0 };
+          o.total += v.total || 0; o.success += v.success || 0;
+        }
+      }
     }
+    const bySeed = {};
+    for (const r of R) bySeed[r.seed] = r.wavesCleared;
     // Keep HP % after selected waves (mean over runs that cleared that wave)
     const keepHpAt = {};
     for (let w = 5; w <= settings.waveCap; w += 5) {
@@ -83,7 +131,7 @@ const SimReport = {
     for (const k in firstItem) firstItem[k] = Math.round(this.mean(firstItem[k]) * 10) / 10;
     return {
       build: c.build, hero: c.hero, strategy: c.strategy, n: R.length,
-      waves: { mean: Math.round(this.mean(waves) * 10) / 10, se: this.se(waves), min: Math.min(...waves), max: Math.max(...waves) },
+      waves: { mean: Math.round(this.mean(waves) * 10) / 10, se: this.se(waves), min: Math.min(...waves), max: Math.max(...waves), bySeed },
       capped: R.filter(r => r.end === 'cap' || r.end === 'won').length, stalled: R.filter(r => r.end === 'stalled').length,
       errors: R.filter(r => r.end === 'error').length, errorText: (R.find(r => r.error) || {}).error || '',
       time: Math.round(this.mean(R.map(r => r.time))),
@@ -93,6 +141,7 @@ const SimReport = {
       goldEarned: Math.round(this.mean(R.map(r => r.goldEarned))),
       goldUnspent: Math.round(this.mean(R.map(r => r.goldUnspent))),
       damage: dmg, kills, keepDamage: keepDmg, heroDamage: heroDmg, casts, goldIn, goldOut, keepHpAt, firstItem,
+      relics, synergies, mapEvents, towerSpecDamage, towerSpecs,
       behaviour: this.behaviour(R),
     };
   },
@@ -136,6 +185,7 @@ const SimReport = {
     const out = {};
     for (const r of runs) {
       if (CONFIG.sim.strategies[r.strategy] && CONFIG.sim.strategies[r.strategy].hero === 'idle') continue;
+      if (!CONFIG.sim.loadouts[r.hero]) continue;   // mixed parties: skill attribution is per-seat, not one hero
       const o = out[r.hero] = out[r.hero] || { minutes: 0, heroDamage: 0, keys: {} };
       let heroDmg = 0;
       for (const k in r.damage) if (k.startsWith('hero:')) heroDmg += r.damage[k];
@@ -176,7 +226,7 @@ const SimReport = {
     // class vs class: median build of each class (build = mean waves over active strategies),
     // with the standard error carried through the same mean and median
     const buildStat = (h) => this.meanStat(active.map(s => get(h, s)).filter(Boolean).map(c => c.waves));
-    const classes = [...new Set(C.map(c => c.hero))];
+    const classes = [...new Set(C.map(c => c.hero))].filter(h => CONFIG.heroes[h]);
     const classStat = {};
     for (const k of classes) classStat[k] = this.medianStat(builds.filter(b => b.startsWith(k + '/')).map(buildStat));
     rep.classStat = classStat;
@@ -185,7 +235,7 @@ const SimReport = {
     for (let i = 0; i < classes.length; i++) for (let j = i + 1; j < classes.length; j++) {
       const a = classes[i], b = classes[j], wa = classStat[a].mean, wb = classStat[b].mean;
       if (!wa || !wb) continue;
-      const hi = wa >= wb ? a : b, ratio = Math.max(wa, wb) / Math.min(wa, wb), noise = F.noiseSe * Math.hypot(classStat[a].se, classStat[b].se);
+      const hi = wa >= wb ? a : b, ratio = Math.max(wa, wb) / Math.min(wa, wb), noise = F.noiseSe * this.differenceSe(classStat[a], classStat[b]);
       if (ratio >= F.heroRatio && this.beyondNoise(classStat[a], classStat[b], F.noiseSe)) add('high', 'Heroes', `${this.heroName(hi)} survives ${ratio.toFixed(2)}× longer than ${this.heroName(hi === a ? b : a)} (median build ${Math.max(wa, wb).toFixed(1)} vs ${Math.min(wa, wb).toFixed(1)} waves over active strategies, noise ±${noise.toFixed(1)}).`);
     }
     // strategy dominance / traps
@@ -211,7 +261,7 @@ const SimReport = {
       }
     }
     // skills
-    for (const h in rep.skills) for (const id in rep.skills[h].keys) {
+    for (const h in rep.skills) if (CONFIG.skills[h]) for (const id in rep.skills[h].keys) {
       const s = rep.skills[h].keys[id];
       if (id === 'attack' || CONFIG.skills[h][id].utility) continue;
       if (s.share / 100 < F.lowSkillShare) add('low', 'Skills', `${this.heroName(h)} ${this.skillName(h, id)}: ${s.share}% of hero damage (${s.casts} casts, ${s.perCast} dmg/cast).`);
@@ -272,6 +322,42 @@ const SimReport = {
     return L.join('\n');
   },
 
+  // ------------------------------------------------------------------ compare
+  // Text comparing `current` ([{ sc, rep }]) against the scenarios of a previous report JSON (`prev`); `label` names it.
+  compare(prev, current, label) {
+    const oldScenarios = prev.scenarios || [];
+    const oldScenario = (sc) => oldScenarios.find(o => {
+      const s = o.settings || {};
+      const diff = (s.match && s.match.difficulty) || s.difficulty || CONFIG.defaultDifficulty;
+      return (s.players || 1) === sc.players && diff === sc.difficulty;
+    });
+    const dps = (c) => { const dmg = Object.values(c.damage || {}).reduce((s, v) => s + v, 0); return c.time ? dmg / c.time : 0; };
+    const signed = (v, d = 1) => (v >= 0 ? '+' : '') + v.toFixed(d);
+    const L = [`=== Compare vs ${label} ===`];
+    for (const { sc, rep } of current) {
+      const old = oldScenario(sc);
+      L.push('', `[${sc.players} Mechs · ${sc.difficulty.toUpperCase()}]${old ? '' : ' (no matching scenario in previous report)'}`);
+      if (!old) continue;
+      const oldMap = new Map((old.combos || []).map(c => [c.build + '|' + c.strategy, c]));
+      const newMap = new Map(rep.combos.map(c => [c.build + '|' + c.strategy, c]));
+      for (const k of new Set([...oldMap.keys(), ...newMap.keys()])) {
+        const before = oldMap.get(k), after = newMap.get(k), ref = after || before;
+        const name = `${this.heroName(ref.build)} · ${this.stratName(ref.strategy)}`;
+        if (!before) { L.push(`  + ${name}: new (waves ${after.waves.mean})`); continue; }
+        if (!after) { L.push(`  - ${name}: removed (was waves ${before.waves.mean})`); continue; }
+        const dB = dps(before), dA = dps(after), pct = dB ? (dA - dB) / dB * 100 : 0;
+        L.push(`  ${name}: waves ${before.waves.mean} -> ${after.waves.mean} (${signed(after.waves.mean - before.waves.mean)}), `
+          + `deaths ${before.heroDeaths} -> ${after.heroDeaths} (${signed(after.heroDeaths - before.heroDeaths)}), `
+          + `DPS ${Math.round(dB)} -> ${Math.round(dA)} (${signed(pct)}%)`);
+      }
+      const flagKey = (f) => `${f.severity}|${f.area}|${f.text}`;
+      const oldFlags = new Set((old.flags || []).map(flagKey)), newFlags = new Set((rep.flags || []).map(flagKey));
+      for (const f of rep.flags || []) if (!oldFlags.has(flagKey(f))) L.push(`  flag + [${f.severity}] ${f.text}`);
+      for (const f of old.flags || []) if (!newFlags.has(flagKey(f))) L.push(`  flag - [${f.severity}] ${f.text}`);
+    }
+    return L.join('\n');
+  },
+
   // ------------------------------------------------------------------ markdown
   markdown(rep) {
     const L = [], s = rep.settings, m = rep.meta, C = rep.combos;
@@ -282,7 +368,10 @@ const SimReport = {
     L.push('# Balance simulation report', '');
     L.push(`Generated ${rep.generated}. ${m.completed}/${m.planned} runs in ${fmtT(m.realTime)} real time.`, '');
     L.push('```', this.summary(rep), '```');
-    L.push(`Heroes: ${s.heroes.map(h => this.heroName(h)).join(', ')} · Loadouts: ${s.heroes.map(h => h + ' ' + SimRunner.loadoutsOf(s, h).join('/')).join(', ')} · Strategies: ${s.strategies.map(x => this.stratName(x)).join(', ')} · Seeds: ${s.seeds} · Wave cap: ${s.waveCap} · Players: ${s.players || 1}`, '');
+    const scope = s.party
+      ? `Party: ${s.party.map(p => this.heroName(p.hero) + ' ' + p.loadout).join(' + ')}`
+      : `Heroes: ${s.heroes.map(h => this.heroName(h)).join(', ')} · Loadouts: ${s.heroes.map(h => h + ' ' + SimRunner.loadoutsOf(s, h).join('/')).join(', ')}`;
+    L.push(`${scope} · Strategies: ${s.strategies.map(x => this.stratName(x)).join(', ')} · Seeds: ${s.seeds} · Wave cap: ${s.waveCap} · Players: ${s.players || 1}`, '');
     L.push('Waves are waves cleared; ± is the standard error over seeds (gaps under about ' + rep.noiseSe + '× that are seed luck). "+" marks a run that hit the wave cap or won the final wave. A bot plays the hero (see `CONFIG.sim.bot`), so absolute numbers reflect the bot, not a skilled player. Compare rows and columns rather than reading single values.', '');
 
     L.push('## Flags', '');
@@ -290,7 +379,7 @@ const SimReport = {
     for (const f of rep.flags) L.push(`- **${f.severity.toUpperCase()}** [${f.area}] ${f.text}`);
     L.push('');
 
-    if (rep.classStat) {
+    if (rep.classStat && Object.keys(rep.classStat).length) {
       L.push('## Classes (median build, mean waves over active strategies)', '');
       table(['Class', 'Waves'], Object.entries(rep.classStat).map(([k, v]) => [this.heroName(k), `${Math.round(v.mean * 10) / 10} ±${v.se.toFixed(1)}`]));
     }
@@ -380,6 +469,20 @@ const SimReport = {
     const items = CONFIG.itemOrder.filter(k => C.some(c => c.firstItem[k] != null));
     if (items.length) table(['Hero', 'Strategy'].concat(items.map(k => CONFIG.items[k].name)), C.filter(c => Object.keys(c.firstItem).length).map(c =>
       [this.heroName(c.build), this.stratName(c.strategy)].concat(items.map(k => c.firstItem[k] != null ? c.firstItem[k] : '–'))));
+
+    L.push('## Relics, synergies, map events and tower specs (runs pooled per combo)', '');
+    const fmtCounts = (o, nameFn) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${nameFn(k)} ×${n}`).join(', ') || '–';
+    const relicName = (k) => CONFIG.relics[k] ? CONFIG.relics[k].name : k;
+    const synName = (k) => { const [h, id] = k.includes(':') ? k.split(':') : ['', k]; return (h ? (CONFIG.heroes[h] ? CONFIG.heroes[h].name + ' ' : h + ' ') : '') + (CONFIG.synergies[id] ? CONFIG.synergies[id].name : id); };
+    const specName = (k) => { const [t, s] = k.split(':'); return (CONFIG.buildings[t] ? CONFIG.buildings[t].name : t) + ' ' + (CONFIG.buildings[t] && CONFIG.buildings[t].specs[s] ? CONFIG.buildings[t].specs[s].name : s.toUpperCase()); };
+    table(['Hero', 'Strategy', 'Relics picked', 'Synergies unlocked', 'Map events', 'Tower specs (damage / built at end)'], C.map(c => {
+      const me = c.mapEvents || { total: 0, success: 0, byType: {} };
+      const byType = Object.entries(me.byType || {}).map(([t, v]) => `${t} ${v.success}/${v.total}`).join(', ');
+      const rate = me.total ? `${Math.round(me.success / me.total * 100)}% (${me.success}/${me.total}${byType ? ': ' + byType : ''})` : '–';
+      const specs = Object.keys(c.towerSpecDamage || {}).concat(Object.keys(c.towerSpecs || {})).filter((k, i, arr) => arr.indexOf(k) === i);
+      const specText = specs.length ? specs.sort().map(k => `${specName(k)} ${Math.round((c.towerSpecDamage || {})[k] || 0)}${(c.towerSpecs || {})[k] ? ' ×' + c.towerSpecs[k] : ''}`).join(', ') : '–';
+      return [this.heroName(c.build), this.stratName(c.strategy), fmtCounts(c.relics, relicName), fmtCounts(c.synergies, synName), rate, specText];
+    }));
 
     L.push('## Runs', '');
     table(['Hero', 'Strategy', 'Seed', 'Waves', 'End', 'Time', 'Level', 'Kills', 'Deaths', 'Keep level', 'Items'], rep.runs.map(r =>

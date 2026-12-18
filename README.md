@@ -71,8 +71,13 @@ JavaScript puro sem etapa de build. Os scripts carregam em ordem em `index.html`
 node tools/pixelart/build.mjs               # regenera src/sprites.js e src/world-sprites.js (pixel art 2.5D; --preview gera folhas de prévia)
 node .claude/skills/verify-lane-reachability/scripts/check.mjs   # valida rotas e construções do mapa
 node tools/sim.mjs --quick                  # simulação headless de balanceamento (.verify/artifacts/)
+node tools/sim.mjs --hero mage --players 3 --difficulty hard --map orla --seeds 4 --waves 20
+node tools/sim.mjs --party warrior,mage,archer --quick   # party mista (um assento por herói)
+node tools/sim.mjs --hero warrior --quick --compare .verify/artifacts/balance-report-ANTERIOR.json
 node server/test-clients.mjs                # testes do servidor co-op
 ```
+
+Flags da simulação: `--hero`, `--loadout`, `--party`, `--strategy`, `--seeds`, `--waves`, `--players`, `--difficulty`, `--map`, `--workers`, `--profile`, `--set path=valor`, `--full-json` (mantém o log bruto de cada run no JSON) e `--compare relatorio.json` (imprime deltas de ondas, mortes, DPS e flags). O JSON traz `config` na raiz e, por cenário, só os agregados; `--full-json` adiciona `runs`.
 
 ```
 src/scenes/     menu, lobby, loading, game, HUD, wiki, game over, editor de mapa

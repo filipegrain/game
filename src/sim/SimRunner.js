@@ -14,9 +14,11 @@ function mulberry32(seed) {
 }
 
 const SimRunner = {
-  // settings: { heroes: [], loadouts?: { hero: [names] }, strategies: [], seeds, waveCap, players, match?: { map?, difficulty? } }
+  // settings: { heroes: [], loadouts?: { hero: [names] }, party?: [{ hero, loadout? }], strategies: [], seeds, waveCap,
+  //             players, match?: { map?, difficulty? } }
   // (match: a MAPS id and a CONFIG.difficulty key; missing fields get CONFIG.defaultMatch's).
-  // Loadouts default to every one in CONFIG.sim.loadouts[hero].
+  // Loadouts default to every one in CONFIG.sim.loadouts[hero]; a `party` plays a mixed composition (one seat per entry,
+  // its default loadout unless given) and sets players to the party size.
   // Throws on an unknown hero, loadout or strategy: a bad name would crash GameScene.create.
   jobsFor(settings) {
     const unknown = (kind, name) => { throw new Error(`SimRunner: unknown ${kind} '${name}'`); };
@@ -24,11 +26,25 @@ const SimRunner = {
     const D = CONFIG.defaultMatch(), m = settings.match || {}, match = { map: m.map || D.map, difficulty: m.difficulty || D.difficulty };
     if (!CONFIG.isMap(match.map)) unknown('map', match.map);
     if (!CONFIG.isDifficulty(match.difficulty)) unknown('difficulty', match.difficulty);
-    for (const hero of settings.heroes) {
+    const party = settings.party && settings.party.length ? settings.party.map(p => {
+      if (!CONFIG.sim.loadouts[p.hero]) unknown('hero', p.hero);
+      const loadout = p.loadout || Object.keys(CONFIG.sim.loadouts[p.hero])[0];
+      if (!CONFIG.sim.loadouts[p.hero][loadout]) unknown(`${p.hero} loadout`, loadout);
+      return { hero: p.hero, loadout };
+    }) : null;
+    if (!party) for (const hero of settings.heroes) {
       if (!CONFIG.sim.loadouts[hero]) unknown('hero', hero);
       for (const l of SimRunner.loadoutsOf(settings, hero)) if (!CONFIG.sim.loadouts[hero][l]) unknown(`${hero} loadout`, l);
     }
     const jobs = [];
+    if (party) {
+      const uniform = party.every(p => p.hero === party[0].hero && p.loadout === party[0].loadout);
+      const hero = uniform ? party[0].hero : 'mixed', loadout = uniform ? party[0].loadout : party.map(p => p.hero).join('+');
+      for (const strategy of settings.strategies)
+        for (let i = 0; i < settings.seeds; i++)
+          jobs.push({ hero, loadout, strategy, seed: CONFIG.sim.baseSeed + i, waveCap: settings.waveCap, players: party.length, match, party });
+      return jobs;
+    }
     for (const hero of settings.heroes)
       for (const loadout of SimRunner.loadoutsOf(settings, hero))
         for (const strategy of settings.strategies)
@@ -46,8 +62,11 @@ const SimRunner = {
     Feel.enabled = false;
     Sfx.suppressed = true;
     const scene = new GameScene();
-    const entry = { hero: job.hero, skills: CONFIG.sim.loadouts[job.hero][job.loadout] };
-    scene.init({ party: Array.from({ length: job.players }, () => entry), sim: job, match: job.match });
+    const entry = job.party ? null : { hero: job.hero, skills: CONFIG.sim.loadouts[job.hero][job.loadout] };
+    const party = job.party
+      ? job.party.map(p => ({ hero: p.hero, skills: CONFIG.sim.loadouts[p.hero][p.loadout] }))
+      : Array.from({ length: job.players }, () => entry);
+    scene.init({ party, sim: job, match: job.match });
     scene.create();
     const dt = CONFIG.sim.step;
     try {

@@ -26,6 +26,7 @@ class SimBot {
     this.leak = CONFIG.map.spawns.map(() => 0);   // Keep damage taken per origin lane (the map's lane count)
     this.keepOwed = 0;       // 'keep' steps skipped while the next Keep level was wave-locked, bought once it unlocks
     this.itemBuild = CONFIG.sim.itemBuilds[player.heroKey];
+    this.relicBuild = CONFIG.sim.relicBuilds[player.heroKey] || [];
     this.ranged = this.hero.def.range > this.B.meleeRange;
     this.rng = mulberry32((seed ^ 0x5bd1e995) >>> 0);
   }
@@ -94,12 +95,17 @@ class SimBot {
       return;
     }
 
+    // Map events: the nearest living hero contests a supply capsule; a Golden Carrier is every bot's focus.
+    const ev = this.mapEvent();
+    if (ev && ev.type === 'supply' && this.contestSupply(ev)) return;
+    const carrier = ev && ev.type === 'carrier' && ev.unit && ev.unit.alive ? ev.unit : null;
+
     // Co-op: each bot holds its own lane, away from the human players' lanes, and every bot groups up on a living
     // boss (coopFocus). Solo: the most threatening enemy anywhere (soloFocus).
     const p = sc.pathing, coop = sc.coop;
     const lanes = coop ? SimBot.laneAssignment(sc) : null;
     this.lane = lanes ? lanes.bots.get(this.player) : null;
-    const focus = coop ? this.coopFocus(this.lane, lanes.human) : this.soloFocus();
+    const focus = carrier || (coop ? this.coopFocus(this.lane, lanes.human) : this.soloFocus());
     const fd = focus ? p.flowDistAt(focus.x, focus.y) : Infinity;
     this.focus = focus;
 
@@ -164,6 +170,30 @@ class SimBot {
 
   post() { return this.scene.waves.holdPoint(Math.floor(CONFIG.map.spawns.length / 2)); }
 
+  // The active map event (MapEvents), or null.
+  mapEvent() {
+    const me = this.scene.mapEvents;
+    return me && me.current ? me.current() : null;
+  }
+
+  // The nearest living hero to a supply capsule walks in and holds the zone; other heroes fight as usual.
+  contestSupply(a) {
+    const h = this.hero;
+    let best = h, bd = Math.hypot(h.x - a.x, h.y - a.y);
+    for (const o of this.scene.heroes) {
+      if (!o.alive || o === h) continue;
+      const d = Math.hypot(o.x - a.x, o.y - a.y);
+      if (d < bd) { bd = d; best = o; }
+    }
+    if (best !== h) return false;
+    const B = CONFIG.sim.bot;
+    if (bd > Math.max(B.supplyStopMin, a.r * B.supplyStopFrac)) {
+      const o = h.order;
+      if (!(o && o.type === 'move' && Math.hypot(o.x - a.x, o.y - a.y) < B.supplyMoveTol)) h.commandMove(a.x, a.y);
+    }
+    return true;
+  }
+
   // ================================================================ co-op lanes
   // Co-op focus: a living boss first (every bot picks the same one, the oldest, so they fight it together), unless an
   // enemy of the bot's own lane is breaking a structure or nearing the Keep; else the enemy of its lane closest to the
@@ -201,6 +231,14 @@ class SimBot {
   // The lane each bot holds: the lanes no human player is in, mid first, handed out in player order (wrapping when
   // there are more bots than free lanes). human = the lanes the human players are in.
   static laneAssignment(scene) {
+    // All-bot runs (the balance sim): no human can move between lanes, so the assignment never changes.
+    if (!scene.players.some(p => !p.bot)) {
+      if (!scene._allBotLanes) scene._allBotLanes = SimBot.computeLaneAssignment(scene);
+      return scene._allBotLanes;
+    }
+    return SimBot.computeLaneAssignment(scene);
+  }
+  static computeLaneAssignment(scene) {
     const n = CONFIG.map.spawns.length, human = new Set(), bots = new Map();
     for (const pl of scene.players) if (!pl.bot) { const l = SimBot.heroLane(scene, pl); if (l != null) human.add(l); }
     const order = [...Array(n).keys()].sort((a, b) => Math.abs(a - (n - 1) / 2) - Math.abs(b - (n - 1) / 2) || a - b);
@@ -457,7 +495,8 @@ class SimBot {
     if (!CONFIG.buildings[step]) return null;
     const isTower = !!CONFIG.buildings[step].range;
     const up = this.upgradable(step);
-    const spec = up && up.level === 2 ? (this.rng() < 0.5 ? 'a' : 'b') : null;
+    const specChoice = this.strat.spec === 'b' ? 'b' : 'a';   // strategy picks the level-3 specialization (no per-seed coin flip)
+    const spec = up && up.level === 2 ? specChoice : null;
     const doUpgrade = () => { this.pay(step, up.upgradeCost(), 'upgrade', step, up.level + 1); up.upgrade(spec); };
     // towers: upgrade before building new; mines: build up to 4 first, then upgrade existing ones.
     // The spot is picked only when buying (the scan is expensive); no spot left → upgrade instead, or skip.
@@ -473,7 +512,7 @@ class SimBot {
         const spot = this.pickSpot(step);
         if (spot) {
           this.pay(step, plan.cost, 'build', step, plan.level);
-          sc.build.construct(step, spot.tx, spot.ty, this.player, plan.level, plan.level >= 3 ? (this.rng() < 0.5 ? 'a' : 'b') : null);
+          sc.build.construct(step, spot.tx, spot.ty, this.player, plan.level, plan.level >= 3 ? specChoice : null);
         }
         else if (up && this.player.economy.gold >= up.upgradeCost()) doUpgrade();
       },
@@ -494,10 +533,9 @@ class SimBot {
     return this.itemBuild.find(k => choices.includes(k)) || choices[0];
   }
 
-  // Boss relic pick: first offered relic in priority order.
+  // Boss relic pick: first offered relic in this hero's priority list, else the first offered.
   chooseRelic(choices) {
-    const order = ['kaijuHarvest', 'warEng', 'cryoShatter', 'kineticBarrier', 'orbitalSalvo', 'overclock', 'vanguardLink', 'unstable'];
-    return order.find(k => choices.includes(k)) || choices[0];
+    return this.relicBuild.find(k => choices.includes(k)) || choices[0];
   }
 
   // Ascension pick: balance the picked skills, spending on the lowest tier first.

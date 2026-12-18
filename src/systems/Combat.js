@@ -4,10 +4,10 @@ const Combat = {
   scene: null,
   init(scene) {
     this.scene = scene;
-    const cell = 32, cols = Math.max(1, Math.ceil(CONFIG.WORLD_W / cell)), rows = Math.max(1, Math.ceil(CONFIG.WORLD_H / cell));
+    const cell = CONFIG.grid.cell, cols = Math.max(1, Math.ceil(CONFIG.WORLD_W / cell)), rows = Math.max(1, Math.ceil(CONFIG.WORLD_H / cell));
     const makeGrid = (key) => ({
       cell, cols, rows, key, buckets: Array.from({ length: cols * rows }, () => []),
-      used: new Int32Array(cols * rows), usedLen: 0, maxR: 0,
+      used: new Int32Array(cols * rows), usedLen: 0, maxR: 0, count: 0,
     });
     this.egrid = makeGrid('_gi');   // enemies, rebuilt by rebuildEnemies
     this.ugrid = makeGrid('_pi');   // player units (heroes then allies), rebuilt by rebuildPlayers
@@ -27,13 +27,14 @@ const Combat = {
     for (let i = 0; i < g.usedLen; i++) buckets[used[i]].length = 0;
     g.usedLen = 0;
     g.maxR = 0;
-    let k = 0;
+    let k = 0, aliveCount = 0;
     for (let l = 0; l < lists.length; l++) {
       const list = lists[l];
       for (let i = 0; i < list.length; i++) {
         const u = list[i];
         u[key] = k++;
         if (!u.alive) continue;
+        aliveCount++;
         let cx = (u.x * inv) | 0, cy = (u.y * inv) | 0;
         if (cx < 0) cx = 0; else if (cx >= cols) cx = cols - 1;
         if (cy < 0) cy = 0; else if (cy >= rows) cy = rows - 1;
@@ -43,6 +44,7 @@ const Combat = {
         if (u.radius > g.maxR) g.maxR = u.radius;
       }
     }
+    g.count = aliveCount;
   },
   // Visit every index of grid cells covering the box [x-reach, x+reach] × [y-reach, y+reach].
   eachCell(g, x, y, reach, fn) {
@@ -56,6 +58,7 @@ const Combat = {
   },
   // Visit each unordered pair (a, b) of alive units in `list` within `(a.radius + g.maxR) * reachMul`.
   eachPair(g, list, reachMul, fn) {
+    if (g.count < 2) return;
     const buckets = g.buckets, maxR = g.maxR, key = g.key;
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
@@ -69,6 +72,31 @@ const Combat = {
         }
       });
     }
+  },
+  // Visit every candidate enemy for a query around (x, y) whose edge may be within `reach` (Infinity = all alive):
+  // the grid cells in the box, or the whole scene.enemies list when the box holds at least as many cells as enemies.
+  // Callers still test the exact distance and sort as needed.
+  eachEnemyCandidate(x, y, reach, fn) {
+    const g = this.egrid;
+    if (g.count === 0) return;
+    const enemies = this.scene.enemies;
+    if (isFinite(reach)) {
+      const C = g.cell, cols = g.cols, rows = g.rows;
+      const x0 = Math.max(0, Math.floor((x - reach) / C)), x1 = Math.min(cols - 1, Math.floor((x + reach) / C));
+      const y0 = Math.max(0, Math.floor((y - reach) / C)), y1 = Math.min(rows - 1, Math.floor((y + reach) / C));
+      if ((x1 - x0 + 1) * (y1 - y0 + 1) < enemies.length) {
+        const buckets = g.buckets;
+        for (let cy = y0; cy <= y1; cy++) {
+          const row = cy * cols;
+          for (let cx = x0; cx <= x1; cx++) {
+            const b = buckets[row + cx];
+            for (let i = 0; i < b.length; i++) { const e = b[i]; if (e.alive) fn(e); }
+          }
+        }
+        return;
+      }
+    }
+    for (let i = 0; i < enemies.length; i++) { const e = enemies[i]; if (e.alive) fn(e); }
   },
 
   armorMul(armor) { return 20 / (20 + Math.max(-10, armor || 0)); },
@@ -145,7 +173,7 @@ const Combat = {
     }
     if (killed) Relics.onEnemyKill(src, target, opts);
     if (killed && src && src.onKill) src.onKill(target);
-    for (const p of this.scene.players) p.matchStats.onDamage(target, Math.min(hpDmg, Math.max(0, hpBefore)), opts, killed);
+    for (const p of this.scene.players) if (p.matchStats) p.matchStats.onDamage(target, Math.min(hpDmg, Math.max(0, hpBefore)), opts, killed);
     // balance simulation: attribute damage and kills to their source
     if (this.scene.recorder) this.scene.recorder.onDamage(target, Math.min(hpDmg, Math.max(0, hpBefore)), opts, killed);
     return hpDmg;
@@ -153,43 +181,35 @@ const Combat = {
 
   // Enemies whose edge is within r, in scene.enemies order.
   enemiesInRadius(x, y, r) {
-    const out = [], g = this.egrid, buckets = g.buckets;
+    const out = [];
     if (!isFinite(r)) {
-      for (const e of this.scene.enemies) if (e.alive && e.edgeDist(x, y) <= r) out.push(e);
-    } else {
-      this.eachCell(g, x, y, r + g.maxR, (ci) => {
-        const b = buckets[ci];
-        for (let i = 0; i < b.length; i++) {
-          const e = b[i];
-          if (!e.alive) continue;
-          const rr = r + e.radius, dx = e.x - x, dy = e.y - y;
-          if (dx * dx + dy * dy <= rr * rr) out.push(e);
-        }
-      });
+      for (const e of this.scene.enemies) if (e.alive) out.push(e);
+      return out;
     }
-    out.sort((a, b) => a._gi - b._gi);
+    this.eachEnemyCandidate(x, y, r + this.egrid.maxR, (e) => {
+      const rr = r + e.radius, dx = e.x - x, dy = e.y - y;
+      if (dx * dx + dy * dy <= rr * rr) out.push(e);
+    });
+    if (out.length > 1) out.sort((a, b) => a._gi - b._gi);
     return out;
   },
 
   // Enemies whose centre is within r of (x, y), in scene.enemies order.
   enemiesWithin(x, y, r) {
-    const out = [], g = this.egrid, buckets = g.buckets, r2 = r * r;
-    this.eachCell(g, x, y, r, (ci) => {
-      const b = buckets[ci];
-      for (let i = 0; i < b.length; i++) {
-        const e = b[i];
-        if (!e.alive) continue;
-        const dx = e.x - x, dy = e.y - y;
-        if (dx * dx + dy * dy <= r2) out.push(e);
-      }
+    const out = [], r2 = r * r;
+    this.eachEnemyCandidate(x, y, r, (e) => {
+      const dx = e.x - x, dy = e.y - y;
+      if (dx * dx + dy * dy <= r2) out.push(e);
     });
-    out.sort((a, b) => a._gi - b._gi);
+    if (out.length > 1) out.sort((a, b) => a._gi - b._gi);
     return out;
   },
 
   // Player units (heroes then allies) whose edge is within r.
   playerUnitsInRadius(x, y, r) {
-    const out = [], g = this.ugrid, buckets = g.buckets;
+    const g = this.ugrid;
+    if (g.count === 0) return [];
+    const out = [], buckets = g.buckets;
     this.eachCell(g, x, y, r + g.maxR, (ci) => {
       const b = buckets[ci];
       for (let i = 0; i < b.length; i++) {
@@ -199,19 +219,20 @@ const Combat = {
         if (dx * dx + dy * dy <= rr * rr) out.push(u);
       }
     });
-    out.sort((a, b) => a._pi - b._pi);
+    if (out.length > 1) out.sort((a, b) => a._pi - b._pi);
     return out;
   },
 
   // Visit alive units in grid `g` whose edge could be within `range` of (x, y), in original array order.
   eachNear(g, x, y, range, fn) {
+    if (g.count === 0) return;
     const buckets = g.buckets, tmp = this.qbuf, key = g.key;
     tmp.length = 0;
     this.eachCell(g, x, y, range + g.maxR, (ci) => {
       const b = buckets[ci];
       for (let i = 0; i < b.length; i++) if (b[i].alive) tmp.push(b[i]);
     });
-    tmp.sort((a, b) => a[key] - b[key]);
+    if (tmp.length > 1) tmp.sort((a, b) => a[key] - b[key]);
     for (let i = 0; i < tmp.length; i++) fn(tmp[i]);
   },
 
@@ -221,28 +242,16 @@ const Combat = {
   // Visit enemies whose centre could be within `reach` of (x, y), in scene.enemies order.
   eachEnemyNear(x, y, reach, fn) { this.eachNear(this.egrid, x, y, reach, fn); },
 
-  // Nearest alive enemy by edge distance; ties keep scene.enemies order. pred (optional) filters candidates.
+  // Nearest alive enemy; ties keep scene.enemies order. pred (optional) filters candidates.
   nearestEnemyMatch(x, y, pred) {
-    const g = this.egrid, cols = g.cols, rows = g.rows, C = g.cell, buckets = g.buckets;
-    const cx = Math.min(cols - 1, Math.max(0, Math.floor(x / C))), cy = Math.min(rows - 1, Math.max(0, Math.floor(y / C)));
+    if (this.egrid.count === 0) return null;
+    const enemies = this.scene.enemies;
     let best = null, bestD2 = Infinity;
-    for (let k = 0; k <= Math.max(cols, rows); k++) {
-      const x0 = Math.max(0, cx - k), x1 = Math.min(cols - 1, cx + k), y0 = Math.max(0, cy - k), y1 = Math.min(rows - 1, cy + k);
-      for (let yy = y0; yy <= y1; yy++) {
-        for (let xx = x0; xx <= x1; xx++) {
-          if (k > 0 && xx !== x0 && xx !== x1 && yy !== y0 && yy !== y1) continue;
-          const b = buckets[yy * cols + xx];
-          for (let i = 0; i < b.length; i++) {
-            const e = b[i];
-            if (!e.alive || (pred && !pred(e))) continue;
-            const dx = e.x - x, dy = e.y - y, d2 = dx * dx + dy * dy;
-            if (d2 < bestD2 || (d2 === bestD2 && best && e._gi < best._gi)) { bestD2 = d2; best = e; }
-          }
-        }
-      }
-      // closest point of anything in ring k+1: the box of cells through k plus one cell on any side
-      const minD = Math.min(x - (cx - k) * C, (cx + k + 1) * C - x, y - (cy - k) * C, (cy + k + 1) * C - y);
-      if (best && minD * minD > bestD2) break;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (!e.alive || (pred && !pred(e))) continue;
+      const dx = e.x - x, dy = e.y - y, d2 = dx * dx + dy * dy;
+      if (d2 < bestD2) { bestD2 = d2; best = e; }
     }
     return best;
   },
@@ -259,43 +268,34 @@ const Combat = {
 
   // Nearest enemy within range.
   nearestEnemy(x, y, range) {
-    if (!isFinite(range)) {
-      let best = null, bestD = Infinity;
-      for (const e of this.scene.enemies) {
-        if (!e.alive) continue;
-        const d = e.edgeDist(x, y);
-        if (d <= range && d < bestD) { bestD = d; best = e; }
-      }
-      return best;
-    }
-    const g = this.egrid, buckets = g.buckets;
     let best = null, bestD = Infinity;
-    this.eachCell(g, x, y, range + g.maxR, (ci) => {
-      const b = buckets[ci];
-      for (let i = 0; i < b.length; i++) {
-        const e = b[i];
-        if (!e.alive) continue;
-        const dx = e.x - x, dy = e.y - y, reach = Math.min(range, bestD) + e.radius;
-        if (dx > reach || -dx > reach || dy > reach || -dy > reach) continue;
-        const d = Math.sqrt(dx * dx + dy * dy) - e.radius;
-        if (d <= range && (d < bestD || (d === bestD && best && e._gi < best._gi))) { bestD = d; best = e; }
-      }
+    const reach = isFinite(range) ? range + this.egrid.maxR : Infinity;
+    this.eachEnemyCandidate(x, y, reach, (e) => {
+      const dx = e.x - x, dy = e.y - y, lim = Math.min(range, bestD) + e.radius;
+      if (dx > lim || -dx > lim || dy > lim || -dy > lim) return;
+      const d = Math.sqrt(dx * dx + dy * dy) - e.radius;
+      if (d <= range && (d < bestD || (d === bestD && best && e._gi < best._gi))) { bestD = d; best = e; }
     });
     return best;
   },
 
   // Enemies sorted by distance (for chain lightning etc.), in scene.enemies order on ties.
   enemiesByDistance(x, y, range, exclude) {
-    const out = [], g = this.egrid, buckets = g.buckets, reach = isFinite(range) ? range + g.maxR : Infinity;
-    this.eachCell(g, x, y, reach, (ci) => {
-      const b = buckets[ci];
-      for (let i = 0; i < b.length; i++) {
-        const e = b[i];
-        if (!e.alive || (exclude && exclude.has(e))) continue;
-        if (Math.hypot(e.x - x, e.y - y) - e.radius <= range) out.push(e);
-      }
+    const out = [], finite = isFinite(range);
+    const reach = finite ? range + this.egrid.maxR : Infinity;
+    this.eachEnemyCandidate(x, y, reach, (e) => {
+      if (exclude && exclude.has(e)) return;
+      const dx = e.x - x, dy = e.y - y, rr = range + e.radius;
+      if (!finite || dx * dx + dy * dy <= rr * rr) out.push(e);
     });
-    return out.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y) || a._gi - b._gi);
+    if (out.length > 1) {
+      out.sort((a, b) => {
+        const da = (a.x - x) * (a.x - x) + (a.y - y) * (a.y - y);
+        const db = (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y);
+        return da - db || a._gi - b._gi;
+      });
+    }
+    return out;
   },
 
   angleDiff(a, b) {

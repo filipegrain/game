@@ -23,6 +23,10 @@ class SimRecorder {
     this.bossBorn = new Map();
     this.keepLevels = [];     // [wave, level]
     this.waveStartT = 0;
+    this.relics = {};         // relic key -> picks (all players)
+    this.synergies = {};      // 'hero:synergy' -> unlocks
+    this.mapEvents = { total: 0, success: 0, byType: {} };   // successes / attempts, overall and by event type
+    this.towerSpecDamage = {};   // 'type:spec' -> damage dealt by level-3+ specialized buildings
     // scene.events outlives a scene restart: unsubscribe on shutdown or the next run reports into this one
     const ev = scene.events, subs = [];
     const on = (name, fn) => { ev.on(name, fn); subs.push([name, fn]); };
@@ -40,6 +44,15 @@ class SimRecorder {
     on('keepUpgraded', (level) => { this.keepLevels.push([this.wave(), level]); });
     this.buildingsLost = 0;
     on('buildingLost', () => { this.buildingsLost++; });
+    on('relicPicked', (key) => { this.relics[key] = (this.relics[key] || 0) + 1; });
+    on('synergyUnlocked', (id, p) => { const k = (p ? p.heroKey + ':' : '') + id; this.synergies[k] = (this.synergies[k] || 0) + 1; });
+    on('mapEventEnded', (type, ok) => {
+      const t = type || 'unknown';
+      this.mapEvents.total++;
+      if (ok) this.mapEvents.success++;
+      const o = this.mapEvents.byType[t] = this.mapEvents.byType[t] || { total: 0, success: 0 };
+      o.total++; if (ok) o.success++;
+    });
     // Behaviour (how well the AI plays, not how far it got). Shape of `behaviour` in result():
     //   castsNoHit / castsOneHit: { skill id: casts whose window hit 0 / 1 enemies } (only skills that dealt damage)
     //   idleHostile: hero-s a living hero stood still, dealing no damage, while enemies were alive; hostileTime: living
@@ -85,16 +98,19 @@ class SimRecorder {
   // SimRunner, after every step.
   tick(dt) {
     const sc = this.scene, now = sc.stats.time, S = CONFIG.sim;
-    this.openCasts = this.openCasts.filter(c => {
-      if (c.until > now) return true;
+    let w = 0;
+    for (let i = 0; i < this.openCasts.length; i++) {
+      const c = this.openCasts[i];
+      if (c.until > now) { this.openCasts[w++] = c; continue; }
       const n = Math.min(c.hits.size, 2);
       if (c.cast && n < 2) {
         const o = this.castHits[c.id] = this.castHits[c.id] || { def: CONFIG.skills[c.hero.heroKey][c.id], counts: [0, 0] };
         o.counts[n]++;
       }
-      return false;
-    });
-    const alive = sc.enemies.filter(e => e.alive).length;
+    }
+    this.openCasts.length = w;
+    let alive = 0;
+    for (let i = 0; i < sc.enemies.length; i++) if (sc.enemies[i].alive) alive++;
     this.enemySeconds += alive * dt;
     if (!alive) return;
     for (const h of sc.heroes) {
@@ -158,6 +174,11 @@ class SimRecorder {
         if (opts.skill) (this.findWindow(opts.source, opts.skill) || this.openWindow(opts.source, opts.skill, false)).hits.set(target, this.scene.stats.time);
       }
       this.damage[c] = (this.damage[c] || 0) + dmg;
+      const bsrc = opts.source;
+      if (bsrc && bsrc.isBuilding && bsrc.spec) {
+        const sk = bsrc.type + ':' + bsrc.spec;
+        this.towerSpecDamage[sk] = (this.towerSpecDamage[sk] || 0) + dmg;
+      }
       if (target.isBoss) {
         if (!this.bossBorn.has(target)) this.bossBorn.set(target, this.scene.stats.time);
         if (killed) {
@@ -197,26 +218,37 @@ class SimRecorder {
 
   result(reason) {
     const sc = this.scene, h = sc.me.hero, r = (o) => { const out = {}; for (const k in o) out[k] = Math.round(o[k]); return out; };
-    const towers = {};
-    for (const b of sc.buildings) if (b.alive) towers[b.type] = (towers[b.type] || []).concat(b.level);
-    return JSON.parse(JSON.stringify({
-      hero: sc.me.heroKey, loadout: sc.simJob.loadout, strategy: sc.simJob.strategy, seed: sc.simJob.seed,
+    const towers = {}, towerSpecs = {};
+    for (const b of sc.buildings) if (b.alive) {
+      towers[b.type] = (towers[b.type] || []).concat(b.level);
+      if (b.spec) { const k = b.type + ':' + b.spec; towerSpecs[k] = (towerSpecs[k] || 0) + 1; }
+    }
+    // Plain snapshot copies (no JSON round trip: the worker's postMessage clones the result, and the run stops here).
+    return {
+      hero: sc.simJob.hero || sc.me.heroKey, loadout: sc.simJob.loadout, strategy: sc.simJob.strategy, seed: sc.simJob.seed,
       end: reason, wavesCleared: sc.stats.wavesCleared, reachedWave: sc.waves.wave,
       time: Math.round(sc.stats.time), kills: sc.stats.kills,
       heroLevel: h.level, keepLevel: sc.keep.level, keepHpPct: Math.round(Math.max(0, sc.keep.hp) / sc.keep.maxHp * 100),
       goldEarned: this.teamEarned(), goldUnspent: sc.players.reduce((s, p) => s + p.economy.gold, 0),
-      damage: r(this.damage), kills_by: this.kills, keepDamage: r(this.keepDamage), heroDamage: r(this.heroDamage),
+      damage: r(this.damage), kills_by: Object.assign({}, this.kills), keepDamage: r(this.keepDamage), heroDamage: r(this.heroDamage),
       allyDamageTaken: Math.round(this.allyDamageTaken), structureDamage: r(this.structureDamage),
       towersLost: sc.towers.filter(t => !t.alive).length, buildingsLost: this.buildingsLost,
-      casts: this.casts, heroDeaths: this.heroDeaths,
-      goldIn: this.goldIn, goldOut: this.goldOut, purchases: this.purchases,
-      items: Object.assign({}, h.itemLevels), ascensions: Object.assign({}, h.skillTiers), towers, keepLevels: this.keepLevels, waves: this.waves,
-      bossWaves: this.bossWaves, bossFights: this.bossFights, behaviour: this.behaviour(),
+      casts: Object.assign({}, this.casts), heroDeaths: this.heroDeaths.slice(),
+      goldIn: Object.assign({}, this.goldIn), goldOut: Object.assign({}, this.goldOut), purchases: this.purchases.slice(),
+      items: Object.assign({}, h.itemLevels), ascensions: Object.assign({}, h.skillTiers), towers, towerSpecs,
+      towerSpecDamage: r(this.towerSpecDamage), relics: Object.assign({}, this.relics), synergies: Object.assign({}, this.synergies),
+      mapEvents: {
+        total: this.mapEvents.total, success: this.mapEvents.success,
+        byType: Object.fromEntries(Object.entries(this.mapEvents.byType).map(([k, v]) => [k, Object.assign({}, v)])),
+      },
+      keepLevels: this.keepLevels.slice(), waves: this.waves.slice(),
+      bossWaves: this.bossWaves.slice(), bossFights: this.bossFights.slice(), behaviour: this.behaviour(),
+      party: sc.players.map(p => p.heroKey),
       players: sc.players.map(p => ({
         hero: p.heroKey, level: p.hero.level, kills: p.hero.kills, goldEarned: p.economy.totalEarned, goldUnspent: p.economy.gold,
-        goldIn: this.walletIn[p.id], buildings: sc.buildings.filter(b => b.owner === p).map(b => b.type),
+        goldIn: Object.assign({}, this.walletIn[p.id]), buildings: sc.buildings.filter(b => b.owner === p).map(b => b.type),
       })),
       error: this.error || null,
-    }));
+    };
   }
 }

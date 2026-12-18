@@ -6,7 +6,7 @@ class MapEvents {
     this.scene = scene;
     this.active = null;      // { type, x, y, r, prog, left, maxLeft, unit, tower }
     this.netState = null;    // online client mirror from snapshots
-    this.g = scene.add.graphics().setDepth(7);
+    this.g = scene.headless ? null : scene.add.graphics().setDepth(7);
   }
 
   current() { return this.scene.online ? this.netState : this.active; }
@@ -121,7 +121,7 @@ class MapEvents {
   }
 
   complete(msg, color, fn) {
-    const sc = this.scene, a = this.active;
+    const sc = this.scene, a = this.active, type = a && a.type;
     this.active = null;
     sc.stats.eventsCompleted = (sc.stats.eventsCompleted || 0) + 1;
     fn();
@@ -132,12 +132,15 @@ class MapEvents {
     Sfx.play('levelup');
     sc.events.emit('notice', msg);
     sc.events.emit('mapEventChanged', null);
+    sc.events.emit('mapEventEnded', type, true);
   }
 
   fail(msg) {
+    const type = this.active && this.active.type;
     this.active = null;
     this.scene.events.emit('notice', msg);
     this.scene.events.emit('mapEventChanged', null);
+    this.scene.events.emit('mapEventEnded', type, false);
   }
 
   serialize() {

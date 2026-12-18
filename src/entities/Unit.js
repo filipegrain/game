@@ -25,7 +25,8 @@ class Unit {
       burnT: 0, toxicT: 0, shockT: 0, comboCd: 0,          // elemental combo tags
     };
     this.flashT = 0;
-    this.gfx = scene.add.graphics();
+    const headless = scene.headless;
+    this.gfx = headless ? null : scene.add.graphics();   // no Stub graphics objects in the sim/server
     this.nav = { goal: null, path: null, idx: 0, repath: 0 };
     this.body = o.sprite ? UnitSprite.make(this, o.sprite) : null;   // WORLD_SPRITES.units[o.sprite]; null in the sim
     this.redraw();
@@ -52,7 +53,7 @@ class Unit {
 
   redraw(color) {
     const g = this.gfx;
-    if (!g) return;
+    if (!g || this.scene.headless) return;
     g.clear();
     const rot = this.faceAngle();
     if (this.status.polyT > 0 && color == null) {   // Polymorph: bio-esfera inibida
@@ -207,7 +208,7 @@ class Unit {
   edgeDist(x, y) { const dx = this.x - x, dy = this.y - y; return Math.sqrt(dx * dx + dy * dy) - this.radius; }
 
   syncGfx() {
-    if (!this.gfx) return;   // destroyed mid-update (e.g. killed by thorns while attacking)
+    if (!this.gfx) return;   // headless, or destroyed mid-update (e.g. killed by thorns while attacking)
     this.gfx.setPosition(this.x, this.y).setDepth(CONFIG.depthY(this.y));
     if (this.body) this.body.sync();
     if (this.rotates && this.faceIdx !== this.faceIndex()) this.redraw(this.flashT > 0 ? 0xffffff : null);

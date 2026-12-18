@@ -30,8 +30,8 @@ class Building {
     this.maxHp = this.hp = this.def.hp;
     this.keepMul = 1;
     this.flashT = 0;
-    const depth = CONFIG.depthY(this.y + this.radius);
-    this.gfx = scene.add.graphics().setDepth(depth + 0.0001).setPosition(this.x, this.y);
+    const depth = CONFIG.depthY(this.y + this.radius), headless = scene.headless;
+    this.gfx = headless ? null : scene.add.graphics().setDepth(depth + 0.0001).setPosition(this.x, this.y);
     this.img = UnitSprite.prop(scene, type, this.x, this.y, depth);
     if (this.img) this.height = Math.min(this.img.drawnHeight, CONFIG.view.buildingBarMax);
     if (this.type !== 'mine' && scene.keep) this.applyKeepLevel(scene.keep.level);
@@ -90,7 +90,9 @@ class Building {
   }
 
   redraw(flash) {
-    const g = this.gfx, d = this.def, h = CONFIG.px(this.fp / 2), H = this.height;
+    const g = this.gfx;
+    if (!g) return;
+    const d = this.def, h = CONFIG.px(this.fp / 2), H = this.height;
     g.clear();
     if (this.img) {   // the still, with the level pips on the ground in front
       UnitSprite.flashProp(this.img, flash);
@@ -186,7 +188,7 @@ class Building {
           }
           if (sp && sp.burnDps && sc.zoneEffects) {
             const zDmg = sp.burnDps * this.keepMul * 0.5, zr = aoe * 0.8;
-            const g = sc.add.graphics().setDepth(5);
+            const g = sc.headless ? null : sc.add.graphics().setDepth(5);
             const ze = {
               x, y, r: zr, color: sp.color, left: sp.burnTime, tickT: 0, g,
               update: (dt) => {
@@ -195,9 +197,11 @@ class Building {
                   ze.tickT += 0.5;
                   for (const e of Combat.enemiesInRadius(x, y, zr)) Combat.dealDamage(e, zDmg, { source: this, elem: 'burn', color: '#ff9a3c' });
                 }
-                g.clear();
-                const fade = Math.max(0, Math.min(1, ze.left / 0.5));
-                g.fillStyle(0xff5030, 0.2 * fade); g.fillCircle(x, y, zr);
+                if (g) {
+                  g.clear();
+                  const fade = Math.max(0, Math.min(1, ze.left / 0.5));
+                  g.fillStyle(0xff5030, 0.2 * fade); g.fillCircle(x, y, zr);
+                }
                 return ze.left > 0;
               },
             };

@@ -19,7 +19,8 @@ class Tower {
     this.flashT = 0;
     this.maxHp = this.hp = CONFIG.tower.hp;
     this.mul = 1;
-    this.gfx = scene.add.graphics().setDepth(CONFIG.depthY(this.y + this.radius)).setPosition(this.x, this.y);
+    const headless = scene.headless;
+    this.gfx = headless ? null : scene.add.graphics().setDepth(CONFIG.depthY(this.y + this.radius)).setPosition(this.x, this.y);
     this.img = UnitSprite.prop(scene, 'laneTower', this.x, this.y, CONFIG.depthY(this.y + this.radius));
     if (this.img) this.height = this.img.drawnHeight - CONFIG.view.towerFlag;   // the roof, below the flag
     this.applyKeepLevel(scene.keep.level);
@@ -40,6 +41,7 @@ class Tower {
   }
 
   redraw(flash) {
+    if (!this.gfx) return;
     if (this.img) { UnitSprite.flashProp(this.img, flash); return; }
     const g = this.gfx, r = this.radius, H = this.height;
     g.clear();

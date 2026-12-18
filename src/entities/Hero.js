@@ -60,7 +60,7 @@ class Hero extends Unit {
     this.cryoShatterCd = 0;
     this.skinTint = null;
     this.skinRing = null;
-    if (typeof Meta !== 'undefined' && !scene.simJob && !scene.server) {
+    if (typeof Meta !== 'undefined' && !scene.headless) {
       const sk = CONFIG.skins[Meta.skinFor(heroKey)];
       if (sk) { this.skinTint = sk.tint || null; this.skinRing = sk.ring || null; }
     }
@@ -89,7 +89,7 @@ class Hero extends Unit {
     this.kit = new (HERO_KITS[heroKey]())(this);
     this.airLift = 0; this.airSwell = 1;   // Leap Slam's arc (setAir)
     // the animated body; never in the balance sim (nothing is drawn there, and frames must not affect the run)
-    this.sprite = scene.simJob || scene.server || !scene.textures.exists(SpriteBank.heroKey(heroKey)) ? null : new HeroSprite(this);
+    this.sprite = scene.headless || !scene.textures.exists(SpriteBank.heroKey(heroKey)) ? null : new HeroSprite(this);
     this.redraw();
   }
 
@@ -98,7 +98,7 @@ class Hero extends Unit {
 
   redraw(color) {
     const g = this.gfx;
-    if (!g) return;
+    if (!g || this.scene.headless) return;
     g.clear();
     const c = color != null ? color : this.color;
     const r = this.radius;
@@ -776,7 +776,7 @@ class Hero extends Unit {
     this.jetT = 0; this.setAir();
     this.order = null; this.path = null; this.cancelWindup(); this.buffered = null; this.aiming = null;
     this.respawnT = Hero.respawnTime(this.level, this.scene.waves.wave);
-    this.gfx.setVisible(false);
+    if (this.gfx) this.gfx.setVisible(false);
     if (this.sprite) { this.sprite.die(); this.sprite.sync(); }
     Feel.burst(this.x, this.y, this.color, 30);
     Feel.shake(0.008, 250);
@@ -791,7 +791,7 @@ class Hero extends Unit {
     this.status.stunT = 0; this.status.slowT = 0;
     this.kvx = 0; this.kvy = 0;
     this.jetT = 0; this.setAir();
-    this.gfx.setVisible(true);
+    if (this.gfx) this.gfx.setVisible(true);
     if (this.sprite) this.sprite.reset();
     this.syncGfx();
     Feel.ring(this.x, this.y, 80, 0xffffff, { duration: 400 });

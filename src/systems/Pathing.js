@@ -81,8 +81,10 @@ class Pathing {
     this.bfSeen = new Uint32Array(n); this.bfBlocked = new Uint32Array(n); this.bfStamp = 0;
     this.bfQueue = new Int32Array(n);
     this.gScore = new Float32Array(n);
+    this.gStamp = new Uint32Array(n);
     this.cameFrom = new Int32Array(n);
-    this.closed = new Uint8Array(n);
+    this.closed = new Uint32Array(n);
+    this.astarStamp = 0;
     this.buildMap();
     this.fillFields(this.free);
     this.computeFlowField();
@@ -385,30 +387,32 @@ class Pathing {
     }
     const start = this.idx(stx, sty), end = this.idx(gtx, gty);
     if (start === end) return [goal];
-    const g = this.gScore, came = this.cameFrom, closed = this.closed;
-    g.fill(Infinity); closed.fill(0); came.fill(-1);
+    const g = this.gScore, gs = this.gStamp, came = this.cameFrom, closed = this.closed;
+    const stamp = ++this.astarStamp;
+    if (stamp === 0) { gs.fill(0); closed.fill(0); this.astarStamp = 1; }
+    const st = this.astarStamp;
     const h = (x, y) => {
       const dx = Math.abs(x - gtx), dy = Math.abs(y - gty);
       return (dx + dy) + (Math.SQRT2 - 2) * Math.min(dx, dy);
     };
     const heap = this.pathHeap;
     heap.clear();
-    g[start] = 0; heap.push(start, h(stx, sty));
+    g[start] = 0; gs[start] = st; came[start] = -1; heap.push(start, h(stx, sty));
     let found = false, iter = 0;
     while (heap.size && iter++ < 12000) {
       const i = heap.pop();
-      if (closed[i]) continue;
+      if (closed[i] === st) continue;
       if (i === end) { found = true; break; }
-      closed[i] = 1;
+      closed[i] = st;
       const x = i % W, y = (i / W) | 0;
       for (const [dx, dy, c] of DIRS8) {
         const nx = x + dx, ny = y + dy;
         if (!this.isWalkable(nx, ny, ghost)) continue;
         if (dx !== 0 && dy !== 0 && !this.canStepDiag(x, y, dx, dy, ghost)) continue;
         const ni = this.idx(nx, ny);
-        if (closed[ni]) continue;
+        if (closed[ni] === st) continue;
         const ng = g[i] + c;
-        if (ng < g[ni]) { g[ni] = ng; came[ni] = i; heap.push(ni, ng + h(nx, ny)); }
+        if (gs[ni] !== st || ng < g[ni]) { g[ni] = ng; gs[ni] = st; came[ni] = i; heap.push(ni, ng + h(nx, ny)); }
       }
     }
     if (!found) return null;
@@ -417,13 +421,15 @@ class Pathing {
     tilesPath.reverse();
     const pts = tilesPath.map(i => ({ x: (i % W) * this.T + this.T / 2, y: ((i / W) | 0) * this.T + this.T / 2 }));
     pts[pts.length - 1] = goal;
-    // string pulling
+    // string pulling (O(L) forward step, checking the final goal first)
     const out = [];
     let cx = sx, cy = sy, k = 0;
     while (k < pts.length) {
       let far = k;
-      for (let j = pts.length - 1; j > k; j--) {
-        if (this.los(cx, cy, pts[j].x, pts[j].y, r, ghost)) { far = j; break; }
+      if (k < pts.length - 1 && this.los(cx, cy, pts[pts.length - 1].x, pts[pts.length - 1].y, r, ghost)) {
+        far = pts.length - 1;
+      } else {
+        while (far + 1 < pts.length && this.los(cx, cy, pts[far + 1].x, pts[far + 1].y, r, ghost)) far++;
       }
       out.push(pts[far]);
       cx = pts[far].x; cy = pts[far].y;

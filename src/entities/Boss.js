@@ -117,7 +117,7 @@ class Boss extends Enemy {
     this.riftT = d.riftEvery ? d.riftEvery * 0.7 : 0;
     this.pulseT = d.pulseEvery ? d.pulseEvery * 0.35 : 0;
 
-    if (!scene.simJob) {
+    if (!scene.headless) {
       this.label = scene.add.text(x, y, d.name, {
         fontFamily: 'Arial Black, Arial', fontSize: '12px', color: '#ffd0d0', stroke: '#000000', strokeThickness: 3,
       }).setOrigin(0.5, 1).setDepth(51);
@@ -326,7 +326,7 @@ class Boss extends Enemy {
   }
 
   drawStateGfx() {
-    if (this.scene.simJob) return;
+    if (this.scene.headless) return;
     const front = this.hasFrontArmor();
     const bio = this.hasBioArmor();
     const scales = this.hasScales();
@@ -377,7 +377,7 @@ class Boss extends Enemy {
   addZone(cfg) {
     const sc = this.scene, BC = CONFIG.bossCommon;
     if (!sc.zoneEffects) return null;
-    const g = sc.simJob ? null : sc.add.graphics().setDepth(5);
+    const g = sc.headless ? null : sc.add.graphics().setDepth(5);
     const dmgMul = this.dmgMul;
     const ze = {
       x: cfg.x, y: cfg.y, r: cfg.r, color: cfg.color, bossHazard: true, owner: this,
@@ -433,7 +433,7 @@ class Boss extends Enemy {
 
   // ---------------------------------------------------------------- shared casts
   addCast(total, draw, done, lock = false) {
-    if (!this.castG && !this.scene.simJob) this.castG = this.scene.add.graphics().setDepth(8);
+    if (!this.castG && !this.scene.headless) this.castG = this.scene.add.graphics().setDepth(8);
     const c = { t: total, total, draw, done, lock, danger: null };
     this.playAttack();
     this.casts.push(c);

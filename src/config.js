@@ -726,6 +726,9 @@ const CONFIG = {
     obsidian: { name: 'Obsidiana', tint: 0xc084fc, ring: 0xa855f7, req: 'win_all_heroes' },
   },
 
+  // Spatial hash grid used by Combat queries and unit separation.
+  grid: { cell: 96 },   // px per grid cell
+
   // ---------------------------------------------------------------- FEEL
   feel: {
     hitstop: { small: 0.03, charge: 0.055, ult: 0.08, boss: 0.07 },
@@ -830,6 +833,10 @@ const CONFIG = {
       laneKeepRadius: 320,   // a human hero this close to the Keep (px) is in no lane
       laneSwitch: 0.75,      // a human's lane changes once another lane is this fraction of the current one's distance
       helpHumanFd: 20,       // a bot with a clear lane helps in a human's lane only against enemies this close to the Keep (flow distance)
+      // map events: the nearest hero walks into a supply capsule while farther than max(supplyStopMin, radius × supplyStopFrac)...
+      supplyStopMin: 12,     // ...re-issuing the move order unless its target is within supplyMoveTol px of the capsule
+      supplyStopFrac: 0.45,
+      supplyMoveTol: 12,
     },
 
     // Skill loadouts the bot plays (every job runs once per loadout). Skill ids from CONFIG.skills[hero], Q/W/E/R in
@@ -847,18 +854,26 @@ const CONFIG = {
       archer: ['hourglass', 'sigil', 'storm', 'fang', 'stalker', 'edge', 'ward', 'gloves', 'frostfire', 'sword'],
     },
 
+    // Boss relic priority per hero (first offered relic in the list, else the first offered).
+    relicBuilds: {
+      warrior: ['kaijuHarvest', 'warEng', 'cryoShatter', 'kineticBarrier', 'orbitalSalvo', 'overclock', 'vanguardLink', 'unstable'],
+      mage: ['cryoShatter', 'overclock', 'unstable', 'orbitalSalvo', 'kaijuHarvest', 'kineticBarrier', 'warEng', 'vanguardLink'],
+      archer: ['orbitalSalvo', 'overclock', 'kaijuHarvest', 'kineticBarrier', 'cryoShatter', 'warEng', 'vanguardLink', 'unstable'],
+    },
+
     // Spending policies. The bot runs `opening` once, then repeats `loop`, saving up for each step.
     // Steps: 'keep' | 'arrow' | 'cannon' | 'frost' (upgrade an existing one of that type if possible, else build)
     //        | 'mine' (build, else upgrade). Locked / impossible steps are skipped.
     // `label` / `desc` name the strategy as a bot playstyle in the lobby.
     // `maxBuild: true` spends like the HUD's MAX toggle: a new building is placed at the highest level the gold covers.
+    // `spec`: level-3 specialization the bot picks ('a' or 'b', default 'a'), so seeds don't coin-flip it.
     strategies: {
       carry: { label: 'Só Mech', desc: 'só combate, nunca constrói', hero: 'active', opening: [], loop: [] },
-      turtle: { label: 'Retranca', desc: 'torres e níveis da Base no nível máximo', hero: 'active', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'], maxBuild: true },
-      economy: { label: 'Economia', desc: 'quatro Usinas de Energia primeiro, depois torres no máximo', hero: 'active', opening: ['mine', 'mine', 'mine', 'mine'], loop: ['arrow', 'cannon', 'keep', 'frost', 'mine'], maxBuild: true },
-      keepRush: { label: 'Foco na Base', desc: 'níveis da Base primeiro, depois torres', hero: 'active', opening: ['keep', 'keep', 'keep'], loop: ['arrow', 'cannon', 'arrow', 'frost'] },
-      balanced: { label: 'Equilibrado', desc: 'torres e níveis da Base alternados', hero: 'active', opening: ['arrow', 'keep', 'arrow'], loop: ['cannon', 'keep', 'arrow', 'frost'] },
-      idle: { label: 'Mech Parado', desc: 'fica na Base e constrói como Retranca', hero: 'idle', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'] },
+      turtle: { label: 'Retranca', desc: 'torres e níveis da Base no nível máximo', hero: 'active', spec: 'a', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'], maxBuild: true },
+      economy: { label: 'Economia', desc: 'quatro Usinas de Energia primeiro, depois torres no máximo', hero: 'active', spec: 'b', opening: ['mine', 'mine', 'mine', 'mine'], loop: ['arrow', 'cannon', 'keep', 'frost', 'mine'], maxBuild: true },
+      keepRush: { label: 'Foco na Base', desc: 'níveis da Base primeiro, depois torres', hero: 'active', spec: 'a', opening: ['keep', 'keep', 'keep'], loop: ['arrow', 'cannon', 'arrow', 'frost'] },
+      balanced: { label: 'Equilibrado', desc: 'torres e níveis da Base alternados', hero: 'active', spec: 'b', opening: ['arrow', 'keep', 'arrow'], loop: ['cannon', 'keep', 'arrow', 'frost'] },
+      idle: { label: 'Mech Parado', desc: 'fica na Base e constrói como Retranca', hero: 'idle', spec: 'a', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'] },
     },
 
     // Scenarios swept by tools/sim.mjs (each entry runs hero × loadout × strategy × seeds).

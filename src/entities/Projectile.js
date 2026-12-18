@@ -19,14 +19,19 @@ class Projectile {
     this.hitSet = new Set();
     this.trailT = 0;
     // hero basic attacks: a sprite from src/sprites.js (o.sprite), tinted gold on a crit; others are shapes
-    const sheet = o.sprite && Feel.enabled && SPRITES.projectiles[o.sprite];
-    if (sheet && scene.textures.exists(SpriteBank.projKey(o.sprite))) {
-      this.sheet = sheet; this.animT = 0;
-      this.gfx = scene.add.sprite(0, 0, SpriteBank.projKey(o.sprite), 0).setScale(CONFIG.view.projSprite.scale);
-      if (o.crit) this.gfx.setTint(0xffd23f);
-    } else this.gfx = scene.add.graphics();
-    if (!this.sheet) this.drawShape(this.gfx);
-    if (this.dir) this.gfx.setRotation(Math.atan2(this.dir.y, this.dir.x));
+    const headless = scene.headless;
+    this.sheet = null;
+    if (headless) this.gfx = null;
+    else {
+      const sheet = o.sprite && Feel.enabled && typeof SPRITES !== 'undefined' && SPRITES.projectiles[o.sprite];
+      if (sheet && scene.textures.exists(SpriteBank.projKey(o.sprite))) {
+        this.sheet = sheet; this.animT = 0;
+        this.gfx = scene.add.sprite(0, 0, SpriteBank.projKey(o.sprite), 0).setScale(CONFIG.view.projSprite.scale);
+        if (o.crit) this.gfx.setTint(0xffd23f);
+      } else this.gfx = scene.add.graphics();
+      if (!this.sheet) this.drawShape(this.gfx);
+      if (this.dir) this.gfx.setRotation(Math.atan2(this.dir.y, this.dir.x));
+    }
     if (this.dir) { this.vx = this.dir.x * this.speed; this.vy = this.dir.y * this.speed; }
     this.lastTx = o.target ? o.target.x : o.tx;
     this.lastTy = o.target ? o.target.y : o.ty;
@@ -52,11 +57,11 @@ class Projectile {
   }
 
   // Drawn `height` px above its ground point, sorted by the ground y.
-  place() { this.gfx.setPosition(this.x, bodyY(this)).setDepth(CONFIG.depthY(this.y)); }
+  place() { if (this.gfx) this.gfx.setPosition(this.x, bodyY(this)).setDepth(CONFIG.depthY(this.y)); }
 
   // Sprite projectiles loop their frames (the fireball); stepped here so pause and hitstop hold them.
   animate(dt) {
-    if (!this.sheet || this.sheet.frames < 2) return;
+    if (!this.gfx || !this.sheet || this.sheet.frames < 2) return;
     this.animT += dt;
     this.gfx.setFrame(Math.floor(this.animT * 1000 / this.sheet.ms) % this.sheet.frames);
   }
@@ -71,7 +76,7 @@ class Projectile {
     const d = Math.hypot(dx, dy);
     const step = this.speed * dt;
     const angle = Math.atan2(dy, dx);
-    this.gfx.setRotation(angle);
+    if (this.gfx) this.gfx.setRotation(angle);
     const hitDist = this.target && this.target.alive && this.target.radius ? this.target.radius * 0.6 : 2;
     if (d <= step + hitDist) {
       this.x = this.lastTx; this.y = this.lastTy;

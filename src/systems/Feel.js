@@ -189,6 +189,7 @@ const Feel = {
     this.scene = scene;
     this.emitters = {};
     this.numbers = [];
+    if (!this.enabled || scene.headless) return;   // sim/server: no damage-number pool or particle texture
     if (!scene.textures.exists('px')) {
       const g = scene.make.graphics({ x: 0, y: 0, add: false });
       g.fillStyle(0xffffff, 1); g.fillRect(0, 0, 6, 6);

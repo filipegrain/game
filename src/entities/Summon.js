@@ -35,7 +35,7 @@ class Summon extends Unit {
     this.rotates = true;
     this.airLift = 0; this.airSwell = 1;   // HeroSprite reads these (a summon never leaps)
     if (this.body && spec.scale) { this.body.img.setScale(this.body.scale * spec.scale); this.body.height *= spec.scale; }   // a bigger golem
-    if (spec.heroSprite && !scene.simJob && scene.textures.exists(SpriteBank.heroKey(spec.heroSprite))) {
+    if (spec.heroSprite && !scene.headless && scene.textures.exists(SpriteBank.heroKey(spec.heroSprite))) {
       this.heroKey = spec.heroSprite;
       this.sprite = new HeroSprite(this);
       this.sprite.img.setAlpha(0.6);
@@ -57,8 +57,8 @@ class Summon extends Unit {
     if (this.sprite) {
       if (color != null || this.status.frozen) this.sprite.tint(color, this.status.frozen);
       else this.sprite.img.setTint(this.spec.tint).setTintMode(Phaser.TintModes.MULTIPLY);
-      this.gfx.clear();
-      if (Feel.enabled) drawShadow(this.gfx, 0, 0, this.radius * 2.3, this.radius * 2.3 * CONFIG.view.squash);
+      if (this.gfx) this.gfx.clear();
+      if (this.gfx && Feel.enabled) drawShadow(this.gfx, 0, 0, this.radius * 2.3, this.radius * 2.3 * CONFIG.view.squash);
       return;
     }
     super.redraw(color);

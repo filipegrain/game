@@ -54,7 +54,8 @@ class Ally extends Unit {
     if (this.stunned) { this.syncGfx(); return; }
 
     this.retargetT -= dt;
-    if (this.retargetT <= 0 || !this.target || !this.target.alive) {
+    // a lost target re-picks at once; with none, wait for the timer (same as Enemy.moveAndAttack)
+    if (this.retargetT <= 0 || (this.target && !this.target.alive)) {
       this.retargetT = 0.3;
       const t = this.target;
       // keep the current target unless it got away

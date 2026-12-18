@@ -19,7 +19,8 @@ class Keep {
     this.armor = 5;
     this.atkCd = 0;
     this.flashT = 0;
-    this.gfx = scene.add.graphics().setDepth(CONFIG.depthY(this.ry + this.rh));
+    const headless = scene.headless;
+    this.gfx = headless ? null : scene.add.graphics().setDepth(CONFIG.depthY(this.ry + this.rh));
     this.img = UnitSprite.prop(scene, 'keep', this.x, this.y, CONFIG.depthY(this.ry + this.rh));
     if (this.img) this.height = this.img.drawnHeight - this.rh / 2;   // above the footprint's north edge
     this.redraw();
@@ -74,6 +75,7 @@ class Keep {
 
   redraw(flash) {
     const g = this.gfx;
+    if (!g) return;
     g.clear();
     const x = this.rx, y = this.ry, w = this.rw, h = this.rh, H = this.height;
     if (this.img) UnitSprite.flashProp(this.img, flash);

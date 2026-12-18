@@ -1,4 +1,4 @@
-// End-of-run statistics for the game-over screen, one per player (player.matchStats, also built in sim runs), seen
+// End-of-run statistics for the game-over screen, one per player (player.matchStats, built in browser/server runs), seen
 // by that player: "hero" is its hero, its gold and deaths; teammates' heroes count as team damage (`teammates`).
 // Hooks: Combat.dealDamage → onDamage, the player's Economy.add/spend → goldIn/goldOut; the rest comes
 // from scene events. Everything accumulates into `this.d`, a plain JSON-safe object; finish() adds the end-of-run

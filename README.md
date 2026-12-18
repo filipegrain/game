@@ -77,7 +77,7 @@ node tools/sim.mjs --hero warrior --quick --compare .verify/artifacts/balance-re
 node server/test-clients.mjs                # testes do servidor co-op
 ```
 
-Flags da simulação: `--hero`, `--loadout`, `--party`, `--strategy`, `--seeds`, `--waves`, `--players`, `--difficulty`, `--map`, `--workers`, `--profile`, `--set path=valor`, `--full-json` (mantém o log bruto de cada run no JSON) e `--compare relatorio.json` (imprime deltas de ondas, mortes, DPS e flags). O JSON traz `config` na raiz e, por cenário, só os agregados; `--full-json` adiciona `runs`.
+Flags da simulação: `--hero`, `--loadout`, `--party`, `--strategy`, `--seeds`, `--waves`, `--players`, `--difficulty`, `--map`, `--workers`, `--profile`, `--set path=valor`, `--full-json` (mantém o log bruto de cada run no JSON) e `--compare relatorio.json` (imprime deltas de ondas, mortes, DPS e flags). Sem `--strategy`, o sweep roda as estratégias padrão (`carry`, `turtle`, `economy`, `idle`; `keepRush` e `balanced` só com `--strategy`); `--players 5` ou `6` usa os cenários extras de `CONFIG.sim.extraScenarios`. O relatório sinaliza lutas de chefe com mediana abaixo de 20 s e taxa de vitórias fora da faixa de cada dificuldade. O JSON traz `config` na raiz e, por cenário, só os agregados; `--full-json` adiciona `runs`.
 
 ```
 src/scenes/     menu, lobby, loading, game, HUD, wiki, game over, editor de mapa

@@ -155,7 +155,7 @@ const CONFIG = {
   startGold: 200,
   economy: {
     passive: 1,             // gold per second from t = 0 (Economy.update; pauses with the game)
-    mineTick: [0.10, 0.22, 0.40],   // gold per second per Gold Mine, by mine level (stacks)
+    mineTick: [0.06, 0.13, 0.24],   // gold per second per Gold Mine, by mine level (stacks)
   },
 
   // ---------------------------------------------------------------- WAVES
@@ -167,7 +167,7 @@ const CONFIG = {
     clearDelay: 15,             // s between a cleared wave and the next one
     // Late-game ramp: past wave `from` every enemy gets 1 + hp[N - 1] × (wave - from)^pow × HP and 1 + dmg[N - 1] × the
     // same × damage (N players; WaveManager.mods `ramp` and `dmg`).
-    ramp: { from: 6, pow: 1.8, hp: [0.022, 0.029, 0.037, 0.045, 0.053, 0.061], dmg: [0.012, 0.015, 0.018, 0.021, 0.024, 0.027] },
+    ramp: { from: 6, pow: 1.8, hp: [0.022, 0.029, 0.037, 0.041, 0.045, 0.049], dmg: [0.012, 0.015, 0.018, 0.0195, 0.021, 0.0225] },
     // Wave modifiers: from wave `from`, every `every`th wave that brings no boss gets one of `types` (random), announced at
     // its start (WaveManager.planWave → plan.modifier). They change regular enemies only: `count` × enemies, and
     // `hp`, `gold`, `speed`, `rate` (attack speed) multipliers and flat `armor` on their mods.
@@ -197,6 +197,7 @@ const CONFIG = {
     finalWave: 30,             // clearing this wave wins the run; it brings the final boss (a `final` def in CONFIG.bosses) instead of the bag's
     bossStagger: 35,           // s between the bosses of one wave (each in its own lane)
     bossHpExp: 0.72,           // boss HP uses mods.hp^this instead of mods.hp: flatter than regular enemies
+    bossHpWaveMul: { 5: 2.9, 10: 2.0, 15: 1.25, 20: 1.05 },   // multiplies boss HP on these boss waves (others 1): keeps early boss fights >= 20 s (median)
     unlocks: { grunt: 1, runner: 2, brute: 3, archer: 4, sapper: 6, shaman: 8 },
     weights: { grunt: 10, runner: 5, brute: 3, archer: 4, sapper: 2, shaman: 1.5 },
     spawnInterval: 0.35,       // seconds between spawns at one spawn point
@@ -252,7 +253,7 @@ const CONFIG = {
   // Picked in the lobby (saved under `cd_difficulty`; in a room the host's pick), sim --difficulty. `ramp` scales
   // CONFIG.waves.ramp's hp and dmg coefficients, `elite` the elite chance, `hpMul` / `dmgMul` scale all enemy HP / dmg.
   difficulty: {
-    normal: { name: 'Normal', desc: 'Desafio equilibrado até a onda 30. Bons builds e posicionamento vencem o Agora F*deu.', ramp: 1, elite: 1, hpMul: 1, dmgMul: 1 },
+    normal: { name: 'Normal', desc: 'Desafio equilibrado até a onda 30. Bons builds e posicionamento vencem o Agora F*deu.', ramp: 1.1, elite: 1.25, hpMul: 1.1, dmgMul: 1.12 },
     hard: { name: 'Difícil', desc: 'Kaijus mais resistentes e letais, com elites mais frequentes. Exige domínio para vencer.', ramp: 1.15, elite: 1.35, hpMul: 1.12, dmgMul: 1.15 },
   },
 
@@ -273,7 +274,7 @@ const CONFIG = {
   bosses: {
     warlord: {
       desc: 'Colosso sísmico capaz de varrer a avenida inteira com ondas de maremoto e rasgar o solo com fissuras.',
-      name: 'Enchente', shape: 'hexagon', color: 0xc81e1e, radius: 32, hp: 2350, speed: 78, damage: 68, range: 34, rate: 0.7,
+      name: 'Enchente', shape: 'hexagon', color: 0xc81e1e, radius: 32, hp: 2700, speed: 78, damage: 68, range: 34, rate: 0.7,
       armor: 5, aggro: 240, gold: 240, boss: true, structureMul: 1.2,
       hint: 'procure a brecha na maré e observe o brilho dorsal após o impacto',
       mechanics: ['slam', 'tsunami', 'enrage'],
@@ -286,7 +287,7 @@ const CONFIG = {
     },
     necromancer: {
       desc: 'Invocador abissal que abre vórtices gravitacionais e espalha marés corrosivas para fortalecer suas crias.',
-      name: 'Sereia do Capiroto', shape: 'circle', color: 0x7c3aed, radius: 26, hp: 1550, speed: 95, damage: 38, range: 280, rate: 0.8,
+      name: 'Sereia do Capiroto', shape: 'circle', color: 0x7c3aed, radius: 26, hp: 2300, speed: 95, damage: 38, range: 280, rate: 0.8,
       armor: 3, aggro: 320, gold: 225, boss: true, structureMul: 1,
       hint: 'sua couraça pulsa em sintonia com o enxame e o vórtice',
       mechanics: ['vortexSummon'],
@@ -298,7 +299,7 @@ const CONFIG = {
     },
     stormcaller: {
       desc: 'Kaiju bioelétrico aéreo que varre a arena com feixes giratórios e tempestades atmosféricas.',
-      name: 'Pombo Raio', shape: 'diamond', color: 0x38bdf8, radius: 26, hp: 1750, speed: 90, damage: 42, range: 300, rate: 0.8,
+      name: 'Pombo Raio', shape: 'diamond', color: 0x38bdf8, radius: 26, hp: 2600, speed: 90, damage: 42, range: 300, rate: 0.8,
       armor: 4, aggro: 320, gold: 210, boss: true, structureMul: 1,
       hint: 'acompanhe o ritmo da descarga — toda sobrecarga exige pouso',
       mechanics: ['spinBeams', 'safeStorm'],
@@ -362,15 +363,15 @@ const CONFIG = {
   // playerColors[N-1] is each seat's identity colour (name tags, HP bars, edge arrows, minimap, lobby seats).
   // Tables below are indexed by N - 1 (1 = solo): regular enemies (boss summons too) get enemyHp × HP, bosses
   // bossHp × HP and bossDmg × damage. The late-game ramp is CONFIG.waves.ramp.
-  // spawnWindow: a co-op wave (bosses included) spawns within this many s.
+  // spawnWindow: regular enemies of a co-op wave spawn within this many s (bosses still stagger by CONFIG.waves.bossStagger).
   // botStrategy: a new lobby bot's playstyle and the ?players=N dev teammates' (a CONFIG.sim.strategies key).
   coop: {
-    minPlayers: 3, maxPlayers: 6, botStrategy: 'turtle',
+    minPlayers: 3, maxPlayers: 6, botStrategy: 'economy',
     enemyCount: [1, 1.9, 2.8, 3.7, 4.6, 5.5],
     enemyHp: [1, 1.15, 1.25, 1.35, 1.45, 1.55],
     bossHp: [1, 1.65, 2.3, 2.95, 3.6, 4.25],
     bossDmg: [1, 1.15, 1.25, 1.35, 1.45, 1.55],
-    goldScale: [1, 1.35, 1.65, 1.9, 2.1, 2.3],
+    goldScale: [1, 1.35, 1.65, 2.05, 2.3, 2.55],
     playerColors: [0xffd23f, 0x38bdf8, 0x7cf29a, 0xff7ad9, 0xff9f43, 0xb18cff],
     spawnWindow: 10,
   },
@@ -487,25 +488,25 @@ const CONFIG = {
     },
     mage: {
       lightning: {
-        name: 'Arco Tesla', cast: 'aim', aim: 'target', cd: 5.5, range: 560, damage: 370, adMul: 1.0, jumps: 10, jumpRange: 240, falloff: 0.9,
+        name: 'Arco Tesla', cast: 'aim', aim: 'target', cd: 5.5, range: 560, damage: 440, adMul: 1.0, jumps: 10, jumpRange: 240, falloff: 0.9,
         icon: ['triangle', 0x7ee8ff], desc: 'Dispara um arco elétrico que salta entre até 11 kaijus, um pouco mais fraco a cada salto.',
         up: [{ name: 'Tempestade de Íons', desc: 'Mais quatro saltos com maior alcance; kaijus atingidos ficam lentos.', jumps: 14, jumpRange: 320, slow: 0.7, slowTime: 1 },
         { name: 'Nuvem Ionizada', desc: 'Uma nuvem elétrica permanece sobre o último alvo, atingindo até 3 kaijus próximos por 3,5s.', cloudTime: 3.5, cloudRange: 230, cloudEvery: 0.4, cloudMul: 0.45, cloudTargets: 3 }]
       },
       freeze: {
-        name: 'Descarga Criogênica', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 13, range: 500, radius: 130, damage: 95, adMul: 0.8, freeze: 1.2,
+        name: 'Descarga Criogênica', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 12, range: 500, radius: 130, damage: 120, adMul: 0.8, freeze: 1.2,
         icon: ['hexagon', 0x5ee0ff], desc: 'Congela kaijus na área, prendendo-os no lugar.',
         up: [{ name: 'Permafrost', desc: 'Deixa um campo criogênico por 2,5s que desacelera em 60% e causa dano contínuo a quem entrar.', fieldTime: 2.5, fieldTick: 0.5, fieldSlow: 0.4, fieldDps: 40 },
         { name: 'Zero Absoluto', desc: 'Kaijus congelados que morrem estilhaçam, congelando e ferindo os próximos; kaijus congelados recebem 20% mais dano.', shatter: true, shatterRadius: 120, shatterStun: 0.5, shatterMul: 0.85, bonusVuln: 0.2 }]
       },
       pool: {
-        name: 'Vazamento Tóxico', cast: 'aim', aim: 'circle', cd: 10, range: 450, radius: 115, duration: 5, dps: 42, tick: 0.5, slow: 0.7,
+        name: 'Vazamento Tóxico', cast: 'aim', aim: 'circle', cd: 10, range: 450, radius: 115, duration: 5, dps: 48, tick: 0.5, slow: 0.7,
         icon: ['circle', 0x7cd63c], desc: 'Contamina o solo por 5s: dano contínuo e desaceleração de 30%.',
         up: [{ name: 'Mancha Corrosiva', desc: 'A poça desliza em direção ao kaiju mais próximo e a lentidão persiste após sair.', creep: 45, linger: 2 },
         { name: 'Ruptura Química', desc: 'Kaijus abatidos dentro da área geram poças menores; a poça explode ao expirar.', bloom: true, bloomRadius: 0.5, bloomTime: 2, erupt: 1.4, eruptSlowTime: 2 }]
       },
       meteor: {
-        name: 'Bombardeio Orbital', ult: true, anim: 'spell2', cast: 'aim', aim: 'circle', cd: 24, range: 620, radius: 150, warn: 0.55, damage: 360, adMul: 1.5, knock: 220, burnDps: 65, burnTime: 3, tick: 0.5,
+        name: 'Bombardeio Orbital', ult: true, anim: 'spell2', cast: 'aim', aim: 'circle', cd: 22, range: 620, radius: 150, warn: 0.55, damage: 400, adMul: 1.5, knock: 220, burnDps: 65, burnTime: 3, tick: 0.5,
         icon: ['circle', 0xff5030], desc: 'Um projétil orbital telegrafado por 0,55s. Dano em área massivo e o solo arde em plasma por 3s.',
         up: [{ name: 'Chuva Orbital', desc: 'Três bombardeios caem em sequência ao redor do alvo.', shower: 3, showerDelay: 0.3, showerMul: 0.7, showerRadius: 0.75 },
         { name: 'Extinção', desc: 'A cratera entra em erupção mais duas vezes, marcando sobreviventes para receber +25% de dano.', eruptions: 2, eruptionDelay: 0.9, scorch: 0.25, scorchTime: 3 }]
@@ -624,7 +625,7 @@ const CONFIG = {
     },
     mine: {
       name: 'Usina de Energia', key: '4', cost: 200, color: 0xd8b21c, core: null, hp: 400,
-      income: [14, 24, 36], desc: 'Gera créditos por segundo e paga um bônus a cada onda.',
+      income: [8, 14, 22], desc: 'Gera créditos por segundo e paga um bônus a cada onda.',
       specs: {
         a: { name: 'Subestação Tática', desc: 'Acelera em +28% a cadência de todas as torres próximas dentro de 260px.', auraRadius: 260, auraRate: 0.28, color: 0x38bdf8 },
         b: { name: 'Refinaria Costeira', desc: 'Aumenta em +30% a geração de créditos por segundo e por onda.', incomeMul: 1.3, color: 0xfacc15 },
@@ -869,11 +870,11 @@ const CONFIG = {
     // `spec`: level-3 specialization the bot picks ('a' or 'b', default 'a'), so seeds don't coin-flip it.
     strategies: {
       carry: { label: 'Só Mech', desc: 'só combate, nunca constrói', hero: 'active', opening: [], loop: [] },
-      turtle: { label: 'Retranca', desc: 'torres e níveis da Base no nível máximo', hero: 'active', spec: 'a', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'], maxBuild: true },
+      turtle: { label: 'Retranca', desc: 'torres e níveis da Base no nível máximo', hero: 'active', spec: 'b', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'], maxBuild: true },
       economy: { label: 'Economia', desc: 'quatro Usinas de Energia primeiro, depois torres no máximo', hero: 'active', spec: 'b', opening: ['mine', 'mine', 'mine', 'mine'], loop: ['arrow', 'cannon', 'keep', 'frost', 'mine'], maxBuild: true },
-      keepRush: { label: 'Foco na Base', desc: 'níveis da Base primeiro, depois torres', hero: 'active', spec: 'a', opening: ['keep', 'keep', 'keep'], loop: ['arrow', 'cannon', 'arrow', 'frost'] },
-      balanced: { label: 'Equilibrado', desc: 'torres e níveis da Base alternados', hero: 'active', spec: 'b', opening: ['arrow', 'keep', 'arrow'], loop: ['cannon', 'keep', 'arrow', 'frost'] },
-      idle: { label: 'Mech Parado', desc: 'fica na Base e constrói como Retranca', hero: 'idle', spec: 'a', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'] },
+      keepRush: { label: 'Foco na Base', desc: 'níveis da Base primeiro, depois torres', sweep: false, hero: 'active', spec: 'a', opening: ['keep', 'keep', 'keep'], loop: ['arrow', 'cannon', 'arrow', 'frost'] },
+      balanced: { label: 'Equilibrado', desc: 'torres e níveis da Base alternados', sweep: false, hero: 'active', spec: 'b', opening: ['arrow', 'keep', 'arrow'], loop: ['cannon', 'keep', 'arrow', 'frost'] },
+      idle: { label: 'Mech Parado', desc: 'fica na Base e constrói como Retranca', simOnly: true, hero: 'idle', spec: 'b', opening: ['arrow', 'arrow', 'keep', 'cannon'], loop: ['arrow', 'cannon', 'keep', 'frost', 'cannon', 'arrow'] },
     },
 
     // Scenarios swept by tools/sim.mjs (each entry runs hero × loadout × strategy × seeds).
@@ -882,6 +883,13 @@ const CONFIG = {
       { players: 3, difficulty: 'hard' },
       { players: 4, difficulty: 'normal' },
       { players: 4, difficulty: 'hard' },
+    ],
+    // Only run when asked for with --players 5 / 6 (kept out of the default sweep).
+    extraScenarios: [
+      { players: 5, difficulty: 'normal' },
+      { players: 5, difficulty: 'hard' },
+      { players: 6, difficulty: 'normal' },
+      { players: 6, difficulty: 'hard' },
     ],
 
     // Report flags
@@ -894,6 +902,9 @@ const CONFIG = {
       lowSkillShare: 0.04,     // a skill doing less than this share of hero damage (in the runs that took it)
       keepDamageShare: 0.5,    // one enemy type dealing more than this share of Keep damage
       earlyLossWave: 5,        // any run lost before this wave
+      bossFightMin: 20,        // median boss fight (first damage to death, s) shorter than this per wave and boss -> flag
+      bossFightMinKills: 3,    // minimum kills of a wave/boss pair before bossFightMin flags it
+      winRange: { normal: [0.75, 0.85], hard: [0.4, 0.7] },   // share of won runs (sweep strategies that build) outside this -> flag
     },
   },
 };

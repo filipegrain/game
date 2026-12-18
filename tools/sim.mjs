@@ -7,11 +7,11 @@
 //   --hero a,b        heroes (default: all)
 //   --loadout x,y     loadout names from CONFIG.sim.loadouts (default: every loadout of each hero)
 //   --party a,b,c     mixed party (hero keys, optional hero:loadout), e.g. warrior,mage,archer; players = party size
-//   --strategy s,t    strategies from CONFIG.sim.strategies (default: all; --quick: CONFIG.sim.quick.strategies)
+//   --strategy s,t    strategies from CONFIG.sim.strategies (default: all but sweep: false ones; --quick: CONFIG.sim.quick.strategies)
 //   --seeds N         runs per combination (default: CONFIG.sim.defaultSeeds; --quick: CONFIG.sim.quick.seeds)
 //   --waves N         wave cap: a run that clears this many waves ends as "cap" (default: CONFIG.sim.defaultWaveCap);
 //                     clearing CONFIG.waves.finalWave ends it as "won"
-//   --players N       only the scenarios with N mechs
+//   --players N       only the scenarios with N mechs (5 and 6 come from CONFIG.sim.extraScenarios)
 //   --difficulty d    only the scenarios on difficulty d
 //   --map id          run the scenarios on this map (default: CONFIG.defaultMatch().map)
 //   --quick           the CONFIG.sim.quick preset, for a fast check after a change
@@ -56,7 +56,7 @@ const party = a.party ? list(a.party).map(tok => {
 }) : null;
 const baseSettings = {
   heroes,
-  strategies: a.strategy ? list(a.strategy) : preset.strategies || Object.keys(S.strategies),
+  strategies: a.strategy ? list(a.strategy) : preset.strategies || Object.keys(S.strategies).filter(k => S.strategies[k].sweep !== false),
   seeds: Number(a.seeds || preset.seeds || S.defaultSeeds),
   waveCap: Number(a.waves || S.defaultWaveCap),
 };
@@ -70,7 +70,7 @@ if (a.loadout && !party) {
     baseSettings.loadouts[h] = have;
   }
 }
-let scenarios = S.scenarios.slice();
+let scenarios = S.scenarios.concat(a.players ? S.extraScenarios : []);
 if (a.players) {
   const n = Number(a.players);
   if (!Number.isFinite(n)) throw new Error(`--players wants a number, got '${a.players}'`);

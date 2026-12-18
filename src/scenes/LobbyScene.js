@@ -285,7 +285,7 @@ class LobbyScene extends Phaser.Scene {
   // The open STYLE select, drawn over everything: one row per CONFIG.sim.strategies entry (name and what it does), the
   // bot's current one marked, hanging below its STYLE button. A click outside the list closes it.
   renderStyleSelect(L, text) {
-    const k = this.styleOpen, cur = this.bots[k].strategy, keys = Object.keys(CONFIG.sim.strategies);
+    const k = this.styleOpen, cur = this.bots[k].strategy, keys = Object.keys(CONFIG.sim.strategies).filter(k => !CONFIG.sim.strategies[k].simOnly);
     const w = 340, rh = 30, right = LOBBY.right + 654, x = right - w;
     const y = LOBBY.top + (k + 1) * (LOBBY.rowH + LOBBY.rowGap) + 34;
     const blocker = this.add.rectangle(0, 0, CONFIG.VIEW_W, CONFIG.VIEW_H, 0x000000, 0.25).setOrigin(0).setInteractive();

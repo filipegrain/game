@@ -70,7 +70,7 @@ class Boss extends Enemy {
     // Boss HP scales flatter than regular enemy HP (CONFIG.waves.bossHpExp), so late waves stay killable.
     // N players: CONFIG.coop.bossHp / bossDmg, and the late-game HP ramp (mods.ramp) on HP.
     const bossMods = Object.assign({}, mods, {
-      hp: Math.pow(mods.hp, CONFIG.waves.bossHpExp) * C.bossHp[i] * (mods.ramp || 1),
+      hp: Math.pow(mods.hp, CONFIG.waves.bossHpExp) * C.bossHp[i] * (mods.ramp || 1) * (CONFIG.waves.bossHpWaveMul[mods.wave] || 1),
       dmg: mods.dmg * C.bossDmg[i],
     });
     super(scene, type, x, y, bossMods, d);

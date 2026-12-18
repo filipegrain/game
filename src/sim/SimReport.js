@@ -84,6 +84,20 @@ const SimReport = {
     return report;
   },
 
+  // Group boss fight durations by (wave, type), sorted by wave then type.
+  groupBossFights(runs) {
+    const map = new Map();
+    for (const r of runs) {
+      for (const [type, wave, secs] of (r.bossFights || [])) {
+        const key = `${wave}|${type}`;
+        let entry = map.get(key);
+        if (!entry) map.set(key, entry = { wave, type, times: [] });
+        entry.times.push(secs);
+      }
+    }
+    return [...map.values()].sort((a, b) => a.wave - b.wave || a.type.localeCompare(b.type));
+  },
+
   // ------------------------------------------------------------------ summary
   // Idle-hero share of each build's best active strategy, used by the idle flag.
   idleRatios(C) {
@@ -220,12 +234,14 @@ const SimReport = {
     const builds = [...new Set(C.map(c => c.build))];
     const strats = [...new Set(C.map(c => c.strategy))];
     const active = strats.filter(s => CONFIG.sim.strategies[s].hero !== 'idle');
+    // active strategies that also build: the pool for class / trap / dominance stats (Só Mech is only a baseline)
+    const builders = active.filter(s => CONFIG.sim.strategies[s].opening.length || CONFIG.sim.strategies[s].loop.length);
     const cap = rep.settings.waveCap;
     const add = (severity, area, text) => flags.push({ severity, area, text });
 
     // class vs class: median build of each class (build = mean waves over active strategies),
     // with the standard error carried through the same mean and median
-    const buildStat = (h) => this.meanStat(active.map(s => get(h, s)).filter(Boolean).map(c => c.waves));
+    const buildStat = (h) => this.meanStat(builders.map(s => get(h, s)).filter(Boolean).map(c => c.waves));
     const classes = [...new Set(C.map(c => c.hero))].filter(h => CONFIG.heroes[h]);
     const classStat = {};
     for (const k of classes) classStat[k] = this.medianStat(builds.filter(b => b.startsWith(k + '/')).map(buildStat));
@@ -241,8 +257,8 @@ const SimReport = {
     // strategy dominance / traps
     const idleRatios = this.idleRatios(C);
     for (const h of builds) {
-      const cs = active.map(s => get(h, s)).filter(Boolean);
-      if (cs.length < 3) continue;
+      const cs = builders.map(s => get(h, s)).filter(Boolean);
+      if (cs.length < 2) continue;
       const medStat = this.medianStat(cs.map(c => c.waves)), med = medStat.mean;
       const best = cs.reduce((a, b) => b.waves.mean > a.waves.mean ? b : a), worst = cs.reduce((a, b) => b.waves.mean < a.waves.mean ? b : a);
       if (med > 0 && best.waves.mean / med >= F.strategyRatio && this.beyondNoise(best.waves, medStat, F.noiseSe)) add('medium', 'Strategies', `${this.heroName(h)}: ${this.stratName(best.strategy)} dominates (${best.waves.mean} waves vs median ${med}).`);
@@ -271,6 +287,20 @@ const SimReport = {
     for (const c of C) this.sumInto(kd, c.keepDamage);
     const kdTot = Object.values(kd).reduce((a, b) => a + b, 0);
     for (const t in kd) if (kdTot > 0 && kd[t] / kdTot > F.keepDamageShare) add('medium', 'Enemies', `${this.enemyName(t)} deals ${this.pct(kd[t], kdTot)}% of all Keep damage.`);
+    // win rate of the building strategies vs the difficulty's target range
+    const diffId = rep.settings.match && rep.settings.match.difficulty, range = F.winRange[diffId];
+    if (range) {
+      const runs = rep.runs.filter(r => builders.includes(r.strategy));
+      if (runs.length) {
+        const rate = runs.filter(r => r.end === 'won' || r.end === 'cap').length / runs.length;
+        if (rate < range[0] || rate > range[1]) add('medium', 'Difficulty', `Win rate on ${diffId} is ${Math.round(rate * 100)}% over ${runs.length} building runs (target ${Math.round(range[0] * 100)}-${Math.round(range[1] * 100)}%).`);
+      }
+    }
+    // boss fights: median per wave and boss type must reach F.bossFightMin s
+    for (const { wave, type, times } of this.groupBossFights(rep.runs)) {
+      const med = this.median(times);
+      if (times.length >= F.bossFightMinKills && med < F.bossFightMin) add('medium', 'Bosses', `Wave ${wave} ${this.enemyName(type)}: median fight ${Math.round(med)} s over ${times.length} kills (min ${F.bossFightMin} s).`);
+    }
     // early losses, caps, stalls
     for (const c of C) {
       const name = `${this.heroName(c.build)} · ${this.stratName(c.strategy)}`;
@@ -408,17 +438,14 @@ const SimReport = {
     else L.push('No boss waves recorded.', '');
 
     L.push('## Boss fights (seconds from first damage to death)', '');
-    const bossFights = {};
-    for (const r of rep.runs) for (const [type, wave, secs] of (r.bossFights || [])) {
-      (bossFights[wave + '|' + type] = bossFights[wave + '|' + type] || []).push(secs);
-    }
-    const bfRows = Object.entries(bossFights)
-      .sort((a, b) => Number(a[0].split('|')[0]) - Number(b[0].split('|')[0]) || a[0].localeCompare(b[0]))
-      .map(([k, times]) => {
-        const [wave, type] = k.split('|');
-        return [wave, this.enemyName(type), times.length, `${Math.round(this.mean(times))} (${Math.min(...times)}–${Math.max(...times)})`];
-      });
-    if (bfRows.length) table(['Wave', 'Boss', 'Kills', 'Mean s (min–max)'], bfRows);
+    const bfRows = this.groupBossFights(rep.runs).map(({ wave, type, times }) => [
+      wave,
+      this.enemyName(type),
+      times.length,
+      `${Math.round(this.median(times))} / ${Math.round(this.mean(times))} (${Math.min(...times)}–${Math.max(...times)})`,
+      Math.round(times.filter(s => s < CONFIG.sim.flags.bossFightMin).length / times.length * 100) + '%',
+    ]);
+    if (bfRows.length) table(['Wave', 'Boss', 'Kills', 'Median / mean s (min–max)', '< ' + CONFIG.sim.flags.bossFightMin + ' s'], bfRows);
     else L.push('No boss fights recorded.', '');
 
     L.push('## Damage share by source (% of damage dealt to enemies)', '');

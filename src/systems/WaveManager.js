@@ -51,6 +51,7 @@ class WaveManager {
       dmg: W.enemyMul * (1 + W.dmgPerWave * e) * (1 + R.dmg[i] * late) * (D.dmgMul || 1),
       speed: Math.min(W.speedCap, 1 + W.speedPerWave * e),
       gold: 1 + W.goldPerWaveScaling * (n - 1),
+      wave: n,
       ramp: 1 + R.hp[i] * late,   // late-game HP ramp (regMods, Boss)
     };
   }
@@ -199,7 +200,7 @@ class WaveManager {
       q.items = lists[lane].map((it, i) => ({ ...it, at: i * every }));
     });
     // each boss leads its lane; the second and third come bossStagger s apart so one hero can meet them in turn
-    const stagger = Math.min(W.bossStagger, plan.bossList.length > 1 ? win / (plan.bossList.length - 1) : Infinity);
+    const stagger = W.bossStagger;   // real stagger even in co-op: bosses are not squeezed into spawnWindow
     plan.bossList.forEach((b, i) => {
       const q = this.queues[b.lane], at = i * stagger;
       q.items.splice(q.items.filter(it => it.at <= at).length, 0, { type: b.type, at, boss: i > 0 });

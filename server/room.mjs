@@ -141,8 +141,6 @@ class Baseline {
   }
 }
 const CHANNELS = ['us', 'u', 'ps', 'p', 'b', 'tw'];
-const freshBase = () => Object.fromEntries([['full', true], ...CHANNELS.map(c => [c, new Baseline()])]);
-const bases = workerData.party.map(freshBase);
 
 // Everything every player sees: the clock, wave, Keep, heroes, telegraphs and zones in full (small), and the row
 // lists the per-client deltas are taken from.
@@ -216,17 +214,35 @@ function privateState(p) {
   };
 }
 
+// Shared room baseline for all synced clients (avoids N identical Set/Map diffs per snapshot);
+// clients waiting for a `full` snapshot get the full row list once and join the shared baseline next tick.
+const sharedBase = Object.fromEntries(CHANNELS.map(c => [c, new Baseline()]));
+const needsFull = workerData.party.map(() => true);
+
 // One message per player: `full` (its tables start empty), the world, its own state, and per channel the rows that
 // changed for it plus the ids gone (`ug` units, `pg` projectiles, `bg` buildings).
 function snapshot(sc, perf) {
-  const { body, lists } = world(sc, perf), full = bases.map(b => b.full);
+  const { body, lists } = world(sc, perf), full = needsFull.slice();
+  const anySynced = full.some(f => !f), anyFull = full.some(f => f);
+  let sharedDiff = null, fullTail = null;
+  if (anySynced) {
+    sharedDiff = {};
+    for (const c of CHANNELS) sharedDiff[c] = sharedBase[c].diff(lists[c]);
+  } else {
+    // Keep shared baseline current even when every client needs a full snapshot this tick.
+    for (const c of CHANNELS) sharedBase[c].diff(lists[c]);
+  }
+  if (anyFull) {
+    fullTail = CHANNELS.map(c => `,"${c}":[${lists[c].map(r => r[1]).join(',')}]`).join('') + ',"ug":[],"pg":[],"bg":[]';
+  }
+  const syncedTail = sharedDiff
+    ? CHANNELS.map(c => `,"${c}":${sharedDiff[c].out}`).join('') +
+      `,"ug":${JSON.stringify(sharedDiff.u.gone)},"pg":${JSON.stringify(sharedDiff.p.gone)},"bg":${JSON.stringify(sharedDiff.b.gone)}`
+    : '';
   const msgs = sc.players.map(p => {
-    const base = bases[p.id], d = {};
-    base.full = false;
-    for (const c of CHANNELS) d[c] = base[c].diff(lists[c]);
-    return `{"t":"snap","you":${p.id},"full":${full[p.id]},"me":${JSON.stringify(privateState(p))},${body}` +
-      CHANNELS.map(c => `,"${c}":${d[c].out}`).join('') +
-      `,"ug":${JSON.stringify(d.u.gone)},"pg":${JSON.stringify(d.p.gone)},"bg":${JSON.stringify(d.b.gone)}}`;
+    const isFull = full[p.id];
+    needsFull[p.id] = false;
+    return `{"t":"snap","you":${p.id},"full":${isFull},"me":${JSON.stringify(privateState(p))},${body}` + (isFull ? fullTail : syncedTail) + '}';
   });
   fx.all = []; fx.to = fx.to.map(() => []); heard.clear();
   parentPort.postMessage({ t: 'snaps', msgs, full });
@@ -262,10 +278,10 @@ function applySetup(sc, s) {
 const queue = [];
 parentPort.on('message', (m) => {
   if (m.t === 'cmd') queue.push(m);
-  else if (m.t === 'resync') bases[m.pid] = freshBase();
+  else if (m.t === 'resync') needsFull[m.pid] = true;
   else if (m.t === 'online') {
     const p = sc.players[m.pid];
-    if (m.on) bases[m.pid] = freshBase();   // a new connection: send it everything
+    if (m.on) needsFull[m.pid] = true;      // a new connection: send it everything
     else p.hero.commandStop();              // left: the hero stays where it is, idle
     const who = workerData.party[m.pid].name || 'Player ' + (m.pid + 1);
     record('e', ['notice', `${who} (${p.hero.def.name}) ${m.on ? 'is back' : 'disconnected'}`]);

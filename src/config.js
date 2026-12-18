@@ -270,6 +270,7 @@ const CONFIG = {
   bossCommon: {
     zoneFirstTick: 0.15, zoneTick: 0.45, zoneSlowTime: 0.7, zoneHasteTime: 0.8, zonePullMinDist: 18,
     safePocketBaseDist: 175, safePocketStepDist: 35, safePocketMaxFrac: 0.58,
+    exposedArcFallback: 2.0,  // weak-point arc used when an exposed point names a direction without an arc
   },
   bosses: {
     warlord: {
@@ -727,8 +728,16 @@ const CONFIG = {
     obsidian: { name: 'Obsidiana', tint: 0xc084fc, ring: 0xa855f7, req: 'win_all_heroes' },
   },
 
-  // Spatial hash grid used by Combat queries and unit separation.
-  grid: { cell: 96 },   // px per grid cell
+  // Spatial hash grid used by Combat queries and unit separation; navigation repath thresholds.
+  grid: {
+    cell: 96,                // px per grid cell
+    repathMinDist: 40,       // navigateTo replans once the target moved more than max(this, targetDist × repathFrac) px
+    repathFrac: 0.22,
+    separateStrength: 90,    // push-apart speed factor (px/s at full overlap)
+    separateMinMul: 0.85,    // units start pushing apart inside this fraction of their combined radii
+    separateHeroPush: 0.2,   // heroes are pushed this fraction as hard as other units
+    separateMaxOverlaps: 8,  // cap on pair pushes counted per unit in one separateUnits call
+  },
 
   // ---------------------------------------------------------------- FEEL
   feel: {
@@ -787,7 +796,7 @@ const CONFIG = {
       thinkEvery: 0.25,      // s between movement decisions
       skillEvery: 0.1,       // s between skill checks
       skipsIntervals: true,  // bot skips every wave interval (collecting the same skip gold) so runs are not 20 s idle
-      retreatHp: 0.2,        // fall back to the Keep below this HP fraction...
+      retreatHp: 0.32,        // fall back to the Keep below this HP fraction...
       homeRadius: 70,        // px from the Keep's front where a retreating hero counts as home
       resumeHp: 0.65,        // ...and return to the fight above this one,
       retreatWait: 6,        // or once it has stood this many s at the Keep...
@@ -810,6 +819,8 @@ const CONFIG = {
       dodgeHomeBias: 25,     // ...preferring, by up to this many px, spots toward the Keep
       safePocketRange: 380,  // prefer running into a safeZone telegraph's safe pocket when within this many px
       telegraphReorder: 40,  // only re-issue the dodge move when the target point moved this far
+      hazardFallbackTime: 0.65,  // s assumed left when an explosive elite hazard threatens the hero
+      bigHitHpDrop: 0.22,    // react to threats immediately after losing this HP fraction in one think interval
       focusStick: 15,        // keep fighting on the current lane unless another lane's enemy is this much closer to the Keep (flow distance)
       aimError: 0.06,        // aimed skills land off the intended point by a normal error of this × the cast distance
       meleeRange: 100,       // heroes with a longer basic-attack range kite:
@@ -823,17 +834,56 @@ const CONFIG = {
       // native jetpack (escape only: retreat, telegraph dodge, kiting away from melee; never used offensively)
       jetRetreatDist: 220,   // retreating: fly toward the Keep when farther than this from its front
       jetDodgeDist: 130,     // in a telegraph: fly to the escape spot when it is farther than this to walk
+      jetMinWalkSpeed: 40,   // minimum move speed assumed when timing a walk out of a telegraph...
+      jetTooSlowFrac: 0.85,  // ...flying when the walk takes more than this fraction of the telegraph's remaining time
       jetKiteGap: 35,        // ranged: fly away when a kited melee threat is closer than this (edge to edge)...
       jetKiteDist: 300,      // ...toward a spot this far away
+      // melee weaving: a melee hero below meleeWeaveHp backs off between skill windows while the boss is not exposed
+      meleeWeaveHp: 0.65,
+      meleeWeaveSkillCd: 1.0,   // s: all skills count as down while their cooldowns exceed this
+      meleeWeaveRange: 95,      // px past the boss body within which the hero backs off
+      meleeWeaveBack: 150,      // px step away from the boss
+      meleeWeaveJetHp: 0.42,    // below this HP fraction the step-back uses the jetpack
+      // flanking behind a boss's rear weak point / front-armor back
+      flankRangePad: 140,       // px past acquire range within which the bot repositions behind the boss
+      flankArcFrac: 0.48,       // rear arc fraction (× the boss's weak arc) considered off the weak side
+      flankRangedRangeMul: 0.85,  // ranged: stand at min(attack range × this, boss radius + flankRangedPad)
+      flankRangedPad: 170,
+      flankMeleePad: 16,        // melee: stand at max(boss radius + hero radius + this, flankMeleeMinDist)
+      flankMeleeMinDist: 48,
+      flankSafeMinDist: 28,     // px: skip the flank spot when it is already this close
+      flankOrderTol: 32,        // px: re-issue the flank move only when the spot moved this far
+      // skills: channel interrupts, cast ordering and ascension priorities
+      channelInterruptOrder: ['freeze', 'charge', 'trap'],  // priority when interrupting a summon channel
+      channelInterruptPad: 40,  // px beyond the skill's range still accepted for the interrupt
+      castPriority: { banner: 1, freeze: 2, pool: 2, rain: 2, rapid: 2, charge: 3, leap: 3, trap: 3, volley: 3, lightning: 4, meteor: 4, whirlwind: 4 },
+      castPriorityDefault: 5,   // skills missing from castPriority
+      coreSkills: {             // ascension picks: rush these to max tier before levelling the rest evenly
+        warrior: ['whirlwind', 'banner'], mage: ['meteor', 'freeze'], archer: ['rain', 'trap'],
+      },
       // spending & tower placement
       mineCap: 4,            // mines to build before upgrading existing ones
       coverMaxFd: 60,        // max Keep flow-distance for lane tiles counted in tower coverage
+      mineCoverRange: 160,   // coverage range used to score mine spots (towers use their own range)
       frostSpaceMul: 1.1,    // spacing threshold (× frost range) below which frost towers penalise overlap...
       frostSpacePenalty: 18, // ...by this score per overlapping frost tower
+      placeRadius: 14,       // tiles around the anchor searched for a build spot
+      towerDistWeight: 0.5,  // score penalty per tile from the anchor (towers)...
+      mineDistWeight: 0.3,   // ...and for mines
+      towerFallenWeight: 1.5, // lane reinforcement score: weight per fallen coastal battery...
+      towerHpWeight: 2.0,    // ...per missing HP fraction of the weakest standing battery...
+      towerLeakMax: 3,       // ...plus up to this bonus for Keep damage taken in the lane, scaled by leak / towerLeakDiv
+      towerLeakDiv: 250,
+      towerScoreEps: 0.05,   // only switch the chosen lane when its score beats the tie-break score by this much
       // co-op lanes (SimBot.coopFocus): each bot holds a lane no human is in and all bots group on a living boss
       laneKeepRadius: 320,   // a human hero this close to the Keep (px) is in no lane
       laneSwitch: 0.75,      // a human's lane changes once another lane is this fraction of the current one's distance
       helpHumanFd: 20,       // a bot with a clear lane helps in a human's lane only against enemies this close to the Keep (flow distance)
+      laneOwnThreatPad: 26,  // flow-distance beyond the lane's nearest standing battery that counts as threatening it
+      laneNoTowerThreatPad: 14,  // fallback threat margin past bossKeepFd when the lane has no standing battery
+      laneBossUrgentNear: 18, // boss within bossKeepFd + this is urgent even without a structure target
+      laneLtLead: 12,        // flow-distance lead given to lieutenants in own-lane priority
+      laneBreakerLead: 10,   // flow-distance lead given to structure breakers in help priority
       // map events: the nearest hero walks into a supply capsule while farther than max(supplyStopMin, radius × supplyStopFrac)...
       supplyStopMin: 12,     // ...re-issuing the move order unless its target is within supplyMoveTol px of the capsule
       supplyStopFrac: 0.45,
@@ -850,7 +900,7 @@ const CONFIG = {
 
     // Item pick priority per hero (only items in that hero's pool): on level-up the bot takes the first offered item in this list (else the first offered).
     itemBuilds: {
-      warrior: ['hourglass', 'sigil', 'fang', 'stalker', 'edge', 'sword', 'bloodstone', 'gloves', 'spellblade', 'aegis'],
+      warrior: ['hourglass', 'sigil', 'fang', 'aegis', 'stalker', 'edge', 'sword', 'bloodstone', 'gloves', 'spellblade'],
       mage: ['hourglass', 'sigil', 'ward', 'fang', 'stalker', 'edge', 'frostfire', 'gloves', 'spellblade'],
       archer: ['hourglass', 'sigil', 'storm', 'fang', 'stalker', 'edge', 'ward', 'gloves', 'frostfire', 'sword'],
     },

@@ -84,18 +84,18 @@ class WarriorKit extends HeroKit {
     let t = 0;
     h.invulnerable = true;
     h.facing = Math.atan2(land.y - sy, land.x - sx);
-    const shadow = this.scene.add.graphics().setDepth(5);
+    const shadow = this.scene.headless ? null : this.scene.add.graphics().setDepth(5);
     this.motion = {
       update: (dt) => {
         t = Math.min(T, t + dt);
         const k = t / T;
         h.x = sx + (land.x - sx) * k; h.y = sy + (land.y - sy) * k;
-        shadow.clear(); drawShadow(shadow, h.x, h.y + 4, 30, 14);
+        if (shadow) { shadow.clear(); drawShadow(shadow, h.x, h.y + 4, 30, 14); }
         const arc = Math.sin(Math.PI * k);
         h.setAir(CONFIG.view.heroSprite.leapLift * arc, 1 + 0.5 * arc);
         h.syncGfx();
         if (k < 1) return false;
-        shadow.destroy();
+        if (shadow) shadow.destroy();
         h.setAir();
         h.invulnerable = false;
         const r = h.skillRadius(def.radius), dmg = this.dmg(def);

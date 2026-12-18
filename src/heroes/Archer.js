@@ -106,8 +106,11 @@ class ArcherKit extends HeroKit {
       g.fillStyle(0xa3e635, 0.1 * fade); g.fillCircle(z.x, z.y, z.r);
       g.lineStyle(2, 0xa3e635, 0.5 * fade); g.strokeCircle(z.x, z.y, z.r);
       g.lineStyle(2, 0xfacc15, 0.9 * fade);
+      const t = this.scene.stats.time;
       for (let i = 0; i < 9; i++) {
-        const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * z.r;
+        const ph = (t * 3.1 + i * 0.73) % 1;
+        const a = i * 2.39996 + Math.floor(t * 3.1 + i * 0.73) * 1.1;
+        const rr = Math.sqrt(ph) * z.r;
         const ax = z.x + Math.cos(a) * rr, ay = z.y + Math.sin(a) * rr;
         g.lineBetween(ax - 4, ay - 14, ax, ay);
       }
@@ -122,7 +125,7 @@ class ArcherKit extends HeroKit {
         g.fillStyle(0xa3e635, 0.08 * fade); g.fillCircle(z.x, z.y, z.r);
         g.lineStyle(2, 0xa3e635, 0.45 * fade); g.strokeCircle(z.x, z.y, z.r);
       }, 7, { step: (z, dt) => {   // it crawls after prey
-        const t = Combat.enemiesByDistance(z.x, z.y, def.twinChase)[0];
+        const t = Combat.closestEnemyCenter(z.x, z.y, def.twinChase);
         if (!t) return;
         const dx = t.x - z.x, dy = t.y - z.y, d = Math.hypot(dx, dy) || 1, move = Math.min(d, def.twinSpeed * dt);
         this.scene.pathing.moveUnit(z, dx / d * move, dy / d * move);
@@ -137,16 +140,18 @@ class ArcherKit extends HeroKit {
     const h = this.hero, c = this.clampToRange(x, y, def.range);
     const p = this.scene.pathing.nearestWalkable(c.x, c.y, 6);
     if (this.traps.length >= def.max) this.traps[0].dead = true;
-    const trap = { x: p.x, y: p.y, arm: def.arm, life: def.life, dead: false, g: this.scene.add.graphics().setDepth(6) };
+    const trap = { x: p.x, y: p.y, arm: def.arm, life: def.life, dead: false, g: this.scene.headless ? null : this.scene.add.graphics().setDepth(6) };
     trap.update = (dt) => {
       if (trap.dead) return this.dropTrap(trap);
       trap.arm -= dt; trap.life -= dt;
       if (trap.life <= 0) return this.dropTrap(trap);
       const g = trap.g, armed = trap.arm <= 0;
-      g.clear();
-      g.fillStyle(0x3f2a1a, 1); g.fillCircle(trap.x, trap.y, 10);
-      g.lineStyle(2, 0xf97316, armed ? 0.6 + 0.4 * Math.sin(this.scene.stats.time * 8) : 0.3); g.strokeCircle(trap.x, trap.y, 10);
-      g.fillStyle(armed ? 0xf97316 : 0x6b7280, 1); g.fillCircle(trap.x, trap.y, 3);
+      if (g) {
+        g.clear();
+        g.fillStyle(0x3f2a1a, 1); g.fillCircle(trap.x, trap.y, 10);
+        g.lineStyle(2, 0xf97316, armed ? 0.6 + 0.4 * Math.sin(this.scene.stats.time * 8) : 0.3); g.strokeCircle(trap.x, trap.y, 10);
+        g.fillStyle(armed ? 0xf97316 : 0x6b7280, 1); g.fillCircle(trap.x, trap.y, 3);
+      }
       if (!armed) return true;
       const trig = Combat.enemiesInRadius(trap.x, trap.y, def.trigger);
       if (!trig.length) return true;

@@ -22,13 +22,14 @@ class SimBot {
     this.dodgeTo = null;     // the move order of the current telegraph dodge
     this.lane = null;        // co-op: the lane this bot holds (laneAssignment)
     this.focus = null;
-    this.laneRR = 0;
+    this.laneRR = player.id % Math.max(1, CONFIG.map.spawns.length);
     this.leak = CONFIG.map.spawns.map(() => 0);   // Keep damage taken per origin lane (the map's lane count)
     this.keepOwed = 0;       // 'keep' steps skipped while the next Keep level was wave-locked, bought once it unlocks
     this.itemBuild = CONFIG.sim.itemBuilds[player.heroKey];
     this.relicBuild = CONFIG.sim.relicBuilds[player.heroKey] || [];
     this.ranged = this.hero.def.range > this.B.meleeRange;
     this.rng = mulberry32((seed ^ 0x5bd1e995) >>> 0);
+    this._lastHpFrac = 1;
   }
 
   onKeepDamage(lane, dmg) { if (lane != null) this.leak[lane] += dmg; }
@@ -40,10 +41,13 @@ class SimBot {
     // Skip every interval after wave 1 (same gold the top bar pays) so runs are not 8 s of waiting per wave. In
     // co-op WaveManager.skip refuses, so co-op runs wait out each interval like the players do.
     if (CONFIG.sim.bot.skipsIntervals && this.scene.waves.wave >= 1) this.scene.waves.skip();
-    if (!h.alive) return;
-    if (!this.idle && this.inDanger(h.x, h.y)) this.dodgeTelegraph();
+    if (!h.alive) { this._lastHpFrac = 1; return; }
+    const hpFrac = h.hp / h.maxHp;
+    const bigHit = !this.idle && (this._lastHpFrac - hpFrac >= this.B.bigHitHpDrop || (hpFrac < this.B.retreatHp && !this.retreating));
+    this._lastHpFrac = hpFrac;
+    if (!this.idle && this.inBurstDanger(h.x, h.y)) this.dodgeTelegraph();
     this.thinkT -= dt;
-    if (this.thinkT <= 0) { this.thinkT = this.B.thinkEvery; this.think(); }
+    if (this.thinkT <= 0 || bigHit) { this.thinkT = this.B.thinkEvery; this.think(); }
     if (!this.idle) {
       this.skillT -= dt;
       if (this.skillT <= 0) { this.skillT = this.B.skillEvery; this.useSkills(); }
@@ -62,7 +66,10 @@ class SimBot {
     const dodging = o && o.type === 'move' && o === this.dodgeTo;
     if (dodging && !this.inDanger(o.x, o.y)) return;   // already walking to a safe spot
     const spot = this.escapeSpot(), d = SimBot.dist(h, spot);
-    if (this.canJetpack() && d > B.jetDodgeDist) { h.commandJetpack(spot.x, spot.y); this.dodgeTo = null; return; }   // walking would be too slow
+    const tLeft = this.minTelegraphTime(h.x, h.y);
+    const walkTime = d / Math.max(B.jetMinWalkSpeed, h.moveSpeed);
+    const tooSlow = walkTime > tLeft * B.jetTooSlowFrac;
+    if (this.canJetpack() && (d > B.jetDodgeDist || tooSlow)) { h.commandJetpack(spot.x, spot.y); this.dodgeTo = null; return; }
     if (!(dodging && SimBot.dist(o, spot) < B.telegraphReorder)) { h.commandMove(spot.x, spot.y); this.dodgeTo = h.order; }
   }
 
@@ -81,8 +88,8 @@ class SimBot {
       return;
     }
 
-    // step out of a telegraphed boss slam / storm / charge / mortar or explosive hazard under the hero (retreating or not)
-    if (this.inDanger(h.x, h.y)) {
+    // step out of an impending boss telegraph / explosive hazard (burst danger) immediately
+    if (this.inBurstDanger(h.x, h.y)) {
       this.dodgeTelegraph();
       return;
     }
@@ -92,6 +99,11 @@ class SimBot {
         if (this.canJetpack() && d > B.jetRetreatDist) h.commandJetpack(home.x, home.y);
         else if (!h.order || h.order.type !== 'move') h.commandMove(home.x, home.y);
       }
+      return;
+    }
+    // persistent ground hazard (vortex/puddle/crater): step clear when not mid-windup
+    if (this.inGroundHazard(h.x, h.y) && h.windupT <= 0) {
+      this.dodgeTelegraph();
       return;
     }
 
@@ -119,25 +131,72 @@ class SimBot {
 
     if (this.ranged && this.kite()) return;
 
+    // Sereia do Capiroto: if its bio-armor is active because of living summons, kill its summons first to trigger VÍNCULO QUEBRADO.
+    let effectiveFocus = focus;
+    if (focus.isBoss && focus.hasBioArmor && focus.hasBioArmor()) {
+      let bestSum = null, bestSD = Infinity;
+      for (const e of sc.enemies) {
+        if (!e.alive || e.summoner !== focus) continue;
+        const sd = dist(h, e);
+        if (sd < bestSD) { bestSD = sd; bestSum = e; }
+      }
+      if (bestSum) effectiveFocus = bestSum;
+    }
+
+    // Melee cooldown weaving: avoid facetanking lethal bosses between skill windows while HP < meleeWeaveHp and boss isn't exposed.
+    if (!this.ranged && effectiveFocus.isBoss && !(effectiveFocus.exposedT > 0) && frac < B.meleeWeaveHp && !(h.kit.spinT > 0)) {
+      const dBoss = effectiveFocus.edgeDist(h.x, h.y) - h.radius;
+      const skillsDown = SKILL_KEYS.every(k => h.cooldowns[k] > B.meleeWeaveSkillCd);
+      if (skillsDown && dBoss <= effectiveFocus.radius + B.meleeWeaveRange) {
+        const back = this.awayFrom([effectiveFocus], B.meleeWeaveBack);
+        if (this.canJetpack() && frac < B.meleeWeaveJetHp) h.commandJetpack(back.x, back.y);
+        else h.commandMove(back.x, back.y);
+        return;
+      }
+    }
+
+    // Flanking behind Sinistro (rear weak point) or Tubatouro (frontal armor).
+    const weak = effectiveFocus.isBoss ? effectiveFocus.weakSide() : null;
+    if (weak) {
+      const dBoss = dist(h, effectiveFocus);
+      if (dBoss <= h.stats.acquireRange + B.engageMargin + B.flankRangePad) {
+        const rearA = weak.dir;
+        const srcA = Math.atan2(h.y - effectiveFocus.y, h.x - effectiveFocus.x);
+        if (Math.abs(Combat.angleDiff(srcA, rearA)) > weak.arc * B.flankArcFrac) {
+          const standDist = this.ranged
+            ? Math.min(h.def.range * B.flankRangedRangeMul, effectiveFocus.radius + B.flankRangedPad)
+            : Math.max(effectiveFocus.radius + h.radius + B.flankMeleePad, B.flankMeleeMinDist);
+          const fx = effectiveFocus.x + Math.cos(rearA) * standDist;
+          const fy = effectiveFocus.y + Math.sin(rearA) * standDist;
+          const safe = sc.pathing.nearestWalkable(fx, fy, h.radius, h.ghost);
+          if (!this.inBurstDanger(safe.x, safe.y) && dist(h, safe) > B.flankSafeMinDist) {
+            const o = h.order;
+            if (!(o && o.type === 'move' && dist(o, safe) < B.flankOrderTol)) h.commandMove(safe.x, safe.y);
+            return;
+          }
+        }
+      }
+    }
+
     const t = h.autoTarget;
     // a leftover move order (a retreat or dodge) keeps the hero walking, not fighting, even with a target in range
     const engaged = h.windupT > 0 || (h.order && h.order.type === 'attack' && h.order.target.alive) ||
       (t && t.alive && t.edgeDist(h.x, h.y) <= h.stats.acquireRange && !(h.order && h.order.type === 'move'));
     // override a local fight only if the focus is much closer to the Keep, or to join the others on the boss
-    const override = engaged && t && t.alive && (coop && focus.isBoss ? t !== focus : p.flowDistAt(t.x, t.y) - fd > 12);
+    const override = engaged && t && t.alive && (effectiveFocus !== focus ? t !== effectiveFocus : (coop && focus.isBoss ? t !== focus : p.flowDistAt(t.x, t.y) - fd > 12));
     if (engaged && !override) return;
 
-    const dF = dist(h, focus), o = h.order;
+    const dF = dist(h, effectiveFocus), o = h.order;
     const reach = h.stats.acquireRange + B.engageMargin;
-    if (coop && focus.isBoss && dF <= reach) {
-      if (!(o && o.type === 'attack' && o.target === focus)) h.commandAttack(focus);
+    if ((coop && effectiveFocus.isBoss || effectiveFocus !== focus) && dF <= reach) {
+      if (!(o && o.type === 'attack' && o.target === effectiveFocus)) h.commandAttack(effectiveFocus);
       return;
     }
     if (dF > reach) {
       // travel (ignoring enemies on the way) toward the threat
-      if (!(o && o.type === 'move' && dist(o, focus) < 120)) h.commandMove(focus.x, focus.y);
-    } else if (!(o && o.type === 'amove' && dist(o, focus) < 120)) {
-      h.commandAttackMove(focus.x, focus.y);
+      if (!(o && o.type === 'move' && dist(o, effectiveFocus) < 120)) h.commandMove(effectiveFocus.x, effectiveFocus.y);
+    } else if (!(o && o.type === 'amove' && dist(o, effectiveFocus) < 120)) {
+      h.commandAttackMove(effectiveFocus.x, effectiveFocus.y);
     }
   }
 
@@ -200,25 +259,44 @@ class SimBot {
   // Keep; while that lane is still spawning, nothing (hold the lane); once it is clear, the most threatening enemy of
   // another bot's lane, and of a human's lane only when it nears the Keep.
   // human: the lanes the human players are in (laneAssignment).
+  // Co-op focus (Lane Guardian rule):
+  // - Hold this bot's assigned lane while it has enemies threatening its coastal battery (unless the wave is the final
+  //   boss alone or the boss is already nearing the Keep / attacking a structure).
+  // - Once the lane is clear or safe far out, group on the oldest living boss; else help another bot's lane.
   coopFocus(lane, human) {
     const sc = this.scene, p = sc.pathing, B = this.B;
-    let own = null, ownFd = Infinity, help = null, helpFd = Infinity, boss = null, urgent = false;
+    let own = null, ownFd = Infinity, help = null, helpFd = Infinity, boss = null, bossUrgent = false, ownUrgent = false;
+    let laneTowerFd = Infinity;
+    for (const tw of sc.towers) {
+      if (tw.alive && tw.lane === lane) laneTowerFd = Math.min(laneTowerFd, p.flowDistAt(tw.x, tw.y));
+    }
+    const ownThreatCut = Number.isFinite(laneTowerFd) ? laneTowerFd + B.laneOwnThreatPad : B.bossKeepFd + B.laneNoTowerThreatPad;
     for (const e of sc.enemies) {
       if (!e.alive) continue;
-      if (e.isBoss) { boss = boss || e; continue; }
       const d = p.flowDistAt(e.x, e.y);
+      if (e.isBoss) {
+        if (!boss) {
+          boss = e;
+          bossUrgent = !!(e.def.final || (e.target && e.target.isStructure) || d <= B.bossKeepFd + B.laneBossUrgentNear);
+        }
+        continue;
+      }
       if (e.lane === lane) {
-        if (d < ownFd) { ownFd = d; own = e; }
-        if (d <= B.bossKeepFd || (e.target && e.target.isStructure)) urgent = true;
+        // Prioritize sappers/lieutenants threatening this lane's structures
+        const effD = (e.def.structureBreaker || (e.elite && e.elite.lt)) ? d - B.laneLtLead : d;
+        if (effD < ownFd) { ownFd = effD; own = e; }
+        if (d <= ownThreatCut || (e.target && e.target.isStructure) || e.def.structureBreaker) ownUrgent = true;
         continue;
       }
       if (human.has(e.lane) && d > B.helpHumanFd) continue;
-      if (d < helpFd) { helpFd = d; help = e; }
+      const effD = e.def.structureBreaker ? d - B.laneBreakerLead : d;
+      if (effD < helpFd) { helpFd = effD; help = e; }
     }
-    if (boss && !urgent) return boss;
+    if (boss && (bossUrgent || !ownUrgent)) return boss;
     if (own) return own;
     const q = sc.waves.queues[lane];
     if (q && q.items.length) return null;
+    if (boss) return boss;
     return help;
   }
 
@@ -233,8 +311,7 @@ class SimBot {
   static laneAssignment(scene) {
     // All-bot runs (the balance sim): no human can move between lanes, so the assignment never changes.
     if (!scene.players.some(p => !p.bot)) {
-      if (!scene._allBotLanes) scene._allBotLanes = SimBot.computeLaneAssignment(scene);
-      return scene._allBotLanes;
+      return scene.players._allBotLanes || (scene.players._allBotLanes = SimBot.computeLaneAssignment(scene));
     }
     return SimBot.computeLaneAssignment(scene);
   }
@@ -307,14 +384,22 @@ class SimBot {
   }
 
   // Best circle of `radius` centred on an enemy within `range` of (cx, cy).
+  // Pre-filters by squared distance so dense waves outside cast range never enter the inner loop.
   cluster(list, cx, cy, range, radius) {
     let best = { count: 0, boss: false, x: 0, y: 0 };
-    const r2 = radius * radius;
-    for (const c of list) {
-      if (Math.hypot(c.x - cx, c.y - cy) > range) continue;
+    const r2 = radius * radius, rng2 = range * range, outer2 = (range + radius) * (range + radius);
+    const pts = [];
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i], dx = e.x - cx, dy = e.y - cy, d2 = dx * dx + dy * dy;
+      if (d2 <= outer2) pts.push({ x: e.x, y: e.y, isBoss: e.isBoss, ok: d2 <= rng2 });
+    }
+    for (let i = 0; i < pts.length; i++) {
+      const c = pts[i];
+      if (!c.ok) continue;
       let n = 0, boss = false, sx = 0, sy = 0;
-      for (const e of list) {
-        if ((e.x - c.x) ** 2 + (e.y - c.y) ** 2 <= r2) { n++; sx += e.x; sy += e.y; if (e.isBoss) boss = true; }
+      for (let j = 0; j < pts.length; j++) {
+        const e = pts[j], dx = e.x - c.x, dy = e.y - c.y;
+        if (dx * dx + dy * dy <= r2) { n++; sx += e.x; sy += e.y; if (e.isBoss) boss = true; }
       }
       if (n > best.count || (boss && !best.boss)) best = { count: n, boss, x: sx / n, y: sy / n };
     }
@@ -326,26 +411,62 @@ class SimBot {
   useSkills() {
     const h = this.hero, B = this.B;
     if (!h.alive || h.flying || h.kit.busy || h.stunned) return;
-    const inDanger = this.inDanger(h.x, h.y);
-    if (inDanger) return;
+    const burstDanger = this.inBurstDanger(h.x, h.y);
     const near = this.near(B.scanRange);
-    if (!near.length) return;
-    for (const k of SKILL_KEYS) {
+    if (!near.length && !burstDanger) return;
+
+    const trySkill = (k, targetPt) => {
+      if (!targetPt) return false;
+      const def = h.skillDef(k);
+      const p = targetPt === h || def.aim === 'target' ? targetPt : this.scatter(targetPt);
+      if (h.tryCast(k, p.x, p.y)) {
+        if (this.retreating || burstDanger) {
+          const dest = burstDanger ? this.escapeSpot() : this.home();
+          if (SimBot.dist(h, dest) > B.homeRadius * 0.6) h.commandMove(dest.x, dest.y);
+        }
+        return true;
+      }
+      return false;
+    };
+
+    // Priority 0: while dodging an impending burst telegraph, allow escape movement skills (charge/leap) to a safe spot.
+    if (burstDanger) {
+      const safe = this.escapeSpot();
+      if (!this.inBurstDanger(safe.x, safe.y)) {
+        for (const k of SKILL_KEYS) {
+          if (!this.ready(k)) continue;
+          const id = h.skillIds[k];
+          if ((id === 'charge' || id === 'leap') && trySkill(k, safe)) return;
+        }
+      }
+      return;   // otherwise let the hero finish walking out of burst danger (persistent ground zones DO NOT block skills)
+    }
+
+    // Priority 1: interrupt Sereia do Capiroto's summon channel with any ready stun/freeze skill in range.
+    const channelBoss = near.find(e => e.isBoss && e.channelingSummon);
+    if (channelBoss && !this.retreating) {
+      for (const id of B.channelInterruptOrder) {
+        const k = SKILL_KEYS.find(sk => h.skillIds[sk] === id && this.ready(sk));
+        if (!k) continue;
+        const def = h.skillDef(k);
+        if (SimBot.dist(h, channelBoss) <= def.range + B.channelInterruptPad && trySkill(k, channelBoss)) return;
+      }
+    }
+
+    // Priority 2: cast ready skills in combo/amplifier order (setup/vuln/slow before impact/burst).
+    const priority = B.castPriority;
+    const ordered = SKILL_KEYS.slice().sort((a, b) => (priority[h.skillIds[a]] || B.castPriorityDefault) - (priority[h.skillIds[b]] || B.castPriorityDefault));
+    for (const k of ordered) {
       if (!this.ready(k)) continue;
       const id = h.skillIds[k];
       if (this.retreating && id !== 'charge') continue;
       const rule = SimBot.SKILL_AI[id];
-      const def = h.skillDef(k), at = rule && rule.call(this, def, near);
+      const def = h.skillDef(k);
+      const at = rule && rule.call(this, def, near);
       if (!at) continue;
-      const p = at === h || def.aim === 'target' ? at : this.scatter(at);   // clicking a unit is exact; skillshots are not
-      if (h.tryCast(k, p.x, p.y)) {
-        // HeroKit.cast clears h.order: restore retreating so the hero never walks back into danger.
-        if (this.retreating) {
-          const home = this.home();
-          if (SimBot.dist(h, home) > B.homeRadius) h.commandMove(home.x, home.y);
-        }
-        return;   // one cast per check
-      }
+      // Don't leap or charge directly into an impending burst telegraph.
+      if ((id === 'charge' || id === 'leap') && this.inBurstDanger(at.x, at.y)) continue;
+      if (trySkill(k, at)) return;
     }
   }
 
@@ -397,8 +518,8 @@ class SimBot {
   }
   threatsWithin(r) { return this.near(r).filter(e => !e.def.structureBreaker || e.isBoss); }
 
-  // Would the hero's body at (x, y) be hit by a pending boss telegraph or explosive elite hazard?
-  inDanger(x, y) {
+  // Impending burst danger (boss telegraphs + explosive elite hazards) that demands immediate evasion.
+  inBurstDanger(x, y) {
     const pad = this.hero.radius + this.B.dodgePad;
     for (const e of this.scene.enemies) {
       if (e.alive && e.isBoss && e.dangerAt(x, y, pad)) return true;
@@ -408,12 +529,41 @@ class SimBot {
         if (Math.hypot(x - z.x, y - z.y) <= z.r + pad) return true;
       }
     }
+    return false;
+  }
+
+  // Persistent ground hazards (vortex/puddles/craters): avoid standing in them, but never block skills.
+  inGroundHazard(x, y) {
+    const pad = this.hero.radius + this.B.dodgePad;
     if (this.scene.zoneEffects) {
       for (const z of this.scene.zoneEffects) {
         if (z.bossHazard && Math.hypot(x - z.x, y - z.y) <= z.r + pad * 0.5) return true;
       }
     }
     return false;
+  }
+
+  // Shortest remaining time (s) until any impending burst telegraph hits (x, y); Infinity if none.
+  minTelegraphTime(x, y) {
+    const pad = this.hero.radius + this.B.dodgePad;
+    let best = Infinity;
+    for (const e of this.scene.enemies) {
+      if (e.alive && e.isBoss && e.dangerTimeAt) {
+        const t = e.dangerTimeAt(x, y, pad);
+        if (t < best) best = t;
+      }
+    }
+    if (this.scene.hazards) {
+      for (const z of this.scene.hazards) {
+        if (Math.hypot(x - z.x, y - z.y) <= z.r + pad) best = Math.min(best, this.B.hazardFallbackTime);
+      }
+    }
+    return best;
+  }
+
+  // Would the hero's body at (x, y) be hit by a pending boss telegraph, explosive hazard, or boss ground zone?
+  inDanger(x, y) {
+    return this.inBurstDanger(x, y) || this.inGroundHazard(x, y);
   }
 
   // The nearest spot in a straight walkable line clear of every pending telegraph (rings of B.dodgeRings px, slightly toward the Keep);
@@ -528,8 +678,22 @@ class SimBot {
     return best;
   }
 
-  // Level-up item pick: first offered item in the hero's priority list, else the first offered.
+  // Level-up item pick: use free rerolls from Golden Carrier if no strong pick or synergy completion is offered;
+  // otherwise prioritize completing a Synergy (both req items >= 2), then the hero's priority list.
   chooseItem(choices) {
+    const picks = this.player.picks;
+    const completesSynergy = (k) => !!(picks && picks.synergyHint(k)?.ready);
+    const synPick = choices.find(completesSynergy);
+    if (synPick) return synPick;
+    if (picks && picks.freeRerolls > 0) {
+      const top3 = this.itemBuild.slice(0, 3);
+      if (!choices.some(k => top3.includes(k))) {
+        picks.reroll();
+        if (picks.choices && picks.choices.length) choices = picks.choices;
+      }
+    }
+    const synPick2 = choices.find(completesSynergy);
+    if (synPick2) return synPick2;
     return this.itemBuild.find(k => choices.includes(k)) || choices[0];
   }
 
@@ -538,8 +702,13 @@ class SimBot {
     return this.relicBuild.find(k => choices.includes(k)) || choices[0];
   }
 
-  // Ascension pick: balance the picked skills, spending on the lowest tier first.
+  // Ascension pick: rush Tier III on the hero's core skills first (power spike), then balance the rest.
   chooseAscension(choices) {
+    const core = this.B.coreSkills[this.player.heroKey] || [];
+    for (const id of core) {
+      const k = choices.find(ck => this.hero.skillIds[ck] === id);
+      if (k && (this.hero.skillTiers[k] || 0) < CONFIG.heroCommon.ascensionMax) return k;
+    }
     let best = choices[0];
     for (const k of choices) if ((this.hero.skillTiers[k] || 0) < (this.hero.skillTiers[best] || 0)) best = k;
     return best;
@@ -547,50 +716,74 @@ class SimBot {
 
   // ================================================================ tower placement
   // Coverage of lane (dirt/bridge) tiles within `range` px of a footprint at (tx, ty), weighted toward the Keep.
+  // Cached per `range` on `scene.pathing` (rebuilt with each match) because base terrain and Keep distance never change during a match.
   coverage(tx, ty, range) {
-    const p = this.scene.pathing, T = CONFIG.TILE, rt = Math.ceil(range / T), fp = CONFIG.buildings.footprint;
+    const sc = this.scene, p = this.scene.pathing, W = p.W, H = p.H;
+    const caches = p._covCache || (p._covCache = new Map());
+    let grid = caches.get(range);
+    if (!grid) { grid = new Float32Array(W * H).fill(-1); caches.set(range, grid); }
+    const idx = ty * W + tx;
+    if (grid[idx] >= 0) return grid[idx];
+    const T = CONFIG.TILE, rt = Math.ceil(range / T), fp = CONFIG.buildings.footprint;
     const maxFd = this.B.coverMaxFd, r2 = range * range;
     const cx = CONFIG.px(tx + fp / 2), cy = CONFIG.px(ty + fp / 2);
+    const baseDist = p.freeDist;
     let cov = 0;
     for (let y = ty - rt; y <= ty + rt; y++) {
       for (let x = tx - rt; x <= tx + rt; x++) {
         if (!p.isPath(x, y)) continue;
         const dx = x * T + T / 2 - cx, dy = y * T + T / 2 - cy;
         if (dx * dx + dy * dy > r2) continue;
-        const fd = p.dist[p.idx(x, y)];
+        const fd = baseDist[y * W + x];
         if (fd <= maxFd) cov += 1 + (maxFd - fd) / maxFd;
       }
     }
+    grid[idx] = cov;
     return cov;
   }
 
-  // Towers: buildable spots covering the lane the most Keep damage came from (near its mid/outer standing tower), else round-robin.
+  // Towers: reinforce the most vulnerable lane (fallen coastal batteries, damaged front battery, fewest built towers),
+  // breaking ties round-robin from the bot's seat. Works in sim, lobby bots, and online server alike (no SimRecorder dependency).
   // Mines: buildable spots near the Keep that cover the least lane. The route rule is checked on the winner only.
   pickSpot(type) {
     const sc = this.scene, p = sc.pathing, def = CONFIG.buildings[type], T = CONFIG.TILE;
     const isTower = !!def.range;
-    const maxLeak = Math.max(...this.leak);
-    const lane = maxLeak > 0 ? this.leak.indexOf(maxLeak) : (this.laneRR++ % this.leak.length);
+    let lane = this.laneRR++ % this.leak.length;
+    if (isTower) {
+      const nLanes = this.leak.length;
+      const startL = lane;
+      let bestScore = -Infinity;
+      for (let off = 0; off < nLanes; off++) {
+        const l = (startL + off) % nLanes;
+        const maxTw = CONFIG.map.towers[l].length;
+        const aliveTw = sc.towers.filter(t => t.alive && t.lane === l);
+        const fallen = maxTw - aliveTw.length;
+        const minHpFrac = aliveTw.length ? Math.min(...aliveTw.map(t => t.hp / t.maxHp)) : 0;
+        const leakBonus = this.leak[l] > 0 ? Math.min(this.B.towerLeakMax, this.leak[l] / this.B.towerLeakDiv) : 0;
+        const score = fallen * this.B.towerFallenWeight + (1 - minHpFrac) * this.B.towerHpWeight + leakBonus;
+        if (score > bestScore + this.B.towerScoreEps) { bestScore = score; lane = l; }
+      }
+    }
     const laneTowers = CONFIG.map.towers[lane];
     const alive = sc.towers.filter(t => t.alive && t.lane === lane);
     const midAlive = alive.find(t => t.order === 1) || alive[alive.length - 1];
     const anchorDef = midAlive ? { x: midAlive.x / T, y: midAlive.y / T } : laneTowers[Math.min(1, laneTowers.length - 1)];
     const anchor = isTower ? { x: anchorDef.x, y: anchorDef.y } : { x: CONFIG.map.keep.x + CONFIG.map.keep.w / 2, y: CONFIG.map.keep.y + CONFIG.map.keep.h / 2 };
     const frosts = type === 'frost' ? sc.buildings.filter(b => b.alive && b.type === 'frost') : [];
-    const cands = [], R = 14, planCost = sc.build.plan(type, this.player).cost;
+    const cands = [], R = this.B.placeRadius, planCost = sc.build.plan(type, this.player).cost;
     const x0 = Math.max(0, Math.floor(anchor.x - 1 - R)), x1 = Math.min(p.W - 1, Math.ceil(anchor.x - 1 + R));
     for (let ty = Math.max(0, Math.floor(anchor.y - 1 - R)); ty <= Math.min(p.H - 1, Math.ceil(anchor.y - 1 + R)); ty++) for (let tx = x0; tx <= x1; tx++) {
       const d = Math.hypot(tx + 1 - anchor.x, ty + 1 - anchor.y);
       if (d > R) continue;
       const c = sc.build.check(type, tx, ty, this.player, planCost);
       if (!c.ok && !c.gold) continue;
-      const cov = this.coverage(tx, ty, isTower ? def.range : 160);
+      const cov = this.coverage(tx, ty, isTower ? def.range : this.B.mineCoverRange);
       let penalty = 0;
       if (frosts.length) {
         const fx = CONFIG.px(tx + 1), fy = CONFIG.px(ty + 1);
         for (const f of frosts) if (Math.hypot(fx - f.x, fy - f.y) < def.range * this.B.frostSpaceMul) penalty += this.B.frostSpacePenalty;
       }
-      cands.push({ tx, ty, score: isTower ? cov - d * 0.5 - penalty : -cov - d * 0.3 });
+      cands.push({ tx, ty, score: isTower ? cov - d * this.B.towerDistWeight - penalty : -cov - d * this.B.mineDistWeight });
     }
     cands.sort((a, b) => b.score - a.score);
     return cands.find(s => !p.wouldDisconnect(s.tx, s.ty, CONFIG.buildings.footprint)) || null;

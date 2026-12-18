@@ -126,7 +126,7 @@ class Summon extends Unit {
     if (s.ranged) {
       const targets = [t];
       if (s.multi && s.multi > 1) {
-        for (const e of Combat.enemiesByDistance(this.x, this.y, this.range, new Set([t])).slice(0, s.multi - 1)) targets.push(e);
+        for (const e of Combat.closestEnemiesCenter(this.x, this.y, this.range, s.multi - 1, new Set([t]))) targets.push(e);
       }
       for (const tgt of targets) {
         const dx = tgt.x - this.x, dy = tgt.y - this.y, l = Math.hypot(dx, dy) || 1;
@@ -170,7 +170,7 @@ class Summon extends Unit {
       });
     };
     shoot(t, this.damage);
-    if (d.split) for (const e of Combat.enemiesByDistance(t.x, t.y, d.splitRange, new Set([t])).slice(0, d.split)) shoot(e, this.damage * d.splitMul);
+    if (d.split) for (const e of Combat.closestEnemiesCenter(t.x, t.y, d.splitRange, d.split, new Set([t]))) shoot(e, this.damage * d.splitMul);
     Sfx.play('arrow');
   }
 

@@ -26,9 +26,12 @@ class Unit {
     };
     this.flashT = 0;
     const headless = scene.headless;
-    this.gfx = headless ? null : scene.add.graphics();   // no Stub graphics objects in the sim/server
     this.nav = { goal: null, path: null, idx: 0, repath: 0 };
+    // Pre-declared spatial/separation fields so V8 keeps Unit/Enemy hidden classes monomorphic.
+    this._sx = 0; this._sy = 0; this._sc = 0; this._gi = 0; this._pi = 0;
     this.body = o.sprite ? UnitSprite.make(this, o.sprite) : null;   // WORLD_SPRITES.units[o.sprite]; null in the sim
+    // Sprite-backed units draw their ground shadows in one batched GameScene.shadowG layer (no per-unit Graphics breaking WebGL batches).
+    this.gfx = (headless || this.body) ? null : scene.add.graphics();
     this.redraw();
     this.syncGfx();
   }
@@ -52,25 +55,26 @@ class Unit {
   pickDist(x, y) { return bodyPickDist(this, x, y); }
 
   redraw(color) {
+    if (this.scene.headless) return;
+    if (this.body) {
+      // Polymorph swaps a sprite unit to a shape sphere temporarily: lazily allocate gfx only while polymorphed.
+      if (this.status.polyT > 0 && color == null) {
+        if (!this.gfx) this.gfx = this.scene.add.graphics().setPosition(this.x, this.y).setDepth(CONFIG.depthY(this.y));
+        const g = this.gfx;
+        g.clear();
+        drawPolymorphSphere(g);
+        return;
+      }
+      if (this.gfx) { this.gfx.destroy(); this.gfx = null; }
+      this.body.tint(color, this.status.frozen, this.color !== this.baseColor ? this.color : null);
+      return;
+    }
     const g = this.gfx;
-    if (!g || this.scene.headless) return;
+    if (!g) return;
     g.clear();
     const rot = this.faceAngle();
     if (this.status.polyT > 0 && color == null) {   // Polymorph: bio-esfera inibida
-      drawBody(g, 'circle', 9, 0x06b6d4, 0, (g) => {
-        g.fillStyle(0x2e1065, 0.9); g.fillCircle(0, 0, 9);
-        g.lineStyle(2, 0x38bdf8, 0.95); g.strokeCircle(0, 0, 9);
-        g.fillStyle(0x7ee8ff, 0.95); g.fillCircle(0, 0, 4);
-        g.fillStyle(0xc084fc, 0.8); g.fillCircle(-3, -3, 1.8); g.fillCircle(3, 3, 1.5);
-      });
-      return;
-    }
-    if (this.body) {
-      if (Feel.enabled) {
-        const mul = this.isBoss ? CONFIG.view.bossShadowMul : CONFIG.view.shadowMul;
-        drawShadow(g, 0, 0, this.radius * mul, this.radius * mul * CONFIG.view.squash);
-      }
-      this.body.tint(color, this.status.frozen, this.color !== this.baseColor ? this.color : null);
+      drawPolymorphSphere(g);
       return;
     }
     const c = color != null ? color : (this.status.frozen ? CONFIG.view.frozenTint : this.color);
@@ -182,9 +186,10 @@ class Unit {
 
   // Path-aware navigation (A* when no line of sight). Returns true on arrival.
   navigateTo(tx, ty, speed, dt, accel, arriveDist = 6) {
-    const n = this.nav;
+    const n = this.nav, G = CONFIG.grid;
     n.repath -= dt;
-    const goalMoved = !n.goal || Math.hypot(n.goal.x - tx, n.goal.y - ty) > 40;
+    const distToTarget = Math.hypot(tx - this.x, ty - this.y);
+    const goalMoved = !n.goal || Math.hypot(n.goal.x - tx, n.goal.y - ty) > Math.max(G.repathMinDist, distToTarget * G.repathFrac);
     if (goalMoved || n.repath <= 0 || !n.path) {
       n.goal = { x: tx, y: ty };
       n.repath = 0.7 + Math.random() * 0.3;
@@ -195,7 +200,7 @@ class Unit {
     } else if (n.path.length) {
       n.path[n.path.length - 1] = { x: tx, y: ty };
     }
-    if (Math.hypot(tx - this.x, ty - this.y) <= arriveDist) { this.vx = 0; this.vy = 0; return true; }
+    if (distToTarget <= arriveDist) { this.vx = 0; this.vy = 0; return true; }
     let wp = n.path[n.idx];
     while (wp && n.idx < n.path.length - 1 && Math.hypot(wp.x - this.x, wp.y - this.y) < 10) { n.idx++; wp = n.path[n.idx]; }
     if (!wp) return true;
@@ -208,10 +213,11 @@ class Unit {
   edgeDist(x, y) { const dx = this.x - x, dy = this.y - y; return Math.sqrt(dx * dx + dy * dy) - this.radius; }
 
   syncGfx() {
-    if (!this.gfx) return;   // headless, or destroyed mid-update (e.g. killed by thorns while attacking)
-    this.gfx.setPosition(this.x, this.y).setDepth(CONFIG.depthY(this.y));
+    if (this.gfx) {
+      this.gfx.setPosition(this.x, this.y).setDepth(CONFIG.depthY(this.y));
+      if (this.rotates && !this.body && this.faceIdx !== this.faceIndex()) this.redraw(this.flashT > 0 ? 0xffffff : null);
+    }
     if (this.body) this.body.sync();
-    if (this.rotates && this.faceIdx !== this.faceIndex()) this.redraw(this.flashT > 0 ? 0xffffff : null);
   }
 
   destroy() {
@@ -227,20 +233,87 @@ class Unit {
   leaveCorpse() { if (this.body) this.body.die(); }
 }
 
+// Bio-sphere drawn while Polymorph is active (sprite and shape units share it).
+function drawPolymorphSphere(g) {
+  drawBody(g, 'circle', 9, 0x06b6d4, 0, (g) => {
+    g.fillStyle(0x2e1065, 0.9); g.fillCircle(0, 0, 9);
+    g.lineStyle(2, 0x38bdf8, 0.95); g.strokeCircle(0, 0, 9);
+    g.fillStyle(0x7ee8ff, 0.95); g.fillCircle(0, 0, 4);
+    g.fillStyle(0xc084fc, 0.8); g.fillCircle(-3, -3, 1.8); g.fillCircle(3, 3, 1.5);
+  });
+}
+
 // Light push-apart between units of the same team (units never block each other).
-// Uses the spatial grid built from `list`: each unit accumulates its push and moves at most once per tick.
-function separateUnits(list, grid, strength = 60, dt = 0.016) {
-  for (const u of list) if (u.alive) { u._sx = 0; u._sy = 0; }
-  Combat.eachPair(grid, list, 0.85, (a, b) => {
+// Cell-pair half-stencil walk (no closures, no Math.floor, capped overlaps per unit) to avoid O(N^2) spikes in bottlenecks.
+function separateUnits(list, grid, strength = CONFIG.grid.separateStrength, dt = 0.016, skipHeroes = false) {
+  if (grid.count < 2) return;
+  const G = CONFIG.grid;
+  for (let i = 0; i < list.length; i++) {
+    const u = list[i];
+    if (u.alive) { u._sx = 0; u._sy = 0; u._sc = 0; }
+  }
+  const buckets = grid.buckets, used = grid.used, usedLen = grid.usedLen;
+  const cols = grid.cols, rows = grid.rows, maxOverlaps = G.separateMaxOverlaps;
+  const sDt = strength * dt;
+
+  const pushPair = (a, b) => {
+    if (a._sc >= maxOverlaps && b._sc >= maxOverlaps) return;
     const dx = b.x - a.x, dy = b.y - a.y;
-    const min = (a.radius + b.radius) * 0.85;
+    const min = (a.radius + b.radius) * G.separateMinMul;
     const d2 = dx * dx + dy * dy;
     if (d2 >= min * min || d2 < 0.0001) return;
     const d = Math.sqrt(d2);
-    const push = (min - d) / min * strength * dt / d;
-    const pa = (a.isHero ? 0.2 : 1) * push, pb = (b.isHero ? 0.2 : 1) * push;
-    a._sx -= dx * pa; a._sy -= dy * pa;
-    b._sx += dx * pb; b._sy += dy * pb;
-  });
-  for (const u of list) if (u.alive && (u._sx !== 0 || u._sy !== 0)) u.scene.pathing.moveUnit(u, u._sx, u._sy);
+    const push = (min - d) / min * sDt / d;
+    if (a._sc < maxOverlaps) {
+      const pa = (a.isHero ? G.separateHeroPush : 1) * push;
+      a._sx -= dx * pa; a._sy -= dy * pa; a._sc++;
+    }
+    if (b._sc < maxOverlaps) {
+      const pb = (b.isHero ? G.separateHeroPush : 1) * push;
+      b._sx += dx * pb; b._sy += dy * pb; b._sc++;
+    }
+  };
+
+  for (let ui = 0; ui < usedLen; ui++) {
+    const ci = used[ui], cell = buckets[ci], len = cell.length;
+    if (len === 0) continue;
+    const cx = ci % cols, cy = (ci / cols) | 0;
+
+    // Pairs inside the same cell
+    for (let i = 0; i < len; i++) {
+      const a = cell[i];
+      if (!a.alive || (skipHeroes && a.isHero)) continue;
+      for (let j = i + 1; j < len; j++) {
+        const b = cell[j];
+        if (!b.alive || (skipHeroes && b.isHero)) continue;
+        pushPair(a, b);
+      }
+    }
+
+    // Half-stencil neighbors: E, SW, S, SE (each unordered cell pair visited once)
+    for (let n = 0; n < 4; n++) {
+      let nx = cx, ny = cy;
+      if (n === 0) nx++;
+      else if (n === 1) { nx--; ny++; }
+      else if (n === 2) ny++;
+      else { nx++; ny++; }
+      if (nx < 0 || nx >= cols || ny >= rows) continue;
+      const nb = buckets[ny * cols + nx], nlen = nb.length;
+      if (nlen === 0) continue;
+      for (let i = 0; i < len; i++) {
+        const a = cell[i];
+        if (!a.alive || (skipHeroes && a.isHero)) continue;
+        for (let j = 0; j < nlen; j++) {
+          const b = nb[j];
+          if (!b.alive || (skipHeroes && b.isHero)) continue;
+          pushPair(a, b);
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < list.length; i++) {
+    const u = list[i];
+    if (u.alive && (u._sx !== 0 || u._sy !== 0)) u.scene.pathing.moveUnit(u, u._sx, u._sy);
+  }
 }

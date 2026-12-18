@@ -61,22 +61,24 @@ class MageKit extends HeroKit {
   meteor(def, x, y) {
     const h = this.hero, c = this.clampToRange(x, y, def.range);
     const r = h.skillRadius(def.radius), dmg = this.dmg(def);
-    let t = 0;
-    this.addEffect({
-      g: this.scene.add.graphics().setDepth(8),
-      update(dt) {
-        t += dt;
-        const k = Math.min(1, t / def.warn), p = k * k, g = this.g;
-        g.clear();
-        g.fillStyle(0xff3020, 0.1 + 0.2 * p); g.fillCircle(c.x, c.y, r);
-        g.lineStyle(2, 0xff5030, 0.85); g.strokeCircle(c.x, c.y, r);
-        g.fillStyle(0xff5030, 0.3); g.fillCircle(c.x, c.y, r * p);
-        const fy = c.y - 320 * (1 - p), fx = c.x + 150 * (1 - p);
-        g.fillStyle(0xffb36b, 1); g.fillCircle(fx, fy, 16);
-        g.fillStyle(0xff5030, 0.5); g.fillCircle(fx + 12, fy - 14, 10);
-        return k < 1;
-      },
-    });
+    if (!this.scene.headless) {
+      let t = 0;
+      this.addEffect({
+        g: this.scene.add.graphics().setDepth(8),
+        update(dt) {
+          t += dt;
+          const k = Math.min(1, t / def.warn), p = k * k, g = this.g;
+          g.clear();
+          g.fillStyle(0xff3020, 0.1 + 0.2 * p); g.fillCircle(c.x, c.y, r);
+          g.lineStyle(2, 0xff5030, 0.85); g.strokeCircle(c.x, c.y, r);
+          g.fillStyle(0xff5030, 0.3); g.fillCircle(c.x, c.y, r * p);
+          const fy = c.y - 320 * (1 - p), fx = c.x + 150 * (1 - p);
+          g.fillStyle(0xffb36b, 1); g.fillCircle(fx, fy, 16);
+          g.fillStyle(0xff5030, 0.5); g.fillCircle(fx + 12, fy - 14, 10);
+          return k < 1;
+        },
+      });
+    }
     this.scene.later(def.warn, () => {
       this.meteorImpact(def, c.x, c.y, r, 1);
       if (def.shower) {   // tier II: a shower follows the first rock
@@ -137,7 +139,7 @@ class MageKit extends HeroKit {
       dmg *= def.falloff;
       last = to;
       from = to;
-      to = Combat.enemiesByDistance(from.x, from.y, def.jumpRange, hitSet)[0];
+      to = Combat.closestEnemyCenter(from.x, from.y, def.jumpRange, hitSet);
       if (to) hitSet.add(to);
     }
     if (def.cloudTime && last) this.stormCloud(def, last.x, last.y);   // tier III: the storm lingers
@@ -146,36 +148,40 @@ class MageKit extends HeroKit {
   }
 
   stormCloud(def, x, y) {
-    const c = { x, y, g: this.scene.add.graphics().setDepth(7), left: def.cloudTime, tickT: 0 };
+    const c = { x, y, g: this.scene.headless ? null : this.scene.add.graphics().setDepth(7), left: def.cloudTime, tickT: 0 };
     c.update = (dt) => {
       c.left -= dt; c.tickT -= dt;
       if (c.tickT <= 0) {
         c.tickT += def.cloudEvery;
-        const targets = Combat.enemiesByDistance(c.x, c.y, def.cloudRange).slice(0, def.cloudTargets || 1);
+        const targets = Combat.closestEnemiesCenter(c.x, c.y, def.cloudRange, def.cloudTargets || 1);
         for (const t of targets) {
           this.bolt(c, t);
           this.hit(t, this.dmg(def) * def.cloudMul, def, { color: '#bff4ff', elem: 'shock' });
           Feel.burst(t.x, t.y, 0x7ee8ff, 4);
         }
       }
-      const a = Math.max(0, Math.min(1, c.left / 0.4)), pulse = 0.7 + 0.3 * Math.sin(this.scene.stats.time * 8);
-      c.g.clear();
-      c.g.fillStyle(0x1a2a3a, 0.35 * a); c.g.fillCircle(c.x, c.y, 34);
-      c.g.fillStyle(0x7ee8ff, 0.18 * a * pulse); c.g.fillCircle(c.x, c.y, 26);
-      c.g.lineStyle(2, 0x7ee8ff, 0.6 * a); c.g.strokeCircle(c.x, c.y, 34);
+      if (c.g) {
+        const a = Math.max(0, Math.min(1, c.left / 0.4)), pulse = 0.7 + 0.3 * Math.sin(this.scene.stats.time * 8);
+        c.g.clear();
+        c.g.fillStyle(0x1a2a3a, 0.35 * a); c.g.fillCircle(c.x, c.y, 34);
+        c.g.fillStyle(0x7ee8ff, 0.18 * a * pulse); c.g.fillCircle(c.x, c.y, 26);
+        c.g.lineStyle(2, 0x7ee8ff, 0.6 * a); c.g.strokeCircle(c.x, c.y, 34);
+      }
       return c.left > 0;
     };
     this.addEffect(c);
   }
 
   bolt(a, b) {
+    if (this.scene.headless) return;
     const g = this.scene.add.graphics().setDepth(33), ay = bodyY(a), by = bodyY(b);   // body to body
     const draw = (w, col) => {
       g.lineStyle(w, col, 1);
       g.beginPath(); g.moveTo(a.x, ay);
       for (let k = 1; k < 4; k++) {
         const t = k / 4;
-        g.lineTo(a.x + (b.x - a.x) * t + (Math.random() - 0.5) * 26, ay + (by - ay) * t + (Math.random() - 0.5) * 26);
+        const jx = Math.sin((a.x + b.x) * 0.1 + k * 7.13) * 13, jy = Math.cos((ay + by) * 0.1 + k * 5.71) * 13;
+        g.lineTo(a.x + (b.x - a.x) * t + jx, ay + (by - ay) * t + jy);
       }
       g.lineTo(b.x, by); g.strokePath();
     };
@@ -190,7 +196,7 @@ class MageKit extends HeroKit {
     const dmg = this.tickDmg(def);
     const hooks = {};
     if (def.creep) hooks.step = (z, dt) => {   // tier II: the plague crawls toward prey
-      const t = Combat.enemiesByDistance(z.x, z.y, 420)[0];
+      const t = Combat.closestEnemyCenter(z.x, z.y, 420);
       if (!t) return;
       const dx = t.x - z.x, dy = t.y - z.y, d = Math.hypot(dx, dy) || 1;
       const move = Math.min(d, def.creep * dt);
@@ -209,8 +215,10 @@ class MageKit extends HeroKit {
         if (!e.alive) { if (def.bloom) this.poolBloom(def, e.x, e.y, z.r); continue; }   // tier III: toxic bloom
         e.applySlow(def.slow, def.tick + (def.linger || 0.15));
       }
-      const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * z.r * 0.9;
-      Feel.burst(z.x + Math.cos(a) * rr, z.y + Math.sin(a) * rr, 0x9be86a, 2);
+      if (Feel.enabled) {
+        const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * z.r * 0.9;
+        Feel.burst(z.x + Math.cos(a) * rr, z.y + Math.sin(a) * rr, 0x9be86a, 2);
+      }
     }, (g, z, fade) => {
       g.fillStyle(0x4f9a2a, 0.28 * fade); g.fillCircle(z.x, z.y, z.r);
       g.fillStyle(0x7cd63c, 0.18 * fade); g.fillCircle(z.x, z.y, z.r * (0.55 + 0.1 * Math.sin(this.scene.stats.time * 5)));

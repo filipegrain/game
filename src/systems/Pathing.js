@@ -236,19 +236,26 @@ class Pathing {
     return bumped;
   }
 
-  // Thick line of sight for a circle of radius r.
+  // Thick line of sight for a circle of radius r (steps farther in open ground where 3x3 tiles are clear).
   los(x0, y0, x1, y1, r = 0, ghost = false) {
     const dx = x1 - x0, dy = y1 - y0;
     const len = Math.hypot(dx, dy);
     if (len < 1) return true;
-    const step = 8;
-    const n = Math.ceil(len / step);
-    const rr = r * 0.75;
-    for (let i = 1; i <= n; i++) {
-      const t = i / n;
-      const x = x0 + dx * t, y = y0 + dy * t;
-      if (rr > 0 ? this.circleBlocked(x, y, rr, ghost) : !this.isWalkable(this.tileOf(x), this.tileOf(y), ghost)) return false;
+    const ux = dx / len, uy = dy / len;
+    const rr = r * 0.75, T = this.T, W = this.W, H = this.H, open = this.layer(ghost).open;
+    const canFast = rr > 0 && rr < T;
+    let dist = 8;
+    while (dist < len) {
+      const x = x0 + ux * dist, y = y0 + uy * dist;
+      const tx = Math.floor(x / T), ty = Math.floor(y / T);
+      if (canFast && tx >= 0 && ty >= 0 && tx < W && ty < H && open[ty * W + tx] === 1) {
+        dist += 24;
+        continue;
+      }
+      if (rr > 0 ? this.circleBlocked(x, y, rr, ghost) : !this.isWalkable(tx, ty, ghost)) return false;
+      dist += 8;
     }
+    if (rr > 0 ? this.circleBlocked(x1, y1, rr, ghost) : !this.isWalkable(this.tileOf(x1), this.tileOf(y1), ghost)) return false;
     return true;
   }
 

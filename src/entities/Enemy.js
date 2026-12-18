@@ -32,6 +32,13 @@ class Enemy extends Unit {
     this.lifesteal = 0;      // Vampiric affix
     this.holdT = 0;          // holdBack: s to the next check
     this.holding = false;    // holdBack: waiting behind the front line
+    // Pre-declared fields so V8 keeps Enemy hidden classes monomorphic across spawns/elites/summons.
+    this.lane = null;
+    this.viaBridge = false;
+    this.stuck = false;
+    this.isSummon = false;
+    this.summoner = null;
+    this.label = null;
   }
 
   // Elite or lieutenant (`lt`) with these affixes: CONFIG.elites multipliers, a bigger body, a label with the affix
@@ -108,7 +115,7 @@ class Enemy extends Unit {
       const lim = Math.min(maxD, bestD) + t.radius + 1, dx = t.x - this.x, dy = t.y - this.y;
       if (dx > lim || -dx > lim || dy > lim || -dy > lim) return;
       const dd = t.edgeDist(this.x, this.y);
-      if (dd <= maxD && dd < bestD) { bestD = dd; best = t; }
+      if (dd <= maxD && (dd < bestD || (dd === bestD && best && t._pi < best._pi))) { bestD = dd; best = t; }
     };
     const near = this.range + this.radius + 16;
     if (d.noAttack) {
@@ -201,10 +208,8 @@ class Enemy extends Unit {
     } else if (t.isStructure) {
       this.navigateTo(t.x, t.y, sp, dt, 1500);
     } else {
-      // chase a unit
-      const p = this.scene.pathing;
-      if (p.los(this.x, this.y, t.x, t.y, this.radius)) this.moveToward(t.x, t.y, sp, dt, 1500);
-      else this.navigateTo(t.x, t.y, sp, dt, 1500);
+      // chase a unit (navigateTo already checks LOS on its repath timer and follows straight line when clear)
+      this.navigateTo(t.x, t.y, sp, dt, 1500);
     }
   }
 
@@ -221,7 +226,7 @@ class Enemy extends Unit {
       Combat.eachEnemyNear(this.x, this.y, d.holdBehind, (e) => {
         if (e === this || e.def.holdBehind || e.isBoss) return;
         const dd = Math.hypot(e.x - this.x, e.y - this.y);
-        if (dd < best) { best = dd; pack = e; }
+        if (dd < best || (pack && dd === best && e._gi < pack._gi)) { best = dd; pack = e; }
       });
       this.holding = !!pack && p.flowDistAt(this.x, this.y, field) < p.flowDistAt(pack.x, pack.y, field) - 1;
     }

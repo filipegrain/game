@@ -154,7 +154,7 @@ class Keep {
     if (td.attack) {
       this.atkCd -= dt;
       if (this.atkCd <= 0) {
-        const targets = Combat.enemiesByDistance(this.x, this.y, td.attack.range).slice(0, td.attack.shots);
+        const targets = Combat.closestEnemiesCenter(this.x, this.y, td.attack.range, td.attack.shots);
         if (targets.length) {
           this.atkCd = 1 / td.attack.rate;
           for (const t of targets) {

@@ -11,16 +11,13 @@ const Combat = {
     });
     this.egrid = makeGrid('_gi');   // enemies, rebuilt by rebuildEnemies
     this.ugrid = makeGrid('_pi');   // player units (heroes then allies), rebuilt by rebuildPlayers
-    this.agrid = makeGrid('_ai');   // allies only (separation)
-    this.qbuf = [];
   },
 
-  // Spatial index maintenance. `_gi` / `_pi` / `_ai` keep the original array order for deterministic tie-breaking.
+  // Spatial index maintenance. `_gi` / `_pi` keep the original array order for deterministic tie-breaking.
   rebuildEnemies() { this.buildGrid(this.egrid, this.scene.enemies); },
   rebuildPlayers() {
     const sc = this.scene;
     this.buildGrid(this.ugrid, sc.heroes, sc.allies);
-    this.buildGrid(this.agrid, sc.allies);
   },
   buildGrid(g, ...lists) {
     const buckets = g.buckets, used = g.used, cols = g.cols, rows = g.rows, inv = 1 / g.cell, key = g.key;
@@ -54,23 +51,6 @@ const Combat = {
     for (let cy = y0; cy <= y1; cy++) {
       const row = cy * cols;
       for (let cx = x0; cx <= x1; cx++) fn(row + cx);
-    }
-  },
-  // Visit each unordered pair (a, b) of alive units in `list` within `(a.radius + g.maxR) * reachMul`.
-  eachPair(g, list, reachMul, fn) {
-    if (g.count < 2) return;
-    const buckets = g.buckets, maxR = g.maxR, key = g.key;
-    for (let i = 0; i < list.length; i++) {
-      const a = list[i];
-      if (!a.alive) continue;
-      const ak = a[key];
-      this.eachCell(g, a.x, a.y, (a.radius + maxR) * reachMul, (ci) => {
-        const cell = buckets[ci];
-        for (let k = 0; k < cell.length; k++) {
-          const b = cell[k];
-          if (b.alive && b[key] > ak) fn(a, b);
-        }
-      });
     }
   },
   // Visit every candidate enemy for a query around (x, y) whose edge may be within `reach` (Infinity = all alive):
@@ -223,23 +203,21 @@ const Combat = {
     return out;
   },
 
-  // Visit alive units in grid `g` whose edge could be within `range` of (x, y), in original array order.
+  // Visit alive units in grid `g` whose edge could be within `range` of (x, y), in bucket order (not sorted).
+  // Callers that need deterministic ties must compare `_gi`/`_pi` themselves instead of sorting the neighborhood.
   eachNear(g, x, y, range, fn) {
     if (g.count === 0) return;
-    const buckets = g.buckets, tmp = this.qbuf, key = g.key;
-    tmp.length = 0;
+    const buckets = g.buckets;
     this.eachCell(g, x, y, range + g.maxR, (ci) => {
       const b = buckets[ci];
-      for (let i = 0; i < b.length; i++) if (b[i].alive) tmp.push(b[i]);
+      for (let i = 0; i < b.length; i++) if (b[i].alive) fn(b[i]);
     });
-    if (tmp.length > 1) tmp.sort((a, b) => a[key] - b[key]);
-    for (let i = 0; i < tmp.length; i++) fn(tmp[i]);
   },
 
-  // Visit player units whose centre could be within `range` of (x, y), in original order (heroes then allies).
+  // Visit player units whose centre could be within `range` of (x, y) (bucket order; tie-break by `_pi`).
   eachPlayerUnitNear(x, y, range, fn) { this.eachNear(this.ugrid, x, y, range, fn); },
 
-  // Visit enemies whose centre could be within `reach` of (x, y), in scene.enemies order.
+  // Visit enemies whose centre could be within `reach` of (x, y) (bucket order; tie-break by `_gi`).
   eachEnemyNear(x, y, reach, fn) { this.eachNear(this.egrid, x, y, reach, fn); },
 
   // Nearest alive enemy; ties keep scene.enemies order. pred (optional) filters candidates.
@@ -277,6 +255,52 @@ const Combat = {
       if (d <= range && (d < bestD || (d === bestD && best && e._gi < best._gi))) { bestD = d; best = e; }
     });
     return best;
+  },
+
+  // Single closest enemy by centre distance within `range` (zero allocation, no sort, exact `_gi` tie-break).
+  closestEnemyCenter(x, y, range, exclude) {
+    let best = null, bestD2 = Infinity;
+    const finite = isFinite(range), reach = finite ? range + this.egrid.maxR : Infinity;
+    this.eachEnemyCandidate(x, y, reach, (e) => {
+      if (exclude && exclude.has(e)) return;
+      const dx = e.x - x, dy = e.y - y, d2 = dx * dx + dy * dy;
+      if (finite) {
+        const rr = range + e.radius;
+        if (d2 > rr * rr) return;
+      }
+      if (d2 < bestD2 || (d2 === bestD2 && best && e._gi < best._gi)) { bestD2 = d2; best = e; }
+    });
+    return best;
+  },
+
+  // Up to `k` closest enemies by centre distance within `range` (avoids sorting large packs when k is small).
+  closestEnemiesCenter(x, y, range, k, exclude) {
+    if (k <= 0) return [];
+    if (k === 1) { const one = this.closestEnemyCenter(x, y, range, exclude); return one ? [one] : []; }
+    const out = [], ds = [];
+    const finite = isFinite(range), reach = finite ? range + this.egrid.maxR : Infinity;
+    this.eachEnemyCandidate(x, y, reach, (e) => {
+      if (exclude && exclude.has(e)) return;
+      const dx = e.x - x, dy = e.y - y, d2 = dx * dx + dy * dy;
+      if (finite) {
+        const rr = range + e.radius;
+        if (d2 > rr * rr) return;
+      }
+      let pos = out.length;
+      if (pos === k) {
+        const lastD = ds[k - 1];
+        if (d2 > lastD || (d2 === lastD && e._gi >= out[k - 1]._gi)) return;
+        pos = k - 1;
+      } else {
+        out.push(e); ds.push(d2);
+      }
+      while (pos > 0 && (d2 < ds[pos - 1] || (d2 === ds[pos - 1] && e._gi < out[pos - 1]._gi))) {
+        out[pos] = out[pos - 1]; ds[pos] = ds[pos - 1];
+        pos--;
+      }
+      out[pos] = e; ds[pos] = d2;
+    });
+    return out;
   },
 
   // Enemies sorted by distance (for chain lightning etc.), in scene.enemies order on ties.

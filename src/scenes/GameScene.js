@@ -80,6 +80,7 @@ class GameScene extends Phaser.Scene {
     this.waves = new WaveManager(this);
     this.mapEvents = new MapEvents(this);
 
+    this.shadowG = this.headless ? null : this.add.graphics().setDepth(19.8);
     this.hpG = this.add.graphics().setDepth(50);
     this.indG = this.add.graphics().setDepth(45);
 
@@ -320,13 +321,21 @@ class GameScene extends Phaser.Scene {
   // but each has the same pickDist rule. `enemiesOnly` is the right-click attack pick.
   unitAt(wx, wy, enemiesOnly) {
     let best = null, bestD = Infinity;
-    const check = (u) => {
+    // eachEnemyNear visits in bucket order, so pick the nearest enemy by `_gi` (scene.enemies order on ties);
+    // non-enemies follow in array order and only win when strictly closer.
+    let enemy = null, enemyD = Infinity;
+    Combat.eachEnemyNear(wx, wy, CONFIG.ui.pickRadius, (u) => {
       if (!u || !u.alive) return;
       const d = u.pickDist(wx, wy);
-      if (d < 10 && d < bestD) { bestD = d; best = u; }
-    };
-    Combat.eachEnemyNear(wx, wy, CONFIG.ui.pickRadius, check);
+      if (d < 10 && (d < enemyD || (d === enemyD && enemy && u._gi < enemy._gi))) { enemyD = d; enemy = u; }
+    });
+    best = enemy; bestD = enemyD;
     if (!enemiesOnly) {
+      const check = (u) => {
+        if (!u || !u.alive) return;
+        const d = u.pickDist(wx, wy);
+        if (d < 10 && d < bestD) { bestD = d; best = u; }
+      };
       for (const a of this.allies) check(a);
       for (const h of this.heroes) check(h);
       for (const t of this.towers) check(t);
@@ -769,8 +778,8 @@ class GameScene extends Phaser.Scene {
     for (const p of this.projectiles) p.update(dt);
 
     Combat.rebuildEnemies(); Combat.rebuildPlayers();
-    separateUnits(this.enemies, Combat.egrid, 90, dt);
-    separateUnits(this.allies, Combat.agrid, 90, dt);
+    separateUnits(this.enemies, Combat.egrid, CONFIG.grid.separateStrength, dt);
+    separateUnits(this.allies, Combat.ugrid, CONFIG.grid.separateStrength, dt, true);
 
     compactAlive(this.enemies);
     compactAlive(this.allies);
@@ -797,14 +806,21 @@ class GameScene extends Phaser.Scene {
   drawOverlays() {
     const g = this.hpG;
     g.clear();
+    const sg = this.shadowG;
+    if (sg) { sg.clear(); sg.fillStyle(0x000000, CONFIG.view.shadowAlpha); }
     const bar = (x, y, w, h, frac, color, bg = 0x000000) => {
       g.fillStyle(bg, 0.7); g.fillRect(x - w / 2 - 1, y - 1, w + 2, h + 2);
       g.fillStyle(color, 1); g.fillRect(x - w / 2, y, w * Phaser.Math.Clamp(frac, 0, 1), h);
     };
     const v = this.view();
     const vis = (x, y) => x > v.x - 60 && x < v.x + v.w + 60 && y > v.y - 60 && y < v.y + v.h + 60;
+    const sq = CONFIG.view.squash;
     for (const e of this.enemies) {
       if (!e.alive || !vis(e.x, e.y)) continue;
+      if (sg && e.body && !(e.status.polyT > 0)) {
+        const w = e.radius * (e.isBoss ? CONFIG.view.bossShadowMul : CONFIG.view.shadowMul);
+        sg.fillEllipse(e.x, e.y, w, w * sq);
+      }
       if (e.elite) {   // elite ring in its first affix's colour; a lieutenant's is double
         const c = CONFIG.elites.types[e.elite.affixes[0]].color;
         g.lineStyle(2, c, 0.9); g.strokeEllipse(e.x, e.y, (e.radius + 5) * 2, (e.radius + 5) * 1.2);
@@ -817,6 +833,10 @@ class GameScene extends Phaser.Scene {
     }
     for (const a of this.allies) {
       if (!a.alive || !vis(a.x, a.y)) continue;
+      if (sg && a.body && !(a.status.polyT > 0)) {
+        const w = a.radius * CONFIG.view.shadowMul;
+        sg.fillEllipse(a.x, a.y, w, w * sq);
+      }
       if (a.hp < a.maxHp) bar(a.x, headY(a) - 7, 20, 3, a.hp / a.maxHp, 0x4ade80);
       if (a.atkSpeedMul > 1) { g.lineStyle(1.5, 0xffb347, 0.8); g.strokeCircle(a.x, a.y, a.radius + 3); }
     }

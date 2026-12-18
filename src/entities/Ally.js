@@ -71,8 +71,7 @@ class Ally extends Unit {
         this.vx = 0; this.vy = 0;
         this.facing = Math.atan2(t.y - this.y, t.x - this.x);
         if (this.atkCd <= 0) this.attack(t);
-      } else if (this.scene.pathing.los(this.x, this.y, t.x, t.y, this.radius, this.ghost)) this.moveToward(t.x, t.y, sp, dt, 1500);
-      else this.navigateTo(t.x, t.y, sp, dt, 1500);
+      } else this.navigateTo(t.x, t.y, sp, dt, 1500);
     } else if (this.holdSlot) {
       this.walkBack(sp, dt);
     } else {

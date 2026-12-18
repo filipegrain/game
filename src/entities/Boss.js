@@ -234,6 +234,15 @@ class Boss extends Enemy {
     return null;
   }
 
+  // Side the bot should stand on to hit the weak point: { dir, arc } for an exposed weak arc, else behind the front
+  // armor; null when the boss has neither (hit from any side).
+  weakSide() {
+    if (this.exposedDir != null) return { dir: this.exposedDir, arc: this.exposedArc || CONFIG.bossCommon.exposedArcFallback };
+    const front = this.hasFrontArmor();
+    if (front) return { dir: this.facing + Math.PI, arc: front.arc };
+    return null;
+  }
+
   modifyIncomingDamage(amount, opts) {
     const src = opts && opts.source;
     const srcAngle = src && src.x != null ? Math.atan2(src.y - this.y, src.x - this.x) : null;
@@ -466,26 +475,44 @@ class Boss extends Enemy {
     this.clearCastGfx();
   }
 
+  // Does telegraph shape z cover the body disc at (x, y) padded by `pad`?
+  static shapeHit(z, x, y, pad) {
+    if (z.kind === 'circle') return Math.hypot(x - z.x, y - z.y) <= z.r + pad;
+    if (z.kind === 'line') return segDist(x, y, z.x, z.y, z.x + Math.cos(z.a) * z.len, z.y + Math.sin(z.a) * z.len) <= z.w + pad;
+    if (z.kind === 'wedge') {
+      const dx = x - z.x, dy = y - z.y, dist = Math.hypot(dx, dy);
+      if (dist > z.len + pad) return false;
+      const ang = Math.atan2(dy, dx);
+      return Math.abs(Combat.angleDiff(ang, z.a)) <= z.arc * 0.5 + Math.asin(Math.min(1, (z.w + pad) / Math.max(1, dist)));
+    }
+    if (z.kind === 'safeZone' && Math.hypot(x - z.x, y - z.y) <= z.r + pad) {
+      return !z.safes.some(s => Math.hypot(x - s.x, y - s.y) <= Math.max(8, s.r - pad * 0.6));
+    }
+    return false;
+  }
+
   // Pending telegraphs + active moving waves/beams under (x, y) for SimBot dodging.
   dangerAt(x, y, pad = 0) {
     for (const c of this.casts) {
-      const z = c.danger;
-      if (!z) continue;
-      if (z.kind === 'circle') {
-        if (Math.hypot(x - z.x, y - z.y) <= z.r + pad) return true;
-      } else if (z.kind === 'line') {
-        if (segDist(x, y, z.x, z.y, z.x + Math.cos(z.a) * z.len, z.y + Math.sin(z.a) * z.len) <= z.w + pad) return true;
-      } else if (z.kind === 'safeZone') {
-        if (Math.hypot(x - z.x, y - z.y) <= z.r + pad) {
-          const safe = z.safes.some(s => Math.hypot(x - s.x, y - s.y) <= Math.max(8, s.r - pad * 0.6));
-          if (!safe) return true;
-        }
-      }
+      const shapes = c.botDanger || (c.danger ? [c.danger] : []);
+      for (const z of shapes) if (Boss.shapeHit(z, x, y, pad)) return true;
     }
     for (const b of this.activeBeams()) {
       if (segDist(x, y, b.x, b.y, b.x + Math.cos(b.a) * b.len, b.y + Math.sin(b.a) * b.len) <= b.w * 0.5 + pad) return true;
     }
     return false;
+  }
+
+  // Shortest remaining time (s) among pending telegraphs threatening (x, y); Infinity if none.
+  dangerTimeAt(x, y, pad = 0) {
+    let best = Infinity;
+    for (const c of this.casts) {
+      const shapes = c.botDanger || (c.danger ? [c.danger] : []);
+      for (const z of shapes) {
+        if (Boss.shapeHit(z, x, y, pad) && c.t < best) { best = c.t; break; }
+      }
+    }
+    return best;
   }
 
   // Warning discs for SimBot fallback retreat.

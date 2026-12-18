@@ -129,12 +129,13 @@ class NetWorld {
     if (m.full) this.resetTables(m);
     if (!this.towers) this.towers = new Map(m.tw.map(r => r[0]).sort((a, b) => a - b).map((id, i) => [id, sc.towers[i]]));
 
-    // units: static rows (new ones spawn at T), dynamic rows, then a held sample for every unit that did not move
+    // Batch all snapshot mutations into one delayed callback at T (avoids thousands of closures/s on heavy waves).
+    const spawnUnits = [], updateUnits = [], applyUnits = [], spawnProjs = [];
     const moved = new Set();
     for (const st of m.us) {
       let t = this.tracks.get(st[0]);
-      if (!t) { t = { kind: 'u', st, first: null, s: [], gone: false }; this.tracks.set(st[0], t); this.later(T, () => this.spawnUnit(st[0])); }
-      else { t.st = st; this.later(T, () => { const u = this.units.get(st[0]); if (u) { u.maxHp = st[3]; if (st[6]) { u.netDamage = st[6].damage; u.netEvery = st[6].every; } } }); }
+      if (!t) { t = { kind: 'u', st, first: null, s: [], gone: false }; this.tracks.set(st[0], t); spawnUnits.push(st[0]); }
+      else { t.st = st; updateUnits.push(st); }
     }
     for (const r of m.u) {
       const t = this.tracks.get(r[0]);
@@ -142,49 +143,51 @@ class NetWorld {
       t.first = t.first || r;
       t.s.push([T, r[1], r[2], r[3] * Math.PI / 180]);
       moved.add(r[0]);
-      this.later(T, () => this.applyUnit(r));
+      applyUnits.push(r);
     }
     for (const [id, t] of this.tracks) if (t.kind === 'u' && !t.gone && !moved.has(id) && t.s.length) { const l = t.s[t.s.length - 1]; t.s.push([T, l[1], l[2], l[3]]); }
     for (const r of m.h) {
       this.heroTracks[r[0]].s.push([T, r[2], r[3], r[4] * Math.PI / 180]);
-      this.later(T, () => this.applyHero(r));
     }
-    this.later(T, () => {   // after the heroes: a level-up's offer reads the new level
-      this.applyMe(m.me);
-      for (const e of m.me.ev) this.replay(e);
-    });
-
-    // projectiles
-    for (const st of m.ps) if (!this.tracks.has(st[0])) { this.tracks.set(st[0], { kind: 'p', st, first: null, s: [], gone: false }); this.later(T, () => this.spawnProjectile(st[0])); }
+    for (const st of m.ps) if (!this.tracks.has(st[0])) { this.tracks.set(st[0], { kind: 'p', st, first: null, s: [], gone: false }); spawnProjs.push(st[0]); }
     for (const r of m.p) {
       const t = this.tracks.get(r[0]);
       if (!t) continue;
       t.first = t.first || r;
       t.s.push([T, r[1], r[2], r[3]]);
     }
-
-    this.later(T, () => {
-      sc.stats.time = m.time;
-      this.applyKeep(m.k);
-      this.applyWaves(m.w);
-      if (sc.mapEvents && m.evObj !== undefined) sc.mapEvents.applyNet(m.evObj);
-      if (m.end) { sc.waves.endless = !!m.end[0]; sc.victoryPending = !!m.end[1]; }
-      for (const r of m.tw) this.applyTower(r);
-      for (const r of m.b) this.applyBuilding(r);
-      this.casts = m.c; this.zones = m.z;
-    });
-    for (const e of m.ev) this.later(T, () => this.replay(e));   // before the removals: a body falls ('d') before it goes
-
-    for (const id of m.ug) { const t = this.tracks.get(id); if (t) t.gone = true; this.later(T, () => this.removeUnit(id)); }
+    for (const id of m.ug) { const t = this.tracks.get(id); if (t) t.gone = true; }
     for (const id of m.pg) {
       const t = this.tracks.get(id);
       if (!t) continue;
       t.gone = true;
       const s = t.s, a = s[s.length - 2], b = s[s.length - 1];   // carry it on to where it was hitting
       if (a && b && b[0] > a[0]) { const k = (T - b[0]) / (b[0] - a[0]); s.push([T, b[1] + (b[1] - a[1]) * k, b[2] + (b[2] - a[2]) * k, b[3]]); }
-      this.later(T, () => this.removeProjectile(id));
     }
-    for (const id of m.bg) this.later(T, () => this.removeBuilding(id));
+    this.later(T, () => {
+      for (let i = 0; i < spawnUnits.length; i++) this.spawnUnit(spawnUnits[i]);
+      for (let i = 0; i < updateUnits.length; i++) {
+        const st = updateUnits[i], u = this.units.get(st[0]);
+        if (u) { u.maxHp = st[3]; if (st[6]) { u.netDamage = st[6].damage; u.netEvery = st[6].every; } }
+      }
+      for (let i = 0; i < applyUnits.length; i++) this.applyUnit(applyUnits[i]);
+      for (let i = 0; i < m.h.length; i++) this.applyHero(m.h[i]);
+      this.applyMe(m.me);
+      for (let i = 0; i < m.me.ev.length; i++) this.replay(m.me.ev[i]);
+      for (let i = 0; i < spawnProjs.length; i++) this.spawnProjectile(spawnProjs[i]);
+      sc.stats.time = m.time;
+      this.applyKeep(m.k);
+      this.applyWaves(m.w);
+      if (sc.mapEvents && m.evObj !== undefined) sc.mapEvents.applyNet(m.evObj);
+      if (m.end) { sc.waves.endless = !!m.end[0]; sc.victoryPending = !!m.end[1]; }
+      for (let i = 0; i < m.tw.length; i++) this.applyTower(m.tw[i]);
+      for (let i = 0; i < m.b.length; i++) this.applyBuilding(m.b[i]);
+      this.casts = m.c; this.zones = m.z;
+      for (let i = 0; i < m.ev.length; i++) this.replay(m.ev[i]);   // before removals: body falls ('d') before removal
+      for (let i = 0; i < m.ug.length; i++) this.removeUnit(m.ug[i]);
+      for (let i = 0; i < m.pg.length; i++) this.removeProjectile(m.pg[i]);
+      for (let i = 0; i < m.bg.length; i++) this.removeBuilding(m.bg[i]);
+    });
   }
 
   // A full snapshot restarts the tables (a rejoin, or a dropped message): what it doesn't list is gone.

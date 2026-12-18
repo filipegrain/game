@@ -706,7 +706,7 @@ class Hero extends Unit {
       };
       shoot(opts);
       if (d.split) {   // split shot: a weaker arrow at each of the nearest other enemies around the target
-        const near = Combat.enemiesByDistance(t.x, t.y, d.splitRange, new Set([t])).slice(0, d.split);
+        const near = Combat.closestEnemiesCenter(t.x, t.y, d.splitRange, d.split, new Set([t]));
         for (const e of near) {
           const dx = e.x - this.x, dy = e.y - this.y, l = Math.hypot(dx, dy) || 1;
           shoot(Object.assign({}, opts, {
@@ -745,15 +745,18 @@ class Hero extends Unit {
     const hitSet = new Set(first.id ? [first] : []);
     let from = first;
     for (let i = 0; i < n; i++) {
-      const next = Combat.enemiesByDistance(from.x, from.y, 200, hitSet)[0];
+      const next = Combat.closestEnemyCenter(from.x, from.y, 200, hitSet);
       if (!next) break;
       hitSet.add(next);
-      const g = this.scene.add.graphics().setDepth(33);
-      g.lineStyle(3, 0x7ee8ff, 1);
-      const fy = first === from && !from.id ? from.y : bodyY(from), ny = bodyY(next);   // body to body
-      const mx = (from.x + next.x) / 2 + (Math.random() - 0.5) * 30, my = (fy + ny) / 2 + (Math.random() - 0.5) * 30;
-      g.beginPath(); g.moveTo(from.x, fy); g.lineTo(mx, my); g.lineTo(next.x, ny); g.strokePath();
-      this.scene.tweens.add({ targets: g, alpha: 0, duration: 200, onComplete: () => g.destroy() });
+      if (!this.scene.headless) {
+        const g = this.scene.add.graphics().setDepth(33);
+        g.lineStyle(3, 0x7ee8ff, 1);
+        const fy = first === from && !from.id ? from.y : bodyY(from), ny = bodyY(next);   // body to body
+        const jx = Math.sin(next.id * 12.9898 + i * 78.233) * 15, jy = Math.cos(next.id * 45.164 + i * 19.31) * 15;
+        const mx = (from.x + next.x) / 2 + jx, my = (fy + ny) / 2 + jy;
+        g.beginPath(); g.moveTo(from.x, fy); g.lineTo(mx, my); g.lineTo(next.x, ny); g.strokePath();
+        this.scene.tweens.add({ targets: g, alpha: 0, duration: 200, onComplete: () => g.destroy() });
+      }
       Combat.dealDamage(next, dmg * CONFIG.items.storm.effect.chainMul, { source: this, color: '#7ee8ff', elem: 'shock' });
       Synergies.onChainHit(this, next);
       from = next;

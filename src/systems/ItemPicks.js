@@ -36,7 +36,7 @@ class ItemPicks {
     return Math.round(R.base * Math.pow(R.growth, this.rerolls));
   }
 
-  // A fresh offer for gold (or free reroll from events; the sim bot never re-rolls).
+  // A fresh offer for gold (or a free reroll from events; the sim bot spends only free rerolls).
   reroll() {
     if (!this.choices) return false;
     if (this.freeRerolls > 0) {

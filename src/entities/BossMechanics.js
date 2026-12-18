@@ -99,10 +99,19 @@ Object.assign(Boss.prototype, {
       Sfx.play('wave');
     }, true);
     c.tsunami = true;
-    // Danger line covers the wider side so bots naturally dodge toward the gap
+    // Wire protocol keeps one line; botDanger covers BOTH water walls so bots dodge into the green safe gap.
     const bigMid = gapSide > 0 ? (leftStart + leftEnd) * 0.5 : (rightStart + rightEnd) * 0.5;
     const bigW = gapSide > 0 ? (leftEnd - leftStart) * 0.5 : (rightEnd - rightStart) * 0.5;
     c.danger = { kind: 'line', x: ox + perpX * bigMid, y: oy + perpY * bigMid, a, len: d.tsunamiRange, w: bigW, color: 0x38bdf8 };
+    c.botDanger = [];
+    if (leftEnd - leftStart >= 12) {
+      const mid = (leftStart + leftEnd) * 0.5;
+      c.botDanger.push({ kind: 'line', x: ox + perpX * mid, y: oy + perpY * mid, a, len: d.tsunamiRange, w: (leftEnd - leftStart) * 0.5 });
+    }
+    if (rightEnd - rightStart >= 12) {
+      const mid = (rightStart + rightEnd) * 0.5;
+      c.botDanger.push({ kind: 'line', x: ox + perpX * mid, y: oy + perpY * mid, a, len: d.tsunamiRange, w: (rightEnd - rightStart) * 0.5 });
+    }
   },
 
   tsunamiSegments(tw) {
@@ -240,6 +249,10 @@ Object.assign(Boss.prototype, {
     }, true);
     c.spin = true;
     c.danger = { kind: 'line', x: this.x, y: this.y, a: baseA, len: d.spinLen, w: d.spinWidth * 0.5, color: 0x7ee8ff };
+    c.botDanger = [];
+    for (let i = 0; i < d.spinCount; i++) {
+      c.botDanger.push({ kind: 'line', x: this.x, y: this.y, a: baseA + (Math.PI * 2 * i) / d.spinCount, len: d.spinLen, w: d.spinWidth * 0.5 + 12 });
+    }
   },
 
   updateSpin(dt) {
@@ -355,7 +368,8 @@ Object.assign(Boss.prototype, {
       Sfx.play('dash');
     }, true);
     c.charge = true;
-    c.danger = { kind: 'line', x: ox, y: oy, a, len: d.chargeRange, w: d.chargeWidth / 2, color: 0xff5030 };
+    // Match actual charge collision radius (this.radius + d.chargeHitPad) so bots clear the real hitbox.
+    c.danger = { kind: 'line', x: ox, y: oy, a, len: d.chargeRange, w: this.radius + d.chargeHitPad, color: 0xff5030 };
   },
 
   updateCharge(dt) {
@@ -568,6 +582,7 @@ Object.assign(Boss.prototype, {
     }, true);
     c.tyrantMajor = true;
     c.danger = { kind: 'line', x: this.x, y: this.y, a: startA, len: d.breathLen, w: d.breathWidth * 0.5, color: 0xff5030 };
+    c.botDanger = [{ kind: 'wedge', x: this.x, y: this.y, a: centerA, arc: d.breathArc * 0.85, len: d.breathLen, w: d.breathWidth * 0.5 }];
   },
 
   updateBreath(dt) {

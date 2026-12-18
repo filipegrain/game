@@ -125,15 +125,15 @@ class HeroKit {
   // Circular area that ticks every `tick` s for `duration` s. onTick(zone) does the work; draw(g, zone, fade) the
   // visuals. hooks: { step(zone, dt) runs before each tick (chasing, creeping), onEnd(zone) runs once on expiry }.
   zone(x, y, r, duration, tick, onTick, draw, depth = 6, hooks = {}) {
-    const z = { x, y, r, left: duration, tickT: 0, ended: false, g: this.scene.add.graphics().setDepth(depth) };
+    const g = this.scene.headless ? null : this.scene.add.graphics().setDepth(depth);
+    const z = { x, y, r, left: duration, tickT: 0, ended: false, g };
     z.hit = (e, amount, def, opts) => this.hit(e, amount, def, Object.assign({}, opts, { dot: true }));   // a tick: never rolls a crit
     z.update = (dt) => {
       if (hooks.step) hooks.step(z, dt);
       z.left -= dt;
       z.tickT -= dt;
       while (z.tickT <= 0) { z.tickT += tick; onTick(z); }   // a frame longer than `tick` (Gravity Well's 1/30 s) owes several
-      z.g.clear();
-      draw(z.g, z, Math.max(0, Math.min(1, z.left / 0.4)));
+      if (z.g) { z.g.clear(); draw(z.g, z, Math.max(0, Math.min(1, z.left / 0.4))); }
       if (z.left > 0) return true;
       if (!z.ended) { z.ended = true; if (hooks.onEnd) hooks.onEnd(z); }
       return false;

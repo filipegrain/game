@@ -1,8 +1,8 @@
 # Litoral Defense
 
-Jogo top-down 2D em pixel art de defesa costeira inspirado em *Pacific Rim* (Mechs vs Kaijus), construído com Phaser 4. Escolha seu Jaeger Mech (**Titã Brasa**, **Trovão Azul** ou **Falcão Costeiro**), cada um com 3 habilidades e 1 suprema fixas (mais a habilidade nativa **Mochila a Jato** em **D**), e defenda a **Base de Defesa** contra 30 ondas de kaijus emergindo do mar em três rotas (com opção de continuar no **Modo Infinito** após vencer). A onda 30 traz o kaiju chefe final (**Leviatã Alfa**). Você vence ao derrotá-lo e perde se a Base cair. De 3 a 6 jogadores jogam juntos online ou com bots aliados (bots completam o esquadrão automaticamente até no mínimo 3 Mechs), cada um com sua cor de assento.
+Jogo top-down 2D em pixel art de defesa costeira inspirado em *Pacific Rim* (Mechs vs Kaijus), construído com Phaser 4. Escolha seu Jaeger Mech (**Cangaceiro de Ferro**, **Chumbo Grosso** ou **Onça Atômica**), cada um com 3 habilidades e 1 suprema fixas (mais a habilidade nativa **Mochila a Jato** em **D**), e defenda a **Base de Defesa** contra 30 ondas de kaijus emergindo do mar em três rotas (com opção de continuar no **Modo Infinito** após vencer). A onda 30 traz o kaiju chefe final (**Agora F*deu**). Você vence ao derrotá-lo e perde se a Base cair. De 3 a 6 jogadores jogam juntos online ou com bots aliados (bots completam o esquadrão automaticamente até no mínimo 3 Mechs), cada um com sua cor de assento.
 
-Não há arquivos externos de imagem ou som: toda a pixel art 2.5D (personagens e kaijus em 64×64→128×128, chefes em 96×96→192×192 e o Leviatã Alfa em 128×128→256×256 com animação em 8 direções, além de estruturas, coqueiros e prédios costeiros) é gerada pelo script em `tools/pixelart/build.mjs` e embutida em base64, e todos os efeitos sonoros são sintetizados via WebAudio. Por isso o jogo roda direto de um arquivo local.
+Não há arquivos externos de imagem ou som: toda a pixel art 2.5D (personagens e kaijus em 64×64→128×128, chefes em 96×96→192×192 e o Agora F*deu em 128×128→256×256 com animação em 8 direções, além de estruturas, coqueiros e prédios costeiros) é gerada pelo script em `tools/pixelart/build.mjs` e embutida em base64, e todos os efeitos sonoros são sintetizados via WebAudio. Por isso o jogo roda direto de um arquivo local.
 
 ## Como Jogar
 
@@ -41,7 +41,7 @@ As teclas (exceto Q/W/E/R e D) podem ser reconfiguradas em **CONTROLES** no menu
 
 ## Mecânicas
 
-- **Ondas:** cada nova onda começa 8 s após a anterior ser eliminada. A cada 5 ondas surge um Kaiju Chefe (Maremoto, Abissal, Trovoada, Tubarão-Titã ou Quebra-Mar), e na onda 30 chega o **Leviatã Alfa**.
+- **Ondas:** cada nova onda começa 8 s após a anterior ser eliminada. A cada 5 ondas surge um Kaiju Chefe (Enchente, Sereia do Capiroto, Pombo Raio, Tubatouro ou Sinistro), e na onda 30 chega o **Agora F*deu**.
 - **Elites e Sub-Alfas:** a partir da onda 8, kaijus podem surgir como elites (**Acelerado**, **Blindado**, **Parasita**, **Volátil**). A partir da onda 11, ondas sem chefe trazem um kaiju **Sub-Alfa** liderando uma rota.
 - **Modificadores de Onda:** a partir da onda 6, ondas periódicas ganham modificadores (**Frenesi**, **Carapaça**, **Enxame**).
 - **Rotas e Defesas:** cada rota possui Baterias Costeiras e Mechs aliados (Mech de Patrulha e Mech Artilheiro) que avançam a partir da Base. Enquanto qualquer Bateria Costeira estiver de pé, a Base de Defesa fica protegida por um escudo. Evoluir a Base também fortalece mechs aliados, baterias costeiras e torres construídas.
@@ -51,7 +51,7 @@ As teclas (exceto Q/W/E/R e D) podem ser reconfiguradas em **CONTROLES** no menu
 - **Torres Nível 3 Ramificadas:** ao evoluir uma estrutura do nível 2 para o 3, escolha entre duas especializações (ex.: *Canhão Railgun* vs *Sniper Anti-Titã*, *Mísseis Napalm* vs *Morteiro EMP*, *Zero Nitrogênio* vs *Ruptura Tática*, *Subestação Tática* vs *Refinaria*).
 - **Combos Elementais:** combinar estados nos kaijus dispara reações automáticas: **Estilhaçar** (Congelado/Lento + Impacto), **Sobrecarga** (Vulnerável + Elétrico) e **Combustão** (Fogo + Tóxico).
 - **Eventos de Mapa:** eventos secundários (*Cápsula de Suprimentos*, *Portador Dourado*, *Bateria Sob Cerco*) surgem periodicamente nas rotas.
-- **Modo Infinito:** ao derrotar o Leviatã Alfa na onda 30, escolha entre encerrar com vitória ou continuar nas ondas 31+ com escalonamento contínuo.
+- **Modo Infinito:** ao derrotar o Agora F*deu na onda 30, escolha entre encerrar com vitória ou continuar nas ondas 31+ com escalonamento contínuo.
 
 ## Co-op Online
 

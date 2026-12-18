@@ -252,7 +252,7 @@ const CONFIG = {
   // Picked in the lobby (saved under `cd_difficulty`; in a room the host's pick), sim --difficulty. `ramp` scales
   // CONFIG.waves.ramp's hp and dmg coefficients, `elite` the elite chance, `hpMul` / `dmgMul` scale all enemy HP / dmg.
   difficulty: {
-    normal: { name: 'Normal', desc: 'Desafio equilibrado até a onda 30. Bons builds e posicionamento vencem o Leviatã Alfa.', ramp: 1, elite: 1, hpMul: 1, dmgMul: 1 },
+    normal: { name: 'Normal', desc: 'Desafio equilibrado até a onda 30. Bons builds e posicionamento vencem o Agora F*deu.', ramp: 1, elite: 1, hpMul: 1, dmgMul: 1 },
     hard: { name: 'Difícil', desc: 'Kaijus mais resistentes e letais, com elites mais frequentes. Exige domínio para vencer.', ramp: 1.15, elite: 1.35, hpMul: 1.12, dmgMul: 1.15 },
   },
 
@@ -273,7 +273,7 @@ const CONFIG = {
   bosses: {
     warlord: {
       desc: 'Colosso sísmico capaz de varrer a avenida inteira com ondas de maremoto e rasgar o solo com fissuras.',
-      name: 'Maremoto', shape: 'hexagon', color: 0xc81e1e, radius: 32, hp: 2350, speed: 78, damage: 68, range: 34, rate: 0.7,
+      name: 'Enchente', shape: 'hexagon', color: 0xc81e1e, radius: 32, hp: 2350, speed: 78, damage: 68, range: 34, rate: 0.7,
       armor: 5, aggro: 240, gold: 240, boss: true, structureMul: 1.2,
       hint: 'procure a brecha na maré e observe o brilho dorsal após o impacto',
       mechanics: ['slam', 'tsunami', 'enrage'],
@@ -286,7 +286,7 @@ const CONFIG = {
     },
     necromancer: {
       desc: 'Invocador abissal que abre vórtices gravitacionais e espalha marés corrosivas para fortalecer suas crias.',
-      name: 'Abissal', shape: 'circle', color: 0x7c3aed, radius: 26, hp: 1550, speed: 95, damage: 38, range: 280, rate: 0.8,
+      name: 'Sereia do Capiroto', shape: 'circle', color: 0x7c3aed, radius: 26, hp: 1550, speed: 95, damage: 38, range: 280, rate: 0.8,
       armor: 3, aggro: 320, gold: 225, boss: true, structureMul: 1,
       hint: 'sua couraça pulsa em sintonia com o enxame e o vórtice',
       mechanics: ['vortexSummon'],
@@ -298,7 +298,7 @@ const CONFIG = {
     },
     stormcaller: {
       desc: 'Kaiju bioelétrico aéreo que varre a arena com feixes giratórios e tempestades atmosféricas.',
-      name: 'Trovoada', shape: 'diamond', color: 0x38bdf8, radius: 26, hp: 1750, speed: 90, damage: 42, range: 300, rate: 0.8,
+      name: 'Pombo Raio', shape: 'diamond', color: 0x38bdf8, radius: 26, hp: 1750, speed: 90, damage: 42, range: 300, rate: 0.8,
       armor: 4, aggro: 320, gold: 210, boss: true, structureMul: 1,
       hint: 'acompanhe o ritmo da descarga — toda sobrecarga exige pouso',
       mechanics: ['spinBeams', 'safeStorm'],
@@ -313,7 +313,7 @@ const CONFIG = {
     },
     ravager: {
       desc: 'Predador de couraça frontal reforçada que rasga a avenida em investidas encadeadas.',
-      name: 'Tubarão-Titã', shape: 'triangle', color: 0xe0552b, radius: 28, hp: 2450, speed: 112, damage: 76, range: 32, rate: 0.8,
+      name: 'Tubatouro', shape: 'triangle', color: 0xe0552b, radius: 28, hp: 2450, speed: 112, damage: 76, range: 32, rate: 0.8,
       armor: 4, aggro: 260, gold: 225, boss: true, structureMul: 1.2,
       hint: 'sua frente absorve golpes — use o ímpeto dele contra ele mesmo',
       mechanics: ['chainCharge'],
@@ -325,7 +325,7 @@ const CONFIG = {
     },
     siegebreaker: {
       desc: 'Fortaleza ambulante que se finca no solo para cobrir a rota com crateras incandescentes e feixes frontais.',
-      name: 'Quebra-Mar', shape: 'square', color: 0x6b7280, radius: 32, hp: 2650, speed: 65, damage: 90, range: 34, rate: 0.6,
+      name: 'Sinistro', shape: 'square', color: 0x6b7280, radius: 32, hp: 2650, speed: 65, damage: 90, range: 34, rate: 0.6,
       armor: 7, aggro: 300, gold: 270, boss: true, structureMul: 1.65,
       hint: 'quando as patas cravam no chão, o calor precisa escapar por algum lado',
       mechanics: ['siegeMode'],
@@ -338,7 +338,7 @@ const CONFIG = {
     },
     tyrant: {
       desc: 'O Kaiju Categoria V final. Varre o litoral com Sopro Atômico, rompe o solo em fissuras tectônicas e libera o Pulso de Extinção.',
-      name: 'Leviatã Alfa', shape: 'hexagon', color: 0x3a1010, radius: 46, hp: 3300, speed: 72, damage: 125, range: 44, rate: 0.5,
+      name: 'Agora F*deu', shape: 'hexagon', color: 0x3a1010, radius: 46, hp: 3300, speed: 72, damage: 125, range: 44, rate: 0.5,
       armor: 5, aggro: 340, gold: 600, boss: true, final: true, structureMul: 1,
       hint: 'suas escamas resistem a tudo — vigie o instante em que o reator ventila calor',
       mechanics: ['atomicBreath', 'tectonicRift', 'extinctionPulse', 'enrage'],
@@ -385,7 +385,7 @@ const CONFIG = {
   //         impact frame (view.heroSprite.sheets[hero].impactFrame), sooner when the squeezed animation gets there first.
   heroes: {
     warrior: {
-      name: 'Titã Brasa', tagline: 'Corpo a corpo · tanque · corta tudo à frente', color: 0x3b82f6, radius: 15,
+      name: 'Cangaceiro de Ferro', tagline: 'Corpo a corpo · tanque · corta tudo à frente', color: 0x3b82f6, radius: 15,
       hp: 840, hpRegen: 6,
       damage: 52, attackRate: 0.9, windup: 0.24, range: 34, armor: 7,
       speed: 255, accel: 9000, acquireRange: 220,
@@ -394,7 +394,7 @@ const CONFIG = {
       desc: 'Jaeger de combate corpo a corpo com Lâmina de Plasma e blindagem pesada. A maior vida e armadura permitem segurar uma rota sozinho enquanto propulsões, saltos, o sinalizador tático e o ciclone de plasma dominam a linha de frente.',
     },
     mage: {
-      name: 'Trovão Azul', tagline: 'Artilharia · frágil · ágil · esferas explosivas', color: 0xa855f7, radius: 13,
+      name: 'Chumbo Grosso', tagline: 'Artilharia · frágil · ágil · esferas explosivas', color: 0xa855f7, radius: 13,
       hp: 600, hpRegen: 2.5,
       damage: 41, attackRate: 1.05, windup: 0.2, range: 230, armor: 3,
       speed: 290, accel: 9000, acquireRange: 300,
@@ -403,7 +403,7 @@ const CONFIG = {
       desc: 'Jaeger de artilharia de plasma, esferas explosivas, criogenia e arcos elétricos. Com a menor vida do trio, sobrevive mantendo distância e reposicionando antes que a horda alcance seu chassi.',
     },
     archer: {
-      name: 'Falcão Costeiro', tagline: 'Longo alcance · canhão duplo · disparos divididos', color: 0x22c55e, radius: 13,
+      name: 'Onça Atômica', tagline: 'Longo alcance · canhão duplo · disparos divididos', color: 0x22c55e, radius: 13,
       hp: 540, hpRegen: 2.8,
       damage: 36, attackRate: 1.7, windup: 0.16, range: 260, armor: 3,
       speed: 270, accel: 9000, acquireRange: 400,

@@ -1018,7 +1018,7 @@ class UIScene extends Phaser.Scene {
     bg.fillStyle(0x0f172a, 0.97); bg.fillRoundedRect(X, Y, W, H, 10);
     bg.lineStyle(2, 0xffd23f, 0.95); bg.strokeRoundedRect(X, Y, W, H, 10);
     c.add(bg);
-    c.add(this.add.text(X + W / 2, Y + 32, 'LEVIATÃ ALFA DERROTADO!', { fontFamily: FONT, fontSize: '24px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0.5));
+    c.add(this.add.text(X + W / 2, Y + 32, 'AGORA F*DEU DERROTADO!', { fontFamily: FONT, fontSize: '24px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0.5));
     c.add(this.add.text(X + W / 2, Y + 84, 'A costa foi defendida na onda 30!\nVocê pode encerrar com vitória ou continuar no Modo Infinito (ondas 31+).',
       { fontFamily: FONT, fontSize: '13px', color: '#e5e7eb', align: 'center', wordWrap: { width: W - 48 }, lineSpacing: 4 }).setOrigin(0.5));
     const endB = this.button(X + 34, Y + 152, 224, 46, 'ENCERRAR VITÓRIA', () => this.gs.act({ c: 'continueEndless', go: false }),

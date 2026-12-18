@@ -164,7 +164,7 @@ class Boss extends Enemy {
     if (this.breath) this.updateBreath(dt);
     if (this.siege && this.siege.active) this.updateSiege(dt);
 
-    // Check Abissal summon wipe break
+    // Check Sereia do Capiroto summon wipe break
     if (this.def.shellMinSummons && this.hadSummons && this.exposedT <= 0 && !this.channelingSummon) {
       if (this.livingSummons() === 0) {
         this.hadSummons = false;
@@ -275,7 +275,7 @@ class Boss extends Enemy {
       return color ? { amount: out, color } : out;
     }
 
-    // 3) Bio-armor (Abissal) or Category V Scales (Leviatã Alfa)
+    // 3) Bio-armor (Sereia do Capiroto) or Category V Scales (Agora F*deu)
     if (this.hasBioArmor()) {
       if (src && src.isHero && !opts.dot && this.armorFeedbackT <= 0) {
         this.armorFeedbackT = 1.2;
@@ -387,7 +387,7 @@ class Boss extends Enemy {
         ze.left -= dt;
         ze.tickT -= dt;
 
-        // Continuous inward pull (Abissal Vortex)
+        // Continuous inward pull (Sereia do Capiroto Vortex)
         if (cfg.pull) {
           for (const u of Combat.playerUnitsInRadius(ze.x, ze.y, ze.r)) {
             const dx = ze.x - u.x, dy = ze.y - u.y, dist = Math.hypot(dx, dy);

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Litoral Defense (Pacific Rim Mechs vs Kaijus): top-down 2D pixel art, mech-controlled (`warrior` Titã Brasa / `mage` Trovão Azul / `archer` Falcão Costeiro, MOBA-style) coastal lane defense over 30 waves (the last brings the final Kaiju boss `tyrant` Leviatã Alfa), allied coastal batteries and patrol mechs. Player-facing UI and data are in PT-BR.
+Litoral Defense (Pacific Rim Mechs vs Kaijus): top-down 2D pixel art, mech-controlled (`warrior` Cangaceiro de Ferro / `mage` Chumbo Grosso / `archer` Onça Atômica, MOBA-style) coastal lane defense over 30 waves (the last brings the final Kaiju boss `tyrant` Leviatã Alfa), allied coastal batteries and patrol mechs. Player-facing UI and data are in PT-BR.
 
 Design priorities: (1) hero movement feels great, (2) skills feel powerful, (3) everything else supports those.
 

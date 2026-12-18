@@ -2,7 +2,7 @@
 // Each def in CONFIG.bosses lists its `mechanics`, dispatched via Boss.MECHANICS.
 
 Object.assign(Boss.prototype, {
-  // ================================================================ 1. MAREMOTO (Warlord)
+  // ================================================================ 1. ENCHENTE (Warlord)
   tickEnrage() {
     if (!this.enraged && this.hp <= this.maxHp * this.def.enrageAt) this.enrage();
   },
@@ -155,7 +155,7 @@ Object.assign(Boss.prototype, {
     }
   },
 
-  // ================================================================ 2. ABISSAL (Necromancer)
+  // ================================================================ 2. SEREIA DO CAPIROTO (Necromancer)
   tickVortexSummon(dt) {
     if (this.channelingSummon) return;
     this.summonT -= dt;
@@ -217,7 +217,7 @@ Object.assign(Boss.prototype, {
     this.openWeakPoint(d.breakExpose, d.breakExposeMul, label, { slow: d.breakSlow });
   },
 
-  // ================================================================ 3. TROVOADA (Stormcaller)
+  // ================================================================ 3. POMBO RAIO (Stormcaller)
   tickSpinBeams(dt) {
     if (this.spin || this.casts.some(c => c.storm || c.spin)) return;
     this.spinT -= dt;
@@ -301,7 +301,7 @@ Object.assign(Boss.prototype, {
     c.danger = { kind: 'safeZone', x: cx, y: cy, r: d.stormRadius, safes, color: 0x38bdf8 };
   },
 
-  // Chain bolt basic attack (Trovoada)
+  // Chain bolt basic attack (Pombo Raio)
   attack(t) {
     const d = this.def;
     if (!d.chainCount) return Enemy.prototype.attack.call(this, t);
@@ -330,7 +330,7 @@ Object.assign(Boss.prototype, {
     });
   },
 
-  // ================================================================ 4. TUBARÃO-TITÃ (Ravager)
+  // ================================================================ 4. TUBATOURO (Ravager)
   tickChainCharge(dt) {
     const d = this.def;
     if (this.charge || this.casts.some(c => c.charge)) return;
@@ -423,7 +423,7 @@ Object.assign(Boss.prototype, {
     }
   },
 
-  // ================================================================ 5. QUEBRA-MAR (Siegebreaker)
+  // ================================================================ 5. SINISTRO (Siegebreaker)
   tickSiegeMode(dt) {
     if (this.siege && this.siege.active) return;
     this.siegeT -= dt;
@@ -541,7 +541,7 @@ Object.assign(Boss.prototype, {
     if (!broken) { this.exposedT = 0; this.exposedDir = null; this.exposedArc = 0; this.exposedMul = 1; }
   },
 
-  // ================================================================ 6. LEVIATÃ ALFA (Tyrant — 100% Exclusive Kit)
+  // ================================================================ 6. AGORA F*DEU (Tyrant — 100% Exclusive Kit)
   tickAtomicBreath(dt) {
     if (this.breath || this.casts.some(c => c.tyrantMajor)) return;
     this.breathT -= dt;

@@ -359,8 +359,8 @@ class WikiScene extends Phaser.Scene {
         entries: allSkills },
       { label: 'MÓDULOS', color: 0xffd23f, caption: `Oferecidos ${CONFIG.itemPickCount} por nível (SORTEAR gera nova oferta). Dois módulos específicos no Nível 2+ ativam Sinergias automaticamente.`,
         entries: [...CONFIG.itemOrder.map(k => WikiScene.itemEntry(k)), ...Object.keys(CONFIG.synergies).map(k => WikiScene.synergyEntry(k))] },
-      { label: 'PROTOCOLOS', color: 0x38bdf8, caption: 'Relíquias de Chefe (1 de 3 ao abater chefes) e Protocolos de Ameaça opcionais no Lobby (+15% pontos por nível).',
-        entries: [...Object.keys(CONFIG.relics).map(k => WikiScene.relicEntry(k)), ...Object.keys(CONFIG.mutators).map(k => WikiScene.mutatorEntry(k))] },
+      { label: 'PROTOCOLOS', color: 0x38bdf8, caption: 'Relíquias de Chefe (1 de 3 ao abater chefes).',
+        entries: Object.keys(CONFIG.relics).map(k => WikiScene.relicEntry(k)) },
       { label: 'KAIJUS', caption: WikiScene.eliteCaption(),
         entries: [...Object.keys(CONFIG.enemies).map(k => WikiScene.enemyEntry(k)), ...WikiScene.eliteEntries()] },
       { label: 'CHEFES', color: 0xff5050, caption: `Um Kaiju chefe a cada ${W.bossEvery} ondas; cada chefe lidera uma avenida. A onda ${W.finalWave} traz o chefe final sozinho.`,
@@ -559,10 +559,5 @@ class WikiScene extends Phaser.Scene {
   static synergyEntry(k) {
     const s = CONFIG.synergies[k], req = s.req.map(id => CONFIG.items[id].name).join(' + ');
     return { name: s.name, color: s.color, sub: 'Requer Nv 2+: ' + req, desc: s.desc, pic: { item: { shape: 'diamond', color: s.color } } };
-  }
-
-  static mutatorEntry(k) {
-    const m = CONFIG.mutators[k];
-    return { name: m.name, color: 0xf97316, sub: '+' + m.pts + ' Nível de Ameaça', desc: m.desc, pic: { item: { shape: 'triangle', color: 0xf97316 } } };
   }
 }

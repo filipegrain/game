@@ -27,11 +27,6 @@ class GameScene extends Phaser.Scene {
 
   create() {
     if (this.simJob) SimRunner.beginRun(this);   // seeds Math.random before anything rolls dice
-    else if (!this.server && !this.online && this.match && this.match.seed != null) {
-      this._origRandom = Math.random;
-      Math.random = Meta.rng(this.match.seed);
-      this.events.once('shutdown', () => { if (this._origRandom) { Math.random = this._origRandom; this._origRandom = null; } });
-    }
     this.idSeq = 0;                // newId: every unit, structure and projectile gets the next one
     Feel.init(this);
     Combat.init(this);
@@ -52,7 +47,7 @@ class GameScene extends Phaser.Scene {
     this.stats = { kills: 0, time: 0, wavesCleared: 0, eventsCompleted: 0 };
     this.nameTags = null;        // co-op player names above the heroes (drawNameTags); the scene object outlives a restart
     this.cursorMode = null;      // null | 'attack'
-    this.camLocked = false;      // camera-lock key: follow the hero every frame (otherwise the camera is free)
+    this.camLocked = true;       // start locked on the local hero; the camera-lock key toggles to free
     this.inspectTarget = null;   // unit shown in the selection panel (mutually exclusive with build.selected)
     this.keepExposed = false;    // the last lane tower has fallen
     this.rightHeld = false;
@@ -93,7 +88,7 @@ class GameScene extends Phaser.Scene {
     this.zoomAnchor = { x: CONFIG.VIEW_W / 2, y: CONFIG.VIEW_H / 2 };   // screen point kept still while zooming
     cam.setBackgroundColor('#0b1622');
     this.camTarget = { x: 0, y: 0 };
-    this.jumpCameraTo(this.keep.x, this.keep.y - 120);
+    this.snapCameraToHero();
     // Respawn snaps the view back to the local hero (lock state unchanged). scene.events outlives a scene restart,
     // so drop the listener on shutdown.
     this.onHeroRespawn = (h) => { if (h === this.me.hero) this.jumpCameraTo(h.x, h.y); };
@@ -482,6 +477,12 @@ class GameScene extends Phaser.Scene {
     this.clampCamTarget();
   }
 
+  // jumpToHero plus an immediate scroll (initial placement and locking; updateCamera only retargets).
+  snapCameraToHero() {
+    this.jumpToHero();
+    this.scrollTo(this.camTarget.x, this.camTarget.y);
+  }
+
   jumpCameraTo(wx, wy) {
     this.camTarget.x = wx - this.viewW / 2;
     this.camTarget.y = wy - this.viewH / 2;
@@ -498,10 +499,7 @@ class GameScene extends Phaser.Scene {
   // Camera-lock key toggles the lock. Locking snaps onto the hero; unlocking leaves the camera where it is.
   setCamLocked(locked) {
     this.camLocked = locked;
-    if (locked) {
-      this.jumpToHero();
-      this.scrollTo(this.camTarget.x, this.camTarget.y);
-    }
+    if (locked) this.snapCameraToHero();
     this.events.emit('notice', locked ? 'Câmera travada no mech' : 'Câmera livre');
   }
 
@@ -539,7 +537,6 @@ class GameScene extends Phaser.Scene {
   refreshKeepShield() {
     const k = this.keep;
     if (!k.alive) return;
-    if (CONFIG.hasMutator && CONFIG.hasMutator('noShield')) { k.invulnerable = false; return; }
     const shielded = this.towers.some(t => t.alive);
     k.invulnerable = shielded;
     if (!shielded && !this.keepExposed) {
@@ -600,8 +597,7 @@ class GameScene extends Phaser.Scene {
   onEnemyKilled(e, killer) {
     this.stats.kills++;
     if (killer && killer.isHero) killer.kills++;
-    const mul = (CONFIG.hasMutator && CONFIG.hasMutator('warEconomy') ? CONFIG.mutators.warEconomy.bountyMul : 1) *
-      (this.hasTeamRelic('kaijuHarvest') ? 1 + CONFIG.relics.kaijuHarvest.bountyMul : 1);
+    const mul = this.hasTeamRelic('kaijuHarvest') ? 1 + CONFIG.relics.kaijuHarvest.bountyMul : 1;
     for (const p of this.players) p.economy.addShare(e.gold * mul, e.x, headY(e) - 4, 'bounty');
     if (this.mapEvents) this.mapEvents.onEnemyKilled(e, killer);
   }
@@ -632,10 +628,7 @@ class GameScene extends Phaser.Scene {
     this.waves.endless = true;
     this.waves.nextIn = CONFIG.waves.clearDelay;
     this.waves.next = this.waves.planWave(this.waves.wave + 1);
-    for (const p of this.players) {
-      if (this.waves.curBet && CONFIG.waveBet.bonusPick) p.picks.grant();
-      p.levelUp();
-    }
+    for (const p of this.players) p.levelUp();
     this.events.emit('notice', 'MODO INFINITO ATIVADO! Ondas 31+ iniciando...');
     Sfx.play('wave');
   }
@@ -670,12 +663,9 @@ class GameScene extends Phaser.Scene {
   // What GameOverScene shows one player (best / newBest are the browser's to add from its own history).
   endData(player, won) {
     const s = this.stats, sc = CONFIG.score, h = player.hero;   // every hero levels on the same wave clears
-    const threat = CONFIG.threatLevel();
-    const rawScore = s.wavesCleared * sc.perWave + s.kills * sc.perKill + h.level * sc.perLevel + s.time * sc.perSecond;
-    const score = Math.round(rawScore * (1 + threat * sc.threatBonusPerLevel));
+    const score = Math.round(s.wavesCleared * sc.perWave + s.kills * sc.perKill + h.level * sc.perLevel + s.time * sc.perSecond);
     return {
       hero: player.heroKey, skills: player.loadout, party: this.players.map(p => p.entry), match: this.match,
-      daily: this.match && this.match.daily ? this.match.daily : null,
       endlessWave: this.waves.endless ? s.wavesCleared : 0,
       won, waves: s.wavesCleared, reached: this.waves.wave,
       time: s.time, kills: s.kills, level: h.level, score, stats: player.matchStats.finish(score),

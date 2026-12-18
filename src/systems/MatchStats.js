@@ -131,8 +131,6 @@ class MatchStats {
       relics: me.relics ? me.relics.owned.slice() : [],
       synergies: h.synergies ? [...h.synergies] : [],
       eventsCompleted: sc.stats.eventsCompleted || 0,
-      mutators: CONFIG.activeMutators.slice(),
-      threat: CONFIG.threatLevel(),
       endlessWave: sc.waves.endless ? sc.stats.wavesCleared : 0,
       mapId: CONFIG.map.id,
       difficulty: CONFIG.difficultyId,

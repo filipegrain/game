@@ -201,11 +201,6 @@ class UIScene extends Phaser.Scene {
     this.rateText = this.text(108, mid, '', 11, '#9be76a', { fontStyle: 'bold' }).setOrigin(0, 0.5);
     this.waveText = this.text(180, mid, 'Onda 0', 13, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5);
     this.nextText = this.text(258, mid, '', 11, '#ff8a8a').setOrigin(0, 0.5);
-    const threat = CONFIG.threatLevel();
-    this.threatText = this.text(500, mid, threat > 0 ? 'AMEAÇA ' + threat : '', 10, '#f97316', { fontStyle: 'bold' }).setOrigin(0, 0.5);
-    this.betBtn = this.button(576, 2, 134, 20, 'APOSTA +120% CR', () => this.gs.act({ c: 'waveBet' }),
-      { size: 9, color: 0x4c1d1d, hover: 0x7a2a2a, stroke: 0xf97316, tip: () => 'Ativar Maré Vermelha na próxima onda (+40% kaijus e Sub-Alfa)\nRecompensa: +120% créditos de onda e +1 Módulo bônus!' });
-    this.betBtn.setVisible(false);
     this.keepBarG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.keepHpText = this.text(820, mid, '', 9, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
     const pauseTip = () => 'Menu, a partida continua (' + Keybinds.label('pause') + ' / Esc)';
@@ -1188,10 +1183,7 @@ class UIScene extends Phaser.Scene {
     this.setText(this.nextText, 'next', wv.nextIn != null
       ? (finalNext ? 'Onda final' : 'Onda ' + wv.next.n) + ' em ' + Math.max(0, Math.ceil(wv.nextIn)) + 's'
         + (finalNext ? '  CHEFE FINAL' : wv.next.bossList.length ? '  CHEFE' + (wv.next.bossList.length > 1 ? ' ×' + wv.next.bossList.length : '') : '')
-        + (wv.next && wv.next.bet ? '  [APOSTA]' : '')
       : 'Limpa!');
-    const canBet = this.gs.online ? !!wv._netCanBet : wv.canBet();
-    this.betBtn.setVisible(canBet);
     const ev = gs.mapEvents && gs.mapEvents.current();
     this.eventBg.setVisible(!!ev); this.eventText.setVisible(!!ev);
     if (ev) {

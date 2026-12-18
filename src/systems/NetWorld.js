@@ -167,7 +167,6 @@ class NetWorld {
       this.applyKeep(m.k);
       this.applyWaves(m.w);
       if (sc.mapEvents && m.evObj !== undefined) sc.mapEvents.applyNet(m.evObj);
-      if (m.bet) { sc.waves._netCanBet = !!m.bet[0]; if (sc.waves.next) sc.waves.next.bet = !!m.bet[1]; }
       if (m.end) { sc.waves.endless = !!m.end[0]; sc.victoryPending = !!m.end[1]; }
       for (const r of m.tw) this.applyTower(r);
       for (const r of m.b) this.applyBuilding(r);

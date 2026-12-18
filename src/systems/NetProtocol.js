@@ -72,7 +72,6 @@ const NetEvents = (() => {
     synergyUnlocked: { send: (x, id, p) => ({ to: p, a: [id] }), recv: forMe },
     mapEventChanged: { send: (x, ev) => ({ a: [ev] }) },
     victoryChoice: { send: () => ({ a: [] }) },
-    waveBetActivated: { send: (x, n) => ({ a: [n] }) },
     inventoryChanged: { send: (x, p) => ({ to: p, a: [] }), recv: forMe },
     // the passive tick stays on the room (the gold itself comes in every snapshot)
     goldChanged: {

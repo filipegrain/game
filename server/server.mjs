@@ -40,7 +40,7 @@ const GRACE_MS = Number(opts.grace) * 1000;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I/L
 const CODE_LEN = 4;
 
-loadGame(REPO, ['Hero', 'Meta', 'Player']);   // CONFIG, MAPS, Hero.loadout, Player.fillParty and Meta.rng, to check/prepare lobby and start messages
+loadGame(REPO, ['Hero', 'Player']);   // CONFIG, MAPS, Hero.loadout and Player.fillParty, to check/prepare lobby and start messages
 const MAX_PLAYERS = CONFIG.coop.maxPlayers, S = CONFIG.server;
 const BACKLOG_MAX = S.backlog;   // a client this far behind skips snapshots until it catches up
 const PING_MS = S.pingEvery * 1000, IDLE_MS = S.idleAfter * 1000;
@@ -285,11 +285,6 @@ function onMessage(conn, text) {
       if (room.seats[0] !== seat) return send(conn, { t: 'error', msg: 'Only the host picks the difficulty' });
       if (!CONFIG.isDifficulty(m.difficulty)) return send(conn, { t: 'error', msg: 'Unknown difficulty' });
       room.match.difficulty = m.difficulty;
-    }
-    if (m.mutators !== undefined) {   // the host's mutator picks
-      if (room.seats[0] !== seat) return send(conn, { t: 'error', msg: 'Only the host picks mutators' });
-      if (!Array.isArray(m.mutators)) return send(conn, { t: 'error', msg: 'Bad mutators' });
-      room.match.mutators = [...new Set(m.mutators.filter(id => typeof id === 'string' && Object.hasOwn(CONFIG.mutators, id)))];
     }
     Object.assign(seat, f);
     return broadcastLobby(room);

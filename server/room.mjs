@@ -153,7 +153,6 @@ function world(sc, perf) {
     }),
     c: [], z: [], ev: fx.all,
     evObj: sc.mapEvents ? sc.mapEvents.serialize() : null,
-    bet: [w.canBet() ? 1 : 0, w.next && w.next.bet ? 1 : 0],
     end: [w.endless ? 1 : 0, sc.victoryPending ? 1 : 0],
   };
   for (const e of sc.enemies) {

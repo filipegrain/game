@@ -44,7 +44,6 @@ class BuildSystem {
     if (oob) return { ok: false, reason: 'Fora do mapa' };
     if (occupied) return { ok: false, reason: 'Espaço ocupado' };
     if (terrain) return { ok: false, reason: 'Construa em praça, areia ou avenida' };
-    if (type === 'mine' && CONFIG.hasMutator && CONFIG.hasMutator('warEconomy')) return { ok: false, reason: 'Economia de Guerra: Usinas desativadas' };
     if (nearKeep) return { ok: false, reason: 'Muito perto da Base' };
     const cx = tx + fp / 2, cy = ty + fp / 2;
     if (this.scene.towers.some(t => t.alive && Math.abs(t.x / T - cx) < fp && Math.abs(t.y / T - cy) < fp)) return { ok: false, reason: 'Espaço ocupado' };

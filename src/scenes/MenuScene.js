@@ -217,7 +217,7 @@ class MenuScene extends Phaser.Scene {
       { fontFamily: FONT, fontSize: '20px', color: '#38bdf8', fontStyle: 'bold' }));
     const totalWins = Object.values(m.winsByHero).reduce((a, b) => a + b, 0);
     L.add(this.add.text(X + W - 24, Y + 22,
-      `Vitórias: ${totalWins}  ·  Infinito Máx.: Onda ${m.maxEndlessWave || '-'}  ·  Ameaça Máx.: ${m.maxThreatWon || 0}  ·  Abates: ${m.totalKills}`,
+      `Vitórias: ${totalWins}  ·  Infinito Máx.: Onda ${m.maxEndlessWave || '-'}  ·  Abates: ${m.totalKills}`,
       { fontFamily: FONT, fontSize: '12px', color: '#cbd5e1' }).setOrigin(1, 0));
 
     const cw = 486, ch = 82, gapX = 20, gapY = 10;

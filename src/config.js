@@ -10,7 +10,7 @@ const CONFIG = {
     { id: '1280x720', w: 1280, h: 720 },
   ],
 
-  camera: {             // free camera; the lock-camera key toggles locking it onto the hero
+  camera: {             // starts locked onto the local hero; the lock-camera key toggles between locked and free
     edgeBand: 80,       // px inside the playfield rect where edge pan starts
     edgeSpeed: 1100,    // px/s at the outer edge (ramps up from 0 at the inner edge)
     smoothing: 16,      // higher = snappier camera follow
@@ -703,18 +703,8 @@ const CONFIG = {
     battery: { name: 'Bateria Sob Cerco', color: 0x4ade80, regenBonus: 0.03, rewardMul: 0.15, desc: 'Proteja a Bateria Costeira marcada até o fim da onda para fortalecer as estruturas.' },
   },
 
-  // ---------------------------------------------------------------- WAVE BETS & ENDLESS
-  waveBet: { from: 4, countMul: 1.4, goldMul: 2.2, bonusPick: true },
+  // ---------------------------------------------------------------- ENDLESS
   endless: { bossEvery: 5, tyrantEvery: 10, tripleBossFrom: 45, modEvery: 2, maxEliteChance: 0.28, bestWaveKey: 'cd_best_endless_wave' },
-
-  // ---------------------------------------------------------------- THREAT MUTATORS
-  mutators: {
-    noShield: { name: 'Base Vulnerável', pts: 2, desc: 'A Base de Defesa começa sem o escudo das Baterias Costeiras.' },
-    fastTide: { name: 'Maré Frenética', pts: 1, speedMul: 1.2, desc: 'Todos os kaijus se movem 20% mais rápido.' },
-    warEconomy: { name: 'Economia de Guerra', pts: 2, bountyMul: 1.2, desc: 'Usinas de Energia desativadas; recompensas de abate sobem +20%.' },
-    bossRush: { name: 'Temporada de Chefes', pts: 2, bossEvery: 3, desc: 'Chefes surgem a cada 3 ondas em vez de a cada 5.' },
-    eliteSurge: { name: 'Surto de Elites', pts: 2, from: 4, chanceMul: 2, desc: 'Elites surgem desde a onda 4 com o dobro de frequência.' },
-  },
 
   // ---------------------------------------------------------------- ACHIEVEMENTS & SKINS
   achievements: [
@@ -722,7 +712,6 @@ const CONFIG = {
     { id: 'win_hard', name: 'Defensor de Ferro', desc: 'Vença na dificuldade Difícil.', reward: 'Skin Abissal' },
     { id: 'win_all_heroes', name: 'Esquadrão Jaeger', desc: 'Vença com todos os 3 Mechs.', reward: 'Skin Obsidiana' },
     { id: 'endless_40', name: 'Além do Horizonte', desc: 'Alcance a onda 40 no Modo Infinito.' },
-    { id: 'threat_4', name: 'Protocolo Extremo', desc: 'Vença com Nível de Ameaça 4 ou maior.' },
     { id: 'full_shield', name: 'Linha Intacta', desc: 'Vença sem perder nenhuma Bateria Costeira.' },
     { id: 'synergy_master', name: 'Fusão Completa', desc: 'Ative 2 ou mais Sinergias em uma mesma partida.' },
     { id: 'event_hunter', name: 'Caçador Tático', desc: 'Complete 3 eventos de mapa em uma única partida.' },
@@ -742,7 +731,7 @@ const CONFIG = {
   },
 
   score: {
-    perWave: 150, perKill: 3, perLevel: 75, perSecond: 0.75, threatBonusPerLevel: 0.15, bestKey: 'cd_best_hard',   // key name kept so best scores from the old Hard mode carry over
+    perWave: 150, perKill: 3, perLevel: 75, perSecond: 0.75, bestKey: 'cd_best_hard',   // key name kept so best scores from the old Hard mode carry over
     historyKey: 'cd_runs', historyMax: 20
   },   // last runs' summaries, compared on the game-over screen
 
@@ -949,22 +938,14 @@ CONFIG.useDifficulty = (id) => {
   return CONFIG.difficultyId;
 };
 CONFIG.useDifficulty(CONFIG.defaultDifficulty);
-// A match's settings, `{ map, difficulty, mutators?, seed?, daily? }`: what the lobby picks, a room plays
-// and the sim runs. GameScene.init applies it; a missing field keeps the current one, so RESTART and Retry replay it.
-CONFIG.activeMutators = [];
-CONFIG.hasMutator = (id) => CONFIG.activeMutators.includes(id);
-CONFIG.threatLevel = (list = CONFIG.activeMutators) => (list || []).reduce((s, id) => s + (CONFIG.mutators[id] ? CONFIG.mutators[id].pts : 0), 0);
-CONFIG.useMutators = (list) => {
-  CONFIG.activeMutators = Array.isArray(list) ? [...new Set(list.filter(id => Object.prototype.hasOwnProperty.call(CONFIG.mutators, id)))] : [];
-  return CONFIG.activeMutators;
-};
+// A match's settings, `{ map, difficulty }`: what the lobby picks, a room plays and the sim runs. GameScene.init
+// applies it; a missing field keeps the current one, so RESTART and Retry replay it.
 CONFIG.useMatch = (match) => {
   if (!match) return;
   if (match.map) CONFIG.useMap(match.map);
   if (match.difficulty) CONFIG.useDifficulty(match.difficulty);
-  if (match.mutators !== undefined) CONFIG.useMutators(match.mutators);
 };
-CONFIG.defaultMatch = () => ({ map: MAPS[0].id, difficulty: CONFIG.defaultDifficulty, mutators: [] });
+CONFIG.defaultMatch = () => ({ map: MAPS[0].id, difficulty: CONFIG.defaultDifficulty });
 // Display depth of something standing at ground y: inside the 20..21 sort band, above ground effects (< 20) and
 // below overlays (particles, rings, indicators, hp bars, numbers: 29+).
 CONFIG.depthY = (y) => 20 + y / CONFIG.WORLD_H;

@@ -456,7 +456,6 @@ class SimBot {
       return { cost, run: () => { this.pay('keep', cost, 'keep', 'level', k.level + 1); k.upgrade(); sc.events.emit('keepUpgraded', k.level); } };
     }
     if (!CONFIG.buildings[step]) return null;
-    if (step === 'mine' && CONFIG.hasMutator && CONFIG.hasMutator('warEconomy')) return null;
     const isTower = !!CONFIG.buildings[step].range;
     const up = this.upgradable(step);
     const spec = up && up.level === 2 ? (this.rng() < 0.5 ? 'a' : 'b') : null;

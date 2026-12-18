@@ -35,8 +35,6 @@ class GameOverScene extends Phaser.Scene {
       ['Tempo', fmtT(s.time)],
       ['Abates', fmtN(s.kills)],
     ];
-    if (s.threat > 0) strip.push(['Ameaça', String(s.threat), '#f97316']);
-    if (d.daily) strip.push(['Diário', d.daily, '#38bdf8']);
     let x = 40;
     for (const [k, v, c] of strip) {
       const a = this.add.text(x, 68, k, { fontFamily: FONT, fontSize: '14px', color: c || GO.label, fontStyle: c ? 'bold' : '' }).setOrigin(0, 0.5);

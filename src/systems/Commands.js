@@ -41,7 +41,6 @@ const Commands = {
       reroll: { args: {}, run: (sc, p) => p.picks.reroll() },
       ascend: { args: { key: isKey }, run: (sc, p, m) => p.ascension.pick(m.key) },
       pickRelic: { args: { i: isInt }, run: (sc, p, m) => !!p.relics && !!p.relics.choices && p.relics.pick(p.relics.choices[m.i]) },
-      waveBet: { args: {}, run: (sc) => sc.waves.activateBet() },
       continueEndless: { args: { go: isBool }, run: (sc, p, m) => { if (sc.victoryPending) m.go ? sc.continueEndless() : sc.finishVictory(); } },
     };
   })(),

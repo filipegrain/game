@@ -16,8 +16,6 @@ No menu (**LITORAL DEFENSE**), escolha um Mech para ver suas 3 habilidades e 1 s
 
 - **INICIAR** (ou **Enter**) começa a partida (co-op em tempo real de 3 a 6 Mechs; bots completam o esquadrão automaticamente até no mínimo 3 Mechs).
 - **DIFICULDADE** alterna entre **Normal** e **Difícil**.
-- **AMEAÇA** permite ativar/desativar Protocolos de Ameaça (mutadores como *Base Vulnerável*, *Maré Frenética*, *Economia de Guerra*, *Temporada de Chefes* e *Surto de Elites*), multiplicando a pontuação.
-- **DESAFIO DIÁRIO** gera uma partida determinística diária com dificuldade e mutadores sorteados pela data.
 - **MEDALHAS & SKINS** no menu principal acompanham conquistas permanentes e liberam skins para os Jaegers.
 - **+ ADICIONAR BOT** adiciona bots aliados na equipe (de 2 a 5 bots no lobby local), permitindo configurar o Mech (**TROCAR MECH**) e estilo de jogo (**ESTILO**).
 - **Co-op Online**: digite seu nome e clique em **CRIAR SALA** ou digite um código e clique em **ENTRAR**.
@@ -31,7 +29,7 @@ No menu (**LITORAL DEFENSE**), escolha um Mech para ver suas 3 habilidades e 1 s
 | S | Parar |
 | Q / W / E / R | Habilidades (R é a Suprema). Habilidades miradas: pressione a tecla e clique com o botão esquerdo. |
 | D | Mochila a Jato (nativa): decola e voa até o cursor por 2s, ignorando o terreno; recarga fixa de 10s. |
-| Espaço | Travar ou destravar a câmera no Mech. Destravada, mova pelas bordas da tela, arraste com o botão do meio ou clique no minimapa. |
+| Espaço | Destravar ou travar a câmera no Mech (a partida começa travada no seu personagem). Destravada, mova pelas bordas da tela, arraste com o botão do meio ou clique no minimapa. |
 | Roda do mouse | Zoom (sobre o cursor) |
 | V, 1–4 | Menu de construção: Torre Balística / Bateria de Mísseis / Torre Criogênica / Usina de Energia |
 | Clique esquerdo | Selecionar estrutura ou Base de Defesa (evoluir/vender), ou inspecionar unidade |
@@ -52,7 +50,7 @@ As teclas (exceto Q/W/E/R e D) podem ser reconfiguradas em **CONTROLES** no menu
 - **Mochila a Jato (nativa):** todos os mechs têm a tecla fixa **D**: o mech voa a 1,5× a sua velocidade normal por 2s na direção do cursor (fica suspenso se o cursor chegar perto), ignorando água, pedras, árvores e construções e limitado à borda do mapa; se o voo terminar sobre terreno bloqueado, pousa no ponto caminhável mais próximo. Fica alvo normal de ataques durante o voo, não pode atacar nem usar outras habilidades (somente presses dos últimos 0,4s do voo disparam ao pousar), e ordens de movimento clicadas no ar esperam o pouso. Atordoado, mantém a última direção. Recarga fixa de 10s e voo de 2s; a velocidade acompanha a velocidade normal do mech (módulos e sinergias de velocidade contam só por ela), sem aprimoramentos, e ela não aciona efeitos de conjuração de itens ou protocolos. Bots só a usam para escapar (retirada para a Base, sair de telegrafias/ameaças e fugir de corpo a corpo).
 - **Torres Nível 3 Ramificadas:** ao evoluir uma estrutura do nível 2 para o 3, escolha entre duas especializações (ex.: *Canhão Railgun* vs *Sniper Anti-Titã*, *Mísseis Napalm* vs *Morteiro EMP*, *Zero Nitrogênio* vs *Ruptura Tática*, *Subestação Tática* vs *Refinaria*).
 - **Combos Elementais:** combinar estados nos kaijus dispara reações automáticas: **Estilhaçar** (Congelado/Lento + Impacto), **Sobrecarga** (Vulnerável + Elétrico) e **Combustão** (Fogo + Tóxico).
-- **Eventos de Mapa e Apostas de Onda:** eventos secundários (*Cápsula de Suprimentos*, *Portador Dourado*, *Bateria Sob Cerco*) surgem periodicamente nas rotas. Nos intervalos elegíveis, **APOSTA +120% CR** aumenta a horda da próxima onda em troca de créditos extras e módulo bônus.
+- **Eventos de Mapa:** eventos secundários (*Cápsula de Suprimentos*, *Portador Dourado*, *Bateria Sob Cerco*) surgem periodicamente nas rotas.
 - **Modo Infinito:** ao derrotar o Leviatã Alfa na onda 30, escolha entre encerrar com vitória ou continuar nas ondas 31+ com escalonamento contínuo.
 
 ## Co-op Online

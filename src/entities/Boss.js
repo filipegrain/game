@@ -107,8 +107,8 @@ class Boss extends Enemy {
     this.tsunamiEvery = d.tsunamiEvery || 0;
     this.tsunamiT = d.tsunamiEvery ? d.tsunamiEvery * 0.45 : 0;
     this.summonT = d.summonFirst || 0;
-    this.spinT = d.spinEvery ? d.spinEvery * 0.45 : 0;
-    this.stormT = d.stormEvery ? d.stormEvery * 0.8 : 0;
+    this.spinT = d.spinFirst || 0;
+    this.stormT = d.stormFirst || 0;
     this.chargeT = d.chargeEvery ? d.chargeEvery * 0.55 : 0;
     this.siegeT = d.siegeEvery ? d.siegeEvery * 0.5 : 0;
     this.breathEvery = d.breathEvery || 0;

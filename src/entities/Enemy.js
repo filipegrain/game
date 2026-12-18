@@ -123,8 +123,7 @@ class Enemy extends Unit {
       for (const t of sc.towers) consider(t, d.structureBreaker);
       for (const b of sc.buildings) consider(b, d.structureBreaker);
     } else {
-      for (const h of sc.heroes) consider(h, d.aggro);
-      for (const a of sc.allies) consider(a, d.aggro);
+      Combat.eachPlayerUnitNear(this.x, this.y, d.aggro, (u) => consider(u, d.aggro));
       for (const t of sc.towers) consider(t, d.aggro);
       for (const b of sc.buildings) consider(b, near);
     }
@@ -219,11 +218,11 @@ class Enemy extends Unit {
       this.holdT = d.holdCheck;
       const p = this.scene.pathing, field = this.viaBridge ? p.bridgeDist[this.lane] : p.dist;
       let pack = null, best = d.holdBehind;
-      for (const e of this.scene.enemies) {
-        if (e === this || !e.alive || e.def.holdBehind || e.isBoss) continue;
+      Combat.eachEnemyNear(this.x, this.y, d.holdBehind, (e) => {
+        if (e === this || e.def.holdBehind || e.isBoss) return;
         const dd = Math.hypot(e.x - this.x, e.y - this.y);
         if (dd < best) { best = dd; pack = e; }
-      }
+      });
       this.holding = !!pack && p.flowDistAt(this.x, this.y, field) < p.flowDistAt(pack.x, pack.y, field) - 1;
     }
     if (!this.holding) return false;

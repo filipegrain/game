@@ -49,8 +49,9 @@ const DIRS8 = [
 ];
 
 class Pathing {
-  constructor(scene) {
+  constructor(scene, solidSpawn = true) {
     this.scene = scene;
+    this.solidSpawn = solidSpawn;   // games never read solid.spawnDist (they use the ghost `free*` fields)
     this.W = CONFIG.MAP_W;
     this.H = CONFIG.MAP_H;
     this.T = CONFIG.TILE;
@@ -76,7 +77,9 @@ class Pathing {
     this.solid = { walk: this.walk, open: this.open, dist: this.dist, spawnDist: this.spawnDist, bridgeDist: this.bridgeDist };
     this.free = { walk: this.ground, open: this.groundOpen, dist: this.freeDist, spawnDist: this.freeSpawnDist, bridgeDist: this.freeBridgeDist };
     this.freeFields = new Set([this.freeDist, ...this.freeSpawnDist, ...this.freeBridgeDist]);
-    this.flowStep = new Map();                                          // field → Int32Array: flowNext's tile per tile (see flowNext)
+    this.fieldsDirty = false;
+    this.bfSeen = new Uint32Array(n); this.bfBlocked = new Uint32Array(n); this.bfStamp = 0;
+    this.bfQueue = new Int32Array(n);
     this.gScore = new Float32Array(n);
     this.cameFrom = new Int32Array(n);
     this.closed = new Uint8Array(n);
@@ -136,12 +139,18 @@ class Pathing {
     this.forEachFootprint(b.tx, b.ty, b.fp, (x, y) => {
       if (this.inBounds(x, y)) this.setBuilding(this.idx(x, y), b);
     });
-    this.computeFlowField();
+    this.fieldsDirty = true;
   }
   freeBuilding(b) {
     this.forEachFootprint(b.tx, b.ty, b.fp, (x, y) => {
       if (this.inBounds(x, y) && this.building[this.idx(x, y)] === b) this.setBuilding(this.idx(x, y), null);
     });
+    this.fieldsDirty = true;
+  }
+  // Recompute the building-aware fields at most once per tick (GameScene.step), however many buildings changed.
+  flush() {
+    if (!this.fieldsDirty) return;
+    this.fieldsDirty = false;
     this.computeFlowField();
   }
   // `ghost`: for a unit that walks through buildings (terrain only).
@@ -149,21 +158,19 @@ class Pathing {
 
   // Would a footprint at (tx, ty) cut any enemy spawn off from the Keep?
   wouldDisconnect(tx, ty, fp) {
-    const blocked = new Set();
-    this.forEachFootprint(tx, ty, fp, (x, y) => { if (this.inBounds(x, y)) blocked.add(this.idx(x, y)); });
-    const seen = new Uint8Array(this.W * this.H), queue = [];
-    for (const i of this.keepGoals) if (!blocked.has(i) && !this.building[i]) { seen[i] = 1; queue.push(i); }
-    for (let q = 0; q < queue.length; q++) {
-      const i = queue[q], x = i % this.W, y = (i / this.W) | 0;
-      for (let d = 0; d < 4; d++) {
-        const [dx, dy] = DIRS8[d], nx = x + dx, ny = y + dy;
-        if (!this.isWalkable(nx, ny)) continue;
-        const ni = this.idx(nx, ny);
-        if (seen[ni] || blocked.has(ni)) continue;
-        seen[ni] = 1; queue.push(ni);
-      }
+    const W = this.W, H = this.H, walk = this.walk, stamp = ++this.bfStamp, seen = this.bfSeen, blk = this.bfBlocked, q = this.bfQueue;
+    for (let y = ty; y < ty + fp; y++) for (let x = tx; x < tx + fp; x++) if (this.inBounds(x, y)) blk[this.idx(x, y)] = stamp;
+    let tail = 0;
+    for (const i of this.keepGoals) if (blk[i] !== stamp && !this.building[i] && seen[i] !== stamp) { seen[i] = stamp; q[tail++] = i; }
+    for (let head = 0; head < tail; head++) {
+      const i = q[head], x = i % W, y = (i / W) | 0;
+      if (x + 1 < W && walk[i + 1] === 1 && seen[i + 1] !== stamp && blk[i + 1] !== stamp) { seen[i + 1] = stamp; q[tail++] = i + 1; }
+      if (x > 0 && walk[i - 1] === 1 && seen[i - 1] !== stamp && blk[i - 1] !== stamp) { seen[i - 1] = stamp; q[tail++] = i - 1; }
+      if (y + 1 < H && walk[i + W] === 1 && seen[i + W] !== stamp && blk[i + W] !== stamp) { seen[i + W] = stamp; q[tail++] = i + W; }
+      if (y > 0 && walk[i - W] === 1 && seen[i - W] !== stamp && blk[i - W] !== stamp) { seen[i - W] = stamp; q[tail++] = i - W; }
     }
-    return this.spawnTiles.some(i => !seen[i]);
+    for (const i of this.spawnTiles) if (seen[i] !== stamp) return true;
+    return false;
   }
 
   // ---------------------------------------------------------- collision
@@ -272,6 +279,7 @@ class Pathing {
   // Hot (7 fields per building change): typed-array heap, the walk mask, neighbours unrolled in DIRS8 order.
   // `walk`: the mask to fill over (default the building-aware one).
   fillField(field, seeds, walk = this.walk) {
+    field._gen = (field._gen || 0) + 1;
     const W = this.W, H = this.H, cost = this.cost, D = Math.SQRT2, heap = this.heap;
     const relax = (ni, d, c) => {
       const nd = d + c * cost[ni];
@@ -298,17 +306,18 @@ class Pathing {
     }
   }
 
-  // A layer's three fields over its own mask.
-  fillFields(L) {
+  // A layer's fields over its own mask. `spawnFields`: whether to fill spawnDist (games use the ghost `free` one only).
+  fillFields(L, spawnFields = true) {
     this.fillField(L.dist, this.keepGoals, L.walk);
-    L.spawnDist.forEach((f, i) => this.fillField(f, [this.spawnTiles[i]], L.walk));
+    if (spawnFields) L.spawnDist.forEach((f, i) => this.fillField(f, [this.spawnTiles[i]], L.walk));
     L.bridgeDist.forEach((f, i) => this.fillField(f, [this.bridgeTiles[i]], L.walk));
   }
 
-  // Refill the building-aware fields (the `free` ones never change) and forget their flowNext memos.
+  // Refill the building-aware fields (the `free` ones never change); fillField bumps each field's generation,
+  // which invalidates its flowNext memo on next use.
   computeFlowField() {
-    this.fillFields(this.solid);
-    for (const f of [this.dist, ...this.spawnDist, ...this.bridgeDist]) this.flowStep.delete(f);
+    this.fieldsDirty = false;
+    this.fillFields(this.solid, this.solidSpawn);
   }
 
   // Next tile a unit at pixel (px,py) should walk to down `field` (default: toward the Keep), or null at the goal.
@@ -325,8 +334,9 @@ class Pathing {
     }
     // From a walkable tile on the field the answer depends on the tile alone: memoised per field until the fields
     // are recomputed (-2 = not yet known, -1 = no lower neighbour).
-    let memo = this.flowStep.get(field);
-    if (!memo) { memo = new Int32Array(field.length).fill(-2); this.flowStep.set(field, memo); }
+    let memo = field._memo;
+    if (!memo) memo = field._memo = new Int32Array(field.length).fill(-2);
+    if (field._memoGen !== field._gen) { memo.fill(-2); field._memoGen = field._gen; }
     if (memo[i] === -2) memo[i] = this.lowestNeighbour(x, y, field, ghost);
     const b = memo[i];
     return b < 0 ? null : { tx: b % this.W, ty: (b / this.W) | 0 };

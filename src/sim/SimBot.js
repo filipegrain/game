@@ -264,9 +264,8 @@ class SimBot {
 
   // ================================================================ skills
   near(range) {
-    const h = this.hero, out = [];
-    for (const e of this.scene.enemies) if (e.alive && Math.hypot(e.x - h.x, e.y - h.y) <= range) out.push(e);
-    return out;
+    const h = this.hero;
+    return Combat.enemiesWithin(h.x, h.y, range);
   }
 
   // Best circle of `radius` centred on an enemy within `range` of (cx, cy).
@@ -512,13 +511,17 @@ class SimBot {
   // Coverage of lane (dirt/bridge) tiles within `range` px of a footprint at (tx, ty), weighted toward the Keep.
   coverage(tx, ty, range) {
     const p = this.scene.pathing, T = CONFIG.TILE, rt = Math.ceil(range / T), fp = CONFIG.buildings.footprint;
+    const maxFd = this.B.coverMaxFd, r2 = range * range;
     const cx = CONFIG.px(tx + fp / 2), cy = CONFIG.px(ty + fp / 2);
     let cov = 0;
-    for (let y = ty - rt; y <= ty + rt; y++) for (let x = tx - rt; x <= tx + rt; x++) {
-      if (!p.isPath(x, y)) continue;
-      if (Math.hypot(x * T + T / 2 - cx, y * T + T / 2 - cy) > range) continue;
-      const fd = p.dist[p.idx(x, y)], maxFd = this.B.coverMaxFd;
-      if (fd <= maxFd) cov += 1 + (maxFd - fd) / maxFd;
+    for (let y = ty - rt; y <= ty + rt; y++) {
+      for (let x = tx - rt; x <= tx + rt; x++) {
+        if (!p.isPath(x, y)) continue;
+        const dx = x * T + T / 2 - cx, dy = y * T + T / 2 - cy;
+        if (dx * dx + dy * dy > r2) continue;
+        const fd = p.dist[p.idx(x, y)];
+        if (fd <= maxFd) cov += 1 + (maxFd - fd) / maxFd;
+      }
     }
     return cov;
   }
@@ -536,12 +539,12 @@ class SimBot {
     const anchorDef = midAlive ? { x: midAlive.x / T, y: midAlive.y / T } : laneTowers[Math.min(1, laneTowers.length - 1)];
     const anchor = isTower ? { x: anchorDef.x, y: anchorDef.y } : { x: CONFIG.map.keep.x + CONFIG.map.keep.w / 2, y: CONFIG.map.keep.y + CONFIG.map.keep.h / 2 };
     const frosts = type === 'frost' ? sc.buildings.filter(b => b.alive && b.type === 'frost') : [];
-    const cands = [], R = 14;
+    const cands = [], R = 14, planCost = sc.build.plan(type, this.player).cost;
     const x0 = Math.max(0, Math.floor(anchor.x - 1 - R)), x1 = Math.min(p.W - 1, Math.ceil(anchor.x - 1 + R));
     for (let ty = Math.max(0, Math.floor(anchor.y - 1 - R)); ty <= Math.min(p.H - 1, Math.ceil(anchor.y - 1 + R)); ty++) for (let tx = x0; tx <= x1; tx++) {
       const d = Math.hypot(tx + 1 - anchor.x, ty + 1 - anchor.y);
       if (d > R) continue;
-      const c = sc.build.check(type, tx, ty, this.player);
+      const c = sc.build.check(type, tx, ty, this.player, planCost);
       if (!c.ok && !c.gold) continue;
       const cov = this.coverage(tx, ty, isTower ? def.range : 160);
       let penalty = 0;

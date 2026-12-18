@@ -200,9 +200,18 @@ class Hero extends Unit {
 
   // One HUD slot's state for any key in HUD_KEYS. The native jetpack has no picked def, tiers or learned cooldown,
   // so its slot reads CONFIG.jetpack and jetCd; a picked skill reads its merged def (skillDef) and cooldown.
-  skillSlot(key) {
-    if (key === NATIVE_KEY) return { native: true, def: CONFIG.jetpack, tier: 0, cd: this.jetCd, cdMax: CONFIG.jetpack.cd };
-    return { native: false, def: this.skillDef(key), tier: this.skillTiers[key] || 0, cd: this.cooldowns[key] || 0, cdMax: this.cdMax[key] || 1 };
+  skillSlot(key, out) {
+    if (key === NATIVE_KEY) {
+      if (out && out.native) { out.cd = this.jetCd; return out; }
+      return { native: true, def: CONFIG.jetpack, tier: 0, cd: this.jetCd, cdMax: CONFIG.jetpack.cd };
+    }
+    const tier = this.skillTiers[key] || 0;
+    if (out && !out.native && out.tier === tier) {
+      out.cd = this.cooldowns[key] || 0;
+      out.cdMax = this.cdMax[key] || 1;
+      return out;
+    }
+    return { native: false, def: this.skillDef(key), tier, cd: this.cooldowns[key] || 0, cdMax: this.cdMax[key] || 1 };
   }
 
   // Online client (NetWorld): the room's level, skill tiers (by SKILL_KEYS order) and item levels for this hero. Stats

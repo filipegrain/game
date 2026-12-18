@@ -41,14 +41,7 @@ class Ally extends Unit {
 
   // Nothing in aggro: the nearest living enemy in this creep's lane, else the nearest anywhere.
   hunt() {
-    let own = null, ownD = Infinity, any = null, anyD = Infinity;
-    for (const e of this.scene.enemies) {
-      if (!e.alive) continue;
-      const d = (e.x - this.x) * (e.x - this.x) + (e.y - this.y) * (e.y - this.y);
-      if (e.lane === this.lane && d < ownD) { ownD = d; own = e; }
-      if (d < anyD) { anyD = d; any = e; }
-    }
-    return own || any;
+    return Combat.nearestEnemyMatch(this.x, this.y, (e) => e.lane === this.lane) || Combat.nearestEnemyMatch(this.x, this.y);
   }
 
   update(dt) {

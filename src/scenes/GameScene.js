@@ -1,5 +1,12 @@
 // World simulation, input and camera.
 
+// In-place compaction of dead entries, preserving order (no per-tick array allocation).
+function compactAlive(list) {
+  let w = 0;
+  for (let i = 0; i < list.length; i++) { const u = list[i]; if (u.alive) list[w++] = u; }
+  if (w !== list.length) list.length = w;
+}
+
 class GameScene extends Phaser.Scene {
   constructor() { super('GameScene'); }
 
@@ -56,7 +63,7 @@ class GameScene extends Phaser.Scene {
     this.seenBosses = new Set();   // boss ids already announced this run
     this.corpses = [];             // sprite bodies playing their death (UnitSprite.die)
 
-    this.pathing = new Pathing(this);
+    this.pathing = new Pathing(this, false);
     this.drawMap();
 
     this.keep = new Keep(this);
@@ -132,10 +139,16 @@ class GameScene extends Phaser.Scene {
 
   drawBuildGrid() {
     const g = this.gridG, T = CONFIG.TILE;
+    if (!this.build.placing) {
+      if (g.visible) { g.clear(); g.setVisible(false); }
+      return;
+    }
+    const v = this.view(), gold = this.me.economy.gold, nb = this.buildings.length;
+    const key = v.x + '|' + v.y + '|' + v.w + '|' + v.h + '|' + this.build.placing + '|' + gold + '|' + nb;
+    if (this.gridKey === key) return;
+    this.gridKey = key;
     g.clear();
-    if (!this.build.placing) { g.setVisible(false); return; }
     g.setVisible(true);
-    const v = this.view();
     const x0 = Math.floor(v.x / T), y0 = Math.floor(v.y / T);
     const x1 = x0 + Math.ceil(v.w / T) + 1, y1 = y0 + Math.ceil(v.h / T) + 1;
     const type = this.build.placing;
@@ -304,12 +317,17 @@ class GameScene extends Phaser.Scene {
   // Closest unit body under the cursor (feet to raised top). Units are not all one class (Tower is not a Unit),
   // but each has the same pickDist rule. `enemiesOnly` is the right-click attack pick.
   unitAt(wx, wy, enemiesOnly) {
-    const lists = enemiesOnly ? [this.enemies] : [this.enemies, this.allies, this.heroes, this.towers];
     let best = null, bestD = Infinity;
-    for (const list of lists) for (const u of list) {
-      if (!u || !u.alive) continue;
+    const check = (u) => {
+      if (!u || !u.alive) return;
       const d = u.pickDist(wx, wy);
       if (d < 10 && d < bestD) { bestD = d; best = u; }
+    };
+    Combat.eachEnemyNear(wx, wy, CONFIG.ui.pickRadius, check);
+    if (!enemiesOnly) {
+      for (const a of this.allies) check(a);
+      for (const h of this.heroes) check(h);
+      for (const t of this.towers) check(t);
     }
     return best;
   }
@@ -562,7 +580,8 @@ class GameScene extends Phaser.Scene {
   }
 
   // The living lane creeps: `allies` without the hero's summons.
-  creeps() { return this.allies.filter(a => a.alive && a.isCreep); }
+  creeps() { const out = []; for (const a of this.allies) if (a.alive && a.isCreep) out.push(a); return out; }
+  creepCount() { let n = 0; for (const a of this.allies) if (a.alive && a.isCreep) n++; return n; }
 
   spawnAlly(kind, x, y, keepLevel, lane) {
     const p = this.pathing.nearestWalkable(x, y, 10);
@@ -708,6 +727,8 @@ class GameScene extends Phaser.Scene {
 
   // One simulation tick.
   step(dt) {
+    this.pathing.flush();
+    Combat.rebuildEnemies(); Combat.rebuildPlayers();
     for (const p of this.players) if (p.bot) p.bot.update(dt);   // bots decide first, like a player's input
     this.stats.time += dt;
     for (const p of this.players) p.economy.update(dt);   // passive + Gold Mine tick (frozen by pause/hitstop/modal like everything else)
@@ -720,6 +741,7 @@ class GameScene extends Phaser.Scene {
     }
 
     this.waves.update(dt);
+    Combat.rebuildEnemies(); Combat.rebuildPlayers();
     if (this.mapEvents) this.mapEvents.update(dt);
     if (this.zoneEffects.length) {
       const pending = this.zoneEffects;
@@ -733,6 +755,7 @@ class GameScene extends Phaser.Scene {
     for (const h of this.heroes) h.update(dt);
     this.updateCorpses(dt);
     for (const e of this.enemies) e.update(dt);
+    Combat.rebuildEnemies();
     for (const a of this.allies) a.update(dt);
     for (const b of this.buildings) b.update(dt);
     for (const t of this.towers) t.update(dt);
@@ -740,12 +763,13 @@ class GameScene extends Phaser.Scene {
     this.keep.update(dt);
     for (const p of this.projectiles) p.update(dt);
 
-    separateUnits(this.enemies, 90, dt);
-    separateUnits(this.allies, 90, dt);
+    Combat.rebuildEnemies(); Combat.rebuildPlayers();
+    separateUnits(this.enemies, Combat.egrid, 90, dt);
+    separateUnits(this.allies, Combat.agrid, 90, dt);
 
-    if (this.enemies.some(e => !e.alive)) this.enemies = this.enemies.filter(e => e.alive);
-    if (this.allies.some(a => !a.alive)) this.allies = this.allies.filter(a => a.alive);
-    if (this.projectiles.some(p => !p.alive)) this.projectiles = this.projectiles.filter(p => p.alive);
+    compactAlive(this.enemies);
+    compactAlive(this.allies);
+    compactAlive(this.projectiles);
     if (this.inspectTarget && !this.inspectTarget.alive) this.inspectTarget = null;   // GameScene owns the selection
     if (this.build.selected && !this.build.selected.alive) this.build.selected = null;
   }

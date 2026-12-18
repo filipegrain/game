@@ -227,26 +227,19 @@ class Unit {
 }
 
 // Light push-apart between units of the same team (units never block each other).
-// Sort-and-sweep on x: a pair is checked only while their x gap can still overlap.
-function separateUnits(list, strength = 60, dt = 0.016) {
-  const sorted = list.filter(u => u.alive).sort((a, b) => a.x - b.x), n = sorted.length;
-  let maxR = 0;
-  for (const u of sorted) if (u.radius > maxR) maxR = u.radius;
-  for (let i = 0; i < n; i++) {
-    const a = sorted[i], reach = (a.radius + maxR) * 0.85;
-    for (let j = i + 1; j < n; j++) {
-      const b = sorted[j];
-      if (b.x - a.x >= reach) break;
-      const dx = b.x - a.x, dy = b.y - a.y;
-      const min = (a.radius + b.radius) * 0.85;
-      const d2 = dx * dx + dy * dy;
-      if (d2 >= min * min || d2 < 0.0001) continue;
-      const d = Math.sqrt(d2);
-      const push = (min - d) / min * strength * dt;
-      const nx = dx / d, ny = dy / d;
-      const pa = a.isHero ? 0.2 : 1, pb = b.isHero ? 0.2 : 1;
-      a.scene.pathing.moveUnit(a, -nx * push * pa, -ny * push * pa);
-      b.scene.pathing.moveUnit(b, nx * push * pb, ny * push * pb);
-    }
-  }
+// Uses the spatial grid built from `list`: each unit accumulates its push and moves at most once per tick.
+function separateUnits(list, grid, strength = 60, dt = 0.016) {
+  for (const u of list) if (u.alive) { u._sx = 0; u._sy = 0; }
+  Combat.eachPair(grid, list, 0.85, (a, b) => {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const min = (a.radius + b.radius) * 0.85;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= min * min || d2 < 0.0001) return;
+    const d = Math.sqrt(d2);
+    const push = (min - d) / min * strength * dt / d;
+    const pa = (a.isHero ? 0.2 : 1) * push, pb = (b.isHero ? 0.2 : 1) * push;
+    a._sx -= dx * pa; a._sy -= dy * pa;
+    b._sx += dx * pb; b._sy += dy * pb;
+  });
+  for (const u of list) if (u.alive && (u._sx !== 0 || u._sy !== 0)) u.scene.pathing.moveUnit(u, u._sx, u._sy);
 }

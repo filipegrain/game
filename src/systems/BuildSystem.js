@@ -32,31 +32,37 @@ class BuildSystem {
   // Placement rules that don't depend on the route (cheap: the ghost and build grid call this every frame).
   // `cost`: what the player would pay (default: the plan's).
   check(type, tx, ty, player = this.scene.me, cost = this.plan(type, player).cost) {
-    const p = this.scene.pathing, m = CONFIG.map, def = CONFIG.buildings[type], k = m.keep, T = CONFIG.TILE;
-    const fp = CONFIG.buildings.footprint;
-    let oob = false, occupied = false, terrain = false, nearKeep = false;
-    p.forEachFootprint(tx, ty, fp, (x, y) => {
-      if (!p.inBounds(x, y)) { oob = true; return; }
-      if (p.buildingAt(x, y) || p.tileType(x, y) === TILE_T.KEEP) occupied = true;
-      else if (!p.isBuildable(x, y)) terrain = true;
-      if (x >= k.x - 1 && x <= k.x + k.w && y >= k.y - 1 && y <= k.y + k.h) nearKeep = true;
-    });
-    if (oob) return { ok: false, reason: 'Fora do mapa' };
-    if (occupied) return { ok: false, reason: 'Espaço ocupado' };
-    if (terrain) return { ok: false, reason: 'Construa em praça, areia ou avenida' };
-    if (nearKeep) return { ok: false, reason: 'Muito perto da Base' };
+    const p = this.scene.pathing, m = CONFIG.map, k = m.keep, T = CONFIG.TILE, fp = CONFIG.buildings.footprint;
+    if (!p.inBounds(tx, ty) || !p.inBounds(tx + fp - 1, ty + fp - 1)) return BuildSystem.RES.oob;
+    let terrain = false;
+    for (let y = ty; y < ty + fp; y++) {
+      for (let x = tx; x < tx + fp; x++) {
+        if (p.buildingAt(x, y) || p.tileType(x, y) === TILE_T.KEEP) return BuildSystem.RES.occupied;
+        if (!p.isBuildable(x, y)) terrain = true;
+      }
+    }
+    if (terrain) return BuildSystem.RES.terrain;
+    if (tx + fp - 1 >= k.x - 1 && tx <= k.x + k.w && ty + fp - 1 >= k.y - 1 && ty <= k.y + k.h) return BuildSystem.RES.nearKeep;
     const cx = tx + fp / 2, cy = ty + fp / 2;
-    if (this.scene.towers.some(t => t.alive && Math.abs(t.x / T - cx) < fp && Math.abs(t.y / T - cy) < fp)) return { ok: false, reason: 'Espaço ocupado' };
-    if (m.spawns.some(s => Math.hypot(s.x - cx, s.y - cy) < m.spawnClear)) return { ok: false, reason: 'Muito perto da fenda kaiju' };
-    if (!player.economy.canAfford(cost)) return { ok: false, reason: 'Créditos insuficientes', gold: true };
-    return { ok: true };
+    const towers = this.scene.towers;
+    for (let i = 0; i < towers.length; i++) {
+      const t = towers[i];
+      if (t.alive && Math.abs(t.x / T - cx) < fp && Math.abs(t.y / T - cy) < fp) return BuildSystem.RES.occupied;
+    }
+    const spawns = m.spawns, clear2 = m.spawnClear * m.spawnClear;
+    for (let i = 0; i < spawns.length; i++) {
+      const s = spawns[i], dx = s.x - cx, dy = s.y - cy;
+      if (dx * dx + dy * dy < clear2) return BuildSystem.RES.spawn;
+    }
+    if (!player.economy.canAfford(cost)) return BuildSystem.RES.gold;
+    return BuildSystem.RES.ok;
   }
 
   // check + the route rule: enemies must still reach the Keep from every spawn.
   checkPlace(type, tx, ty, player, cost) {
     const c = this.check(type, tx, ty, player, cost);
     if (!c.ok) return c;
-    if (this.scene.pathing.wouldDisconnect(tx, ty, CONFIG.buildings.footprint)) return { ok: false, reason: 'Bloquearia todas as rotas até a Base' };
+    if (this.scene.pathing.wouldDisconnect(tx, ty, CONFIG.buildings.footprint)) return BuildSystem.RES.disconnect;
     return c;
   }
 
@@ -151,3 +157,15 @@ class BuildSystem {
     this.ghostReason = c.ok ? null : c.reason;
   }
 }
+
+// Shared check() results (callers only read them).
+BuildSystem.RES = {
+  ok: { ok: true },
+  oob: { ok: false, reason: 'Fora do mapa' },
+  occupied: { ok: false, reason: 'Espaço ocupado' },
+  terrain: { ok: false, reason: 'Construa em praça, areia ou avenida' },
+  nearKeep: { ok: false, reason: 'Muito perto da Base' },
+  spawn: { ok: false, reason: 'Muito perto da fenda kaiju' },
+  gold: { ok: false, reason: 'Créditos insuficientes', gold: true },
+  disconnect: { ok: false, reason: 'Bloquearia todas as rotas até a Base' },
+};

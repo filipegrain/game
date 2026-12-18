@@ -93,7 +93,7 @@ class Projectile {
       this.x += this.vx * dt / sub; this.y += this.vy * dt / sub;
       this.traveled += step / sub;
       if (this.hitTeam === 'enemy') {
-        for (const e of this.scene.enemies) {
+        for (const e of Combat.enemiesInRadius(this.x, this.y, this.radius)) {
           if (!e.alive || this.hitSet.has(e)) continue;
           if (Math.hypot(e.x - this.x, e.y - this.y) <= e.radius + this.radius) {
             this.hitSet.add(e);

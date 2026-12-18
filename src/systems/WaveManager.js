@@ -360,17 +360,25 @@ class WaveManager {
   // After a wave starts, each lane marches once all its creeps are near its hold point or regroupWait runs out.
   updateGather(dt) {
     if (!this.gatherLeft) return;
-    const A = CONFIG.allies;
-    this.gatherLeft.forEach((t, l) => {
-      if (t <= 0) return;
-      this.gatherLeft[l] = t - dt;
-      const r = this.holdPoint(l), creeps = this.laneCreeps(l);
-      const ready = creeps.every(a => Math.hypot(a.x - r.x, a.y - r.y) <= A.regroupRadius);
-      if (ready || this.gatherLeft[l] <= 0) {
-        this.gatherLeft[l] = 0;
-        for (const a of creeps) a.march();
+    const A = CONFIG.allies, allies = this.scene.allies;
+    for (let l = 0; l < this.gatherLeft.length; l++) {
+      const t = this.gatherLeft[l];
+      if (t <= 0) continue;
+      const left = t - dt;
+      this.gatherLeft[l] = left;
+      const r = this.holdPoint(l);
+      let ready = true;
+      for (let i = 0; i < allies.length; i++) {
+        const a = allies[i];
+        if (!a.alive || a.lane !== l) continue;
+        const dx = a.x - r.x, dy = a.y - r.y;
+        if (dx * dx + dy * dy > A.regroupRadius * A.regroupRadius) { ready = false; break; }
       }
-    });
+      if (ready || left <= 0) {
+        this.gatherLeft[l] = 0;
+        for (let i = 0; i < allies.length; i++) { const a = allies[i]; if (a.alive && a.lane === l) a.march(); }
+      }
+    }
   }
 
   spawnPoint(lane) {
@@ -378,5 +386,11 @@ class WaveManager {
     return { x: s.x * T, y: s.y * T };
   }
 
-  get hostileCount() { return this.scene.enemies.filter(e => e.alive).length + this.queues.reduce((s, q) => s + q.items.length, 0); }
+  get hostileCount() {
+    let n = 0;
+    const enemies = this.scene.enemies;
+    for (let i = 0; i < enemies.length; i++) if (enemies[i].alive) n++;
+    for (const q of this.queues) n += q.items.length;
+    return n;
+  }
 }

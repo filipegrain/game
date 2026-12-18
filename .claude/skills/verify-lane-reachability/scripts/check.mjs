@@ -19,11 +19,11 @@ const FILES = ['src/map.js', 'src/config.js', 'src/systems/Pathing.js', 'src/sys
 
 // Broken variants used to prove the check can fail. Each is a literal text edit on one real source file.
 const MUTANTS = {
-  'build-allows-trees-and-rocks': { file: 'src/systems/BuildSystem.js', find: 'else if (!p.isBuildable(x, y)) terrain = true;', replace: '', expect: 'P3' },
+  'build-allows-trees-and-rocks': { file: 'src/systems/BuildSystem.js', find: 'if (tile !== TILE_T.GRASS && tile !== TILE_T.DIRT) terrain = true;', replace: '', expect: 'P3' },
   'route-rule-skipped': { file: 'src/systems/BuildSystem.js', find: 'if (this.scene.pathing.wouldDisconnect(tx, ty, CONFIG.buildings.footprint))', replace: 'if (false)', expect: 'P4' },
   'spawn-inside-rock': { file: 'src/map.js', find: "{ name: 'MID', x: 63.5, y: 5.5 }", replace: "{ name: 'MID', x: 3.5, y: 38.5 }", expect: 'P1' },
   'flow-field-hole': { file: 'src/systems/Pathing.js', find: 'if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }', replace: 'if (nd < field[ni] && ni !== 33 * W + 71) { field[ni] = nd; heap.push(ni, nd); }', expect: 'P1' },   // (71,33): mid-lane dirt
-  'bridge-waypoint-wrong-lane': { file: 'src/systems/Pathing.js', find: 'const bf = this.bridgeDist[unit.lane];', replace: 'const bf = this.bridgeDist[(unit.lane + 1) % this.bridgeDist.length];', expect: 'P2' },   // on this map a lane's direct route already passes its towers, so skipping the bridge alone is not a failure
+  'bridge-waypoint-wrong-lane': { file: 'src/systems/Pathing.js', find: 'const bf = this.layer(unit.ghost).bridgeDist[unit.lane];', replace: 'const bf = this.layer(unit.ghost).bridgeDist[(unit.lane + 1) % this.bridgeDist.length];', expect: 'P2' },   // on this map a lane's direct route already passes its towers, so skipping the bridge alone is not a failure
 };
 
 const MUTANT_MAP = 'river';   // the map whose tiles and markers the MUTANTS name
@@ -158,7 +158,7 @@ function run(mutant, mapId) {
     }
     if (!spot) break;                                  // nothing on any route can be built on any more
     const b = { tx: spot.tx, ty: spot.ty, fp };
-    scene.buildings.push(b); p.occupyBuilding(b); placed++;
+    scene.buildings.push(b); p.occupyBuilding(b); p.flush(); placed++;
     const cut = p.spawnTiles.findIndex(si => !Number.isFinite(p.dist[si]));
     if (cut >= 0) { fail('P4', `after ${placed} buildings on the route, the one at (${spot.tx},${spot.ty}) cuts ${m.spawns[cut].name} off from the Keep`); break; }
   }

@@ -64,6 +64,7 @@ class NetWorld {
     sc.players.forEach((p, i) => this.drawHero(p.hero, this.heroTracks[i], rt, dt));
     for (const [id, u] of this.units) this.drawUnit(u, this.tracks.get(id), rt, dt);
     for (const [id, p] of this.projs) this.drawProjectile(p, this.tracks.get(id), rt, dt);
+    Combat.rebuildEnemies(); Combat.rebuildPlayers();   // the client never steps: keep picking queries current
     const flashing = (s) => { if (s.alive && s.flashT > 0 && (s.flashT -= dt) <= 0) s.redraw(); };
     for (const b of sc.buildings) flashing(b);
     for (const t of sc.towers) flashing(t);

@@ -115,6 +115,14 @@ const unitStatic = (u, side, kind) => [u.id, side, kind, Math.round(u.maxHp), u.
   u.owner ? summonLook(u) : u.elite ? { elite: u.elite.affixes, lt: u.elite.lt ? 1 : 0 } : 0];
 const unitDynamic = (u) => [u.id, Math.round(u.x), Math.round(u.y), deg(u.facing), Math.ceil(u.hp), NetFlags.of(u), u.atkN || 0];
 const rows = (list, row) => list.map(o => [o.id, JSON.stringify(row(o))]);
+// Static unit rows only change on max HP / radius / elite changes; keep their JSON text on the unit.
+const unitStaticJson = (u, side, kind) => {
+  if (u.owner) return JSON.stringify(unitStatic(u, side, kind));
+  const hp = Math.round(u.maxHp), radius = Math.round(u.radius), elite = u.elite;
+  if (u._sJson !== undefined && u._sSide === side && u._sKind === kind && u._sHp === hp && u._sR === radius && u._sElite === elite) return u._sJson;
+  u._sSide = side; u._sKind = kind; u._sHp = hp; u._sR = radius; u._sElite = elite;
+  return (u._sJson = JSON.stringify(unitStatic(u, side, kind)));
+};
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 // Per-client delta: a row goes out only when it differs from the last one this client was sent; ids it had that
@@ -184,7 +192,7 @@ function world(sc, perf) {
   }
   if (perf) s.pf = perf;
   const lists = {
-    us: [...rows(sc.enemies, e => unitStatic(e, 0, e.type)), ...rows(sc.allies, a => unitStatic(a, 1, a.isCreep ? a.kind : a.def.id))],
+    us: [...sc.enemies.map(e => [e.id, unitStaticJson(e, 0, e.type)]), ...sc.allies.map(a => [a.id, unitStaticJson(a, 1, a.isCreep ? a.kind : a.def.id)])],
     u: rows(units, unitDynamic),
     ps: rows(sc.projectiles, p => [p.id, p.kind, p.sprite || 0, p.color, p.radius, p.crit ? 1 : 0]),
     p: rows(sc.projectiles, p => [p.id, Math.round(p.x), Math.round(p.y), Math.round(p.height)]),

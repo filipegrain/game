@@ -361,6 +361,9 @@ class UIScene extends Phaser.Scene {
   }
 
   drawMinimap(dt) {
+    this.mmT = (this.mmT || 0) - dt;
+    if (this.mmT > 0) return;
+    this.mmT = CONFIG.ui.minimapInterval;   // ~14 Hz: a single Graphics rebuild with thousands of rects is not a per-frame job
     const g = this.mmG, { X, Y, W, H, s } = this.mm, gs = this.gs;
     g.clear();
     for (const b of gs.buildings) {
@@ -371,11 +374,10 @@ class UIScene extends Phaser.Scene {
     for (const t of gs.towers) if (t.alive) { g.fillStyle(0x1e3a8a, 1); g.fillRect(X + t.x * s - 3, Y + t.y * s - 3, 6, 6); g.lineStyle(1, 0x93c5fd, 1); g.strokeRect(X + t.x * s - 3, Y + t.y * s - 3, 6, 6); }
     g.fillStyle(0x60a5fa, 1);
     for (const a of gs.allies) g.fillRect(X + a.x * s - 1, Y + a.y * s - 1, 2.5, 2.5);
-    for (const e of gs.enemies) {
-      g.fillStyle(e.isBoss ? 0xff0000 : 0xff5050, 1);
-      const r = e.isBoss ? 3 : 1.5;
-      g.fillRect(X + e.x * s - r, Y + e.y * s - r, r * 2, r * 2);
-    }
+    g.fillStyle(0xff5050, 1);
+    for (const e of gs.enemies) if (!e.isBoss) g.fillRect(X + e.x * s - 1.5, Y + e.y * s - 1.5, 3, 3);
+    g.fillStyle(0xff0000, 1);
+    for (const e of gs.enemies) if (e.isBoss) g.fillRect(X + e.x * s - 3, Y + e.y * s - 3, 6, 6);
     for (const h of gs.heroes) {   // the local hero white-rimmed and on top, teammates rimmed in their seat colour
       if (!h.alive || h === this.hero) continue;
       g.fillStyle(h.player ? h.player.color : 0x38bdf8, 1); g.fillCircle(X + h.x * s, Y + h.y * s, 3.2); g.fillStyle(h.color, 1); g.fillCircle(X + h.x * s, Y + h.y * s, 2);
@@ -582,7 +584,7 @@ class UIScene extends Phaser.Scene {
     if (s === this.gs.keep) {
       const d = s.def, n = s.next;
       this.setText(this.selTitle, 'selT', 'Base de Defesa — Nível ' + s.level);
-      this.setText(this.selInfo, 'selI', 'Vida ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '   Unidades ' + this.gs.creeps().length +
+      this.setText(this.selInfo, 'selI', 'Vida ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '   Unidades ' + this.gs.creepCount() +
         '\nUnidades +' + Math.round((d.creepMul - 1) * 100) + '%  Baterias +' + Math.round((d.towerMul - 1) * 100) + '%' + (d.attack ? '  Disparos ' + d.attack.damage : ''));
       this.setText(this.selUp.txt, 'selU', s.canUpgrade ? 'Evoluir ' + n.cost + ' CR' : 'Onda ' + s.unlockWave);
       this.selUp.bg.setFillStyle(s.canUpgrade && this.me.economy.canAfford(n.cost) ? 0x24563a : 0x2a3140);
@@ -1251,15 +1253,16 @@ class UIScene extends Phaser.Scene {
     // keep hit vignette
     this.vignette = Math.max(0, this.vignette - dt * 0.8);
     const vg = this.vigG;
-    vg.clear();
     if (this.vignette > 0.01) {
+      vg.clear();
       for (let i = 0; i < 6; i++) {
         const a = this.vignette * (1 - i / 6) * 0.5, t = 6 + i * 6;
         vg.fillStyle(0xff0000, a);
         vg.fillRect(0, 0, 1280, t); vg.fillRect(0, 720 - t, 1280, t);
         vg.fillRect(0, 0, t, 720); vg.fillRect(1280 - t, 0, t, 720);
       }
-    }
+      this.vigDrawn = true;
+    } else if (this.vigDrawn) { vg.clear(); this.vigDrawn = false; }
     if (this.tipShown) {
       const str = this.tipSrc();
       if (!str) this.hideTip();
@@ -1296,14 +1299,16 @@ class UIScene extends Phaser.Scene {
   syncUpgradeChips() {
     const gs = this.gs;
     const world = !this.overlayOpen() && !gs.modalOpen() && !gs.ended && !gs.build.placing && !this.hero.aiming;
-    const seen = new Set();
+    const seen = this.chipSeen || (this.chipSeen = new Set());
+    seen.clear();
     for (const b of gs.buildings) {
       if (!b.alive) continue;
       seen.add(b);
       const chip = this.chipFor(b);
-      const cost = b.upgradeCost();
+      const cost = world ? b.upgradeCost() : null;
+      if (cost == null) { chip.bg.setVisible(false); chip.txt.setVisible(false); continue; }
       const { x: sx, y: sy } = gs.toScreen(b.x, headY(b) - CONFIG.ui.chipLift);
-      const vis = world && cost != null && sx > 30 && sx < 1250 && sy > TOP_BAR + 10 && sy < HERO_PANEL.y - 10 && !this.overStaticUI(sx, sy);
+      const vis = sx > 30 && sx < 1250 && sy > TOP_BAR + 10 && sy < HERO_PANEL.y - 10 && !this.overStaticUI(sx, sy);
       chip.bg.setVisible(vis); chip.txt.setVisible(vis);
       if (!vis) continue;
       const poor = !this.me.economy.canAfford(cost);
@@ -1336,42 +1341,67 @@ class UIScene extends Phaser.Scene {
     this.setText(this.ascText, 'asc', maxed ? 'Habilidades no máximo' : 'Aprimoramento no Nv ' + (h.level - into + every));
     this.setText(this.portraitLevel, 'lvl', 'Nv ' + h.level);
 
-    // skills
+    // skills: the Graphics is redrawn only while something animates (cooldown, pulse, denied, aiming or tier)
     const sg = this.skillG;
-    sg.clear();
-    for (const k of HUD_KEYS) {
-      const slot = h.skillSlot(k), u = this.skillUI[k];
-      const native = slot.native, def = slot.def, tier = slot.tier;
-      const cd = slot.cd, cdMax = slot.cdMax;
+    const slotCache = this.hudSlotCache || (this.hudSlotCache = {}), slots = this.hudSlots || (this.hudSlots = []);
+    let sig = 0;
+    for (let i = 0; i < HUD_KEYS.length; i++) {
+      const k = HUD_KEYS[i];
+      const slot = (slotCache[k] = h.skillSlot(k, slotCache[k]));
+      slots[i] = slot;
       this.skillPulse[k] = Math.max(0, this.skillPulse[k] - dt);
       this.skillDenied[k] = Math.max(0, this.skillDenied[k] - dt);
-      const x = u.sx, y = u.sy, S = u.S;
-      sg.fillStyle(native ? NATIVE_STYLE.tile : def.ult ? ULT_STYLE.tile : 0x2a3a5c, 1); sg.fillRoundedRect(x, y, S, S, 5);
-      drawSkillIcon(sg, def, x + S / 2, y + S / 2 - 5, 9);
-      if (cd > 0) this.sweep(sg, x, y, S, cd / cdMax);
-      if (!native && h.aiming === k) { sg.lineStyle(3, 0xffffff, 1); sg.strokeRoundedRect(x - 1, y - 1, S + 2, S + 2, 5); }
-      const pulse = this.skillPulse[k];
-      const rim = native ? NATIVE_STYLE.rim : tier > 1 ? 0xc084fc : tier ? 0xffd23f : def.ult ? ULT_STYLE.rim : 0x5b7bb5;
-      sg.lineStyle(2, this.skillDenied[k] > 0 ? 0xef4444 : pulse > 0 ? 0xffffff : rim, 1);
-      sg.strokeRoundedRect(x, y, S, S, 5);
-      if (pulse > 0) { sg.lineStyle(4, 0xffffff, pulse / 0.35); sg.strokeRoundedRect(x - 4 * (1 - pulse / 0.35), y - 4 * (1 - pulse / 0.35), S + 8 * (1 - pulse / 0.35), S + 8 * (1 - pulse / 0.35), 7); }
-      if (!native) for (let i = 0; i < CONFIG.heroCommon.ascensionMax; i++) {   // ascension pips (never on the native slot)
-        sg.fillStyle(i < tier ? (i === 0 ? 0xffd23f : 0xc084fc) : 0x1a2030, 1);
-        sg.fillCircle(x + S - 5, y + 5 + i * 6, 2.2);
+      sig = (Math.imul(sig, 31) + slot.tier * 13 + (slot.def.ult ? 7 : 0) + (h.aiming === k ? 3 : 0)
+        + Math.round(slot.cd * 20) + Math.round(this.skillPulse[k] * 100) + Math.round(this.skillDenied[k] * 100)) | 0;
+    }
+    if (sig !== this.skillSig) {
+      this.skillSig = sig;
+      sg.clear();
+      for (let i = 0; i < HUD_KEYS.length; i++) {
+        const k = HUD_KEYS[i], slot = slots[i], u = this.skillUI[k];
+        const native = slot.native, def = slot.def, tier = slot.tier;
+        const cd = slot.cd, cdMax = slot.cdMax;
+        const x = u.sx, y = u.sy, S = u.S;
+        sg.fillStyle(native ? NATIVE_STYLE.tile : def.ult ? ULT_STYLE.tile : 0x2a3a5c, 1); sg.fillRoundedRect(x, y, S, S, 5);
+        drawSkillIcon(sg, def, x + S / 2, y + S / 2 - 5, 9);
+        if (cd > 0) this.sweep(sg, x, y, S, cd / cdMax);
+        if (!native && h.aiming === k) { sg.lineStyle(3, 0xffffff, 1); sg.strokeRoundedRect(x - 1, y - 1, S + 2, S + 2, 5); }
+        const pulse = this.skillPulse[k];
+        const rim = native ? NATIVE_STYLE.rim : tier > 1 ? 0xc084fc : tier ? 0xffd23f : def.ult ? ULT_STYLE.rim : 0x5b7bb5;
+        sg.lineStyle(2, this.skillDenied[k] > 0 ? 0xef4444 : pulse > 0 ? 0xffffff : rim, 1);
+        sg.strokeRoundedRect(x, y, S, S, 5);
+        if (pulse > 0) { sg.lineStyle(4, 0xffffff, pulse / 0.35); sg.strokeRoundedRect(x - 4 * (1 - pulse / 0.35), y - 4 * (1 - pulse / 0.35), S + 8 * (1 - pulse / 0.35), S + 8 * (1 - pulse / 0.35), 7); }
+        if (!native) for (let j = 0; j < CONFIG.heroCommon.ascensionMax; j++) {   // ascension pips (never on the native slot)
+          sg.fillStyle(j < tier ? (j === 0 ? 0xffd23f : 0xc084fc) : 0x1a2030, 1);
+          sg.fillCircle(x + S - 5, y + 5 + j * 6, 2.2);
+        }
       }
+    }
+    for (let i = 0; i < HUD_KEYS.length; i++) {
+      const k = HUD_KEYS[i], slot = slots[i], u = this.skillUI[k];
+      const native = slot.native, def = slot.def, tier = slot.tier, cd = slot.cd;
       this.setText(u.cdT, 'cd' + k, cd > 0 ? (cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd))) : '');
       this.setText(u.autoT, 'auto' + k, native ? (h.flying ? 'VOO' : '') : h.kit.skillLabel(k));
       u.autoT.setColor('#fde68a');
       this.setText(u.nameT, 'nm' + k, native ? def.name.split(' ')[0] : (tier >= CONFIG.heroCommon.ascensionMax ? def.tierName : def.name).split(' ')[0]);
     }
 
-    // items (one row of 8, 18px slots)
-    const ig = this.itemG, owned = this.ownedItems();
-    ig.clear();
+    // items (one row of 8, 18px slots): redraw only when the owned list or a level changes
+    const owned = this.ownedItems();
+    let itemKey = '';
+    for (const k of owned) itemKey += k + this.me.picks.level(k) + ',';
+    if (itemKey !== this.cache.itemKey) {
+      this.cache.itemKey = itemKey;
+      const ig = this.itemG;
+      ig.clear();
+      this.itemSlots.forEach((sl, i) => {
+        const key = owned[i];
+        if (key) this.drawItemIcon(ig, sl.x + 9, sl.y + 9, CONFIG.items[key], 7);
+        else { ig.fillStyle(0x161a22, 1); ig.fillRect(sl.x + 1, sl.y + 1, 16, 16); }
+      });
+    }
     this.itemSlots.forEach((sl, i) => {
       const key = owned[i];
-      if (key) this.drawItemIcon(ig, sl.x + 9, sl.y + 9, CONFIG.items[key], 7);
-      else { ig.fillStyle(0x161a22, 1); ig.fillRect(sl.x + 1, sl.y + 1, 16, 16); }
       this.setText(sl.lvT, 'ilv' + i, key ? String(this.me.picks.level(key)) : '');
     });
   }

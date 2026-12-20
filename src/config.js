@@ -429,6 +429,7 @@ const CONFIG = {
     // Ascensions: every N levels the hero takes one picked skill one tier up; each skill has two tiers (CONFIG.skills[hero][id].up)
     ascensionEvery: 5,
     ascensionMax: 2,
+    passiveEvery: 5,         // hero passives improve automatically every N levels (Lv 5, 10, 15, ...)
     // Skills scale with hero level (per level above 1)
     skillScaling: { damage: 0.065, radius: 0.015, duration: 0.018, cdr: 0.015, cdrCap: 0.3 },
     totalCdrCap: 0.4,        // level cdr + item cdr combined
@@ -446,6 +447,29 @@ const CONFIG = {
     trail: 0.045, trailAlpha: 0.45, color: 0x38bdf8, landRing: 30,
     steerInterval: 0.05,   // online: s between cursor steering commands sent to the room
     icon: ['hexagon', 0x38bdf8],
+  },
+
+  // Unique passive ability per mech (active from level 1; improves automatically every heroCommon.passiveEvery levels).
+  passives: {
+    warrior: {
+      id: 'kineticWave', name: 'Onda Cinética', color: 0xf97316, icon: ['circle', 0xf97316],
+      chance: 0.22, chancePerRank: 0.04, maxChance: 0.46,
+      dmgMul: 1.35, dmgMulPerRank: 0.30, maxDmgMul: 3.15,
+      radius: 130, radiusPerRank: 10, maxRadius: 190, knock: 110,
+      desc: 'Cada ataque básico tem chance de liberar uma onda de choque ao redor do mech, causando dano em área e empurrando todos os kaijus próximos. Melhora automaticamente a cada 5 níveis.',
+    },
+    mage: {
+      id: 'frostfire', name: 'Módulo Termo-Crio', color: 0x67e8f9, icon: ['circle', 0x67e8f9],
+      every: 4, dmgMul: 1.2, dmgMulPerRank: 0.55, maxDmgMul: 4.5,
+      radius: 130, radiusPerRank: 10, maxRadius: 190, slow: 0.6, slowTime: 2,
+      desc: 'A cada 4 ataques básicos, dispara uma explosão termo-crio no alvo que causa dano em área e desacelera os kaijus atingidos. Melhora automaticamente a cada 5 níveis.',
+    },
+    archer: {
+      id: 'tesla', name: 'Bobina Tesla', color: 0x7ee8ff, icon: ['diamond', 0x7ee8ff],
+      chains: 1, chainsPerRank: 1, maxChains: 6,
+      chainMul: 0.50, chainMulPerRank: 0.05, maxChainMul: 0.80, chainRange: 200,
+      desc: 'Seus ataques básicos encadeiam raios elétricos para kaijus próximos causando dano elétrico. Melhora automaticamente a cada 5 níveis.',
+    },
   },
 
   // Active skills per hero, regular and ultimate (`ult: true`) in one table. Before the run the player takes
@@ -652,17 +676,15 @@ const CONFIG = {
     bloodstone: { name: 'Nanorrobôs de Reparo', color: 0xef4444, shape: 'diamond', heroes: ['warrior'], stats: { hp: 150, hpRegen: 7, damage: 14, killHeal: 0.008 } },
     hourglass: { name: 'Resfriador de Núcleo', color: 0xe8d9a0, shape: 'hexagon', stats: { cdr: 0.09 } },
     fang: { name: 'Sifão Bioenergético', color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.10, skillLifesteal: 0.02 } },   // lifesteal: basic attacks; skillLifesteal: skill hits
-    storm: { name: 'Bobina Tesla', color: 0x7ee8ff, shape: 'diamond', heroes: ['archer'], stats: { damage: 12, chain: 2 }, effect: { chainMul: 0.7 } },
     spellblade: { name: 'Capacitor de Pulso', color: 0xc084fc, shape: 'triangle', heroes: ['warrior', 'mage'], stats: { spellblade: 1 }, effect: { window: 4 } },
     sigil: { name: 'Amplificador de Plasma', color: 0xc77dff, shape: 'circle', stats: { skillDamage: 0.24 } },
-    frostfire: { name: 'Módulo Termo-Crio', color: 0x67e8f9, shape: 'circle', heroes: ['mage', 'archer'], stats: { frostfire: 1.5 }, effect: { every: 4, radius: 140, slow: 0.6, slowTime: 2 } },   // frostfire: nova damage × attack damage
     ward: { name: 'Barreira de Pulso', color: 0x818cf8, shape: 'square', heroes: ['mage', 'archer'], stats: { hp: 60, ward: 0.08 }, effect: { time: 3 } },   // each skill cast: a ward x max HP shield for time s
   },
-  itemOrder: ['sword', 'gloves', 'hourglass', 'fang', 'aegis', 'bloodstone', 'stalker', 'edge', 'spellblade', 'sigil', 'frostfire', 'storm', 'ward'],
+  itemOrder: ['sword', 'gloves', 'hourglass', 'fang', 'aegis', 'bloodstone', 'stalker', 'edge', 'spellblade', 'sigil', 'ward'],
   itemPickCount: 4,   // offered per pick; items whose capped stats are all at itemCaps are never offered
   itemReroll: { base: 50, growth: 1.5 },   // a new offer costs base x growth^(re-rolls already bought this run) gold
   itemPickOwnedWeight: 1,   // pick weight = 1 + item level x this (owned items show up more)
-  itemCaps: { cdr: 0.36, lifesteal: 0.28, skillLifesteal: 0.06, thorns: 0.8, critChance: 0.6, critDamage: 0.6, shield: 0.36, ward: 0.18, killHeal: 0.05, spellblade: 3, chain: 6, skillDamage: 1.2, itemDamage: 280, attackCdr: 0.15, frostfire: 4.5 },
+  itemCaps: { cdr: 0.36, lifesteal: 0.28, skillLifesteal: 0.06, thorns: 0.8, critChance: 0.6, critDamage: 0.6, shield: 0.36, ward: 0.18, killHeal: 0.05, spellblade: 3, skillDamage: 1.2, itemDamage: 280, attackCdr: 0.15 },
 
   // ---------------------------------------------------------------- BOSS RELICS
   // Offered once per boss wave cleared (1 of relicPickCount random unowned relics).
@@ -681,7 +703,6 @@ const CONFIG = {
   // ---------------------------------------------------------------- MODULE SYNERGIES
   // Automatically unlocked when both required modules reach Lv 2+.
   synergies: {
-    arcticStorm: { name: 'Tempestade Ártica', req: ['storm', 'frostfire'], color: 0x67e8f9, desc: 'Raios da Bobina Tesla desaceleram alvos e a nova Termo-Crio dispara um arco elétrico.', slow: 0.55, slowTime: 2, chain: 3 },
     vampHull: { name: 'Casco Vampírico', req: ['aegis', 'fang'], color: 0xf43f5e, desc: 'O dano de espinhos do Égide também cura o Mech em 100% e o escudo recarrega 4s mais rápido.', thornsHeal: 1.0, rechargeCut: 4 },
     hyperPulse: { name: 'Pulso Hiperativo', req: ['spellblade', 'gloves'], color: 0xc084fc, desc: 'Ataques básicos estendem o Capacitor de Pulso e reduzem a recarga do R em 0,05s.', extend: 0.5, ultCdr: 0.05 },
     plasmaNova: { name: 'Fusão de Plasma', req: ['sigil', 'hourglass'], color: 0xf59e0b, desc: 'Habilidades causam +25% de dano crítico adicional e disparam uma onda de choque ao redor.', critDmg: 0.25, novaRadius: 110, novaDmg: 0.4, novaBase: 110 },
@@ -901,8 +922,8 @@ const CONFIG = {
     // Item pick priority per hero (only items in that hero's pool): on level-up the bot takes the first offered item in this list (else the first offered).
     itemBuilds: {
       warrior: ['hourglass', 'sigil', 'fang', 'aegis', 'stalker', 'edge', 'sword', 'bloodstone', 'gloves', 'spellblade'],
-      mage: ['hourglass', 'sigil', 'ward', 'fang', 'stalker', 'edge', 'frostfire', 'gloves', 'spellblade'],
-      archer: ['hourglass', 'sigil', 'storm', 'fang', 'stalker', 'edge', 'ward', 'gloves', 'frostfire', 'sword'],
+      mage: ['hourglass', 'sigil', 'ward', 'fang', 'stalker', 'edge', 'gloves', 'spellblade'],
+      archer: ['hourglass', 'sigil', 'fang', 'stalker', 'edge', 'ward', 'gloves', 'sword'],
     },
 
     // Boss relic priority per hero (first offered relic in the list, else the first offered).

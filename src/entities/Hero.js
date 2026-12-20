@@ -69,7 +69,7 @@ class Hero extends Unit {
     this.wardHp = 0;         // Runic Ward shield (a separate pool: it is spent before the Aegis shield)
     this.wardT = 0;          // s left on the Runic Ward shield
     this.spellbladeT = 0;    // s left to spend the Spellblade bonus
-    this.attackCount = 0;    // basic attacks (Frostfire Gauntlet)
+    this.attackCount = 0;    // basic attacks (Mage Termo-Crio passive)
     this.kills = 0;          // hero kills
     this.order = null;
     this.path = null; this.pathIdx = 0;
@@ -136,6 +136,23 @@ class Hero extends Unit {
     return Math.min(hc.respawnBase + hc.respawnPerLevel * level, hc.respawnMax) + hc.respawnPerWave * Math.max(0, wave - hc.respawnWaveFrom);
   }
 
+  // Scaled stats for a mech's unique passive at a given level (rank improves automatically every passiveEvery levels).
+  static passiveStats(heroKey, level = 1) {
+    const def = CONFIG.passives[heroKey];
+    const rank = 1 + Math.floor(level / CONFIG.heroCommon.passiveEvery), up = rank - 1;
+    return Object.assign({ def, rank }, Hero.PASSIVES[heroKey].stats(def, up));
+  }
+
+  static passiveSummary(heroKey, level = 1) {
+    return Hero.PASSIVES[heroKey].summary(Hero.passiveStats(heroKey, level));
+  }
+
+  static passiveColor(heroKey) {
+    return '#' + CONFIG.passives[heroKey].color.toString(16).padStart(6, '0');
+  }
+
+  passiveStats() { return Hero.passiveStats(this.heroKey, this.level); }
+
   hasSynergy(id) { return this.synergies && this.synergies.has(id); }
   hasRelic(id) { return !!(this.player && this.player.relics && this.player.relics.has(id)); }
 
@@ -143,11 +160,12 @@ class Hero extends Unit {
     const d = this.def;
     const s = {
       ...Hero.levelStats(d, this.level),
-      cdr: 0, lifesteal: 0, skillLifesteal: 0, chain: 0, thorns: 0, skillDamage: 0,
-      critChance: 0, critDamage: 0, shield: 0, ward: 0, killHeal: 0, spellblade: 0, frostfire: 0, itemDamage: 0, attackCdr: 0,
+      cdr: 0, lifesteal: 0, skillLifesteal: 0, thorns: 0, skillDamage: 0,
+      critChance: 0, critDamage: 0, shield: 0, ward: 0, killHeal: 0, spellblade: 0, itemDamage: 0, attackCdr: 0,
       acquireRange: d.acquireRange,
     };
     for (const key in this.itemLevels) {
+      if (!CONFIG.items[key]) continue;
       const st = CONFIG.items[key].stats, n = this.itemLevels[key];
       for (const k in st) {
         if (k === 'hp') s.maxHp += st[k] * n;
@@ -683,7 +701,6 @@ class Hero extends Unit {
         if (e !== t && (!struck(e) || Math.abs(Combat.angleDiff(this.facing, Math.atan2(e.y - this.y, e.x - this.x))) > arc / 2)) continue;
         hit(e, { x: e.x - this.x, y: e.y - this.y, force: d.cleaveKnock });
       }
-      if (t.alive) this.chainFrom(t, dmg);
       Feel.arc(this.x, this.y, reach + 8, this.facing, arc, crit ? 0xffd23f : 0xffffff, 150);
       Sfx.play('hit');
       if (crit) Feel.hitstop(CONFIG.feel.hitstop.small);
@@ -692,7 +709,6 @@ class Hero extends Unit {
         color: crit ? 0xffd23f : 0xff7a2a, kind: 'bolt', radius: crit ? 7 : 6, sprite: 'fireball', crit,
         onHit: (p, tgt, px, py) => {
           for (const e of Combat.enemiesInRadius(px, py, d.splashRadius)) if (e === tgt || struck(e)) hit(e);
-          if (tgt && tgt.alive) this.chainFrom(tgt, dmg);
           Feel.ring(px, py, d.splashRadius, 0xff7a2a, { from: 6, duration: 200, width: 3, fill: true });
           Feel.burst(px, py, 0xff7a2a, 5);
           Sfx.play('explode');
@@ -702,7 +718,7 @@ class Hero extends Unit {
     } else {
       const opts = {
         color: crit ? 0xffd23f : 0xfef3c7, kind: 'arrow', sprite: 'arrow', crit,
-        onHit: (p, tgt) => { if (tgt) { hit(tgt); this.chainFrom(tgt, dmg); } },
+        onHit: (p, tgt) => { if (tgt) { hit(tgt); Hero.PASSIVES[this.heroKey].onHit?.(this, tgt, dmg); } },
       };
       shoot(opts);
       if (d.split) {   // split shot: a weaker arrow at each of the nearest other enemies around the target
@@ -723,29 +739,40 @@ class Hero extends Unit {
     if (this.stats.attackCdr > 0) {   // Swift Gloves: every basic attack winds the regular skills' cooldowns forward
       for (const k of REGULAR_KEYS) if (this.cooldowns[k] > 0) this.cooldowns[k] = Math.max(1e-3, this.cooldowns[k] - this.stats.attackCdr);
     }
-    if (this.stats.frostfire > 0 && this.attackCount % CONFIG.items.frostfire.effect.every === 0) this.frostfireNova(t.x, t.y);
+    Hero.PASSIVES[this.heroKey].onAttack?.(this, t);
+  }
+
+  kineticWave(p) {
+    const waveDmg = p.dmgMul * this.stats.damage * Relics.heroDamageMul(this);
+    for (const e of Combat.enemiesInRadius(this.x, this.y, p.radius)) {
+      Combat.dealDamage(e, waveDmg, {
+        source: this, isAttack: true, color: '#fb923c', elem: 'impact',
+        knock: { x: e.x - this.x, y: e.y - this.y, force: p.knock },
+      });
+    }
+    Feel.ring(this.x, this.y, p.radius, p.def.color, { from: 12, duration: 280, width: 4, fill: true });
+    Feel.burst(this.x, this.y, p.def.color, 12);
+    Sfx.play('thump');
   }
 
   frostfireNova(x, y) {
-    const it = CONFIG.items.frostfire.effect;
-    const novaDmg = this.stats.frostfire * this.stats.damage;
-    for (const e of Combat.enemiesInRadius(x, y, it.radius)) {
+    const p = this.passiveStats();
+    const novaDmg = p.dmgMul * this.stats.damage * Relics.heroDamageMul(this);
+    for (const e of Combat.enemiesInRadius(x, y, p.radius)) {
       Combat.dealDamage(e, novaDmg, { source: this, isAttack: true, color: '#67e8f9' });
-      if (e.alive) e.applySlow(it.slow, it.slowTime);
+      if (e.alive) e.applySlow(p.slow, p.slowTime);
     }
-    Synergies.onFrostfireNova(this, x, y, novaDmg);
-    Feel.ring(x, y, it.radius, 0x67e8f9, { from: 8, duration: 320, width: 4, fill: true });
-    Feel.burst(x, y, 0x67e8f9, 12);
+    Feel.ring(x, y, p.radius, p.def.color, { from: 8, duration: 320, width: 4, fill: true });
+    Feel.burst(x, y, p.def.color, 12);
     Sfx.play('explode');
   }
 
-  chainFrom(first, dmg, countOverride) {
-    const n = countOverride != null ? countOverride : this.stats.chain;
-    if (!n) return;
+  chainFrom(first, dmg) {
+    const p = this.passiveStats();
     const hitSet = new Set(first.id ? [first] : []);
     let from = first;
-    for (let i = 0; i < n; i++) {
-      const next = Combat.closestEnemyCenter(from.x, from.y, 200, hitSet);
+    for (let i = 0; i < p.chains; i++) {
+      const next = Combat.closestEnemyCenter(from.x, from.y, p.chainRange, hitSet);
       if (!next) break;
       hitSet.add(next);
       if (!this.scene.headless) {
@@ -757,8 +784,7 @@ class Hero extends Unit {
         g.beginPath(); g.moveTo(from.x, fy); g.lineTo(mx, my); g.lineTo(next.x, ny); g.strokePath();
         this.scene.tweens.add({ targets: g, alpha: 0, duration: 200, onComplete: () => g.destroy() });
       }
-      Combat.dealDamage(next, dmg * CONFIG.items.storm.effect.chainMul, { source: this, color: '#7ee8ff', elem: 'shock' });
-      Synergies.onChainHit(this, next);
+      Combat.dealDamage(next, dmg * p.chainMul, { source: this, color: '#7ee8ff', elem: 'shock' });
       from = next;
     }
   }
@@ -801,3 +827,46 @@ class Hero extends Unit {
     this.scene.events.emit('heroRespawn', this);
   }
 }
+
+Hero.PASSIVES = {
+  warrior: {
+    stats(def, up) {
+      return {
+        chance: Math.min(def.maxChance, +(def.chance + def.chancePerRank * up).toFixed(4)),
+        dmgMul: Math.min(def.maxDmgMul, +(def.dmgMul + def.dmgMulPerRank * up).toFixed(4)),
+        radius: Math.min(def.maxRadius, def.radius + def.radiusPerRank * up),
+        knock: def.knock,
+      };
+    },
+    summary: (p) => `${Math.round(p.chance * 100)}% de chance · ${+p.dmgMul.toFixed(2)}× dano em área · raio ${p.radius}px`,
+    onAttack(h) {
+      const p = h.passiveStats();
+      if (Math.random() < p.chance) h.kineticWave(p);
+    },
+  },
+  mage: {
+    stats(def, up) {
+      return {
+        every: def.every,
+        dmgMul: Math.min(def.maxDmgMul, +(def.dmgMul + def.dmgMulPerRank * up).toFixed(4)),
+        radius: Math.min(def.maxRadius, def.radius + def.radiusPerRank * up),
+        slow: def.slow, slowTime: def.slowTime,
+      };
+    },
+    summary: (p) => `a cada ${p.every} ataques · ${+p.dmgMul.toFixed(2)}× dano em área · raio ${p.radius}px · ${Math.round((1 - p.slow) * 100)}% lentidão (${p.slowTime}s)`,
+    onAttack(h, t) {
+      if (h.attackCount % CONFIG.passives.mage.every === 0) h.frostfireNova(t.x, t.y);
+    },
+  },
+  archer: {
+    stats(def, up) {
+      return {
+        chains: Math.min(def.maxChains, def.chains + def.chainsPerRank * up),
+        chainMul: Math.min(def.maxChainMul, +(def.chainMul + def.chainMulPerRank * up).toFixed(4)),
+        chainRange: def.chainRange,
+      };
+    },
+    summary: (p) => `${p.chains} raio${p.chains > 1 ? 's' : ''} em cadeia · ${Math.round(p.chainMul * 100)}% de dano`,
+    onHit(h, tgt, dmg) { h.chainFrom(tgt, dmg); },
+  },
+};

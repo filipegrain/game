@@ -225,18 +225,6 @@ const Synergies = {
     }
   },
 
-  onFrostfireNova(hero, x, y, novaDmg) {
-    if (hero.hasSynergy('arcticStorm')) {
-      hero.chainFrom({ x, y, alive: true }, novaDmg, CONFIG.synergies.arcticStorm.chain);
-    }
-  },
-
-  onChainHit(hero, enemy) {
-    if (hero.hasSynergy('arcticStorm') && enemy.alive) {
-      enemy.applySlow(CONFIG.synergies.arcticStorm.slow, CONFIG.synergies.arcticStorm.slowTime);
-    }
-  },
-
   onThorns(hero, tDmg) {
     if (hero.hasSynergy && hero.hasSynergy('vampHull')) hero.heal(tDmg * CONFIG.synergies.vampHull.thornsHeal);
   },

@@ -350,6 +350,7 @@ class WikiScene extends Phaser.Scene {
         entry.sub = CONFIG.heroes[h].name + '  ·  ' + entry.sub;
         allSkills.push(entry);
       }
+      allSkills.push(WikiScene.passiveEntry(h));
     }
     allSkills.push(WikiScene.nativeEntry());
     return [
@@ -411,9 +412,11 @@ class WikiScene extends Phaser.Scene {
       d.attackDesc + (attack ? ' (' + attack + ').' : '.'),
       'Verde: ganho por nível (veloc. de movimento até +' + WIKI_PCT(hc.speedGrowthCap) + ').  Retorno: ' + hc.respawnBase + 's + ' + hc.respawnPerLevel + 's por nível, máx. ' + hc.respawnMax + 's.',
     ].join('\n');
+    const pd = CONFIG.passives[k], pe = hc.passiveEvery;
     const lists = [
       { head: 'HABILIDADES  ·  ' + REGULAR_KEYS.join(' / '), text: names(regular) },
       { head: 'SUPREMA  ·  ' + ULT_KEY, text: names(ults), color: ULT_STYLE.css },
+      { head: `PASSIVA  ·  NV ${pe} / ${pe * 2} / ${pe * 3}...`, text: pd.name + ' — ' + Hero.passiveSummary(k, 1), color: Hero.passiveColor(k) },
       { head: 'NATIVA  ·  ' + NATIVE_KEY, text: CONFIG.jetpack.name + ' (tecla ' + NATIVE_KEY + ', fixa e sem aprimoramentos)', color: '#' + CONFIG.jetpack.icon[1].toString(16).padStart(6, '0') },
       { head: 'MÓDULOS  ·  ' + items.length + ' DE ' + CONFIG.itemOrder.length, text: items.join(' · '), color: '#93c5fd' },
     ];
@@ -436,6 +439,22 @@ class WikiScene extends Phaser.Scene {
         head: 'NÍVEL ' + TIER_STYLE[i].label + '  ·  NV ' + hc.ascensionEvery * (i + 1) + '+  ·  ' + u.name,
         color: TIER_STYLE[i].color, text: u.desc,
       })),
+    };
+  }
+
+  static passiveEntry(h) {
+    const pd = CONFIG.passives[h], every = CONFIG.heroCommon.passiveEvery;
+    const maxLv = CONFIG.waves.finalWave, midLv = every * Math.max(1, Math.floor(maxLv / every / 2));
+    const midRank = Hero.passiveStats(h, midLv).rank;
+    return {
+      name: pd.name, color: pd.color,
+      sub: CONFIG.heroes[h].name + '  ·  PASSIVA  ·  Melhora a cada ' + every + ' níveis',
+      desc: pd.desc, pic: { skill: pd },
+      extras: [
+        { head: 'NÍVEL 1 (BASE)', color: '#9ca3af', text: Hero.passiveSummary(h, 1) },
+        { head: `NÍVEL ${midLv} (NV ${midRank})`, color: '#7dd3fc', text: Hero.passiveSummary(h, midLv) },
+        { head: `NÍVEL ${maxLv} (MÁX.)`, color: '#ffd23f', text: Hero.passiveSummary(h, maxLv) },
+      ],
     };
   }
 

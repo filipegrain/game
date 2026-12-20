@@ -296,7 +296,10 @@ class MenuScene extends Phaser.Scene {
       }, 0x102033, sk.ring || 0x38bdf8, 9).set(unlocked.length > 1);
     }
     S.add(this.add.text(x + 18, y + 54, d.tagline, { fontFamily: FONT, fontSize: '13px', color: '#9ca3af', wordWrap: { width: W - 36 } }));
-    S.add(this.add.text(x + 18, y + H - 12, d.attackDesc, { fontFamily: FONT, fontSize: '11px', color: '#b9c3d1', wordWrap: { width: W - 36 } }).setOrigin(0, 1));
+    const pd = CONFIG.passives[key];
+    const atkTxt = this.add.text(x + 18, y + H - 10, d.attackDesc, { fontFamily: FONT, fontSize: '11px', color: '#b9c3d1', wordWrap: { width: W - 36 } }).setOrigin(0, 1);
+    S.add(atkTxt);
+    S.add(this.add.text(x + 18, atkTxt.y - atkTxt.height - 4, `Passiva — ${pd.name}: ${Hero.passiveSummary(key, 1)} (melhora a cada ${CONFIG.heroCommon.passiveEvery} níveis)`, { fontFamily: FONT, fontSize: '11px', color: Hero.passiveColor(key), wordWrap: { width: W - 36 } }).setOrigin(0, 1));
   }
 
   refreshHeroes() {

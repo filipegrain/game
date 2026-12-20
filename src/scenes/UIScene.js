@@ -21,13 +21,11 @@ const STAT_FMT = {
   damage: v => '+' + +v.toFixed(2) + ' de dano', hp: v => '+' + v + ' de vida', armor: v => '+' + v + ' de armadura', speed: v => '+' + v + ' de velocidade',
   hpRegen: v => '+' + v + ' vida/s', attackSpeed: v => '+' + PCT(v) + ' velocidade de ataque', cdr: v => '-' + PCT(v) + ' recarga',
   lifesteal: v => PCT(v) + ' roubo de vida em ataques', skillLifesteal: v => PCT(v) + ' roubo de vida em habilidades', thorns: v => 'reflete ' + PCT(v) + ' do dano corpo a corpo',
-  chain: (v, it) => 'ataques encadeiam em mais ' + v + ' inimigos (' + PCT(it.effect.chainMul) + ' de dano)',
   critChance: v => '+' + PCT(v) + ' chance crítica em ataques e habilidades', critDamage: v => '+' + PCT(v) + ' dano crítico em ataques e habilidades',
   shield: (v, it) => 'escudo de ' + PCT(v) + ' da vida máx., recarrega ' + it.effect.recharge + 's após quebrar',
   ward: (v, it) => 'ao usar habilidade: escudo de ' + PCT(v) + ' da vida máx. por ' + it.effect.time + 's',
   killHeal: v => 'cura ' + PCT(v) + ' da vida máx. ao abater',
   spellblade: (v, it) => '+' + PCT(v) + ' de dano no próximo ataque em até ' + it.effect.window + 's após habilidade',
-  frostfire: (v, it) => 'a cada ' + it.effect.every + ' ataques: ' + +v.toFixed(2) + '× dano de ataque em área, ' + PCT(1 - it.effect.slow) + ' lentidão por ' + it.effect.slowTime + 's',
   skillDamage: v => '+' + PCT(v) + ' dano de habilidades',
   itemDamage: v => '+' + v + ' de dano', attackCdr: v => 'cada ataque: -' + +v.toFixed(2) + 's na recarga de Q/W/E',
 };
@@ -91,7 +89,14 @@ class UIScene extends Phaser.Scene {
     on('waveCleared', (n, paid) => n >= CONFIG.waves.finalWave
       ? this.banner('VITÓRIA', 'a onda final foi vencida', '#ffd23f')
       : this.banner('ONDA ' + n + ' VENCIDA', '+1 NÍVEL   ·   +' + paid[this.me.id] + ' CR   ·   próxima onda em ' + CONFIG.waves.clearDelay + 's', '#7cf29a'));
-    on('levelUp', (lv, p) => { if (p === this.me) Feel.popScale(this.portraitLevel, 1.6, 150); });
+    on('levelUp', (lv, p) => {
+      if (p !== this.me) return;
+      Feel.popScale(this.portraitLevel, 1.6, 150);
+      if (lv % CONFIG.heroCommon.passiveEvery === 0) {
+        const ps = p.hero.passiveStats();
+        this.notice(`PASSIVA APRIMORADA: ${ps.def.name} Nv ${ps.rank}!`);
+      }
+    });
     on('goldChanged', (amt, source, p) => { if (p === this.me && amt > 0 && source !== 'tick') Feel.popScale(this.goldText, 1.25, 80); });
     on('keepHit', () => {
       this.vignette = Math.min(0.55, this.vignette + 0.25);
@@ -238,6 +243,10 @@ class UIScene extends Phaser.Scene {
     pg.lineStyle(2, 0xffffff, 1); pg.strokeCircle(X + 28, Y + 27, 11);
     pg.fillStyle(0xffffff, 1); pg.fillTriangle(X + 42, Y + 27, X + 37, Y + 23, X + 37, Y + 31);
     this.portraitLevel = this.text(X + 28, Y + 41, 'Nv 1', 9, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+    this.passiveBadge = this.text(X + 10, Y + 9, 'P1', 8, Hero.passiveColor(this.hero.heroKey), { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setDepth(UI_DEPTH.content + 2);
+    const pZone = this.add.zone(X + 8, Y + 8, 40, 40).setOrigin(0).setInteractive().setDepth(UI_DEPTH.content + 1);
+    pZone.on('pointerover', () => this.showTip(() => this.passiveTip()));
+    pZone.on('pointerout', () => this.hideTip());
     // HP and ascension-progress bars (192px)
     this.barsG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.hpText = this.text(X + 152, Y + 15, '', 10, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5).setDepth(UI_DEPTH.content + 2);
@@ -314,6 +323,12 @@ class UIScene extends Phaser.Scene {
       const v = Math.min(st[k] * lv, k in CONFIG.itemCaps ? CONFIG.itemCaps[k] : Infinity);   // show what the cap actually allows
       return STAT_FMT[k] ? STAT_FMT[k](v, it) : '+' + v + ' ' + k;
     });
+  }
+
+  passiveTip() {
+    const h = this.hero, p = h.passiveStats(), every = CONFIG.heroCommon.passiveEvery;
+    const nextLv = Math.floor(h.level / every + 1) * every;
+    return `${p.def.name}  ·  PASSIVA (Nv ${p.rank})\n${Hero.passiveSummary(h.heroKey, h.level)}\n${p.def.desc}\nPróxima melhoria automática: Nv ${nextLv}`;
   }
 
   itemTip(key) {
@@ -1340,6 +1355,7 @@ class UIScene extends Phaser.Scene {
     this.setText(this.hpText, 'hp', Math.ceil(h.hp) + ' / ' + h.maxHp);
     this.setText(this.ascText, 'asc', maxed ? 'Habilidades no máximo' : 'Aprimoramento no Nv ' + (h.level - into + every));
     this.setText(this.portraitLevel, 'lvl', 'Nv ' + h.level);
+    this.setText(this.passiveBadge, 'passRank', 'P' + h.passiveStats().rank);
 
     // skills: the Graphics is redrawn only while something animates (cooldown, pulse, denied, aiming or tier)
     const sg = this.skillG;

@@ -41,8 +41,9 @@ As teclas (exceto Q/W/E/R e D) podem ser reconfiguradas em **CONTROLES** no menu
 ## Mecânicas
 
 - **Ondas:** cada nova onda começa 8 s após a anterior ser eliminada. A cada 5 ondas surge um Kaiju Chefe (Enchente, Sereia do Capiroto, Pombo Raio, Tubatouro ou Sinistro), e na onda 30 chega o **Agora F*deu**.
-- **Elites e Sub-Alfas:** a partir da onda 8, kaijus podem surgir como elites (**Acelerado**, **Blindado**, **Parasita**, **Volátil**). A partir da onda 11, ondas sem chefe trazem um kaiju **Sub-Alfa** liderando uma rota.
-- **Modificadores de Onda:** a partir da onda 6, ondas periódicas ganham modificadores (**Frenesi**, **Carapaça**, **Enxame**).
+- **Elites e Sub-Alfas:** a partir da onda 5, kaijus podem surgir como elites (**Acelerado**, **Blindado**, **Parasita**, **Volátil**). A partir da onda 8, ondas sem chefe trazem um kaiju **Sub-Alfa** liderando uma rota.
+- **Modificadores de Onda:** a partir da onda 4, ondas periódicas (a cada 2 ondas sem chefe) ganham modificadores (**Frenesi**, **Carapaça**, **Enxame**).
+- **Dificuldades (Normal / Difícil):** o modo **Difícil** traz kaijus mais rápidos, resistentes e letais, mais elites, menos créditos, menor regeneração das baterias costeiras, ressurgimento mais longo e ondas com dois chefes já a partir da onda 20 (vs onda 25 no Normal).
 - **Rotas e Defesas:** cada rota possui Baterias Costeiras e Mechs aliados (Mech de Patrulha e Mech Artilheiro) que avançam a partir da Base. Enquanto qualquer Bateria Costeira estiver de pé, a Base de Defesa fica protegida por um escudo. Evoluir a Base também fortalece mechs aliados, baterias costeiras e torres construídas.
 - **Créditos:** obtidos passivamente, por abates, recompensas de onda e **Usinas de Energia**. Você gasta em torres de defesa, melhorias, evoluções da Base e sorteios de módulos.
 - **Módulos, Sinergias e Protocolos:** ao limpar cada onda seu Mech sobe de nível e escolhe 1 módulo de melhoria; combinar pares específicos no Nível 2+ ativa **Sinergias** automáticas. Ao derrotar chefes, você escolhe 1 **Protocolo de Chefe** (relíquia permanente na partida). A cada 5 níveis também aprimora uma habilidade até o Tier III. Não há mana, apenas recargas.

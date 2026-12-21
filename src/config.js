@@ -168,7 +168,7 @@ const CONFIG = {
     // its start (WaveManager.planWave → plan.modifier). They change regular enemies only: `count` × enemies, and
     // `hp`, `gold`, `speed`, `rate` (attack speed) multipliers and flat `armor` on their mods.
     modifiers: {
-      from: 6, every: 3,
+      from: 4, every: 2,
       types: {
         frenzied: { name: 'Frenesi', desc: 'kaijus atacam e se movem mais rápido', rate: 1.35, speed: 1.12 },
         armored: { name: 'Carapaça', desc: 'kaijus com blindagem reforçada', armor: 6 },
@@ -177,7 +177,7 @@ const CONFIG = {
     },
     enrage: { after: 150, perSec: 0.02 },   // a wave still alive after 150 s hits harder: +2% enemy damage per s past it
     skipGoldMul: 2,            // manual skip pays this × the seconds left on the interval
-    earlyHp: { mul: 0.15, holdWaves: 2, fadeToWave: 8 },   // waves 1-2 have +15% HP, fading linearly to +0% at wave 8
+    earlyHp: { mul: 0.30, holdWaves: 3, fadeToWave: 10 },   // waves 1-3 have +30% HP, fading linearly to +0% at wave 10
     baseCount: 40,             // enemies in wave 1 (all spawns together)
     countPerWave: 11,          // + this many per wave after
     enemyMul: 1.15,            // flat multiplier on enemy hp and damage
@@ -234,9 +234,9 @@ const CONFIG = {
   // its own multipliers and `affixes` affixes, leading a random lane. Rolled when the wave is planned (WaveManager).
   // `knockResist` × the enemy's knockback resistance; a lieutenant also takes `stunMul` × stun durations.
   elites: {
-    from: 8, chance: 0.02, perWave: 0.004, max: 0.1, affixes: 1,
+    from: 5, chance: 0.03, perWave: 0.005, max: 0.14, affixes: 1,
     hp: 2.4, dmg: 1.3, gold: 4, scale: 1.3, knockResist: 2,
-    lieutenant: { from: 11, types: ['brute', 'grunt'], hp: 10, dmg: 1.8, gold: 25, scale: 1.8, affixes: 2, knockResist: 4, stunMul: 0.6 },
+    lieutenant: { from: 8, types: ['brute', 'grunt'], hp: 10, dmg: 1.8, gold: 25, scale: 1.8, affixes: 2, knockResist: 4, stunMul: 0.6 },
     types: {
       hasted: { name: 'Acelerado', color: 0xffd23f, speed: 1.35, rate: 1.35 },
       shielded: { name: 'Blindado', color: 0x60a5fa, shield: 0.6 },                 // a shield of this share of max HP soaks hits first
@@ -247,10 +247,22 @@ const CONFIG = {
 
   // ---------------------------------------------------------------- DIFFICULTY
   // Picked in the lobby (saved under `cd_difficulty`; in a room the host's pick), sim --difficulty. `ramp` scales
-  // CONFIG.waves.ramp's hp and dmg coefficients, `elite` the elite chance, `hpMul` / `dmgMul` scale all enemy HP / dmg.
+  // CONFIG.waves.ramp's hp and dmg coefficients, `elite` the elite chance, `hpMul` / `dmgMul` / `speedMul` scale enemy
+  // stats, `goldMul` scales team gold income, `respawnMul` scales hero respawn timers, `towerRegenMul` scales coastal
+  // battery regen, and optional `doubleBossFrom` overrides the wave where double-boss waves begin.
   difficulty: {
-    normal: { name: 'Normal', desc: 'Desafio equilibrado até a onda 30. Bons builds e posicionamento vencem o Agora F*deu.', ramp: 1.1, elite: 1.25, hpMul: 1.1, dmgMul: 1.12 },
-    hard: { name: 'Difícil', desc: 'Kaijus mais resistentes e letais, com elites mais frequentes. Exige domínio para vencer.', ramp: 1.15, elite: 1.35, hpMul: 1.12, dmgMul: 1.15 },
+    normal: {
+      name: 'Normal',
+      desc: 'Desafio equilibrado até a onda 30. Bons builds e posicionamento vencem o Agora F*deu.',
+      ramp: 1.22, elite: 1.60, hpMul: 1.25, dmgMul: 1.50,
+      speedMul: 1.0, goldMul: 0.90, respawnMul: 1.0, towerRegenMul: 1.0,
+    },
+    hard: {
+      name: 'Difícil',
+      desc: 'Kaijus mais rápidos, resistentes e letais, economia apertada e chefes duplos mais cedo. Exige domínio para vencer.',
+      ramp: 1.38, elite: 2.20, hpMul: 1.42, dmgMul: 1.90,
+      speedMul: 1.08, goldMul: 0.80, respawnMul: 1.25, towerRegenMul: 0.5, doubleBossFrom: 20,
+    },
   },
 
   // ---------------------------------------------------------------- BOSSES
@@ -368,7 +380,7 @@ const CONFIG = {
     enemyHp: [1, 1.15, 1.25, 1.35, 1.45, 1.55],
     bossHp: [1, 1.65, 2.3, 2.95, 3.6, 4.25],
     bossDmg: [1, 1.15, 1.25, 1.35, 1.45, 1.55],
-    goldScale: [1, 1.35, 1.65, 2.05, 2.3, 2.55],
+    goldScale: [1, 1.25, 1.48, 1.78, 1.98, 2.18],
     playerColors: [0xffd23f, 0x38bdf8, 0x7cf29a, 0xff7ad9, 0xff9f43, 0xb18cff],
     spawnWindow: 10,
   },
@@ -585,7 +597,7 @@ const CONFIG = {
   tower: {               // allied lane tower (fixed on the map; destroyed for good)
     desc: 'Bateria Costeira fixa na rota, destruída em definitivo se cair. Enquanto alguma estiver de pé, a Base fica protegida.',
     hp: 1600, armor: 6, range: 390, damage: 78, rate: 1.2, projSpeed: 750,
-    regenPct: 0.02,      // allied lane towers: max HP per second, always on
+    regenPct: 0.01,      // allied lane towers: max HP per second, always on (scaled by CONFIG.diff.towerRegenMul)
   },
   allies: {              // lane creeps: spawned at the Keep when a wave starts, march down their lane toward the enemy spawn
     perLane: 4,          // creeps per lane when the first wave starts (survivors count: a wave only tops a lane up)...
@@ -673,7 +685,7 @@ const CONFIG = {
     aegis: { name: 'Escudo Égide', color: 0x93c5fd, shape: 'hexagon', heroes: ['warrior'], stats: { armor: 10, hp: 180, shield: 0.09, thorns: 0.2 }, effect: { recharge: 12, minRecharge: 2 } },
     bloodstone: { name: 'Nanorrobôs de Reparo', color: 0xef4444, shape: 'diamond', heroes: ['warrior'], stats: { hp: 150, hpRegen: 7, damage: 14, killHeal: 0.008 } },
     hourglass: { name: 'Resfriador de Núcleo', color: 0xe8d9a0, shape: 'hexagon', stats: { cdr: 0.09 } },
-    fang: { name: 'Sifão Bioenergético', color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.10, skillLifesteal: 0.02 } },   // lifesteal: basic attacks; skillLifesteal: skill hits
+    fang: { name: 'Sifão Bioenergético', color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.07, skillLifesteal: 0.02 } },   // lifesteal: basic attacks; skillLifesteal: skill hits
     spellblade: { name: 'Capacitor de Pulso', color: 0xc084fc, shape: 'triangle', heroes: ['warrior', 'mage'], stats: { spellblade: 1 }, effect: { window: 4 } },
     sigil: { name: 'Amplificador de Plasma', color: 0xc77dff, shape: 'circle', stats: { skillDamage: 0.24 } },
     ward: { name: 'Barreira de Pulso', color: 0x818cf8, shape: 'square', heroes: ['mage', 'archer'], stats: { hp: 60, ward: 0.08 }, effect: { time: 3 } },   // each skill cast: a ward x max HP shield for time s
@@ -682,7 +694,7 @@ const CONFIG = {
   itemPickCount: 4,   // offered per pick; items whose capped stats are all at itemCaps are never offered
   itemReroll: { base: 50, growth: 1.5 },   // a new offer costs base x growth^(re-rolls already bought this run) gold
   itemPickOwnedWeight: 1,   // pick weight = 1 + item level x this (owned items show up more)
-  itemCaps: { cdr: 0.36, lifesteal: 0.28, skillLifesteal: 0.06, thorns: 0.8, critChance: 0.6, critDamage: 0.6, shield: 0.36, ward: 0.18, killHeal: 0.05, spellblade: 3, skillDamage: 1.2, itemDamage: 280, attackCdr: 0.15 },
+  itemCaps: { cdr: 0.36, lifesteal: 0.21, skillLifesteal: 0.06, thorns: 0.8, critChance: 0.6, critDamage: 0.6, shield: 0.36, ward: 0.18, killHeal: 0.05, spellblade: 3, skillDamage: 1.2, itemDamage: 280, attackCdr: 0.15 },
 
   // ---------------------------------------------------------------- BOSS RELICS
   // Offered once per boss wave cleared (1 of relicPickCount random unowned relics).
@@ -701,7 +713,7 @@ const CONFIG = {
   // ---------------------------------------------------------------- MODULE SYNERGIES
   // Automatically unlocked when both required modules reach Lv 2+.
   synergies: {
-    vampHull: { name: 'Casco Vampírico', req: ['aegis', 'fang'], color: 0xf43f5e, desc: 'O dano de espinhos do Égide também cura o Mech em 100% e o escudo recarrega 4s mais rápido.', thornsHeal: 1.0, rechargeCut: 4 },
+    vampHull: { name: 'Casco Vampírico', req: ['aegis', 'fang'], color: 0xf43f5e, desc: 'O dano de espinhos do Égide também cura o Mech em 50% e o escudo recarrega 4s mais rápido.', thornsHeal: 0.5, rechargeCut: 4 },
     hyperPulse: { name: 'Pulso Hiperativo', req: ['spellblade', 'gloves'], color: 0xc084fc, desc: 'Ataques básicos estendem o Capacitor de Pulso e reduzem a recarga do R em 0,05s.', extend: 0.5, ultCdr: 0.05 },
     plasmaNova: { name: 'Fusão de Plasma', req: ['sigil', 'hourglass'], color: 0xf59e0b, desc: 'Habilidades causam +25% de dano crítico adicional e disparam uma onda de choque ao redor.', critDmg: 0.25, novaRadius: 110, novaDmg: 0.4, novaBase: 110 },
     lethalTempo: { name: 'Cadência Letal', req: ['sword', 'edge'], color: 0xfb7185, desc: 'Acertos críticos aumentam a velocidade de movimento em +20% e ataque em +25% por 2s.', speedMul: 0.2, atkSpeed: 0.25, duration: 2 },
@@ -721,8 +733,8 @@ const CONFIG = {
   // ---------------------------------------------------------------- DYNAMIC MAP EVENTS
   events: {
     from: 4, every: 4, delay: 5,
-    supply: { name: 'Cápsula de Suprimentos', color: 0x38bdf8, radius: 110, holdTime: 6, duration: 35, gold: 140, desc: 'Permaneça dentro da zona na praia para resgatar créditos e 1 Módulo.' },
-    carrier: { name: 'Portador Dourado', color: 0xfacc15, hpMul: 1.6, duration: 60, escapeDist: 52, gold: 200, freeRerolls: 2, desc: 'Abata o Kaiju Dourado antes que escape para ganhar créditos e 2 Sorteios!' },
+    supply: { name: 'Cápsula de Suprimentos', color: 0x38bdf8, radius: 110, holdTime: 6, duration: 35, gold: 90, desc: 'Permaneça dentro da zona na praia para resgatar créditos e 1 Módulo.' },
+    carrier: { name: 'Portador Dourado', color: 0xfacc15, hpMul: 1.6, duration: 60, escapeDist: 52, gold: 130, freeRerolls: 2, desc: 'Abata o Kaiju Dourado antes que escape para ganhar créditos e 2 Sorteios!' },
     battery: { name: 'Bateria Sob Cerco', color: 0x4ade80, regenBonus: 0.03, rewardMul: 0.15, desc: 'Proteja a Bateria Costeira marcada até o fim da onda para fortalecer as estruturas.' },
   },
 

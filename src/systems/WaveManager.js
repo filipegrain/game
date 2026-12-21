@@ -47,9 +47,9 @@ class WaveManager {
     const t = Math.max(0, Math.min(1, (E.fadeToWave - n) / (E.fadeToWave - E.holdWaves)));
     const D = CONFIG.diff;
     return {
-      hp: (1 + E.mul * t) * W.enemyMul * (1 + W.hpLinear * e) * Math.pow(W.hpExp, e) * (D.hpMul || 1),
-      dmg: W.enemyMul * (1 + W.dmgPerWave * e) * (1 + R.dmg[i] * late) * (D.dmgMul || 1),
-      speed: Math.min(W.speedCap, 1 + W.speedPerWave * e),
+      hp: (1 + E.mul * t) * W.enemyMul * (1 + W.hpLinear * e) * Math.pow(W.hpExp, e) * (D.hpMul ?? 1),
+      dmg: W.enemyMul * (1 + W.dmgPerWave * e) * (1 + R.dmg[i] * late) * (D.dmgMul ?? 1),
+      speed: Math.min(W.speedCap, 1 + W.speedPerWave * e) * (D.speedMul ?? 1),
       gold: 1 + W.goldPerWaveScaling * (n - 1),
       wave: n,
       ramp: 1 + R.hp[i] * late,   // late-game HP ramp (regMods, Boss)
@@ -72,7 +72,10 @@ class WaveManager {
     }
     if (n % CONFIG.waves.bossEvery !== 0) return 0;
     let count = 0;
-    for (const tier of CONFIG.waves.bossTiers) if (n >= tier.from) count = tier.count;
+    for (const tier of CONFIG.waves.bossTiers) {
+      const from = tier.count === 2 ? (CONFIG.diff.doubleBossFrom ?? tier.from) : tier.from;
+      if (n >= from) count = tier.count;
+    }
     return Math.min(count, CONFIG.map.spawns.length, WaveManager.bagTypes().length);
   }
 

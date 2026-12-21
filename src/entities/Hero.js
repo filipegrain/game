@@ -126,8 +126,8 @@ class Hero extends Unit {
 
   // Seconds dead before respawning at a level on a wave: the level part is capped, the late-wave part is not.
   static respawnTime(level, wave) {
-    const hc = CONFIG.heroCommon;
-    return Math.min(hc.respawnBase + hc.respawnPerLevel * level, hc.respawnMax) + hc.respawnPerWave * Math.max(0, wave - hc.respawnWaveFrom);
+    const hc = CONFIG.heroCommon, mul = CONFIG.diff.respawnMul ?? 1;
+    return (Math.min(hc.respawnBase + hc.respawnPerLevel * level, hc.respawnMax) + hc.respawnPerWave * Math.max(0, wave - hc.respawnWaveFrom)) * mul;
   }
 
   // Scaled stats for a mech's unique passive at a given level (rank improves automatically every passiveEvery levels).

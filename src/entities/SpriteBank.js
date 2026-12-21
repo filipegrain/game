@@ -61,6 +61,16 @@ const SpriteBank = {
       sprite.flip = this.flipFor(facing, sprite.flip, deadZone);
     }
   },
+  // Cardinal + horizontal flip lookup for multiRow sheets (returns 'east', 'south', or 'north').
+  cardinalFacing(sprite, facing, bias) {
+    const cos = Math.cos(facing), sin = Math.sin(facing);
+    if (Math.abs(cos) >= Math.abs(sin) * bias) {
+      sprite.flip = cos < 0;
+      return 'east';
+    }
+    sprite.flip = false;
+    return sin > 0 ? 'south' : 'north';
+  },
   trackSpeed(sprite, unit, dt) {
     const dx = unit.x - sprite.lastX, dy = unit.y - sprite.lastY;
     const stepSp = dt > 0.0001 ? Math.hypot(dx, dy) / dt : 0;
@@ -87,6 +97,32 @@ const SpriteBank = {
       tm.addImage(key, this.images[key]);
       tm.get(key).setFilter(F.NEAREST);
     }
+  },
+
+  // Registers (once) and returns the south-facing idle Phaser animation key for `hero`, or null if unavailable.
+  idleAnim(scene, hero) {
+    const texKey = this.heroKey(hero), sheet = SPRITES.heroes[hero];
+    if (!sheet || !scene.textures.exists(texKey)) return null;
+    const animKey = texKey + '_idle';
+    if (!scene.anims.exists(animKey)) {
+      const V = this.view(hero);
+      let start = 0, end = 0;
+      const frameRate = V.idleHz;
+      if (sheet.mode === 'multiRow' && sheet.anims && sheet.anims.idle) {
+        const row = sheet.anims.idle.south != null ? sheet.anims.idle.south : 0;
+        start = row * sheet.cols;
+        end = start + sheet.cols - 1;
+      } else if (sheet.cols >= 2) {
+        start = 0; end = 1;
+      }
+      scene.anims.create({
+        key: animKey,
+        frames: scene.anims.generateFrameNumbers(texKey, { start, end }),
+        frameRate,
+        repeat: -1,
+      });
+    }
+    return animKey;
   },
 
   // Attack timing shared by Hero wind-up logic and simulation.

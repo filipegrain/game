@@ -2,7 +2,7 @@
 
 Jogo top-down 2D em pixel art de defesa costeira inspirado em *Pacific Rim* (Mechs vs Kaijus), construído com Phaser 4. Escolha seu Jaeger Mech (**Cangaceiro de Ferro**, **Chumbo Grosso** ou **Onça Atômica**), cada um com 3 habilidades e 1 suprema fixas (mais a habilidade nativa **Mochila a Jato** em **D**), e defenda a **Base de Defesa** contra 30 ondas de kaijus emergindo do mar em três rotas (com opção de continuar no **Modo Infinito** após vencer). A onda 30 traz o kaiju chefe final (**Agora F*deu**). Você vence ao derrotá-lo e perde se a Base cair. De 3 a 6 jogadores jogam juntos online ou com bots aliados (bots completam o esquadrão automaticamente até no mínimo 3 Mechs), cada um com sua cor de assento.
 
-Não há arquivos externos de imagem ou som: toda a pixel art 2.5D (personagens e kaijus em 64×64→128×128, chefes em 96×96→192×192 e o Agora F*deu em 128×128→256×256 com animação em 8 direções, além de estruturas, coqueiros e prédios costeiros) é gerada pelo script em `tools/pixelart/build.mjs` e embutida em base64, e todos os efeitos sonoros são sintetizados via WebAudio. Por isso o jogo roda direto de um arquivo local.
+Em tempo de execução o jogo não carrega arquivos externos de imagem ou som: toda a pixel art 2.5D (personagens e kaijus em 64×64→128×128, chefes em 96×96→192×192 e o Agora F*deu em 128×128→256×256 com animação em 8 direções, além de estruturas, coqueiros e prédios costeiros) é gerada por `tools/pixelart/build.mjs` e embutida em base64 (com a skin animada do Cangaceiro de Ferro em `src/warrior-skin.js`, gerada por `tools/build-warrior-skin.mjs` a partir de folhas em `assets/warrior-skin/`), e todos os efeitos sonoros são sintetizados via WebAudio. Por isso o jogo roda direto de um arquivo local.
 
 ## Como Jogar
 
@@ -70,6 +70,7 @@ JavaScript puro sem etapa de build. Os scripts carregam em ordem em `index.html`
 
 ```sh
 node tools/pixelart/build.mjs               # regenera src/sprites.js e src/world-sprites.js (pixel art 2.5D; --preview gera folhas de prévia)
+node tools/build-warrior-skin.mjs <pasta>   # gera assets/warrior-skin/ e src/warrior-skin.js (skin animada do Cangaceiro de Ferro)
 node .claude/skills/verify-lane-reachability/scripts/check.mjs   # valida rotas e construções do mapa
 node tools/sim.mjs --quick                  # simulação headless de balanceamento (.verify/artifacts/)
 node tools/sim.mjs --hero mage --players 3 --difficulty hard --map orla --seeds 4 --waves 20
@@ -81,11 +82,12 @@ node server/test-clients.mjs                # testes do servidor co-op
 Flags da simulação: `--hero`, `--loadout`, `--party`, `--strategy`, `--seeds`, `--waves`, `--players`, `--difficulty`, `--map`, `--workers`, `--profile`, `--set path=valor`, `--full-json` (mantém o log bruto de cada run no JSON) e `--compare relatorio.json` (imprime deltas de ondas, mortes, DPS e flags). Sem `--strategy`, o sweep roda as estratégias padrão (`carry`, `turtle`, `economy`, `idle`; `keepRush` e `balanced` só com `--strategy`); `--players 5` ou `6` usa os cenários extras de `CONFIG.sim.extraScenarios`. O relatório sinaliza lutas de chefe com mediana abaixo de 20 s e taxa de vitórias fora da faixa de cada dificuldade. O JSON traz `config` na raiz e, por cenário, só os agregados; `--full-json` adiciona `runs`.
 
 ```
+assets/         folhas PNG e prévias da skin animada do Cangaceiro de Ferro (assets/warrior-skin/)
 src/scenes/     menu, lobby, loading, game, HUD, wiki, game over, editor de mapa
 src/entities/   mechs (heróis), kaijus, chefes, aliados, defesas, baterias, base, projéteis
 src/heroes/     kits de habilidades dos 3 mechs
 src/systems/    ondas, eventos, pathing, terreno 2D, combate, economia, módulos, relíquias, rede
 src/sim/        bot de simulação e relatórios
 server/         servidor co-op (WebSocket + salas)
-tools/          gerador de pixel art 2.5D (tools/pixelart/build.mjs) e CLI da simulação
+tools/          gerador de pixel art 2.5D (tools/pixelart/build.mjs), builder da skin do warrior (tools/build-warrior-skin.mjs) e CLI da simulação
 ```

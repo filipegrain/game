@@ -17,6 +17,7 @@ class HeroSprite {
     this.oneShot = null;
     this.frame = 0;
     this.animT = 0;
+    this.walkPhase = 0;
     this.lastX = hero.x;
     this.lastY = hero.y;
     this.moveSpeed = 0;
@@ -59,6 +60,10 @@ class HeroSprite {
     if (h.alive) {
       this.animT += dt;
       SpriteBank.trackSpeed(this, h, dt);
+      if (this.sheet.mode === 'multiRow' && this.moveSpeed > V.walkSpeed) {
+        const hz = Math.max(V.walkHzMin, Math.min(V.walkHzMax, this.moveSpeed / V.walkHzDiv));
+        this.walkPhase += dt * hz;
+      }
     }
     if (!o) return;
     o.t += dt;
@@ -72,23 +77,52 @@ class HeroSprite {
 
   // Position, depth, 8-way direction, animation frame and visibility; called from Hero.syncGfx every frame.
   sync() {
-    const h = this.hero, V = this.view;
-    SpriteBank.syncFacing(this, h.facing, V.flipDeadZone);
+    const h = this.hero, V = this.view, o = this.oneShot;
+    const dead = !h.alive || (o && o.tag === 'death');
+    const isSkill = o && (o.tag === 'spell' || o.tag === 'spell2' || o.tag === 'block');
+    const isAttack = o && (o.tag === 'attack' || o.tag === 'attack2');
+    const isMoving = this.moveSpeed > V.walkSpeed;
+    let f = 0;
 
-    let col = 0;
-    const o = this.oneShot;
-    if (this.cols >= 6) {
-      if (!h.alive || (o && o.tag === 'death')) col = 0;
-      else if (o && (o.tag === 'spell' || o.tag === 'spell2' || o.tag === 'block')) col = 5;
-      else if (o && (o.tag === 'attack' || o.tag === 'attack2')) col = 4;
-      else if (this.moveSpeed > V.walkSpeed) {
-        const hz = Math.max(V.walkHzMin, Math.min(V.walkHzMax, this.moveSpeed / V.walkHzDiv));
-        col = 2 + (Math.floor(this.animT * hz) & 1);
+    if (this.sheet.mode === 'multiRow' && this.sheet.anims) {
+      const dir = SpriteBank.cardinalFacing(this, h.facing, V.cardinalBias);
+      const anims = this.sheet.anims;
+      let anim = 'idle', col = 0;
+      if (dead) {
+        anim = 'idle'; col = 0;
+      } else if ((h.flying || (h.kit && h.kit.busy)) && anims.fly) {
+        anim = 'fly';
+        col = Math.floor(this.animT * V.flyHz) % this.cols;
+      } else if ((isAttack || isSkill) && anims.attack) {
+        anim = 'attack';
+        col = Math.min(this.cols - 1, Math.floor((o.t / Math.max(0.05, o.len)) * this.cols));
+      } else if (isMoving && anims.walking) {
+        anim = 'walking';
+        col = Math.floor(this.walkPhase) % this.cols;
       } else {
-        col = Math.floor(this.animT * V.idleHz) & 1;
+        anim = 'idle';
+        col = Math.floor(this.animT * V.idleHz) % this.cols;
       }
+      const dirRows = anims[anim] || anims.idle;
+      const row = dirRows[dir] != null ? dirRows[dir] : dirRows.south;
+      f = row * this.cols + col;
+    } else {
+      SpriteBank.syncFacing(this, h.facing, V.flipDeadZone);
+      let col = 0;
+      if (this.cols >= 6) {
+        if (dead) col = 0;
+        else if (isSkill) col = 5;
+        else if (isAttack) col = 4;
+        else if (isMoving) {
+          const hz = Math.max(V.walkHzMin, Math.min(V.walkHzMax, this.moveSpeed / V.walkHzDiv));
+          col = 2 + (Math.floor(this.animT * hz) & 1);
+        } else {
+          col = Math.floor(this.animT * V.idleHz) & 1;
+        }
+      }
+      f = this.dirRow * this.cols + col;
     }
-    const f = this.dirRow * this.cols + col;
+
     if (f !== this.frame) { this.frame = f; this.img.setFrame(f); }
 
     const k = h.airSwell;

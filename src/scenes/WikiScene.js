@@ -209,7 +209,8 @@ class WikiScene extends Phaser.Scene {
     const artW = tw * 0.54, cx = tx + artW / 2;
     const sheet = SPRITES.heroes[h], key = SpriteBank.heroKey(h);
     if (sheet && this.textures.exists(key)) {
-      const { o, scale, body } = this.fitted(key, null, [0], cx, by + bh - 20, artW - 12, bh - 28, 40, 200);
+      const anim = SpriteBank.idleAnim(this, h);
+      const { o, scale, body } = this.fitted(key, anim, [0], cx, by + bh - 20, artW - 12, bh - 28, 40, 200);
       const footX = o.x + sheet.frameW * scale / 2, footY = by + bh - 20;
       this.shadowRing(g, footX, footY, Math.min(artW * 0.8, body.w * scale * 1.1), e.color);
     } else {

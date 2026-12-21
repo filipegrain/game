@@ -46,7 +46,10 @@ function addHeroOnRing(scene, g, hero, x, fy, ringW, scale) {
   g.fillStyle(0x000000, 0.4); g.fillEllipse(x, fy, ringW, ringH);
   g.lineStyle(Math.max(2, Math.round(ringW / 60)), color, 0.9); g.strokeEllipse(x, fy, ringW, ringH);
   if (!scene.textures.exists(SpriteBank.heroKey(hero))) return null;
-  return scene.add.image(x, fy, SpriteBank.heroKey(hero), 0).setOrigin(0.5, SpriteBank.view(hero).originY).setScale(scale);
+  const s = scene.add.sprite(x, fy, SpriteBank.heroKey(hero), 0).setOrigin(0.5, SpriteBank.view(hero).originY).setScale(scale);
+  const anim = SpriteBank.idleAnim(scene, hero);
+  if (anim) s.play(anim);
+  return s;
 }
 
 // A full-screen scene's text button (menu, wiki), added to `layer`: lights up on hover, clicks with a sound.

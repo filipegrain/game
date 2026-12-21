@@ -78,6 +78,8 @@ const CONFIG = {
       walkHzMax: 10,        // maximum walk cycle rate (Hz)
       walkHzDiv: 36,        // speed divisor (px/s) for walk cycle rate
       idleHz: 2.2,          // idle breathing cycle rate (Hz)
+      flyHz: 18,            // flight animation cycle rate (Hz) on multiRow sheets
+      cardinalBias: 0.85,   // |cos(facing)| >= |sin(facing)| * this selects east/west on multiRow sheets
       skillLen: 0.28,       // skill pose duration on cast (s)
       windupMin: 0.05,      // minimum attack wind-up (s)
       windupShare: 0.45,    // share of the attack interval spent in wind-up (capped by hero.windup)
@@ -89,7 +91,11 @@ const CONFIG = {
       // Per hero (SpriteBank.view merges them over the shared values above). skillAnim: the cast tag (a skill def's
       // `anim` overrides it); impactFrame: frame inside the attack tag where the hit / shot happens.
       sheets: {
-        warrior: { skillAnim: 'attack', impactFrame: 0 },
+        warrior: {
+          skillAnim: 'attack', impactFrame: 0,
+          originY: 0.85, scale: 0.66, menuScale: 3.6, loadingScale: 2.2,
+          idleHz: 10, flyHz: 18, walkHzMin: 12, walkHzMax: 26, walkHzDiv: 14,
+        },
         mage: { skillAnim: 'spell', impactFrame: 0 },
         archer: { skillAnim: 'attack2', impactFrame: 0 },
       },

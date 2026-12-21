@@ -89,7 +89,11 @@ const Sfx = {
       case 'keepHit': this.tone(90, 0.15, 'square', 0.2, 60); break;
       case 'buy': this.tone(880, 0.06, 'square', 0.1); this.tone(1320, 0.08, 'square', 0.1, null, 0.06); break;
       case 'ready': this.tone(1000, 0.05, 'sine', 0.06); break;
-      case 'heroDeath': this.tone(300, 0.6, 'sawtooth', 0.2, 50); break;
+      case 'heroDeath':
+        this.noise(0.55, 0.4, 700);
+        this.tone(95, 0.45, 'sine', 0.35, 28);
+        this.tone(300, 0.6, 'sawtooth', 0.16, 48, 0.04);
+        break;
       case 'boss': this.tone(60, 0.8, 'sawtooth', 0.3, 40); this.noise(0.6, 0.2, 300); break;
     }
   },
@@ -326,5 +330,28 @@ const Feel = {
     if (!this.enabled) return;
     if (!obj || !obj.scene) return;
     obj.scene.tweens.add({ targets: obj, scale, duration: dur, yoyo: true, ease: 'Quad.easeOut', onComplete: () => obj.setScale && obj.setScale(1) });
+  },
+
+  // Pixel-art explosion sprite + shockwave rings + sparks + shake for a mech's death.
+  mechExplosion(x, y, color, opts = {}) {
+    if (!this.enabled || !this.scene || this.scene.headless) return;
+    const sc = this.scene;
+    const key = typeof SpriteBank !== 'undefined' && SpriteBank.fxKey('explosion');
+    const sheet = typeof SPRITES !== 'undefined' && SPRITES.fx && SPRITES.fx.explosion;
+    if (key && sheet && sc.textures.exists(key)) {
+      const s = sc.add.sprite(x, y - 24, key, 0).setDepth(42).setScale(1.45);
+      const state = { f: 0 };
+      sc.tweens.add({
+        targets: state, f: sheet.cols - 0.01, duration: 720, ease: 'Linear',
+        onUpdate: () => { if (s.scene) s.setFrame(Math.floor(state.f)); },
+        onComplete: () => s.destroy(),
+      });
+    }
+    this.ring(x, y, 92, 0xffa630, { from: 10, duration: 380, width: 6, fill: true });
+    this.ring(x, y, 64, color, { from: 6, duration: 280, width: 3 });
+    this.burst(x, y - 16, 0xff7a1a, 24);
+    this.burst(x, y - 16, color, 16);
+    this.shake(0.011, 320);
+    if (opts.hitstop !== false) this.hitstop(0.055);
   },
 };

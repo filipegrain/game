@@ -37,6 +37,10 @@ class HeroSprite {
 
   playing(tag) { return !!this.oneShot && this.oneShot.tag === tag; }
 
+  isDying(maxT) { return this.playing('death') && this.oneShot.t < maxT; }
+
+  oneShotCol(o) { return Math.min(this.cols - 1, Math.floor((o.t / Math.max(0.05, o.len)) * this.cols)); }
+
   cast(def) { this.play(def.anim || this.view.skillAnim, this.view.skillLen); }
 
   hurt() { if (!this.oneShot) this.play('hit'); }
@@ -93,9 +97,12 @@ class HeroSprite {
       } else if ((h.flying || (h.kit && h.kit.busy)) && anims.fly) {
         anim = 'fly';
         col = Math.floor(this.animT * V.flyHz) % this.cols;
+      } else if (isSkill && anims.special) {
+        anim = 'special';
+        col = this.oneShotCol(o);
       } else if ((isAttack || isSkill) && anims.attack) {
         anim = 'attack';
-        col = Math.min(this.cols - 1, Math.floor((o.t / Math.max(0.05, o.len)) * this.cols));
+        col = this.oneShotCol(o);
       } else if (isMoving && anims.walking) {
         anim = 'walking';
         col = Math.floor(this.walkPhase) % this.cols;
@@ -104,7 +111,11 @@ class HeroSprite {
         col = Math.floor(this.animT * V.idleHz) % this.cols;
       }
       const dirRows = anims[anim] || anims.idle;
-      const row = dirRows[dir] != null ? dirRows[dir] : dirRows.south;
+      let row = dirRows[dir];
+      if (row == null) {
+        if (dirRows.east != null) { row = dirRows.east; this.flip = Math.cos(h.facing) < 0; }
+        else row = dirRows.south;
+      }
       f = row * this.cols + col;
     } else {
       SpriteBank.syncFacing(this, h.facing, V.flipDeadZone);

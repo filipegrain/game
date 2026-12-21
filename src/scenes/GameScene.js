@@ -490,10 +490,11 @@ class GameScene extends Phaser.Scene {
   // A world point in screen (HUD) coordinates.
   toScreen(wx, wy) { const v = this.view(); return { x: (wx - v.x) * this.zoom, y: (wy - v.y) * this.zoom }; }
 
-  // Centre the camera target on the local hero (or the Keep while it is dead).
+  // Centre the camera target on the local hero (lingering briefly on death for the explosion, then the Keep).
   jumpToHero() {
     const h = this.me.hero, k = this.keep;
-    const fx = h.alive ? h.x : k.x, fy = h.alive ? h.y : k.y;
+    const dying = !h.alive && h.sprite && h.sprite.isDying(CONFIG.camera.deathLinger);
+    const fx = (h.alive || dying) ? h.x : k.x, fy = (h.alive || dying) ? h.y : k.y;
     this.camTarget.x = fx - this.viewW / 2;
     this.camTarget.y = fy - this.viewH / 2;
     this.clampCamTarget();

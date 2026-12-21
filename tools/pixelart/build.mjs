@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PixelCanvas, OUTLINE, toDataUri, computeCellHeight, writePreviewSheet } from './canvas.mjs';
+import { PixelCanvas, OUTLINE, toDataUri, computeCellHeight, writePreviewSheet, buildSheet } from './canvas.mjs';
 import { buildHeroMechs, buildAllyMechs } from './mechs.mjs';
 import { buildKaijus } from './kaijus.mjs';
 
@@ -34,6 +34,110 @@ function drawProjFireball() {
   g.outline(OUTLINE);
   const { W, H, buf } = g.upscale(2);
   return { frameW: 16, frameH: 16, frames: 1, ms: 100, src: toDataUri(W, H, buf) };
+}
+
+// ---------------------------------------------------------------------------
+// Mech Death Explosion FX (10 frames, 48x48 -> 96x96)
+// ---------------------------------------------------------------------------
+function drawExplosionFrame(g, f) {
+  const cx = 24, cy = 25;
+  // Deterministic puffs arranged radially around center
+  const puffs = [
+    [0, -1, 1.0], [0.85, -0.55, 0.9], [0.95, 0.35, 0.85], [0.45, 0.9, 0.8],
+    [-0.5, 0.85, 0.85], [-0.95, 0.25, 0.9], [-0.8, -0.6, 0.95], [0.2, -0.35, 0.75],
+    [-0.25, 0.3, 0.75],
+  ];
+  const sparks = [
+    [1.0, -0.7], [-0.95, -0.8], [0.8, 0.85], [-0.85, 0.75],
+    [0.15, -1.1], [-0.25, 1.05], [1.15, 0.1], [-1.1, -0.15],
+  ];
+
+  if (f === 0) {
+    // Reactor overload flash + starburst rays
+    for (const [dx, dy] of sparks) g.line(cx, cy, cx + dx * 13, cy + dy * 13, '#67e8f9');
+    g.ellipse(cx, cy, 8, 7, '#facc15');
+    g.ellipse(cx, cy, 5.5, 5, '#fef9c3');
+    g.ellipse(cx, cy, 3, 3, '#ffffff');
+    return;
+  }
+
+  if (f === 1) {
+    // Expanding plasma-fire core
+    for (const [dx, dy] of sparks) g.line(cx, cy, cx + dx * 17, cy + dy * 16, '#fb923c');
+    g.ellipse(cx, cy, 13, 12, '#ea580c');
+    g.ellipse(cx, cy - 1, 10, 9, '#facc15');
+    g.ellipse(cx, cy - 1, 6, 5.5, '#fef08a');
+    g.ellipse(cx, cy - 1, 3.5, 3, '#ecfeff');
+    return;
+  }
+
+  if (f <= 3) {
+    // Peak chunky multi-lobe fireball
+    const spread = f === 2 ? 7.5 : 10.5;
+    const rad = f === 2 ? 7.5 : 8.5;
+    for (const [dx, dy, s] of puffs) {
+      g.ellipse(cx + dx * spread, cy + dy * spread * 0.88, rad * s, rad * s * 0.9, '#b91c1c');
+    }
+    for (const [dx, dy, s] of puffs) {
+      g.ellipse(cx + dx * (spread * 0.75), cy + dy * (spread * 0.65) - 1, rad * s * 0.78, rad * s * 0.72, '#f97316');
+    }
+    g.ellipse(cx, cy - 1, f === 2 ? 10 : 8.5, f === 2 ? 9 : 7.5, '#facc15');
+    if (f === 2) g.ellipse(cx, cy - 1, 5.5, 5, '#fef9c3');
+    // Flying glowing shrapnel
+    const sd = f === 2 ? 16 : 19;
+    for (let i = 0; i < sparks.length; i++) {
+      const [dx, dy] = sparks[i];
+      g.rect(cx + dx * sd, cy + dy * sd * 0.9, 2, 2, i & 1 ? '#fef08a' : '#67e8f9');
+    }
+    return;
+  }
+
+  if (f <= 5) {
+    // Fireball splitting into billowing charcoal smoke & glowing embers
+    const t = f - 3; // 1 or 2
+    const spread = 11.5 + t * 2.2;
+    const rad = 7.8 - t * 0.7;
+    const lift = t * 1.6;
+    for (const [dx, dy, s] of puffs) {
+      const px = cx + dx * spread, py = cy + dy * spread * 0.85 - lift;
+      g.shadedEllipse(px, py, rad * s, rad * s * 0.88, '#475569', '#64748b', '#1e293b');
+    }
+    // Inner fire pockets shrinking
+    for (let i = 0; i < 6; i++) {
+      const [dx, dy, s] = puffs[i];
+      const px = cx + dx * (spread * 0.68), py = cy + dy * (spread * 0.6) - lift;
+      g.ellipse(px, py, (rad - t * 1.4) * s * 0.65, (rad - t * 1.4) * s * 0.6, '#ea580c');
+      if (f === 4) g.ellipse(px, py - 1, 2.5 * s, 2.2 * s, '#facc15');
+    }
+    const sd = 20 + t * 2;
+    for (let i = 0; i < sparks.length; i++) {
+      const [dx, dy] = sparks[i];
+      g.px(cx + dx * sd, cy + dy * sd * 0.85 - lift, i & 1 ? '#fb923c' : '#fde047');
+    }
+    return;
+  }
+
+  // Frames 6..9: hollowing smoke ring drifting up and dissipating
+  const t = f - 5; // 1..4
+  const spread = 14 + t * 1.2;
+  const rad = Math.max(1.2, 6.2 - t * 1.35);
+  const lift = 2.2 + t * 1.1;
+  const n = f >= 8 ? 6 : puffs.length;
+  for (let i = 0; i < n; i++) {
+    const [dx, dy, s] = puffs[i];
+    const px = cx + dx * spread, py = cy + dy * spread * 0.82 - lift;
+    const r = rad * s;
+    if (r >= 2.2) g.shadedEllipse(px, py, r, r * 0.88, '#475569', '#64748b', '#334155');
+    else g.ellipse(px, py, r, r * 0.88, '#475569');
+    if (f === 6 && (i & 1)) g.px(px, py, '#f97316');
+  }
+}
+
+function drawExplosion() {
+  return buildSheet({
+    cols: 10, rows: 1, cellW: 48, cellH: 48, upscale: 2, ox: 48, oy: 48, outlineMaxY: 46,
+    drawCell: (g, _r, col) => drawExplosionFrame(g, col),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -223,12 +327,14 @@ const PROPS = {
 
 const heroesRaw = buildHeroMechs();
 const unitsRaw = { ...buildKaijus(), ...buildAllyMechs() };
+const fxRaw = { explosion: drawExplosion() };
 
 if (PREVIEW) {
   const previewPath = path.join(ROOT, '.verify/artifacts/sprite-preview.png');
   writePreviewSheet(previewPath, [
     heroesRaw.warrior, heroesRaw.mage, heroesRaw.archer,
     unitsRaw.brute, unitsRaw.necromancer, unitsRaw.stormcaller, unitsRaw.tyrant,
+    fxRaw.explosion,
   ]);
   console.log('Generated preview:', previewPath);
 }
@@ -248,6 +354,7 @@ const SPRITES = {
     arrow: drawProjArrow(),
     fireball: drawProjFireball(),
   },
+  fx: stripRaw(fxRaw),
 };
 
 const WORLD_SPRITES = {

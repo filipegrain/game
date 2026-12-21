@@ -19,6 +19,7 @@ const CONFIG = {
     wheelNotch: 100,    // wheel deltaY that counts as one notch...
     wheelMaxNotches: 3, // ...and the most notches one wheel event applies
     zoomSmoothing: 14,  // higher = snappier wheel zoom
+    deathLinger: 0.85,  // s the locked camera lingers on a dying hero's explosion before jumping to the Keep
   },
 
   // Screen layout the camera shares with the HUD (UIScene derives its bars from the same numbers).
@@ -96,7 +97,11 @@ const CONFIG = {
           originY: 0.85, scale: 0.66, menuScale: 3.6, loadingScale: 2.2,
           idleHz: 10, flyHz: 18, walkHzMin: 12, walkHzMax: 26, walkHzDiv: 14,
         },
-        mage: { skillAnim: 'spell', impactFrame: 0 },
+        mage: {
+          skillAnim: 'spell', impactFrame: 0,
+          originY: 0.85, scale: 0.68, menuScale: 3.6, loadingScale: 2.2,
+          idleHz: 10, flyHz: 18, walkHzMin: 12, walkHzMax: 26, walkHzDiv: 14,
+        },
         archer: { skillAnim: 'attack2', impactFrame: 0 },
       },
     },

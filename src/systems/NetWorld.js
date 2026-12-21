@@ -312,6 +312,8 @@ class NetWorld {
       if (h === this.sc.me.hero) h.aiming = null;
       h.gfx.setVisible(false);
       if (h.sprite) h.sprite.die();
+      Feel.mechExplosion(h.x, h.y, h.color, { hitstop: false });
+      Sfx.play('heroDeath');
     } else if (alive && !h.alive) {
       h.alive = true;
       h.gfx.setVisible(true);

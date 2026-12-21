@@ -801,8 +801,7 @@ class Hero extends Unit {
     this.respawnT = Hero.respawnTime(this.level, this.scene.waves.wave);
     if (this.gfx) this.gfx.setVisible(false);
     if (this.sprite) { this.sprite.die(); this.sprite.sync(); }
-    Feel.burst(this.x, this.y, this.color, 30);
-    Feel.shake(0.008, 250);
+    Feel.mechExplosion(this.x, this.y, this.color);
     Sfx.play('heroDeath');
     this.scene.events.emit('heroDied', this);   // the HUD says who fell (UIScene)
   }

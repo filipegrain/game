@@ -69,6 +69,7 @@ class MenuScene extends Phaser.Scene {
     // bot mode: { index (in the lobby's bots), name (LobbyScene.botName), hero, skills, back (the lobby's own hero) }
     this.botEdit = (data && data.bot) || null;
     this.choice = { hero: (this.botEdit && this.botEdit.hero) || (data && data.hero) || this.choice?.hero || 'warrior' };
+    this.startHero = this.choice.hero;
   }
 
   create() {
@@ -360,7 +361,7 @@ class MenuScene extends Phaser.Scene {
     const hero = this.choice.hero;
     Sfx.resume();
     if (this.botEdit) { this.backToLobby({ index: this.botEdit.index, hero, skills: Hero.loadout(hero) }); return; }
-    this.scene.start('LobbyScene', { hero });
+    this.scene.start('LobbyScene', { hero, heroChanged: hero !== this.startHero });
   }
 
   // Bot mode's way out: DONE with the edited bot, CANCEL or Esc without one. The lobby comes back with its own hero.

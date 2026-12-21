@@ -14,7 +14,7 @@
 // DIFFICULTY (left of MAP): a CONFIG.difficulty key, cycled by a click and saved under DIFF_KEY; in a room the host's
 // pick (sent with { t: 'lobby', difficulty }).
 //
-// data: { hero } (the menu's pick; its skills are the saved picks), botResult (MenuScene bot mode's DONE: { index,
+// data: { hero, heroChanged } (the menu's pick; its skills are the saved picks; heroChanged reassigns conflicting bots), botResult (MenuScene bot mode's DONE: { index,
 // hero, skills } for that bot), error (why the last online game ended).
 
 const LOBBY = { left: 60, right: 520, top: 110, width: 700, actionW: 240, actionGap: 12, actionH: 48, actionY: 640, rowH: 44, rowGap: 4, fieldH: 44, nameMax: 16, codeLen: 4, codeChars: /^[A-HJKMNP-Z2-9]$/ };
@@ -44,6 +44,7 @@ class LobbyScene extends Phaser.Scene {
     this.local = { map: CONFIG.defaultMatch().map, difficulty: LobbyScene.loadDifficulty() };   // the local game's match
     const r = data.botResult, edited = r && this.bots[r.index];
     if (edited) { edited.hero = r.hero; edited.skills = Hero.loadout(r.hero, r.skills); LobbyScene.saveBots(this.bots); }
+    else if (data.heroChanged) this.reassignBots();
     this.focus = name ? 'code' : 'name';   // the text field keys type into
     this.room = null;     // the last { t: 'lobby' } message while seated
     this.lostT = null;    // s since the connection dropped while seated
@@ -79,6 +80,40 @@ class LobbyScene extends Phaser.Scene {
   // A bot's default skills for a hero: its first balance-sim loadout (unknown heroes get Hero.loadout's defaults).
   static botSkills(hero) { return Object.values(CONFIG.sim.loadouts[hero] || {})[0]; }
   static saveBots(bots) { try { localStorage.setItem(PARTY_KEY, JSON.stringify(bots)); } catch (e) { /* ignore */ } }
+  // Reassign bots so they pick different mechs from `playerHero` (keeping non-conflicting picks first, then unused
+  // heroes, then spreading any overflow evenly across the remaining heroes). Returns true if any bot changed.
+  static assignBotHeroes(playerHero, bots) {
+    const heroes = Object.keys(CONFIG.heroes);
+    const others = heroes.filter(h => h !== playerHero);
+    const pool = others.length ? others : heroes;
+    const used = new Set([playerHero]);
+    const counts = new Map(pool.map(h => [h, 0]));
+    const reassign = [];
+    for (const b of bots) {
+      if (b.hero !== playerHero && !used.has(b.hero)) {
+        used.add(b.hero);
+        counts.set(b.hero, (counts.get(b.hero) || 0) + 1);
+      } else {
+        reassign.push(b);
+      }
+    }
+    let changed = false;
+    for (const b of reassign) {
+      let next = heroes.find(h => !used.has(h));
+      if (!next) {
+        next = pool[0];
+        for (const h of pool) if (counts.get(h) < counts.get(next)) next = h;
+      }
+      used.add(next);
+      counts.set(next, (counts.get(next) || 0) + 1);
+      if (b.hero !== next) {
+        b.hero = next;
+        b.skills = Hero.loadout(next, LobbyScene.botSkills(next));
+        changed = true;
+      }
+    }
+    return changed;
+  }
   // The saved difficulty pick (DIFF_KEY) if CONFIG.difficulty still has it, else the default.
   static loadDifficulty() {
     let id = null;
@@ -181,7 +216,12 @@ class LobbyScene extends Phaser.Scene {
     if (hero === this.hero) return;
     this.hero = hero;
     if (this.room) this.net.send({ t: 'lobby', hero, skills: Hero.loadout(hero) });
+    else this.reassignBots();
     this.render();
+  }
+
+  reassignBots() {
+    if (LobbyScene.assignBotHeroes(this.hero, this.bots)) LobbyScene.saveBots(this.bots);
   }
 
   // ---------------------------------------------------------------- messages

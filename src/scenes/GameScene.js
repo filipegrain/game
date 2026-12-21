@@ -462,14 +462,6 @@ class GameScene extends Phaser.Scene {
     this.cameras.main.setZoom(z * S);
   }
 
-  onResolutionChanged() {
-    if (this.headless) return;
-    const v = this.view();
-    this.renderScale = Resolution.scale;
-    this.applyZoom(this.zoom);
-    this.scrollTo(v.x, v.y);
-  }
-
   // Ease the zoom toward zoomTarget, keeping the world point under zoomAnchor (a screen point) where it is.
   updateZoom(dt) {
     if (Math.abs(this.zoomTarget - this.zoom) < 0.001) return;
@@ -681,8 +673,7 @@ class GameScene extends Phaser.Scene {
     try { best = parseInt(localStorage.getItem(key) || '0', 10) || 0; } catch (e) { /* ignore */ }
     const newBest = data.score > best;
     if (newBest) { try { localStorage.setItem(key, String(data.score)); } catch (e) { /* ignore */ } best = data.score; }
-    const metaRes = typeof Meta !== 'undefined' ? Meta.evaluateRun(data) : { newlyUnlocked: [] };
-    Object.assign(data, { best, newBest, newlyUnlocked: metaRes.newlyUnlocked });
+    Object.assign(data, { best, newBest });
     if (won) this.cameras.main.flash(400, 255, 220, 120);
     else this.cameras.main.flash(400, 255, 80, 60);
     this.time.delayedCall(1800, () => {

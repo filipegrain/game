@@ -5,10 +5,8 @@ const CONFIG = {
   TILE: 32,
   VIEW_W: 1280,
   VIEW_H: 720,
-  RESOLUTIONS: [
-    { id: '1920x1080', w: 1920, h: 1080 },   // the first is the default
-    { id: '1280x720', w: 1280, h: 720 },
-  ],
+  RENDER_W: 1920,
+  RENDER_H: 1080,
 
   camera: {             // starts locked onto the local hero; the lock-camera key toggles between locked and free
     edgeBand: 80,       // px inside the playfield rect where edge pan starts
@@ -33,12 +31,10 @@ const CONFIG = {
     loadingTime: 1.0,   // s the loading screen's bar takes to fill before GameScene starts
     minimapInterval: 0.07, // s between minimap Graphics redraws (~14 Hz)
     pickRadius: 200,    // world px search radius around cursor when picking an enemy
-    // The always-visible DOM fullscreen toggle (addFullscreenButton in Resolution.js; menu, lobby, HUD, game over).
+    // The always-visible icon-only DOM fullscreen toggle (addFullscreenButton in Resolution.js; menu, lobby, HUD, game over).
     fullscreen: {
-      wideW: 150, wideDepth: 900, wideRight: 28,   // the wide (labelled) button pinned top-right: width, depth, right margin (y/h stay per screen)
+      w: 36, depth: 900, right: 28,   // compact button pinned top-right: width, depth, right margin (y/h stay per screen)
       bg: 0x0f172a, bgHover: 0x1e3a5f, stroke: 0x38bdf8, alpha: 0.9,
-      labelMinW: 100,                              // buttons at least this wide get a text label (narrow ones are icon-only)
-      labelSize: 11, labelMinSize: 8,              // px; the label shrinks toward the minimum instead of overflowing its button
     },
   },
 
@@ -74,7 +70,7 @@ const CONFIG = {
       ringAlpha: 0.9,       // hero-colour ring at the feet
       hitPct: 0.05,         // a hit of at least this share of max HP plays the hurt animation
       corpseTime: 1.2,      // s the last death frame stays before fading out
-      menuScale: 2.3,       // the selected hero filling the menu's left panel
+      menuScale: 3.5,       // the selected hero filling the menu's left panel (7× original pixel art)
       loadingScale: 2.1,    // the picked hero on the loading screen
       leapLift: 40,         // px Leap Slam lifts the sprite off the ground at the top of the arc
       walkSpeed: 5,         // px/s above which the hero plays walk instead of idle
@@ -732,24 +728,6 @@ const CONFIG = {
 
   // ---------------------------------------------------------------- ENDLESS
   endless: { bossEvery: 5, tyrantEvery: 10, tripleBossFrom: 45, modEvery: 2, maxEliteChance: 0.28, bestWaveKey: 'cd_best_endless_wave' },
-
-  // ---------------------------------------------------------------- ACHIEVEMENTS & SKINS
-  achievements: [
-    { id: 'win_any', name: 'Guardião da Costa', desc: 'Vença uma partida até a onda 30.', reward: 'Skin Ouro Solar' },
-    { id: 'win_hard', name: 'Defensor de Ferro', desc: 'Vença na dificuldade Difícil.', reward: 'Skin Abissal' },
-    { id: 'win_all_heroes', name: 'Esquadrão Jaeger', desc: 'Vença com todos os 3 Mechs.', reward: 'Skin Obsidiana' },
-    { id: 'endless_40', name: 'Além do Horizonte', desc: 'Alcance a onda 40 no Modo Infinito.' },
-    { id: 'full_shield', name: 'Linha Intacta', desc: 'Vença sem perder nenhuma Bateria Costeira.' },
-    { id: 'synergy_master', name: 'Fusão Completa', desc: 'Ative 2 ou mais Sinergias em uma mesma partida.' },
-    { id: 'event_hunter', name: 'Caçador Tático', desc: 'Complete 3 eventos de mapa em uma única partida.' },
-    { id: 'no_towers', name: 'Lobo Solitário', desc: 'Vença sem construir nenhuma torre defensiva.' },
-  ],
-  skins: {
-    default: { name: 'Padrão', tint: null, ring: null },
-    gold: { name: 'Ouro Solar', tint: 0xffd23f, ring: 0xfacc15, req: 'win_any' },
-    abyss: { name: 'Abissal', tint: 0x38bdf8, ring: 0x22d3ee, req: 'win_hard' },
-    obsidian: { name: 'Obsidiana', tint: 0xc084fc, ring: 0xa855f7, req: 'win_all_heroes' },
-  },
 
   // Spatial hash grid used by Combat queries and unit separation; navigation repath thresholds.
   grid: {

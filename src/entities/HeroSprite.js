@@ -101,7 +101,6 @@ class HeroSprite {
   tint(color, frozen) {
     if (color != null) this.img.setTint(color).setTintMode(Phaser.TintModes.FILL);
     else if (frozen) this.img.setTint(CONFIG.view.frozenTint).setTintMode(Phaser.TintModes.MULTIPLY);
-    else if (this.hero.skinTint) this.img.setTint(this.hero.skinTint).setTintMode(Phaser.TintModes.MULTIPLY);
     else this.img.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
   }
 

@@ -221,12 +221,11 @@ class UIScene extends Phaser.Scene {
     if (!this.gs.ended) this.setText(this.netLost, 'netLost', st.lost != null ? 'CONEXÃO PERDIDA\nreconectando… ' + Math.floor(st.lost) + 's' : '');
   }
 
-  // Sound, screen-shake and resolution live in the menu overlay.
+  // Sound and screen-shake live in the menu overlay.
   refreshToggles() {
     if (!this.muteBtn) return;
     this.muteBtn.txt.setText(Settings.data.mute ? 'SOM: OFF' : 'SOM: ON');
     this.shakeBtn.txt.setText(Settings.data.shake ? 'TREMOR: ON' : 'TREMOR: OFF');
-    this.resBtn.txt.setText('TELA: ' + Resolution.label());
   }
 
   // ------------------------------------------------------------------ bottom panel (620×56)
@@ -1093,12 +1092,11 @@ class UIScene extends Phaser.Scene {
     });
 
     // Row 2: Quick settings strip
-    const sw = 148, sh = 28, sgap = 12, sx0 = 640 - (sw * 4 + sgap * 3) / 2, sy = 560;
+    const sw = 148, sh = 28, sgap = 12, sx0 = 640 - (sw * 3 + sgap * 2) / 2, sy = 560;
     this.muteBtn = this.button(sx0, sy, sw, sh, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Som ligado/desligado (' + Keybinds.label('mute') + ')' });
     this.shakeBtn = this.button(sx0 + (sw + sgap), sy, sw, sh, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Tremor de tela ligado/desligado' });
-    this.resBtn = this.button(sx0 + (sw + sgap) * 2, sy, sw, sh, '', () => { Resolution.cycle(this.game); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Alternar resolução da tela' });
-    const keys = this.button(sx0 + (sw + sgap) * 3, sy, sw, sh, 'CONTROLES PADRÃO', () => this.controlsUI.reset(), { size: 10, depth, tip: () => 'Restaurar controles padrão' });
-    this.pauseLayer.add([this.muteBtn.bg, this.muteBtn.txt, this.shakeBtn.bg, this.shakeBtn.txt, this.resBtn.bg, this.resBtn.txt, keys.bg, keys.txt]);
+    const keys = this.button(sx0 + (sw + sgap) * 2, sy, sw, sh, 'CONTROLES PADRÃO', () => this.controlsUI.reset(), { size: 10, depth, tip: () => 'Restaurar controles padrão' });
+    this.pauseLayer.add([this.muteBtn.bg, this.muteBtn.txt, this.shakeBtn.bg, this.shakeBtn.txt, keys.bg, keys.txt]);
     this.region(0, 0, 1280, 720, () => this.overlayOpen());
     this.refreshToggles();
   }

@@ -93,7 +93,7 @@ define('localStorage', {
 const SKIP = new Set([
   'src/sprites.js', 'src/world-sprites.js',
   'src/systems/Terrain.js', 'src/systems/Resolution.js', 'src/systems/Keybinds.js', 'src/systems/ControlsUI.js',
-  'src/systems/Meta.js', 'src/systems/NetClient.js', 'src/systems/NetWorld.js',
+  'src/systems/NetClient.js', 'src/systems/NetWorld.js',
   'src/entities/HeroSprite.js',
   'src/scenes/MenuScene.js', 'src/scenes/LoadingScene.js', 'src/scenes/UIScene.js', 'src/scenes/GameOverScene.js',
   'src/scenes/WikiScene.js', 'src/scenes/LobbyScene.js', 'src/scenes/MapEditorScene.js',

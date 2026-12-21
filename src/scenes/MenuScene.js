@@ -21,16 +21,18 @@ const MENU = {
   showTop() { return this.top + this.tabH + this.tabGap; },   // the showcase spans showTop()..bottom
   gridX() { return this.side + this.heroW + this.gap; },
   gridW() { return CONFIG.VIEW_W - this.side - this.gridX(); },
-  // Card rects for a hero: { cards: [{ id, x, y, w, h }], ultY } (ultY: the Ultimate header's top).
+  // Card rects for a hero: { cards: [{ kind, id?, x, y, w, h }], ultY } (ultY: the second row header's top).
   layout(hero) {
     const { regular, ults } = Hero.splitSkills(hero), chunk = (a) => a.length ? [a.slice(0, this.cols), ...chunk(a.slice(this.cols))] : [];
-    const reg = chunk(regular), ult = chunk(ults), n = reg.length + ult.length;
+    const reg = chunk(regular.map(id => ({ kind: 'skill', id })));
+    const extra = chunk([...ults.map(id => ({ kind: 'skill', id })), { kind: 'passive' }, { kind: 'jetpack' }]);
+    const n = reg.length + extra.length;
     const h = (this.bottom - this.top - this.ultHead - this.rowGap * (n - 1)) / n, cards = [];
     let y = this.top, ultY = 0;
-    [...reg, null, ...ult].forEach(row => {
+    [...reg, null, ...extra].forEach(row => {
       if (!row) { ultY = y; y += this.ultHead; return; }
       const w = (this.gridW() - this.colGap * (row.length - 1)) / row.length;
-      row.forEach((id, i) => cards.push({ id, x: this.gridX() + i * (w + this.colGap), y, w, h }));
+      row.forEach((item, i) => cards.push({ ...item, x: this.gridX() + i * (w + this.colGap), y, w, h }));
       y += h + this.rowGap;
     });
     return { cards, ultY };
@@ -77,7 +79,6 @@ class MenuScene extends Phaser.Scene {
     this.skillGrid = null;
     this.controlsModal = null;
     this.controls = null;
-    this.medalsModal = null;
     const bg = this.add.graphics();
     bg.fillStyle(0x102033, 0.9);
     bg.fillRect(0, 0, CONFIG.VIEW_W, 28);       // top header bar
@@ -90,15 +91,14 @@ class MenuScene extends Phaser.Scene {
     bg.fillStyle(0x102033, 0.45);
     bg.fillRect(MENU.gridX(), MENU.top, CONFIG.VIEW_W - MENU.side - MENU.gridX(), MENU.bottom - MENU.top);   // skill grid backing
 
-    this.input.keyboard.on('keydown-ENTER', () => { if (this.controlsModal || this.medalsModal) return; this.confirm(); });
+    this.input.keyboard.on('keydown-ENTER', () => { if (this.controlsModal) return; this.confirm(); });
     this.input.keyboard.on('keydown-ESC', () => {
-      if (this.medalsModal) { this.closeMedals(); return; }
       if (!this.controlsModal && this.botEdit) this.backToLobby();
     });
     this.input.keyboard.on('keydown', (e) => this.onControlsKey(e));
 
     this.buildMenu();
-    addFullscreenButtonWide(this, 2, 24, MENU.side);   // always-visible fullscreen toggle, in the header bar
+    addFullscreenButtonTopRight(this, 2, 24, MENU.side);   // always-visible fullscreen toggle, in the header bar
   }
 
   layer() { return this.add.container(0, 0); }
@@ -132,7 +132,7 @@ class MenuScene extends Phaser.Scene {
     L.add(this.add.text(MENU.side, MENU.captionY, this.botEdit ? this.botEdit.name.toUpperCase() + ': ESCOLHA O MECH' : 'ESCOLHA SEU MECH',
       { fontFamily: FONT, fontSize: '11px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(0, 0.5));
     L.add(this.add.text(MENU.gridX(), MENU.captionY,
-      `HABILIDADES DO MECH (${REGULAR_KEYS.join(' / ')})  +  SUPREMA (${ULT_KEY})`,
+      `HABILIDADES (${REGULAR_KEYS.join(' / ')})  ·  SUPREMA (${ULT_KEY})  ·  PASSIVA  ·  NATIVA (${NATIVE_KEY})`,
       { fontFamily: FONT, fontSize: '11px', color: '#9ca3af', fontStyle: 'bold' }).setOrigin(0, 0.5));
     L.add(this.add.text(CONFIG.VIEW_W - MENU.side, MENU.captionY,
       `MELHORIAS NO NV ${CONFIG.heroCommon.ascensionEvery} E ${CONFIG.heroCommon.ascensionEvery * 2}  ·  II OURO  ·  III ROXO`,
@@ -140,9 +140,7 @@ class MenuScene extends Phaser.Scene {
 
     let best = 0;
     try { best = parseInt(localStorage.getItem(CONFIG.score.bestKey) || '0', 10) || 0; } catch (e) { /* ignore */ }
-    L.add(this.add.text(MENU.side, 668, 'RECORDE  ' + best, { fontFamily: FONT, fontSize: '14px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0, 0.5));
-    L.add(this.add.text(MENU.side, 694, NATIVE_NOTE,
-      { fontFamily: FONT, fontSize: '11px', color: NATIVE_STYLE.css, fontStyle: 'bold' }).setOrigin(0, 0.5));
+    L.add(this.add.text(MENU.side, 675, 'RECORDE  ' + best, { fontFamily: FONT, fontSize: '14px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0, 0.5));
 
     // Clean footer bar: utility buttons in the center, primary JOGAR CTA on the right.
     const bh = 38, y = 656;
@@ -151,17 +149,11 @@ class MenuScene extends Phaser.Scene {
       this.btn(L, x0, y, bw, bh, 'CANCELAR', () => this.backToLobby(), 0x102033, 0x1e3a5f, 13);
       this.confirmBtn = this.btn(L, x0 + bw + gap, y, bw, bh, 'CONCLUIR', () => this.confirm(), 0x24563a, 0x7cf29a, 13);
     } else {
-      const unlockedN = typeof Meta !== 'undefined' ? Meta.load().unlocked.length : 0;
-      const bw = 138, gap = 10, x0 = 330;
+      const bw = 148, gap = 14, x0 = (CONFIG.VIEW_W - (bw * 2 + gap)) / 2;
       this.btn(L, x0, y, bw, bh, 'CONTROLES', () => this.openControls(), 0x102033, 0x1e3a5f, 12);
-      this.btn(L, x0 + (bw + gap), y, bw, bh, `MEDALHAS (${unlockedN}/${CONFIG.achievements.length})`, () => this.openMedals(), 0x102033, 0x38bdf8, 11);
-      this.btn(L, x0 + (bw + gap) * 2, y, bw, bh, 'WIKI', () => this.scene.start('WikiScene', { from: 'menu' }), 0x102033, 0x1e3a5f, 12);
-      const resBtn = this.btn(L, x0 + (bw + gap) * 3, y, bw, bh, 'TELA ' + Resolution.label(), () => {
-        Resolution.cycle(this.game);
-        resBtn.t.setText('TELA ' + Resolution.label());
-      }, 0x102033, 0x1e3a5f, 11);
+      this.btn(L, x0 + (bw + gap), y, bw, bh, 'WIKI', () => this.scene.start('WikiScene', { from: 'menu' }), 0x102033, 0x1e3a5f, 12);
       // Subtle map editor shortcut in the header bar, keeping the main footer focused.
-      this.btn(L, CONFIG.VIEW_W - MENU.side - 208, 3, 94, 22, 'EDITOR', () => this.scene.start('MapEditorScene'), 0x0b1622, 0x1e3a5f, 10);
+      this.btn(L, CONFIG.VIEW_W - MENU.side - CONFIG.ui.fullscreen.w - 8 - 94, 3, 94, 22, 'EDITOR', () => this.scene.start('MapEditorScene'), 0x0b1622, 0x1e3a5f, 10);
       this.confirmBtn = this.btn(L, CONFIG.VIEW_W - MENU.side - 190, y - 3, 190, 44, 'JOGAR  ▸', () => this.confirm(), 0x7a2a2a, 0xff6060, 16);
     }
 
@@ -175,10 +167,28 @@ class MenuScene extends Phaser.Scene {
     if (!this.skillGrid) return;
     this.skillGrid.removeAll(true);
     const hero = this.choice.hero, { cards, ultY } = MENU.layout(hero);
-    cards.forEach(c => this.makeSkillCard(this.skillGrid, hero, c.id, c.x, c.y, c.w, c.h));
-    this.skillGrid.add(this.add.text(MENU.gridX() + 2, ultY + MENU.ultHead / 2 - 1,
-      'SUPREMA  ·  TECLA ' + ULT_KEY + '  ·  RECARGA LONGA',
-      { fontFamily: FONT, fontSize: '11px', color: ULT_STYLE.css, fontStyle: 'bold' }).setOrigin(0, 0.5));
+    const labelY = ultY + MENU.ultHead / 2 - 1;
+    const handlers = {
+      skill: c => {
+        this.makeSkillCard(this.skillGrid, hero, c.id, c.x, c.y, c.w, c.h);
+        const def = CONFIG.skills[hero][c.id];
+        return def && def.ult ? { text: 'SUPREMA  ·  TECLA ' + ULT_KEY + '  ·  RECARGA LONGA', color: ULT_STYLE.css } : null;
+      },
+      passive: c => {
+        this.makePassiveCard(this.skillGrid, hero, c.x, c.y, c.w, c.h);
+        return { text: 'PASSIVA  ·  AUTOMÁTICA', color: Hero.passiveColor(hero) };
+      },
+      jetpack: c => {
+        this.makeJetpackCard(this.skillGrid, c.x, c.y, c.w, c.h);
+        return { text: 'NATIVA  ·  TECLA ' + NATIVE_KEY, color: NATIVE_STYLE.css };
+      },
+    };
+    cards.forEach(c => {
+      const head = handlers[c.kind](c);
+      if (head && c.y > ultY) {
+        this.skillGrid.add(this.add.text(c.x + 2, labelY, head.text, { fontFamily: FONT, fontSize: '10px', color: head.color, fontStyle: 'bold' }).setOrigin(0, 0.5));
+      }
+    });
   }
 
   // ---------------------------------------------------------------- controls
@@ -203,47 +213,6 @@ class MenuScene extends Phaser.Scene {
     if (this.controlsModal) { this.controlsModal.destroy(); this.controlsModal = null; }
   }
 
-  openMedals() {
-    if (this.medalsModal) return;
-    const L = this.medalsModal = this.layer().setDepth(1000);
-    L.add(this.add.rectangle(0, 0, 1280, 720, 0x000000, 0.78).setOrigin(0).setInteractive());
-    const X = 120, Y = 56, W = 1040, H = 608;
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0f172a, 0.98); bg.fillRoundedRect(X, Y, W, H, 10);
-    bg.lineStyle(2, 0x38bdf8, 0.9); bg.strokeRoundedRect(X, Y, W, H, 10);
-    L.add(bg);
-    const m = Meta.load();
-    L.add(this.add.text(X + 24, Y + 18, `MEDALHAS E CONQUISTAS  (${m.unlocked.length}/${CONFIG.achievements.length})`,
-      { fontFamily: FONT, fontSize: '20px', color: '#38bdf8', fontStyle: 'bold' }));
-    const totalWins = Object.values(m.winsByHero).reduce((a, b) => a + b, 0);
-    L.add(this.add.text(X + W - 24, Y + 22,
-      `Vitórias: ${totalWins}  ·  Infinito Máx.: Onda ${m.maxEndlessWave || '-'}  ·  Abates: ${m.totalKills}`,
-      { fontFamily: FONT, fontSize: '12px', color: '#cbd5e1' }).setOrigin(1, 0));
-
-    const cw = 486, ch = 82, gapX = 20, gapY = 10;
-    CONFIG.achievements.forEach((a, i) => {
-      const on = m.unlocked.includes(a.id);
-      const cx = X + 24 + (i % 2) * (cw + gapX), cy = Y + 64 + Math.floor(i / 2) * (ch + gapY);
-      const r = this.add.rectangle(cx, cy, cw, ch, on ? 0x162a3d : 0x111827).setOrigin(0).setStrokeStyle(2, on ? 0xffd23f : 0x374151);
-      L.add(r);
-      L.add(this.add.text(cx + 14, cy + 12, (on ? '★ ' : '○ ') + a.name,
-        { fontFamily: FONT, fontSize: '15px', color: on ? '#ffd23f' : '#9ca3af', fontStyle: 'bold' }));
-      L.add(this.add.text(cx + cw - 14, cy + 14, on ? 'DESBLOQUEADA' : 'BLOQUEADA',
-        { fontFamily: FONT, fontSize: '10px', color: on ? '#7cf29a' : '#6b7280', fontStyle: 'bold' }).setOrigin(1, 0));
-      L.add(this.add.text(cx + 14, cy + 36, a.desc,
-        { fontFamily: FONT, fontSize: '12px', color: on ? '#e5e7eb' : '#6b7280' }));
-      if (a.reward) {
-        L.add(this.add.text(cx + 14, cy + 56, 'Recompensa: ' + a.reward,
-          { fontFamily: FONT, fontSize: '11px', color: on ? '#38bdf8' : '#64748b', fontStyle: 'bold' }));
-      }
-    });
-    this.btn(L, 545, Y + H - 54, 190, 38, 'VOLTAR', () => this.closeMedals(), 0x7a2a2a, 0xff6060, 15);
-  }
-
-  closeMedals() {
-    if (this.medalsModal) { this.medalsModal.destroy(); this.medalsModal = null; }
-  }
-
   // A tab per hero: colour accent, name and picks count. Selecting it swaps the showcase and the skill grid.
   makeHeroTab(L, key, x, y, W, H) {
     const d = CONFIG.heroes[key];
@@ -260,7 +229,13 @@ class MenuScene extends Phaser.Scene {
     const accent = this.add.rectangle(x, y, 6, H, d.color).setOrigin(0);
     L.add([r, accent]);
     const short = Object.keys(CONFIG.heroes).length >= 4 ? d.name.split(' ')[0] : d.name;
-    L.add(this.add.text(x + 12, y + H / 2, short, { fontFamily: FONT, fontSize: '12px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0, 0.5));
+    const t = this.add.text(x + 6 + (W - 6) / 2, y + H / 2, short, {
+      fontFamily: FONT, fontSize: '12px', color: '#ffffff', fontStyle: 'bold',
+      align: 'center', wordWrap: { width: W - 18 },
+    }).setOrigin(0.5);
+    let size = 12;
+    while ((t.width > W - 14 || t.height > H - 8) && size > 8) { size -= 0.5; t.setFontSize(size + 'px'); }
+    L.add(t);
     this.heroCards[key] = { r, accent };
   }
 
@@ -275,31 +250,18 @@ class MenuScene extends Phaser.Scene {
     g.fillStyle(d.color, 0.1); g.fillRect(x, y, W, H);
     g.lineStyle(2, d.color, 0.6); g.strokeRect(x, y, W, H);
     S.add(g);
-    const cx = x + W / 2, fy = y + H - 64;
-    const skId = typeof Meta !== 'undefined' ? Meta.skinFor(key) : 'default';
-    const sk = CONFIG.skins[skId] || CONFIG.skins.default;
-    const s = addHeroOnRing(this, g, key, cx, fy, 200, V.menuScale);
+    const cx = x + W / 2, fy = y + H - 70;
+    const s = addHeroOnRing(this, g, key, cx, fy, 224, V.menuScale);
     if (s) {
-      if (sk.tint) s.setTint(sk.tint).setTintMode(Phaser.TintModes.MULTIPLY);
       S.add(s);
     } else {
-      g.fillStyle(sk.tint || d.color, 1); g.fillCircle(cx, fy - 90, 80);
-      g.lineStyle(4, 0xffffff, 1); g.strokeCircle(cx, fy - 90, 80);
+      g.fillStyle(d.color, 1); g.fillCircle(cx, fy - 120, 100);
+      g.lineStyle(4, 0xffffff, 1); g.strokeCircle(cx, fy - 120, 100);
     }
-    S.add(this.add.text(x + 18, y + 14, d.name.toUpperCase(), { fontFamily: FONT, fontSize: '28px', color: '#ffffff', fontStyle: 'bold' }));
-    if (!this.botEdit && typeof Meta !== 'undefined') {
-      const unlocked = Meta.unlockedSkins();
-      this.btn(S, x + W - 134, y + 14, 120, 26, 'SKIN: ' + sk.name.toUpperCase(), () => {
-        if (unlocked.length <= 1) { Sfx.play('error'); return; }
-        Meta.cycleSkin(key);
-        this.buildShowcase();
-      }, 0x102033, sk.ring || 0x38bdf8, 9).set(unlocked.length > 1);
-    }
-    S.add(this.add.text(x + 18, y + 54, d.tagline, { fontFamily: FONT, fontSize: '13px', color: '#9ca3af', wordWrap: { width: W - 36 } }));
-    const pd = CONFIG.passives[key];
+    S.add(this.add.text(x + 18, y + 12, d.name.toUpperCase(), { fontFamily: FONT, fontSize: '26px', color: '#ffffff', fontStyle: 'bold' }));
+    S.add(this.add.text(x + 18, y + 46, d.tagline, { fontFamily: FONT, fontSize: '13px', color: '#9ca3af', wordWrap: { width: W - 36 } }));
     const atkTxt = this.add.text(x + 18, y + H - 10, d.attackDesc, { fontFamily: FONT, fontSize: '11px', color: '#b9c3d1', wordWrap: { width: W - 36 } }).setOrigin(0, 1);
     S.add(atkTxt);
-    S.add(this.add.text(x + 18, atkTxt.y - atkTxt.height - 4, `Passiva — ${pd.name}: ${Hero.passiveSummary(key, 1)} (melhora a cada ${CONFIG.heroCommon.passiveEvery} níveis)`, { fontFamily: FONT, fontSize: '11px', color: Hero.passiveColor(key), wordWrap: { width: W - 36 } }).setOrigin(0, 1));
   }
 
   refreshHeroes() {
@@ -322,38 +284,74 @@ class MenuScene extends Phaser.Scene {
     }
   }
 
-  // Icon, name and cast line on top, the base description, then the two ascension tiers anchored to the
-  // card bottom so taller cards give the description the extra room.
-  makeSkillCard(L, hero, id, x, y, W, H) {
-    const def = CONFIG.skills[hero][id], { regular } = Hero.splitSkills(hero);
-    const key = def.ult ? ULT_KEY : REGULAR_KEYS[regular.indexOf(id)];
-    const r = this.add.rectangle(x, y, W, H, CARD_BG).setOrigin(0).setStrokeStyle(3, def.ult ? ULT_STYLE.accent : 0x374151);
+  // Shared card frame for all 6 abilities in the grid: icon, name and subtitle on top, base description in the middle,
+  // and two footer rows anchored to the bottom so taller cards give the description the extra room.
+  makeAbilityCard(L, { def, badge, badgeColor, stroke, sub, subColor, rows }, x, y, W, H) {
+    const r = this.add.rectangle(x, y, W, H, CARD_BG).setOrigin(0).setStrokeStyle(3, stroke);
     const g = this.add.graphics();
     g.fillStyle(0x1a2030, 1); g.fillRoundedRect(x + 14, y + 12, 40, 40, 6);
     drawSkillIcon(g, def, x + 34, y + 32, 13);
-    const how = def.cast === 'aim' ? 'Mirada' : 'Instantânea';
-    const badge = this.add.text(x + W - 12, y + 11, key || '', { fontFamily: FONT, fontSize: '17px', color: '#0f131a', fontStyle: 'bold', backgroundColor: def.ult ? ULT_STYLE.css : '#ffd23f', padding: { x: 7, y: 1 } }).setOrigin(1, 0);
-    L.add([r, g, badge]);
+    const tag = this.add.text(x + W - 12, y + 11, badge, { fontFamily: FONT, fontSize: '17px', color: '#0f131a', fontStyle: 'bold', backgroundColor: badgeColor, padding: { x: 7, y: 1 } }).setOrigin(1, 0);
+    L.add([r, g, tag]);
     L.add(this.add.text(x + 62, y + 9, def.name, { fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold', wordWrap: { width: W - 108 } }));
-    L.add(this.add.text(x + 64, y + 30, (def.ult ? 'SUPREMA · ' : '') + how + ' · ' + def.cd + 's' + (def.utility ? ' · utilidade' : ''), { fontFamily: FONT, fontSize: '10px', color: def.ult ? ULT_STYLE.css : '#9ca3af' }));
+    L.add(this.add.text(x + 64, y + 30, sub, { fontFamily: FONT, fontSize: '10px', color: subColor }));
 
     const tierH = 42, tiersTop = y + H - tierH * 2 - 4;
     this.fitText(L, x + 14, y + 58, def.desc,
       { fontFamily: FONT, fontSize: '11px', color: '#b9c3d1', lineSpacing: 1, wordWrap: { width: W - 28 } }, tiersTop - 8 - (y + 58));
 
     g.lineStyle(1, 0x263244, 1); g.lineBetween(x + 14, tiersTop - 5, x + W - 14, tiersTop - 5);
-
-    // The two ascension tiers, in the HUD's colours (II gold, III purple) with their earliest level.
-    TIER_STYLE.forEach((style, i) => {
-      const up = def.up[i];
-      if (!up) return;
+    rows.forEach((row, i) => {
+      if (!row) return;
       const line = tiersTop + i * tierH;
-      const lvl = CONFIG.heroCommon.ascensionEvery * (i + 1);
-      L.add(this.add.text(x + 14, line, `NÍVEL ${style.label}  ·  NV ${lvl}+  ·  ${up.name}`,
-        { fontFamily: FONT, fontSize: '10px', color: style.color, fontStyle: 'bold' }));
-      this.fitText(L, x + 14, line + 13, up.desc,
+      L.add(this.add.text(x + 14, line, row.head, { fontFamily: FONT, fontSize: '10px', color: row.color, fontStyle: 'bold' }));
+      this.fitText(L, x + 14, line + 13, row.text,
         { fontFamily: FONT, fontSize: '10px', color: '#9ca3af', lineSpacing: 0, wordWrap: { width: W - 28 } }, tierH - 15);
     });
+  }
+
+  makeSkillCard(L, hero, id, x, y, W, H) {
+    const def = CONFIG.skills[hero][id], { regular } = Hero.splitSkills(hero);
+    const key = def.ult ? ULT_KEY : REGULAR_KEYS[regular.indexOf(id)];
+    const how = def.cast === 'aim' ? 'Mirada' : 'Instantânea';
+    this.makeAbilityCard(L, {
+      def, badge: key || '', badgeColor: def.ult ? ULT_STYLE.css : '#ffd23f',
+      stroke: def.ult ? ULT_STYLE.accent : 0x374151,
+      sub: (def.ult ? 'SUPREMA · ' : '') + how + ' · ' + def.cd + 's' + (def.utility ? ' · utilidade' : ''),
+      subColor: def.ult ? ULT_STYLE.css : '#9ca3af',
+      // The two ascension tiers, in the HUD's colours (II gold, III purple) with their earliest level.
+      rows: TIER_STYLE.map((style, i) => {
+        const up = def.up[i];
+        if (!up) return null;
+        const lvl = CONFIG.heroCommon.ascensionEvery * (i + 1);
+        return { head: `NÍVEL ${style.label}  ·  NV ${lvl}+  ·  ${up.name}`, color: style.color, text: up.desc };
+      }),
+    }, x, y, W, H);
+  }
+
+  makePassiveCard(L, hero, x, y, W, H) {
+    const pd = CONFIG.passives[hero], every = CONFIG.heroCommon.passiveEvery, maxLv = CONFIG.waves.finalWave;
+    const maxRank = Hero.passiveStats(hero, maxLv).rank, color = Hero.passiveColor(hero);
+    this.makeAbilityCard(L, {
+      def: pd, badge: 'P', badgeColor: color, stroke: pd.color,
+      sub: `PASSIVA · melhora a cada ${every} nv`, subColor: color,
+      rows: [
+        { head: 'NÍVEL 1 (BASE)', color: '#9ca3af', text: Hero.passiveSummary(hero, 1) },
+        { head: `NÍVEL ${maxLv} (MÁX. · NV ${maxRank})`, color: '#ffd23f', text: Hero.passiveSummary(hero, maxLv) },
+      ],
+    }, x, y, W, H);
+  }
+
+  makeJetpackCard(L, x, y, W, H) {
+    const J = CONFIG.jetpack;
+    this.makeAbilityCard(L, {
+      def: J, badge: NATIVE_KEY, badgeColor: NATIVE_STYLE.css, stroke: NATIVE_STYLE.rim,
+      sub: `NATIVA · Instantânea · ${J.cd}s`, subColor: NATIVE_STYLE.css,
+      rows: [
+        { head: 'DESLOCAMENTO', color: NATIVE_STYLE.css, text: `${String(J.speedMul).replace('.', ',')}× veloc. · ${J.duration}s de voo · ignora terreno` },
+        { head: 'FIXA · SEM APRIMORAMENTOS', color: '#9ca3af', text: `Recarga fixa de ${J.cd}s · tecla ${NATIVE_KEY} sempre disponível` },
+      ],
+    }, x, y, W, H);
   }
 
   // The bottom-right button (confirmBtn) and Enter. PLAY: open the lobby with this hero.

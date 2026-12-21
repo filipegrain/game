@@ -58,12 +58,6 @@ class Hero extends Unit {
     this.aegisMoveT = 0;
     this.salvoT = 0;
     this.cryoShatterCd = 0;
-    this.skinTint = null;
-    this.skinRing = null;
-    if (typeof Meta !== 'undefined' && !scene.headless) {
-      const sk = CONFIG.skins[Meta.skinFor(heroKey)];
-      if (sk) { this.skinTint = sk.tint || null; this.skinRing = sk.ring || null; }
-    }
     this.shieldHp = 0;       // Aegis Core shield
     this.shieldCd = 0;       // s until the next shield
     this.wardHp = 0;         // Runic Ward shield (a separate pool: it is spent before the Aegis shield)
@@ -106,7 +100,7 @@ class Hero extends Unit {
       if (!Feel.enabled) return;
       const sq = CONFIG.view.squash;
       drawShadow(g, 0, 0, r * 2.3, r * 2.3 * sq);
-      g.lineStyle(2, this.skinRing || this.color, CONFIG.view.heroSprite.ringAlpha); g.strokeEllipse(0, 0, r * 2.1, r * 2.1 * sq);
+      g.lineStyle(2, this.color, CONFIG.view.heroSprite.ringAlpha); g.strokeEllipse(0, 0, r * 2.1, r * 2.1 * sq);
       this.sprite.tint(color, this.status.frozen);
       return;
     }

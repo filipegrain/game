@@ -12,11 +12,10 @@ Abra `index.html` no navegador. O Phaser 4 carrega via CDN (requer conexão à i
 python -m http.server   # depois abra http://localhost:8000
 ```
 
-No menu (**LITORAL DEFENSE**), escolha um Mech para ver suas 3 habilidades e 1 suprema (a grade continua 3+1; a Mochila a Jato é nativa, fixa em **D**), e pressione **Enter** ou **JOGAR** para abrir o lobby:
+No menu (**LITORAL DEFENSE**), escolha um Mech para ver suas 3 habilidades, 1 suprema, a passiva única e a **Mochila a Jato** nativa (fixa em **D**), e pressione **Enter** ou **JOGAR** para abrir o lobby:
 
 - **INICIAR** (ou **Enter**) começa a partida (co-op em tempo real de 3 a 6 Mechs; bots completam o esquadrão automaticamente até no mínimo 3 Mechs).
 - **DIFICULDADE** alterna entre **Normal** e **Difícil**.
-- **MEDALHAS & SKINS** no menu principal acompanham conquistas permanentes e liberam skins para os Jaegers.
 - **+ ADICIONAR BOT** adiciona bots aliados na equipe (de 2 a 5 bots no lobby local), permitindo configurar o Mech (**TROCAR MECH**) e estilo de jogo (**ESTILO**).
 - **Co-op Online**: digite seu nome e clique em **CRIAR SALA** ou digite um código e clique em **ENTRAR**.
 
@@ -84,7 +83,7 @@ Flags da simulação: `--hero`, `--loadout`, `--party`, `--strategy`, `--seeds`,
 src/scenes/     menu, lobby, loading, game, HUD, wiki, game over, editor de mapa
 src/entities/   mechs (heróis), kaijus, chefes, aliados, defesas, baterias, base, projéteis
 src/heroes/     kits de habilidades dos 3 mechs
-src/systems/    ondas, eventos, pathing, terreno 2D, combate, economia, módulos, relíquias, meta, rede
+src/systems/    ondas, eventos, pathing, terreno 2D, combate, economia, módulos, relíquias, rede
 src/sim/        bot de simulação e relatórios
 server/         servidor co-op (WebSocket + salas)
 tools/          gerador de pixel art 2.5D (tools/pixelart/build.mjs) e CLI da simulação

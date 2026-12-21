@@ -23,10 +23,6 @@ class GameOverScene extends Phaser.Scene {
     this.g = this.add.graphics();
     const titleTxt = d.won ? (d.endlessWave > 30 ? 'VITÓRIA · INFINITO ONDA ' + d.endlessWave : 'VITÓRIA') : 'A BASE DE DEFESA CAIU';
     this.add.text(640, 26, titleTxt, { fontFamily: FONT, fontSize: '32px', color: d.won ? GO.gold : '#ff5050', fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5);
-    if (d.newlyUnlocked && d.newlyUnlocked.length) {
-      const names = d.newlyUnlocked.map(id => (CONFIG.achievements.find(a => a.id === id) || { name: id }).name).join(' · ');
-      this.add.text(640, 48, '★ NOVA MEDALHA: ' + names, { fontFamily: FONT, fontSize: '12px', color: '#38bdf8', fontStyle: 'bold' }).setOrigin(0.5);
-    }
 
     // summary strip
     const strip = [
@@ -62,7 +58,7 @@ class GameOverScene extends Phaser.Scene {
     const retry = () => d.online ? this.scene.start('LobbyScene', { hero: d.hero, skills: d.skills }) : this.scene.start('GameScene', { party: d.party, match: d.match });
     mk(420, 'Jogar Novamente', 0x7a2a2a, retry);
     mk(660, 'Menu', 0x1f2937, () => this.scene.start('MenuScene', { hero: d.hero }));
-    addFullscreenButtonWide(this, 8, 28);
+    addFullscreenButtonTopRight(this, 8, 28);
     this.input.keyboard.on('keydown-ENTER', retry);
   }
 

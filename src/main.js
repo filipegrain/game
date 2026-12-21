@@ -6,8 +6,8 @@ Resolution.install();
 SpriteBank.preload().then(() => { game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  width: Resolution.current.w,     // the layout stays CONFIG.VIEW_W × VIEW_H: cameras zoom by Resolution.scale
-  height: Resolution.current.h,
+  width: CONFIG.RENDER_W,     // the layout stays CONFIG.VIEW_W × VIEW_H: cameras zoom by Resolution.scale
+  height: CONFIG.RENDER_H,
   backgroundColor: '#0b0d12',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   render: { antialias: false, pixelArt: true, roundPixels: true },   // crisp 2D pixel art

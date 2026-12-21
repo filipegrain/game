@@ -53,6 +53,7 @@ class GameScene extends Phaser.Scene {
     this.buildings = [];
     this.towers = [];
     this.projectiles = [];
+    this.plasmaWalls = [];
     this.stats = { kills: 0, time: 0, wavesCleared: 0, eventsCompleted: 0 };
     this.nameTags = null;        // co-op player names above the heroes (drawNameTags); the scene object outlives a restart
     this.cursorMode = null;      // null | 'attack'

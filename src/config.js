@@ -393,7 +393,7 @@ const CONFIG = {
       speed: 255, accel: 9000, acquireRange: 220,
       perLevel: { hp: 95, hpRegen: 0.8, damage: 7.5, attackSpeed: 0.035, speed: 0.008 },
       attack: 'cleave', cleaveReach: 82, cleaveArc: 120, cleaveKnock: 60, attackDesc: 'Ataque: Lâmina de Plasma atinge todos os kaijus em cone à frente',
-      desc: 'Jaeger de combate corpo a corpo com Lâmina de Plasma e blindagem pesada. A maior vida e armadura permitem segurar uma rota sozinho enquanto propulsões, saltos, o sinalizador tático e o ciclone de plasma dominam a linha de frente.',
+      desc: 'Jaeger de combate corpo a corpo com Lâmina de Plasma e blindagem pesada. A maior vida e armadura permitem segurar a linha de frente com provocações, propulsões em área, o sinalizador tático e o ciclone de plasma.',
     },
     mage: {
       name: 'Chumbo Grosso', tagline: 'Artilharia · frágil · ágil · esferas explosivas', color: 0xa855f7, radius: 13,
@@ -402,7 +402,7 @@ const CONFIG = {
       speed: 290, accel: 9000, acquireRange: 300,
       perLevel: { hp: 75, hpRegen: 0.35, damage: 7.0, attackSpeed: 0.04, speed: 0.015 },
       attack: 'splash', splashRadius: 68, projSpeed: 820, attackDesc: 'Ataque: esfera de plasma que explode em pequena área',
-      desc: 'Jaeger de artilharia de plasma, esferas explosivas, criogenia e arcos elétricos. Com a menor vida do trio, sobrevive mantendo distância e reposicionando antes que a horda alcance seu chassi.',
+      desc: 'Jaeger de artilharia de plasma, esferas explosivas, paredes de plasma e arcos elétricos. Com a menor vida do trio, controla zonas e amplifica o poder de fogo do time mantendo distância.',
     },
     archer: {
       name: 'Onça Atômica', tagline: 'Longo alcance · canhão duplo · disparos divididos', color: 0x22c55e, radius: 13,
@@ -433,6 +433,7 @@ const CONFIG = {
     // Skills scale with hero level (per level above 1)
     skillScaling: { damage: 0.065, radius: 0.015, duration: 0.018, cdr: 0.015, cdrCap: 0.3 },
     totalCdrCap: 0.4,        // level cdr + item cdr combined
+    vulnCap: 0.55,           // max combined vulnerability + mark bonus on a single enemy (+55%)
   },
 
   // Native skill of every mech: fixed key, always available, not picked and with no ascension tiers. The mech flies
@@ -484,16 +485,17 @@ const CONFIG = {
   skills: {
     warrior: {
       charge: {
-        name: 'Propulsão Bruta', cast: 'aim', aim: 'dash', cd: 8, range: 320, speed: 1400, width: 26, minDist: 80, damage: 100, adMul: 1.6, stun: 1, knock: 260, move: true,
-        icon: ['triangle', 0x9cc8ff], desc: 'Avança na direção do cursor. O primeiro kaiju atingido fica atordoado por 1s; todos no caminho recebem dano e são empurrados.',
-        up: [{ name: 'Aríete Titânico', desc: 'Carrega o primeiro kaiju atingido e o arremessa no fim da propulsão causando +100% de dano e 0,8s de atordoamento.', carry: true, slamMul: 1, slamStun: 0.8, carryStun: 0.2 },
-        { name: 'Onda de Impacto', desc: 'A propulsão termina com uma onda de choque de 150px que atordoa; cada kaiju atingido reduz 0,5s da recarga, até metade dela.', shockRadius: 150, shockStun: 0.6, shockKnock: 240, shockMul: 0.6, cdRefund: 0.5, refundCap: 0.5 }]
+        name: 'Propulsão Bruta', cast: 'aim', aim: 'dash', cd: 8, range: 320, speed: 1200, radius: 105, minDist: 80, damage: 95, adMul: 1.5, stun: 0.7, knock: 220, move: true,
+        trailTime: 3, trailWidth: 75, trailHaste: 1.3, trailHasteTime: 1.5, trailMinDist: 20, trailTick: 0.25,
+        icon: ['triangle', 0x9cc8ff], desc: 'Avança na direção do cursor atacando em área todos os kaijus ao redor durante o trajeto. Deixa um rastro de vanguarda por 3s que acelera aliados em +30%.',
+        up: [{ name: 'Aríete de Vanguarda', desc: 'Aumenta o raio do ataque em área durante o avanço para 135px, +25% de dano e o rastro também concede +20% de velocidade de ataque a aliados.', radius: 135, damage: 120, adMul: 1.85, trailAtkSpeed: 0.2 },
+        { name: 'Onda de Impacto', desc: 'A propulsão termina com uma onda de choque de 160px que atordoa; cada kaiju atingido reduz 0,5s da recarga, até metade dela.', shockRadius: 160, shockStun: 0.7, shockKnock: 260, shockMul: 0.7, cdRefund: 0.5, refundCap: 0.5 }]
       },
-      leap: {
-        name: 'Salto Sísmico', cast: 'aim', aim: 'circle', cd: 10, range: 300, radius: 120, airTime: 0.45, damage: 80, adMul: 1.4, knock: 300, move: true,
-        icon: ['hexagon', 0xffb347], desc: 'Salta até o ponto alvo. A aterrissagem atinge tudo ao redor e arremessa os kaijus para longe.',
-        up: [{ name: 'Cratera Termal', desc: 'A queda abre uma cratera por 3s que desacelera em 45% e queima; o salto fica 25% mais rápido.', airTime: 0.34, craterTime: 3, craterRadius: 0.8, craterSlow: 0.55, craterDps: 45 },
-        { name: 'Réplica Sísmica', desc: 'A cratera explode novamente 1,2s depois com dano total e 0,6s de atordoamento; +150 de alcance.', range: 450, aftershock: 1.2, aftershockStun: 0.6 }]
+      taunt: {
+        name: 'Grito de Desafio', anim: 'block', cast: 'instant', cd: 13, radius: 220, duration: 3.5, armor: 10, atkSpeed: 0.25, vuln: 0.15, allyArmor: 6, allyShield: 0.10, damage: 45, adMul: 0.6, utility: true,
+        icon: ['hexagon', 0xffb347], desc: 'Provoca kaijus próximos a atacarem você por 3,5s (+15% de vulnerabilidade). Ganha +10 de armadura e +25% de velocidade de ataque; aliados próximos ganham +6 de armadura e escudo de 10% da vida.',
+        up: [{ name: 'Blindagem de Esquadrão', desc: 'Raio 300px, duração 4,5s, +15 de armadura, +20% vulnerabilidade nos inimigos; aliados ganham +10 de armadura e escudo de 14%.', radius: 300, duration: 4.5, armor: 15, vuln: 0.2, allyArmor: 10, allyShield: 0.14 },
+        { name: 'Retaliação Sísmica', desc: 'Enquanto ativo, pulsa a cada 1,2s causando dano de impacto em área e curando aliados próximos em 1,5% da vida máxima.', pulseEvery: 1.2, pulseRadius: 210, pulseDamage: 55, pulseAdMul: 0.8, pulseKnock: 120, pulseHeal: 0.015 }]
       },
       banner: {
         name: 'Sinalizador Tático', anim: 'block', cast: 'aim', aim: 'circle', cd: 18, range: 400, radius: 190, duration: 8, atkSpeed: 0.5, vuln: 0.3,
@@ -505,24 +507,24 @@ const CONFIG = {
       // Whirlwind (ultimate): every `tick` s for `duration` s, hits every enemy within `radius` (full circle). Basic
       // attacks keep going while it spins; `pull` (tier III) drags enemies inside toward the warrior, px/s.
       whirlwind: {
-        name: 'Ciclone de Plasma', ult: true, cast: 'instant', cd: 25, radius: 120, duration: 4, tick: 0.25, adMul: 0.85, moveMul: 0.8, knock: 25,
-        icon: ['circle', 0x7ee8ff], desc: 'Gira por 4s, atingindo todos os kaijus ao redor quatro vezes por segundo. Seus ataques básicos continuam e você pode se mover um pouco mais devagar.',
+        name: 'Ciclone de Plasma', ult: true, cast: 'instant', cd: 25, radius: 120, duration: 4, tick: 0.25, adMul: 0.85, moveMul: 0.8, knock: 25, weaken: 0.2, weakenTime: 0.8,
+        icon: ['circle', 0x7ee8ff], desc: 'Gira por 4s, atingindo kaijus ao redor quatro vezes por segundo e reduzindo em 20% o dano que eles causam a outros aliados. Seus ataques básicos continuam.',
         up: [{ name: 'Turbina Extrema', desc: 'O giro alcança 30% mais longe e dura 6s.', radius: 145, duration: 6 },
         { name: 'Vórtice de Aço', desc: 'O ciclone puxa os kaijus para dentro e você se move em velocidade máxima.', pull: 170, moveMul: 1 }]
       },
     },
     mage: {
       lightning: {
-        name: 'Arco Tesla', cast: 'aim', aim: 'target', cd: 5.5, range: 560, damage: 440, adMul: 1.0, jumps: 10, jumpRange: 240, falloff: 0.9,
-        icon: ['triangle', 0x7ee8ff], desc: 'Dispara um arco elétrico que salta entre até 11 kaijus, um pouco mais fraco a cada salto.',
+        name: 'Arco Tesla', cast: 'aim', aim: 'target', cd: 5.5, range: 560, damage: 440, adMul: 1.6, jumps: 10, jumpRange: 240, falloff: 0.9, allyAtkSpeed: 0.15, allyBuffTime: 2.5, allyBuffRadius: 120, allyRelays: 3,
+        icon: ['triangle', 0x7ee8ff], desc: 'Dispara um arco elétrico que salta entre até 11 kaijus. Pode saltar através de aliados para estender o alcance e energiza aliados próximos (+15% vel. de ataque por 2,5s).',
         up: [{ name: 'Tempestade de Íons', desc: 'Mais quatro saltos com maior alcance; kaijus atingidos ficam lentos.', jumps: 14, jumpRange: 320, slow: 0.7, slowTime: 1 },
         { name: 'Nuvem Ionizada', desc: 'Uma nuvem elétrica permanece sobre o último alvo, atingindo até 3 kaijus próximos por 3,5s.', cloudTime: 3.5, cloudRange: 230, cloudEvery: 0.4, cloudMul: 0.45, cloudTargets: 3 }]
       },
-      freeze: {
-        name: 'Descarga Criogênica', anim: 'spell2', cast: 'aim', aim: 'circle', cd: 12, range: 500, radius: 130, damage: 120, adMul: 0.8, freeze: 1.2,
-        icon: ['hexagon', 0x5ee0ff], desc: 'Congela kaijus na área, prendendo-os no lugar.',
-        up: [{ name: 'Permafrost', desc: 'Deixa um campo criogênico por 2,5s que desacelera em 60% e causa dano contínuo a quem entrar.', fieldTime: 2.5, fieldTick: 0.5, fieldSlow: 0.4, fieldDps: 40 },
-        { name: 'Zero Absoluto', desc: 'Kaijus congelados que morrem estilhaçam, congelando e ferindo os próximos; kaijus congelados recebem 20% mais dano.', shatter: true, shatterRadius: 120, shatterStun: 0.5, shatterMul: 0.85, bonusVuln: 0.2 }]
+      wall: {
+        name: 'Parede de Plasma', anim: 'spell2', cast: 'aim', aim: 'wall', cd: 11, range: 500, length: 220, thick: 36, duration: 5, dps: 82, tick: 0.4, slow: 0.45, slowLinger: 0.35, root: 0.55, ampMul: 0.15, allyHaste: 1.3, allyHasteTime: 2, allyShield: 0.1, allyShieldTime: 2.5, allyShieldCd: 2.0,
+        icon: ['hexagon', 0xe879f9], desc: 'Ergue uma parede de plasma por 5s: kaijus sofrem breve enraizamento (0,55s) ao primeiro contato, dano por segundo e 55% de lentidão. Projéteis aliados que a cruzam ganham +15% de dano e queimadura; aliados ganham velocidade e escudo.',
+        up: [{ name: 'Barreira Hipercarregada', desc: 'Parede maior (300px), dura 7s, enraíza por 0,75s, desacelera em 65% e amplifica projéteis aliados em +25%.', length: 300, duration: 7, root: 0.75, slow: 0.35, ampMul: 0.25 },
+        { name: 'Ruptura de Plasma', desc: 'Kaijus na parede recebem +20% de vulnerabilidade; ao expirar, a parede explode causando dano em área e 0,5s de atordoamento.', vuln: 0.2, eruptMul: 2.2, eruptStun: 0.5, eruptPad: 50 }]
       },
       pool: {
         name: 'Vazamento Tóxico', cast: 'aim', aim: 'circle', cd: 10, range: 450, radius: 115, duration: 5, dps: 48, tick: 0.5, slow: 0.7,
@@ -551,16 +553,16 @@ const CONFIG = {
         { name: 'Chuva de Aço', desc: 'A zona cresce 50% e termina com uma salva massiva que empurra todos os kaijus.', grow: 0.5, finale: true, finaleKnock: 260, finaleRadius: 1.15, finaleMul: 4 }]
       },
       trap: {
-        name: 'Mina Terrestre', cast: 'aim', aim: 'circle', cd: 6, range: 420, radius: 110, trigger: 34, arm: 0.3, life: 60, max: 3, damage: 155, root: 1.5,
-        icon: ['square', 0xf97316], desc: 'Instala uma mina (até 3). O primeiro kaiju a pisar detona uma explosão que prende todos os próximos.',
+        name: 'Mina Terrestre', cast: 'aim', aim: 'circle', cd: 6, range: 420, radius: 110, trigger: 34, arm: 0.3, life: 60, max: 3, damage: 155, root: 1.5, markVuln: 0.2, markTime: 4,
+        icon: ['square', 0xf97316], desc: 'Instala uma mina (até 3). Ao detonar, prende kaijus próximos e aplica Marca de Alvo (+20% de dano recebido de qualquer aliado por 4s).',
         up: [{ name: 'Submunições', desc: 'A mina espalha três cargas secundárias que detonam 0,25s depois.', cluster: 3, clusterRadius: 90, clusterDelay: 0.25, clusterOffset: 55, clusterMul: 0.45 },
         { name: 'Rede de Demolição', desc: 'Uma mina detona todas as minas armadas e as explosões deixam o solo incendiado.', network: true, scorchTime: 3, scorchDps: 40 }]
       },
       rapid: {
-        name: 'Sobrecarga Balística', ult: true, cast: 'instant', cd: 26, duration: 7, atkSpeed: 1.2, dmgBonus: 0.35, utility: true,
-        icon: ['circle', 0xfde047], desc: 'Aumenta em 120% a cadência e em 35% o dano dos disparos por 7s, permitindo atirar em movimento.',
-        up: [{ name: 'Fogo Supressor', desc: 'Seus disparos desaceleram e a Sobrecarga dura 2s a mais.', duration: 9, suppress: 0.7, suppressTime: 1 },
-        { name: 'Tempestade de Chumbo', desc: 'Cada ataque dispara projéteis perfurantes em mais três kaijus próximos e você se move 20% mais rápido.', multi: 3, moveBoost: 0.2, multiRange: 340, multiSpeed: 1300, multiDist: 520, multiMul: 0.85, multiPierce: 2 }]
+        name: 'Sobrecarga Balística', ult: true, cast: 'instant', cd: 26, duration: 7, atkSpeed: 1.2, dmgBonus: 0.35, moveMul: 0.5, auraRadius: 240, auraTick: 0.35, auraLinger: 0.5, allyAtkSpeed: 0.2, utility: true,
+        icon: ['circle', 0xfde047], desc: 'Aumenta em 120% a cadência e em 35% o dano por 7s, permitindo atirar em movimento, mas reduz sua velocidade pela metade. Aliados próximos ganham +20% de velocidade de ataque.',
+        up: [{ name: 'Fogo Supressor', desc: 'Seus disparos desaceleram, a Sobrecarga dura 2s a mais e o alcance da aura aliada aumenta para 300px.', duration: 9, suppress: 0.7, suppressTime: 1, auraRadius: 300 },
+        { name: 'Tempestade de Chumbo', desc: 'Cada ataque dispara projéteis perfurantes em mais três kaijus próximos; a aura concede +30% vel. de ataque e +6 armadura a aliados.', multi: 3, allyAtkSpeed: 0.3, allyArmor: 6, multiRange: 340, multiSpeed: 1300, multiDist: 520, multiMul: 0.85, multiPierce: 2 }]
       },
     },
   },
@@ -875,12 +877,12 @@ const CONFIG = {
       flankSafeMinDist: 28,     // px: skip the flank spot when it is already this close
       flankOrderTol: 32,        // px: re-issue the flank move only when the spot moved this far
       // skills: channel interrupts, cast ordering and ascension priorities
-      channelInterruptOrder: ['freeze', 'charge', 'trap'],  // priority when interrupting a summon channel
+      channelInterruptOrder: ['wall', 'charge', 'trap'],  // priority when interrupting a summon channel
       channelInterruptPad: 40,  // px beyond the skill's range still accepted for the interrupt
-      castPriority: { banner: 1, freeze: 2, pool: 2, rain: 2, rapid: 2, charge: 3, leap: 3, trap: 3, volley: 3, lightning: 4, meteor: 4, whirlwind: 4 },
+      castPriority: { banner: 1, taunt: 1, wall: 2, pool: 2, rain: 2, rapid: 2, charge: 3, trap: 3, volley: 3, lightning: 4, meteor: 4, whirlwind: 4 },
       castPriorityDefault: 5,   // skills missing from castPriority
       coreSkills: {             // ascension picks: rush these to max tier before levelling the rest evenly
-        warrior: ['whirlwind', 'banner'], mage: ['meteor', 'freeze'], archer: ['rain', 'trap'],
+        warrior: ['whirlwind', 'banner'], mage: ['meteor', 'wall'], archer: ['rain', 'trap'],
       },
       // spending & tower placement
       mineCap: 4,            // mines to build before upgrading existing ones
@@ -914,8 +916,8 @@ const CONFIG = {
     // Skill loadouts the bot plays (every job runs once per loadout). Skill ids from CONFIG.skills[hero], Q/W/E/R in
     // order: three regular skills, then the ultimate.
     loadouts: {
-      warrior: { default: ['charge', 'leap', 'banner', 'whirlwind'] },
-      mage: { default: ['lightning', 'freeze', 'pool', 'meteor'] },
+      warrior: { default: ['charge', 'taunt', 'banner', 'whirlwind'] },
+      mage: { default: ['lightning', 'wall', 'pool', 'meteor'] },
       archer: { default: ['volley', 'rain', 'trap', 'rapid'] },
     },
 

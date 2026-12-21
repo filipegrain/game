@@ -4,6 +4,7 @@ class ArcherKit extends HeroKit {
   constructor(hero) {
     super(hero);
     this.rapidT = 0;     // Rapid Fire
+    this.rapidAuraT = 0;
     this.rapidDef = null;
     this.traps = [];
   }
@@ -11,7 +12,7 @@ class ArcherKit extends HeroKit {
   drawEmblem(g) { g.lineStyle(2, 0xfef3c7, 1); g.beginPath(); g.arc(-2, 0, 7, -1.2, 1.2); g.strokePath(); g.lineBetween(-2, 0, 7, 0); }
 
   get moveShoot() { return this.rapidT > 0; }
-  get moveMul() { return this.rapidT > 0 && this.rapidDef && this.rapidDef.moveBoost ? 1 + this.rapidDef.moveBoost : 1; }
+  get moveMul() { return this.rapidT > 0 && this.rapidDef ? (this.rapidDef.moveMul || 0.5) : 1; }
   get basicDmgMul() { return this.rapidT > 0 && this.rapidDef && this.rapidDef.dmgBonus ? 1 + this.rapidDef.dmgBonus : 1; }
 
   onBasicHit(e) {
@@ -167,7 +168,10 @@ class ArcherKit extends HeroKit {
     const h = this.hero, r = h.skillRadius(def.radius), dmg = this.dmg(def), root = h.skillDuration(def.root);
     for (const e of Combat.enemiesInRadius(trap.x, trap.y, r)) {
       this.hit(e, dmg, def, { color: '#fdba74' });
-      if (e.alive) e.applyStun(root);
+      if (e.alive) {
+        e.applyStun(root);
+        if (def.markVuln) e.applyMark(def.markVuln, h.skillDuration(def.markTime || 4));
+      }
     }
     Feel.ring(trap.x, trap.y, r, 0xf97316, { duration: 320, width: 7, fill: true });
     Feel.burst(trap.x, trap.y, 0xf97316, 18);
@@ -208,11 +212,12 @@ class ArcherKit extends HeroKit {
     return false;
   }
 
-  // ---------------------------------------------------------------- Rapid Fire
+  // ---------------------------------------------------------------- Rapid Fire (half move speed + Coordinated Fire aura)
   rapid(def) {
     const h = this.hero, t = h.skillDuration(def.duration);
     h.applyAtkSpeed(def.atkSpeed, t, 'rapid');
     this.rapidT = t;
+    this.rapidAuraT = 0;
     this.rapidDef = def;
     Feel.ring(h.x, h.y, 50, 0xfde047, { from: 10, duration: 300, width: 4 });
     Sfx.play('ready');
@@ -220,7 +225,23 @@ class ArcherKit extends HeroKit {
 
   update(dt) {
     super.update(dt);
-    if (this.rapidT > 0) this.rapidT -= dt;
+    if (this.rapidT > 0) {
+      this.rapidT -= dt;
+      const d = this.rapidDef, h = this.hero;
+      if (d && d.auraRadius && h.alive) {
+        this.rapidAuraT -= dt;
+        if (this.rapidAuraT <= 0) {
+          this.rapidAuraT += d.auraTick;
+          const ar = h.skillRadius(d.auraRadius);
+          for (const u of Combat.playerUnitsInRadius(h.x, h.y, ar)) {
+            if (u === h) continue;
+            if (d.allyAtkSpeed) u.applyAtkSpeed(d.allyAtkSpeed, d.auraLinger, 'rapidAura');
+            if (d.allyArmor) u.applyArmor(d.allyArmor, d.auraLinger);
+          }
+          Feel.ring(h.x, h.y, ar, 0xfde047, { from: ar * 0.85, duration: 320, width: 2 });
+        }
+      }
+    }
     if (this.rapidT <= 0) this.rapidDef = null;
   }
 }

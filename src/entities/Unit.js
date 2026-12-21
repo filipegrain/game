@@ -22,8 +22,11 @@ class Unit {
       hasteMul: 1, hasteT: 0,
       atkBuffs: {}, armorBonus: 0, armorT: 0, frozen: false,
       vuln: 0, vulnT: 0, markVuln: 0, markT: 0, polyT: 0,   // extra damage taken (War Banner, Hunter's Mark); Polymorph
+      weakenMul: 0, weakenT: 0, weakenSource: null,         // reduced damage dealt to targets other than weakenSource
       burnT: 0, toxicT: 0, shockT: 0, comboCd: 0,          // elemental combo tags
     };
+    this.tempShieldHp = 0;
+    this.tempShieldT = 0;
     this.flashT = 0;
     const headless = scene.headless;
     this.nav = { goal: null, path: null, idx: 0, repath: 0 };
@@ -118,11 +121,30 @@ class Unit {
     else b.t = Math.max(b.t, t);
   }
   applyArmor(bonus, t) { const s = this.status; s.armorBonus = Math.max(s.armorT > 0 ? s.armorBonus : 0, bonus); s.armorT = Math.max(s.armorT, t); }
+  applyHaste(mul, t) { const s = this.status; s.hasteMul = Math.max(s.hasteT > 0 ? s.hasteMul : 1, mul); s.hasteT = Math.max(s.hasteT, t); }
+  applyTaunt(by, t) { const s = this.status; s.tauntBy = by; s.tauntT = Math.max(s.tauntT, t); }
+  applyWeaken(mul, t, source) { const s = this.status; s.weakenMul = Math.max(s.weakenT > 0 ? s.weakenMul : 0, mul); s.weakenT = Math.max(s.weakenT, t); s.weakenSource = source; }
+  applyTempShield(amount, t) {
+    if (!this.alive || amount <= 0) return;
+    this.tempShieldHp = Math.max(this.tempShieldT > 0 ? this.tempShieldHp : 0, amount);
+    this.tempShieldT = Math.max(this.tempShieldT, t);
+  }
+  absorb(dmg) {
+    if (this.tempShieldHp <= 0) return 0;
+    const absorbed = Math.min(this.tempShieldHp, dmg);
+    this.tempShieldHp -= absorbed;
+    if (this.tempShieldHp <= 0) { this.tempShieldHp = 0; this.tempShieldT = 0; }
+    return absorbed;
+  }
   applyVuln(v, t) { const s = this.status; s.vuln = Math.max(s.vulnT > 0 ? s.vuln : 0, v); s.vulnT = Math.max(s.vulnT, t); }
   applyMark(v, t) { this.status.markVuln = v; this.status.markT = t; }
   applyPoly(t) { const s = this.status, was = s.polyT > 0; s.polyT = Math.max(s.polyT, t); if (!was) this.redraw(); }
-  // damage taken multiplier from vulnerability effects
-  get vulnMul() { const s = this.status; return 1 + (s.vulnT > 0 ? s.vuln : 0) + (s.markT > 0 ? s.markVuln : 0); }
+  // damage taken multiplier from vulnerability effects (capped to prevent runaway co-op stacking)
+  get vulnMul() {
+    const s = this.status;
+    const bonus = (s.vulnT > 0 ? s.vuln : 0) + (s.markT > 0 ? s.markVuln : 0);
+    return 1 + Math.min(CONFIG.heroCommon.vulnCap, bonus);
+  }
 
   get stunned() { return this.status.stunT > 0; }
   get speedMul() { return (this.status.slowT > 0 ? this.status.slowMul : 1) * (this.status.hasteT > 0 ? this.status.hasteMul : 1); }
@@ -141,6 +163,8 @@ class Unit {
     if (s.armorT > 0) s.armorT -= dt;
     if (s.vulnT > 0) s.vulnT -= dt;
     if (s.markT > 0) s.markT -= dt;
+    if (s.weakenT > 0) { s.weakenT -= dt; if (s.weakenT <= 0) { s.weakenMul = 0; s.weakenSource = null; } }
+    if (this.tempShieldT > 0) { this.tempShieldT -= dt; if (this.tempShieldT <= 0) { this.tempShieldT = 0; this.tempShieldHp = 0; } }
     if (s.burnT > 0) s.burnT -= dt;
     if (s.toxicT > 0) s.toxicT -= dt;
     if (s.shockT > 0) s.shockT -= dt;

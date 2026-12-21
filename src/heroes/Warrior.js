@@ -1,9 +1,10 @@
-// Warrior skills: Charge, Leap Slam, War Banner; ultimate Whirlwind.
+// Warrior skills: Charge (AoE sweep + vanguard trail), Taunt (armor + aggro + ally cover), War Banner; ultimate Whirlwind.
 
 class WarriorKit extends HeroKit {
   constructor(hero) {
     super(hero);
     this.spinT = 0; this.spinTick = 0; this.spinDef = null;   // Whirlwind
+    this.tauntT = 0; this.tauntPulseT = 0; this.tauntDef = null;   // Taunt
   }
 
   get moveMul() { return this.spinT > 0 ? this.spinDef.moveMul : 1; }
@@ -13,30 +14,43 @@ class WarriorKit extends HeroKit {
   cancel() {
     super.cancel();
     this.spinT = 0;
+    this.tauntT = 0;
   }
 
   skillLabel(k) {
     const id = this.hero.skillIds[k];
     if (id === 'whirlwind' && this.spinT > 0) return 'GIRO ' + Math.ceil(this.spinT);
+    if (id === 'taunt' && this.tauntT > 0) return 'PROVOC ' + Math.ceil(this.tauntT);
     return '';
   }
 
-  // ---------------------------------------------------------------- Charge
+  // ---------------------------------------------------------------- Charge (AoE sweep along path + Vanguard Trail)
   charge(def, x, y, key) {
     const h = this.hero, dir = this.dirTo(x, y), hitSet = new Set(), dmg = this.dmg(def);
-    let first = true, carry = null;
+    const sx = h.x, sy = h.y, sweepR = h.skillRadius(def.radius);
+    let lastRingX = sx, lastRingY = sy, anyHit = false;
+
     const finish = () => {
-      if (carry && carry.alive) {   // tier II: the carried enemy is slammed down
-        this.hit(carry, dmg * (1 + (def.slamMul || 0)), def, { knock: { x: dir.x, y: dir.y, force: def.knock } });
-        if (carry.alive && def.slamStun) carry.applyStun(h.skillDuration(def.slamStun));
-        Feel.ring(carry.x, carry.y, 70, 0xffb347, { from: 8, duration: 260, width: 5, fill: true });
-        Feel.hitstop(CONFIG.feel.hitstop.charge);
-        Sfx.play('thump');
+      const ex = h.x, ey = h.y;
+      // Vanguard Trail: allies walking along the dash path gain haste (and attack speed at tier II)
+      if (def.trailTime && Math.hypot(ex - sx, ey - sy) > def.trailMinDist) {
+        const seg = { x1: sx, y1: sy, x2: ex, y2: ey };
+        this.segmentZone(seg, def.trailWidth, h.skillDuration(def.trailTime), def.trailTick, (z) => {
+          for (const u of Combat.playerUnitsInRadius(z.cx, z.cy, z.scanR)) {
+            if (this.pointToSegDist(u.x, u.y, z) <= def.trailWidth / 2 + u.radius) {
+              u.applyHaste(def.trailHaste, def.trailHasteTime);
+              if (def.trailAtkSpeed) u.applyAtkSpeed(def.trailAtkSpeed, def.trailHasteTime, 'chargeTrail');
+            }
+          }
+        }, (g, z, fade) => {
+          g.lineStyle(def.trailWidth, 0x38bdf8, 0.14 * fade); g.lineBetween(z.x1, z.y1, z.x2, z.y2);
+          g.lineStyle(3, 0x9cc8ff, 0.55 * fade); g.lineBetween(z.x1, z.y1, z.x2, z.y2);
+        }, 5);
       }
-      if (def.shockRadius) {   // tier III: the rush ends in a shockwave
-        const list = this.areaHit(h.x, h.y, h.skillRadius(def.shockRadius), dmg * def.shockMul, def,
-          { stun: h.skillDuration(def.shockStun), knock: def.shockKnock });
-        Feel.ring(h.x, h.y, h.skillRadius(def.shockRadius), 0x9cc8ff, { from: 10, duration: 340, width: 8, fill: true });
+      if (def.shockRadius) {   // tier III: the rush ends in a shockwave with CD refund
+        const list = this.areaHit(ex, ey, h.skillRadius(def.shockRadius), dmg * def.shockMul, def,
+          { stun: h.skillDuration(def.shockStun), knock: def.shockKnock, hit: { elem: 'impact' } });
+        Feel.ring(ex, ey, h.skillRadius(def.shockRadius), 0x9cc8ff, { from: 10, duration: 340, width: 8, fill: true });
         Feel.shake(0.008, 140);
         Sfx.play('thump');
         if (list.length) this.scene.later(0.02, () => {
@@ -45,96 +59,76 @@ class WarriorKit extends HeroKit {
         });
       }
     };
+
     this.dash(dir, Math.max(def.minDist, Math.min(def.range, dir.d)), def.speed, {
       color: 0x9cc8ff,
       onStep: () => {
-        for (const e of Combat.enemiesInRadius(h.x, h.y, h.radius + def.width)) {
+        if (Math.hypot(h.x - lastRingX, h.y - lastRingY) >= 58) {
+          lastRingX = h.x; lastRingY = h.y;
+          Feel.ring(h.x, h.y, sweepR, 0x9cc8ff, { from: h.radius, duration: 200, width: 4 });
+        }
+        for (const e of Combat.enemiesInRadius(h.x, h.y, sweepR)) {
           if (hitSet.has(e)) continue;
           hitSet.add(e);
-          const side = (e.x - h.x) * dir.y - (e.y - h.y) * dir.x > 0 ? 1 : -1;
-          this.hit(e, dmg, def, { knock: { x: dir.y * side + dir.x * 0.3, y: -dir.x * side + dir.y * 0.3, force: def.knock } });
-          if (first && e.alive) {
-            first = false;
-            if (def.carry) { carry = e; e.applyStun(def.carryStun); }   // dragged along, slammed at the end
-            else {
-              e.applyStun(h.skillDuration(def.stun));
-              Feel.hitstop(CONFIG.feel.hitstop.charge);
-              Feel.shake(0.006, 120);
-              Sfx.play('thump');
-            }
+          this.hit(e, dmg, def, { elem: 'impact', knock: { x: e.x - h.x + dir.x * 20, y: e.y - h.y + dir.y * 20, force: def.knock } });
+          if (e.alive && def.stun) e.applyStun(h.skillDuration(def.stun));
+          if (!anyHit) {
+            anyHit = true;
+            Feel.hitstop(CONFIG.feel.hitstop.small);
+            Feel.shake(0.005, 100);
+            Sfx.play('thump');
           }
-        }
-        if (carry && carry.alive) {   // keep the carried enemy at the front of the charge (never inside terrain)
-          const r = h.radius + carry.radius + 2;
-          const p = this.scene.pathing.nearestWalkable(h.x + dir.x * r, h.y + dir.y * r, carry.radius);
-          carry.x = p.x; carry.y = p.y;
-          carry.syncGfx();
         }
       },
       onEnd: finish,
     });
+    Feel.ring(sx, sy, sweepR, 0x9cc8ff, { from: h.radius, duration: 220, width: 4 });
     Sfx.play('dash');
   }
 
-  // ---------------------------------------------------------------- Leap Slam
-  leap(def, x, y) {
-    const h = this.hero, c = this.clampToRange(x, y, def.range);
-    const land = this.scene.pathing.nearestWalkable(c.x, c.y, h.radius, h.ghost);
-    const sx = h.x, sy = h.y, T = def.airTime;
-    let t = 0;
-    h.invulnerable = true;
-    h.facing = Math.atan2(land.y - sy, land.x - sx);
-    const shadow = this.scene.headless ? null : this.scene.add.graphics().setDepth(5);
-    this.motion = {
-      update: (dt) => {
-        t = Math.min(T, t + dt);
-        const k = t / T;
-        h.x = sx + (land.x - sx) * k; h.y = sy + (land.y - sy) * k;
-        if (shadow) { shadow.clear(); drawShadow(shadow, h.x, h.y + 4, 30, 14); }
-        const arc = Math.sin(Math.PI * k);
-        h.setAir(CONFIG.view.heroSprite.leapLift * arc, 1 + 0.5 * arc);
-        h.syncGfx();
-        if (k < 1) return false;
-        if (shadow) shadow.destroy();
-        h.setAir();
-        h.invulnerable = false;
-        const r = h.skillRadius(def.radius), dmg = this.dmg(def);
-        for (const e of Combat.enemiesInRadius(h.x, h.y, r)) this.hit(e, dmg, def, { knock: { x: e.x - h.x, y: e.y - h.y, force: def.knock } });
-        Feel.ring(h.x, h.y, r, 0xffb347, { from: 10, duration: 320, width: 8, fill: true });
-        Feel.burst(h.x, h.y, 0x9a6b3f, 18);
-        Feel.shake(0.01, 180);
-        Feel.hitstop(CONFIG.feel.hitstop.charge);
-        Sfx.play('thump');
-        const lx = h.x, ly = h.y;
-        if (def.craterTime) {   // tier II: a burning crater remains
-          const cr = h.skillRadius(def.radius) * (def.craterRadius || 1), dot = this.hero.skillDamage(def.craterDps) * 0.5;
-          this.zone(lx, ly, cr, h.skillDuration(def.craterTime), 0.5, (z) => {
-            for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) {
-              z.hit(e, dot, def, { color: '#ffb36b', elem: 'burn' });
-              if (e.alive) e.applySlow(def.craterSlow, 0.7);
-            }
-          }, (g, z, fade) => {
-            g.fillStyle(0x5a2a1a, 0.35 * fade); g.fillCircle(z.x, z.y, z.r);
-            g.lineStyle(3, 0xff7a2a, 0.55 * fade); g.strokeCircle(z.x, z.y, z.r);
-            g.lineStyle(1.5, 0xffb347, 0.7 * fade);
-            for (let i = 0; i < 6; i++) {
-              const a = i / 6 * Math.PI * 2 + 0.4;
-              g.lineBetween(z.x, z.y, z.x + Math.cos(a) * z.r, z.y + Math.sin(a) * z.r);
-            }
-          }, 5);
-        }
-        if (def.aftershock) {   // tier III: the crater erupts again
-          this.scene.later(def.aftershock, () => {
-            if (!h.alive) return;
-            this.areaHit(lx, ly, r, dmg, def, { stun: def.aftershockStun, knock: def.knock });
-            Feel.ring(lx, ly, r, 0xffb347, { from: r * 0.4, duration: 360, width: 9, fill: true });
-            Feel.shake(0.01, 160); Sfx.play('thump');
-          });
-        }
-        return true;
-      },
-    };
-    Sfx.play('swoosh');
+  // ---------------------------------------------------------------- Taunt (Grito de Desafio)
+  taunt(def) {
+    const h = this.hero, r = h.skillRadius(def.radius), dur = h.skillDuration(def.duration), dmg = this.dmg(def);
+    h.applyArmor(def.armor, dur);
+    h.applyAtkSpeed(def.atkSpeed, dur, 'taunt');
+    this.tauntT = dur;
+    this.tauntDef = def;
+    this.tauntPulseT = def.pulseEvery || 0;
+
+    for (const e of Combat.enemiesInRadius(h.x, h.y, r)) {
+      if (dmg > 0) this.hit(e, dmg, def, { elem: 'impact', color: '#ffb347' });
+      if (!e.alive) continue;
+      e.applyTaunt(h, dur);
+      if (def.vuln) e.applyVuln(def.vuln, dur);
+    }
+    for (const u of Combat.playerUnitsInRadius(h.x, h.y, r)) {
+      if (u === h) continue;
+      if (def.allyArmor) u.applyArmor(def.allyArmor, dur);
+      if (def.allyShield) u.applyTempShield(u.maxHp * def.allyShield, dur);
+    }
+
+    Feel.ring(h.x, h.y, r, 0xffb347, { from: 12, duration: 360, width: 7, fill: true });
+    Feel.ring(h.x, h.y, r * 0.65, 0x93c5fd, { from: 10, duration: 280, width: 4 });
+    Feel.floatText(h.x, headY(h) - 26, 'PROVOCAR!', '#ffb347', 14, 900);
+    Feel.shake(0.007, 130);
+    Sfx.play('thump');
+  }
+
+  updateTaunt(dt) {
+    const h = this.hero, def = this.tauntDef;
+    this.tauntT -= dt;
+    if (!def || !def.pulseEvery) return;
+    this.tauntPulseT -= dt;
+    if (this.tauntPulseT > 0) return;
+    this.tauntPulseT += def.pulseEvery;
+    const r = h.skillRadius(def.pulseRadius || def.radius * 0.75);
+    const dmg = this.dmg({ damage: def.pulseDamage, adMul: def.pulseAdMul });
+    this.areaHit(h.x, h.y, r, dmg, def, { knock: def.pulseKnock, hit: { elem: 'impact', color: '#ffb347' } });
+    if (def.pulseHeal) {
+      for (const u of Combat.playerUnitsInRadius(h.x, h.y, r)) u.heal(u.maxHp * def.pulseHeal);
+    }
+    Feel.ring(h.x, h.y, r, 0xffb347, { from: 12, duration: 280, width: 5, fill: true });
+    Sfx.play('thump');
   }
 
   // ---------------------------------------------------------------- Whirlwind
@@ -162,7 +156,10 @@ class WarriorKit extends HeroKit {
     if (this.spinTick > 0) return;
     this.spinTick += def.tick;
     const dmg = this.dmg(def);
-    for (const e of Combat.enemiesInRadius(h.x, h.y, r)) this.hit(e, dmg, def, { dot: true, knock: { x: e.x - h.x, y: e.y - h.y, force: def.knock } });
+    for (const e of Combat.enemiesInRadius(h.x, h.y, r)) {
+      this.hit(e, dmg, def, { dot: true, knock: { x: e.x - h.x, y: e.y - h.y, force: def.knock } });
+      if (e.alive && def.weaken) e.applyWeaken(def.weaken, def.weakenTime, h);   // enemies deal less damage to other allies
+    }
     const a = this.scene.stats.time * 14;
     Feel.arc(h.x, h.y, r, a, Math.PI * 1.2, 0x7ee8ff, 200);
     Feel.ring(h.x, h.y, r, 0x7ee8ff, { from: h.radius, duration: 200, width: 3 });
@@ -206,5 +203,6 @@ class WarriorKit extends HeroKit {
   update(dt) {
     super.update(dt);
     if (this.spinT > 0 && this.hero.alive) this.updateSpin(dt);
+    if (this.tauntT > 0 && this.hero.alive) this.updateTaunt(dt);
   }
 }

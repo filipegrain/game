@@ -94,7 +94,14 @@ const Combat = {
     const src = opts.source;
     let color = opts.color;
     if (!opts.trueDamage) {
-      if (target.vulnMul) amount *= target.vulnMul;   // War Banner, Hunter's Mark
+      if (this._activeProj && target.team === 'enemy' && !opts.combo && !opts.thorns) {
+        amount *= this._activeProj.ampMul;
+        if (!opts.elem) opts = Object.assign({}, opts, { elem: 'burn' });
+      }
+      if (src && src.status && src.status.weakenT > 0 && target !== src.status.weakenSource) {
+        amount *= (1 - src.status.weakenMul);
+      }
+      if (target.vulnMul) amount *= target.vulnMul;   // War Banner, Hunter's Mark, Taunt, Trap
       if (target.modifyIncomingDamage) {
         const mod = target.modifyIncomingDamage(amount, opts);
         if (mod != null) {

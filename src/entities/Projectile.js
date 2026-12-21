@@ -18,6 +18,8 @@ class Projectile {
     this.traveled = 0;
     this.hitSet = new Set();
     this.trailT = 0;
+    this.amped = false;
+    this.ampMul = 1;
     // hero basic attacks: a sprite from src/sprites.js (o.sprite), tinted gold on a crit; others are shapes
     const headless = scene.headless;
     this.sheet = null;
@@ -66,12 +68,55 @@ class Projectile {
     this.gfx.setFrame(Math.floor(this.animT * 1000 / this.sheet.ms) % this.sheet.frames);
   }
 
+  // Check if a player-side projectile crossed any active Mage Plasma Wall between (ox, oy) and (this.x, this.y).
+  checkPlasmaWalls(ox, oy) {
+    if (this.amped) return;
+    const walls = this.scene.plasmaWalls;
+    if (!walls || !walls.length) return;
+    const isPlayerShot = this.hitTeam === 'enemy' || (this.target && this.target.team === 'enemy');
+    if (!isPlayerShot) return;
+    const stepSeg = { x1: ox, y1: oy, x2: this.x, y2: this.y };
+    for (let i = 0; i < walls.length; i++) {
+      const w = walls[i];
+      if (Projectile.segsCross(stepSeg, w)) {
+        this.amped = true;
+        this.ampMul = 1 + w.ampMul;
+        this.color = 0xe879f9;
+        if (this.gfx) {
+          if (this.sheet) this.gfx.setTint(0xe879f9);
+          else { this.gfx.clear(); this.drawShape(this.gfx); }
+        }
+        Feel.burst(this.x, bodyY(this), 0xe879f9, 4);
+        break;
+      }
+    }
+  }
+
+  static segsCross(a, b) {
+    const abx = a.x2 - a.x1, aby = a.y2 - a.y1, cdx = b.x2 - b.x1, cdy = b.y2 - b.y1;
+    const den = abx * cdy - aby * cdx;
+    if (Math.abs(den) < 1e-6) return false;
+    const acx = b.x1 - a.x1, acy = b.y1 - a.y1;
+    const t = (acx * cdy - acy * cdx) / den;
+    const u = (acx * aby - acy * abx) / den;
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+  }
+
+  fireHit(tgt, x, y) {
+    if (!this.onHit) return;
+    const prev = Combat._activeProj;
+    Combat._activeProj = this.amped ? this : null;
+    this.onHit(this, tgt, x, y);
+    Combat._activeProj = prev;
+  }
+
   update(dt) {
     if (!this.alive) return;
     this.animate(dt);
     if (this.dir) return this.updateSkillshot(dt);
     // homing / point target
     if (this.target && this.target.alive) { this.lastTx = this.target.x; this.lastTy = this.target.y; }
+    const ox = this.x, oy = this.y;
     const dx = this.lastTx - this.x, dy = this.lastTy - this.y;
     const d = Math.hypot(dx, dy);
     const step = this.speed * dt;
@@ -80,12 +125,14 @@ class Projectile {
     const hitDist = this.target && this.target.alive && this.target.radius ? this.target.radius * 0.6 : 2;
     if (d <= step + hitDist) {
       this.x = this.lastTx; this.y = this.lastTy;
+      this.checkPlasmaWalls(ox, oy);
       const tgt = this.target && this.target.alive ? this.target : null;
-      if (this.onHit) this.onHit(this, tgt, this.x, this.y);
+      this.fireHit(tgt, this.x, this.y);
       this.destroy();
       return;
     }
     this.x += dx / d * step; this.y += dy / d * step;
+    this.checkPlasmaWalls(ox, oy);
     const low = CONFIG.view.projLift;
     this.height = low + (this.launchHeight - low) * Math.min(1, (d - step) / this.launchDist);
     this.place();
@@ -95,14 +142,16 @@ class Projectile {
     const step = this.speed * dt;
     const sub = Math.max(1, Math.ceil(step / 10));
     for (let i = 0; i < sub && this.alive; i++) {
+      const ox = this.x, oy = this.y;
       this.x += this.vx * dt / sub; this.y += this.vy * dt / sub;
+      this.checkPlasmaWalls(ox, oy);
       this.traveled += step / sub;
       if (this.hitTeam === 'enemy') {
         for (const e of Combat.enemiesInRadius(this.x, this.y, this.radius)) {
           if (!e.alive || this.hitSet.has(e)) continue;
           if (Math.hypot(e.x - this.x, e.y - this.y) <= e.radius + this.radius) {
             this.hitSet.add(e);
-            if (this.onHit) this.onHit(this, e, this.x, this.y);
+            this.fireHit(e, this.x, this.y);
             if (this.pierce <= 0) { this.destroy(); return; }
             this.pierce--;
           }

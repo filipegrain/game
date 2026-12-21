@@ -1,59 +1,75 @@
-// Mage skills: Chain Lightning, Deep Freeze, Poison Pool; ultimate Meteor.
+// Mage skills: Chain Lightning (with ally relay & buff), Plasma Wall (DPS + slow + projectile amp + ally haste/shield),
+// Poison Pool; ultimate Meteor.
 
 class MageKit extends HeroKit {
   drawEmblem(g) { g.fillStyle(0xe9d5ff, 1); g.fillCircle(0, 0, 4.5); }
 
-  // ---------------------------------------------------------------- Deep Freeze
-  freeze(def, x, y) {
-    const h = this.hero, c = this.clampToRange(x, y, def.range);
-    const r = h.skillRadius(def.radius), dmg = this.dmg(def), t = h.skillDuration(def.freeze);
-    let any = false;
-    const frozen = [];
-    for (const e of Combat.enemiesInRadius(c.x, c.y, r)) {
-      this.hit(e, dmg, def, { color: '#9fe9ff' });
-      if (!e.alive) continue;
-      e.applyStun(t, true);
-      if (def.bonusVuln) e.applyVuln(def.bonusVuln, t);   // tier III: frozen things are brittle
-      frozen.push(e);
-      any = true;
-      Feel.burst(e.x, e.y, 0x9fe9ff, 4);
-    }
-    Feel.ring(c.x, c.y, r, 0x5ee0ff, { from: 10, duration: 380, width: 7, fill: true });
-    Feel.ring(c.x, c.y, r * 0.7, 0xffffff, { from: 10, duration: 300, width: 3 });
-    Feel.shake(0.005, 120);
-    if (any) Feel.hitstop(CONFIG.feel.hitstop.small);
-    if (def.fieldTime) {   // tier II: the ground stays frozen
-      const dot = this.hero.skillDamage(def.fieldDps) * 0.5;
-      this.zone(c.x, c.y, r, h.skillDuration(def.fieldTime), def.fieldTick, (z) => {
-        for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) {
-          z.hit(e, dot, def, { color: '#9fe9ff' });
-          if (e.alive) e.applySlow(def.fieldSlow, def.fieldTick + 0.2);
+  // ---------------------------------------------------------------- Plasma Wall (Parede de Plasma)
+  wall(def, x, y) {
+    const h = this.hero, c = this.clampToRange(x, y, def.range), dir = this.dirTo(c.x, c.y);
+    const seg = this.wallSegment(c, dir, h.skillRadius(def.length)), thick = def.thick;
+    const dot = this.tickDmg(def), dur = h.skillDuration(def.duration);
+
+    const wallRef = Object.assign({ ampMul: def.ampMul, owner: h, def }, seg);
+    this.scene.plasmaWalls.push(wallRef);
+    const shieldCds = new Map(), rootedSet = new Set();
+
+    this.segmentZone(seg, thick, dur, def.tick, (z) => {
+      for (const e of Combat.enemiesInRadius(z.cx, z.cy, z.scanR)) {
+        if (this.pointToSegDist(e.x, e.y, z) <= thick / 2 + e.radius) {
+          z.hit(e, dot, def, { color: '#e879f9', elem: 'burn' });
+          if (!e.alive) continue;
+          if (def.root && !rootedSet.has(e)) {
+            rootedSet.add(e);
+            e.applyStun(h.skillDuration(def.root));
+            Feel.burst(e.x, e.y, 0xe879f9, 5);
+          }
+          e.applySlow(def.slow, def.tick + def.slowLinger);
+          if (def.vuln) e.applyVuln(def.vuln, def.tick + def.slowLinger);
         }
-      }, (g, z, fade) => {
-        g.fillStyle(0x5ee0ff, 0.13 * fade); g.fillCircle(z.x, z.y, z.r);
-        g.lineStyle(2, 0x9fe9ff, 0.5 * fade); g.strokeCircle(z.x, z.y, z.r);
-        for (let i = 0; i < 7; i++) {
-          const a = i / 7 * Math.PI * 2 + this.scene.stats.time * 0.4, rr = z.r * (0.3 + 0.5 * ((i * 0.37) % 1));
-          g.lineStyle(1.5, 0xffffff, 0.35 * fade);
-          g.lineBetween(z.x + Math.cos(a) * rr, z.y + Math.sin(a) * rr, z.x + Math.cos(a) * (rr + 10), z.y + Math.sin(a) * (rr + 10));
+      }
+      for (const u of Combat.playerUnitsInRadius(z.cx, z.cy, z.scanR)) {
+        if (this.pointToSegDist(u.x, u.y, z) <= thick / 2 + u.radius) {
+          if (def.allyHaste) u.applyHaste(def.allyHaste, def.allyHasteTime);
+          if (def.allyShield && !shieldCds.has(u)) {
+            u.applyTempShield(u.maxHp * def.allyShield, def.allyShieldTime);
+            shieldCds.set(u, def.allyShieldCd);
+            Feel.ring(u.x, u.y, u.radius + 10, 0xe879f9, { from: 4, duration: 220, width: 2 });
+          }
         }
-      }, 5);
-    }
-    if (def.shatter && frozen.length) {   // tier III: frozen deaths shatter
-      const seen = new Set(frozen);
-      const sh = { g: null, update: () => {
-        for (const e of seen) {
-          if (e.alive) { if (!e.status.frozen) seen.delete(e); continue; }
-          seen.delete(e);
-          this.areaHit(e.x, e.y, h.skillRadius(def.shatterRadius), dmg * def.shatterMul, def, { stun: h.skillDuration(def.shatterStun) });
-          Feel.ring(e.x, e.y, h.skillRadius(def.shatterRadius), 0x9fe9ff, { from: 4, duration: 280, width: 5, fill: true });
-          Feel.burst(e.x, e.y, 0x9fe9ff, 10);
-          Sfx.play('frost');
+      }
+    }, (g, z, fade) => {
+      const pulse = 0.75 + 0.25 * Math.sin(this.scene.stats.time * 10);
+      g.lineStyle(thick, 0xa855f7, 0.22 * fade * pulse); g.lineBetween(z.x1, z.y1, z.x2, z.y2);
+      g.lineStyle(12, 0xe879f9, 0.55 * fade * pulse); g.lineBetween(z.x1, z.y1, z.x2, z.y2);
+      g.lineStyle(3, 0xffffff, 0.85 * fade); g.lineBetween(z.x1, z.y1, z.x2, z.y2);
+      g.fillStyle(0xe879f9, 0.9 * fade); g.fillCircle(z.x1, z.y1, 6); g.fillCircle(z.x2, z.y2, 6);
+    }, 7, {
+      step: (z, dt) => {
+        for (const [u, cd] of shieldCds) {
+          if (cd - dt <= 0) shieldCds.delete(u); else shieldCds.set(u, cd - dt);
         }
-        return seen.size > 0;
-      } };
-      this.addEffect(sh);
-    }
+      },
+      onEnd: (z) => {
+        const idx = this.scene.plasmaWalls.indexOf(wallRef);
+        if (idx >= 0) this.scene.plasmaWalls.splice(idx, 1);
+        if (def.eruptMul) {   // tier III: wall detonates along its length on expiry
+          const bDmg = h.skillDamage(def.dps) * def.eruptMul;
+          for (const e of Combat.enemiesInRadius(z.cx, z.cy, z.scanR + def.eruptPad)) {
+            if (this.pointToSegDist(e.x, e.y, z) <= thick + def.eruptPad + e.radius) {
+              this.hit(e, bDmg, def, { color: '#e879f9', elem: 'burn' });
+              if (e.alive && def.eruptStun) e.applyStun(h.skillDuration(def.eruptStun));
+            }
+          }
+          for (let i = 0; i < 3; i++) {
+            const k = i / 2;
+            Feel.ring(z.x1 + (z.x2 - z.x1) * k, z.y1 + (z.y2 - z.y1) * k, 75, 0xe879f9, { from: 8, duration: 280, width: 6, fill: true });
+          }
+          Sfx.play('explode');
+        }
+      },
+    });
+    Feel.ring(c.x, c.y, 45, 0xe879f9, { from: 8, duration: 280, width: 4 });
     Sfx.play('frost');
   }
 
@@ -125,21 +141,46 @@ class MageKit extends HeroKit {
     }
   }
 
-  // ---------------------------------------------------------------- Chain Lightning
+  // ---------------------------------------------------------------- Chain Lightning (with Ally Relay & Energize)
   lightning(def, x, y) {
     const h = this.hero, first = this.pickTarget(x, y, def.range);
     if (!first) return false;
-    const hitSet = new Set([first]);
-    let from = h, to = first, dmg = this.dmg(def), last = null;
+    const hitSet = new Set([first]), allySeen = new Set([h]);
+    let from = h, to = first, dmg = this.dmg(def), last = null, relays = 0;
+    const buffAlly = (u) => {
+      if (!u.alive || allySeen.has(u)) return;
+      allySeen.add(u);
+      if (def.allyAtkSpeed) u.applyAtkSpeed(def.allyAtkSpeed, def.allyBuffTime || 2.5, 'tesla');
+      Feel.ring(u.x, u.y, u.radius + 10, 0x7ee8ff, { from: 4, duration: 220, width: 2 });
+    };
     for (let i = 0; i <= def.jumps && to; i++) {
       this.bolt(from, to);
       this.hit(to, dmg, def, { color: '#bff4ff', elem: 'shock' });
       if (to.alive && def.slow) to.applySlow(def.slow, def.slowTime);   // tier II: forked storm slows
       Feel.burst(to.x, to.y, 0x7ee8ff, 5);
+      // Energize nearby allies fighting around the struck enemy
+      if (def.allyAtkSpeed) {
+        for (const u of Combat.playerUnitsInRadius(to.x, to.y, def.allyBuffRadius)) buffAlly(u);
+      }
       dmg *= def.falloff;
       last = to;
       from = to;
       to = Combat.closestEnemyCenter(from.x, from.y, def.jumpRange, hitSet);
+      // Ally relay: if no enemy is directly in jumpRange, bounce through an ally to reach farther enemies
+      if (!to && relays < (def.allyRelays || 3)) {
+        for (const u of Combat.playerUnitsInRadius(from.x, from.y, def.jumpRange)) {
+          if (allySeen.has(u)) continue;
+          const bridged = Combat.closestEnemyCenter(u.x, u.y, def.jumpRange, hitSet);
+          if (bridged) {
+            this.bolt(from, u);
+            buffAlly(u);
+            from = u;
+            to = bridged;
+            relays++;
+            break;
+          }
+        }
+      }
       if (to) hitSet.add(to);
     }
     if (def.cloudTime && last) this.stormCloud(def, last.x, last.y);   // tier III: the storm lingers

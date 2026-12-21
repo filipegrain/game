@@ -457,13 +457,13 @@ class Hero extends Unit {
     if (this.wardT <= 0) { this.wardT = 0; this.wardHp = 0; }
   }
 
-  // Combat.dealDamage calls this before HP is touched; returns the damage the shields soaked. The short-lived
-  // Runic Ward goes first, then the Aegis shield.
+  // Combat.dealDamage calls this before HP is touched; returns the damage the shields soaked. Temporary ally shields
+  // go first, then the short-lived Runic Ward, then the Aegis shield.
   absorb(dmg, opts = {}) {
-    let absorbed = 0;
-    if (this.wardHp > 0) {
-      absorbed = Math.min(this.wardHp, dmg);
-      this.wardHp -= absorbed;
+    let absorbed = super.absorb(dmg, opts);
+    if (this.wardHp > 0 && dmg > absorbed) {
+      const a = Math.min(this.wardHp, dmg - absorbed);
+      this.wardHp -= a; absorbed += a;
       if (this.wardHp <= 0) { this.wardHp = 0; this.wardT = 0; }
     }
     if (this.shieldHp > 0 && dmg > absorbed) {

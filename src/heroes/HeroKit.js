@@ -84,6 +84,18 @@ class HeroKit {
     return d < 1 ? { x: Math.cos(h.facing), y: Math.sin(h.facing), d: 0 } : { x: dx / d, y: dy / d, d };
   }
 
+  wallSegment(c, dir, len) {
+    const half = len / 2, px = -dir.y, py = dir.x;
+    return { x1: c.x - px * half, y1: c.y - py * half, x2: c.x + px * half, y2: c.y + py * half };
+  }
+
+  pointToSegDist(px, py, seg) {
+    const dx = seg.x2 - seg.x1, dy = seg.y2 - seg.y1, len2 = dx * dx + dy * dy;
+    if (len2 < 1e-6) return Math.hypot(px - seg.x1, py - seg.y1);
+    const t = Math.max(0, Math.min(1, ((px - seg.x1) * dx + (py - seg.y1) * dy) / len2));
+    return Math.hypot(px - (seg.x1 + dx * t), py - (seg.y1 + dy * t));
+  }
+
   // Enemy nearest the cursor (within 90 px of it) whose edge is within `range` of the hero.
   pickTarget(x, y, range) {
     const h = this.hero;
@@ -141,6 +153,27 @@ class HeroKit {
     return this.addEffect(z);
   }
 
+  // Line-segment area that ticks every `tick` s for `duration` s (Plasma Wall, Charge's Vanguard Trail).
+  // `seg` is { x1, y1, x2, y2 }; `z` carries its endpoints plus cx, cy, thick, scanR and `z.hit()`.
+  segmentZone(seg, thick, duration, tick, onTick, draw, depth = 6, hooks = {}) {
+    const cx = (seg.x1 + seg.x2) / 2, cy = (seg.y1 + seg.y2) / 2;
+    const scanR = Math.hypot(seg.x2 - seg.x1, seg.y2 - seg.y1) / 2 + thick + 40;
+    const g = this.scene.headless ? null : this.scene.add.graphics().setDepth(depth);
+    const z = { x1: seg.x1, y1: seg.y1, x2: seg.x2, y2: seg.y2, cx, cy, thick, scanR, left: duration, tickT: 0, ended: false, g };
+    z.hit = (e, amount, def, opts) => this.hit(e, amount, def, Object.assign({}, opts, { dot: true }));
+    z.update = (dt) => {
+      if (hooks.step) hooks.step(z, dt);
+      z.left -= dt;
+      z.tickT -= dt;
+      while (z.tickT <= 0) { z.tickT += tick; onTick(z); }
+      if (z.g) { z.g.clear(); draw(z.g, z, Math.max(0, Math.min(1, z.left / 0.4))); }
+      if (z.left > 0) return true;
+      if (!z.ended) { z.ended = true; if (hooks.onEnd) hooks.onEnd(z); }
+      return false;
+    };
+    return this.addEffect(z);
+  }
+
   update(dt) {
     if (this.motion && this.motion.update(dt)) this.motion = null;
     if (this.effects.length) {
@@ -156,7 +189,7 @@ class HeroKit {
   // ---------------------------------------------------------------- aim indicator (from def.aim)
   drawIndicator(g, key, mx, my) {
     const h = this.hero, def = h.skillDef(key), col = def.icon[1];
-    if (def.aim === 'dash' || def.aim === 'circle' || def.aim === 'target') {
+    if (def.aim === 'dash' || def.aim === 'circle' || def.aim === 'target' || def.aim === 'wall') {
       g.lineStyle(1.5, 0xffffff, 0.3); g.strokeCircle(h.x, h.y, def.range);
     }
     const c = this.clampToRange(mx, my, def.range), dir = this.dirTo(mx, my);
@@ -164,6 +197,11 @@ class HeroKit {
       const r = h.skillRadius(def.radius) * (1 + (def.grow || 0));   // Skyfall's bigger rain
       g.fillStyle(col, 0.16); g.fillCircle(c.x, c.y, r);
       g.lineStyle(2, col, 0.85); g.strokeCircle(c.x, c.y, r);
+    } else if (def.aim === 'wall') {
+      const seg = this.wallSegment(c, dir, h.skillRadius(def.length));
+      g.lineStyle(def.thick || 36, col, 0.22); g.lineBetween(seg.x1, seg.y1, seg.x2, seg.y2);
+      g.lineStyle(3, col, 0.9); g.lineBetween(seg.x1, seg.y1, seg.x2, seg.y2);
+      g.fillStyle(col, 0.9); g.fillCircle(seg.x1, seg.y1, 5); g.fillCircle(seg.x2, seg.y2, 5);
     } else if (def.aim === 'dash') {
       g.lineStyle(3, col, 0.7); g.lineBetween(h.x, h.y, c.x, c.y);
       g.strokeCircle(c.x, c.y, h.radius);

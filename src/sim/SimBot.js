@@ -429,14 +429,14 @@ class SimBot {
       return false;
     };
 
-    // Priority 0: while dodging an impending burst telegraph, allow escape movement skills (charge/leap) to a safe spot.
+    // Priority 0: while dodging an impending burst telegraph, allow escape movement skills (charge) to a safe spot.
     if (burstDanger) {
       const safe = this.escapeSpot();
       if (!this.inBurstDanger(safe.x, safe.y)) {
         for (const k of SKILL_KEYS) {
           if (!this.ready(k)) continue;
           const id = h.skillIds[k];
-          if ((id === 'charge' || id === 'leap') && trySkill(k, safe)) return;
+          if (id === 'charge' && trySkill(k, safe)) return;
         }
       }
       return;   // otherwise let the hero finish walking out of burst danger (persistent ground zones DO NOT block skills)
@@ -464,8 +464,8 @@ class SimBot {
       const def = h.skillDef(k);
       const at = rule && rule.call(this, def, near);
       if (!at) continue;
-      // Don't leap or charge directly into an impending burst telegraph.
-      if ((id === 'charge' || id === 'leap') && this.inBurstDanger(at.x, at.y)) continue;
+      // Don't charge directly into an impending burst telegraph.
+      if (id === 'charge' && this.inBurstDanger(at.x, at.y)) continue;
       if (trySkill(k, at)) return;
     }
   }
@@ -800,10 +800,10 @@ SimBot.SKILL_AI = {
     const at = d > this.B.chargeMinDist && d <= def.range + 40 ? f : this.lineAt(def, near);
     return at && !this.inDanger(at.x, at.y) ? at : null;
   },
-  leap(def, near) {
+  taunt(def) {
     if (this.retreating) return null;
-    const at = this.areaAt(def, near);
-    return at && !this.inDanger(at.x, at.y) ? at : null;
+    const h = this.hero, r = h.skillRadius(def.radius);
+    return this.selfCount(r) >= Math.min(2, this.mopUp(2)) || this.near(r).some(e => e.isBoss || (e.elite && e.elite.lt)) ? h : null;
   },
   whirlwind(def) {   // a crowd around the warrior, or a boss in reach
     const h = this.hero, r = h.skillRadius(def.radius);
@@ -811,7 +811,9 @@ SimBot.SKILL_AI = {
   },
   banner(def, near) { return this.areaAt(def, near, this.B.clusterMin + 1); },
   // mage
-  freeze(def, near) { return this.areaAt(def, near); },
+  wall(def, near) {
+    return this.leadCluster({ range: def.range, radius: def.length * 0.45 }, near, this.B.clusterMin, this.B.zoneLead);
+  },
   meteor(def, near) { return this.leadCluster(def, near, this.B.clusterMin + 1, this.B.meteorLead); },
   lightning(def, near) {
     const h = this.hero, f = this.focus;

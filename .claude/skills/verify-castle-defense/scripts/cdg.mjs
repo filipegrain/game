@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findChrome } from '../../../../tools/chrome.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../../../..');
@@ -67,17 +68,6 @@ function getJSON(url) {
   return new Promise((res, rej) => {
     http.get(url, (r) => { let b = ''; r.on('data', d => b += d); r.on('end', () => { try { res(JSON.parse(b)); } catch (e) { rej(e); } }); }).on('error', rej);
   });
-}
-
-function findChrome() {
-  const c = [process.env.CHROME_PATH,
-    'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
-    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-    'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
-  return c.find(p => p && fs.existsSync(p)) || die('no Chrome/Edge found; set CHROME_PATH');
 }
 
 function killTree(pid) {
@@ -213,7 +203,7 @@ async function launch(headed, external) {
     '--autoplay-policy=no-user-gesture-required', '--mute-audio', `--window-size=${VIEW_W},${VIEW_H}`, '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', 'about:blank'];
   if (!headed) chromeArgs.unshift('--headless=new');
-  const chrome = spawn(findChrome(), chromeArgs, opts);
+  const chrome = spawn(findChrome() || die('no Chrome/Edge found; set CHROME_PATH'), chromeArgs, opts);
   chrome.unref();
   const st = { url, port, cdpPort, serverPid: server ? server.pid : null, chromePid: chrome.pid, profile, repo: REPO, startedAt: new Date().toISOString(),
     commit: (() => { try { return execFileSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD']).toString().trim(); } catch { return null; } })() };

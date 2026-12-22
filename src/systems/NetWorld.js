@@ -411,7 +411,7 @@ class NetWorld {
       const v = this.sc.view();
       if (h.x < v.x || h.x > v.x + v.w || h.y < v.y || h.y > v.y + v.h) this.sc.jumpCameraTo(h.x, h.y);
     }
-    if (h.sprite && !h.stunned) h.sprite.update(dt);   // dead too: its death plays out
+    if (h.sprite && (!h.alive || !h.stunned)) h.sprite.update(dt);   // a dead hero keeps its stun flag, but its death plays out
     if (h.flashT > 0 && (h.flashT -= dt) <= 0) h.redraw();
     const o = h.order;   // the local order marker (predict) ends where the hero arrives or the target falls
     if (o && (!h.alive || (o.target ? !o.target.alive : Math.hypot(o.x - h.x, o.y - h.y) < 12))) h.order = null;

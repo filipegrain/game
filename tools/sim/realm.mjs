@@ -91,7 +91,7 @@ define('localStorage', {
 // Browser-only scripts: pixel-art sheets, terrain painting, UI scenes and menus. The sim, rooms and test clients never
 // run them, so loading them would only cost startup time and memory (world-sprites.js alone is ~270 KB).
 const SKIP = new Set([
-  'src/sprites.js', 'src/warrior-skin.js', 'src/mage-skin.js', 'src/world-sprites.js',
+  'src/sprites.js', 'src/warrior-skin.js', 'src/mage-skin.js', 'src/archer-skin.js', 'src/world-sprites.js',
   'src/systems/Terrain.js', 'src/systems/Resolution.js', 'src/systems/Keybinds.js', 'src/systems/ControlsUI.js',
   'src/systems/NetClient.js', 'src/systems/NetWorld.js',
   'src/entities/HeroSprite.js',

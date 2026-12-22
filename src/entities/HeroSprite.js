@@ -1,6 +1,5 @@
-// HeroSprite is the hero's 2.5D top-down 8-directional pixel-art body in the world.
-// Uses 5 directional rows (S, SE, E, NE, N) with horizontal flip for SW/W/NW, and 6 animation columns
-// (idle0, idle1, walk0, walk1, attack, skill).
+// HeroSprite is the hero's 2.5D body in the world. Its sheet is rendered from the hero's 3D model
+// (tools/models/render-skin.mjs): one row per animation and direction (south, east, north; west is east flipped).
 
 class HeroSprite {
   constructor(hero) {
@@ -8,12 +7,9 @@ class HeroSprite {
     this.sheet = SPRITES.heroes[hero.heroKey];
     this.texture = SpriteBank.heroKey(hero.heroKey);
     const V = this.view = SpriteBank.view(hero.heroKey);
-    this.cols = this.sheet.cols || 1;
-    this.rows = this.sheet.rows || 1;
-    this.img = hero.scene.add.sprite(hero.x, hero.y, this.texture, 0).setOrigin(0.5, V.originY).setScale(V.scale);
+    this.cols = this.sheet.cols;
+    this.img = SpriteBank.anchorHero(hero.scene.add.sprite(hero.x, hero.y, this.texture, 0), hero.heroKey).setScale(V.scale);
     this.flip = false;
-    this.dirRow = 0;
-    this.dir = 0;
     this.oneShot = null;
     this.frame = 0;
     this.animT = 0;
@@ -48,7 +44,7 @@ class HeroSprite {
   die() {
     const V = this.view;
     this.oneShot = { tag: 'death', t: 0, len: V.corpseTime + V.fadeTime };
-    this.img.setAngle(SpriteBank.deathAngle(this.flip, V.deathAngle));
+    this.tint(null);   // the killing blow's flash would stay: a dead hero is not redrawn
   }
 
   reset() {
@@ -56,7 +52,7 @@ class HeroSprite {
     this.lastX = this.hero.x;
     this.lastY = this.hero.y;
     this.moveSpeed = 0;
-    this.img.setAngle(0).setAlpha(1).setVisible(true);
+    this.img.setAlpha(1).setVisible(true);
   }
 
   update(dt) {
@@ -64,7 +60,7 @@ class HeroSprite {
     if (h.alive) {
       this.animT += dt;
       SpriteBank.trackSpeed(this, h, dt);
-      if (this.sheet.mode === 'multiRow' && this.moveSpeed > V.walkSpeed) {
+      if (this.moveSpeed > V.walkSpeed) {
         const hz = Math.max(V.walkHzMin, Math.min(V.walkHzMax, this.moveSpeed / V.walkHzDiv));
         this.walkPhase += dt * hz;
       }
@@ -79,60 +75,28 @@ class HeroSprite {
     }
   }
 
-  // Position, depth, 8-way direction, animation frame and visibility; called from Hero.syncGfx every frame.
+  // Position, depth, direction, animation frame and visibility; called from Hero.syncGfx every frame.
   sync() {
     const h = this.hero, V = this.view, o = this.oneShot;
     const dead = !h.alive || (o && o.tag === 'death');
     const isSkill = o && (o.tag === 'spell' || o.tag === 'spell2' || o.tag === 'block');
     const isAttack = o && (o.tag === 'attack' || o.tag === 'attack2');
     const isMoving = this.moveSpeed > V.walkSpeed;
-    let f = 0;
-
-    if (this.sheet.mode === 'multiRow' && this.sheet.anims) {
-      const dir = SpriteBank.cardinalFacing(this, h.facing, V.cardinalBias);
-      const anims = this.sheet.anims;
-      let anim = 'idle', col = 0;
-      if (dead) {
-        anim = 'idle'; col = 0;
-      } else if ((h.flying || (h.kit && h.kit.busy)) && anims.fly) {
-        anim = 'fly';
-        col = Math.floor(this.animT * V.flyHz) % this.cols;
-      } else if (isSkill && anims.special) {
-        anim = 'special';
-        col = this.oneShotCol(o);
-      } else if ((isAttack || isSkill) && anims.attack) {
-        anim = 'attack';
-        col = this.oneShotCol(o);
-      } else if (isMoving && anims.walking) {
-        anim = 'walking';
-        col = Math.floor(this.walkPhase) % this.cols;
-      } else {
-        anim = 'idle';
-        col = Math.floor(this.animT * V.idleHz) % this.cols;
-      }
-      const dirRows = anims[anim] || anims.idle;
-      let row = dirRows[dir];
-      if (row == null) {
-        if (dirRows.east != null) { row = dirRows.east; this.flip = Math.cos(h.facing) < 0; }
-        else row = dirRows.south;
-      }
-      f = row * this.cols + col;
-    } else {
-      SpriteBank.syncFacing(this, h.facing, V.flipDeadZone);
-      let col = 0;
-      if (this.cols >= 6) {
-        if (dead) col = 0;
-        else if (isSkill) col = 5;
-        else if (isAttack) col = 4;
-        else if (isMoving) {
-          const hz = Math.max(V.walkHzMin, Math.min(V.walkHzMax, this.moveSpeed / V.walkHzDiv));
-          col = 2 + (Math.floor(this.animT * hz) & 1);
-        } else {
-          col = Math.floor(this.animT * V.idleHz) & 1;
-        }
-      }
-      f = this.dirRow * this.cols + col;
+    const dir = SpriteBank.cardinalFacing(this, h.facing, V.cardinalBias), anims = this.sheet.anims;
+    let anim = 'idle', col = Math.floor(this.animT * V.idleHz) % this.cols;
+    if (dead) {
+      if (o) { anim = 'death'; col = Math.min(this.cols - 1, Math.floor(o.t / V.deathLen * this.cols)); }
+    } else if (h.flying || (h.kit && h.kit.busy)) {
+      anim = 'fly';
+      col = Math.floor(this.animT * V.flyHz) % this.cols;
+    } else if (isSkill || isAttack) {
+      anim = isSkill && anims.special ? 'special' : 'attack';   // the warrior has no special
+      col = this.oneShotCol(o);
+    } else if (isMoving) {
+      anim = 'walking';
+      col = Math.floor(this.walkPhase) % this.cols;
     }
+    const f = anims[anim][dir] * this.cols + col;
 
     if (f !== this.frame) { this.frame = f; this.img.setFrame(f); }
 

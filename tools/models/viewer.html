@@ -1,0 +1,105 @@
+<!doctype html>
+<!-- Template: tools/models/mech-kit.mjs embeds a model and writes assets/models/<hero>-viewer.html.
+     Hash options: clip, t (freezes the clip at that second), yaw, pitch (degrees),
+     ortho (flat view this many units tall, to compare with a reference sheet). Example: #clip=attack&t=0.33&yaw=90 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>__TITLE__ - 3D model</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #26242c; overflow: hidden; font: 14px system-ui, sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #bar { position: fixed; left: 12px; top: 12px; display: flex; gap: 6px; }
+  button { background: #3a3742; color: #e8e4d8; border: 1px solid #56515f; border-radius: 4px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  button[aria-pressed=true] { background: #76853c; border-color: #a9b866; }
+  #error { position: fixed; inset: auto 12px 12px; color: #ff9a6a; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="bar"></div>
+<div id="error"></div>
+<script type="module">
+const fail = e => { document.getElementById('error').textContent = 'Could not load the viewer: ' + (e.message || e); };
+try {
+  const THREE = await import('three');
+  const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+
+  const opt = new URLSearchParams(location.hash.slice(1));
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  document.body.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x26242c);
+  // <lights> render.mjs draws with this block too
+  scene.add(new THREE.HemisphereLight(0xfff4dc, 0x3c3a48, 1.7));
+  for (const [power, ...at] of [[2.6, -3, 7, 5], [1.6, 4, 5, -6]]) {
+    const light = new THREE.DirectionalLight(0xfff0d0, power);
+    light.position.set(...at);
+    scene.add(light);
+  }
+  // </lights>
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(2.1, 40), new THREE.MeshBasicMaterial({ color: 0x1b1920 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.04;
+  scene.add(ground);
+
+  const flat = +opt.get('ortho');
+  const camera = flat ? new THREE.OrthographicCamera(-1, 1, flat / 2, -flat / 2, 0.1, 100) : new THREE.PerspectiveCamera(28, 1, 0.1, 100);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 2.25, 0);
+  const yaw = +(opt.get('yaw') ?? 20) * Math.PI / 180, pitch = +(opt.get('pitch') ?? 12) * Math.PI / 180;
+  camera.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(12.5).add(controls.target);
+  controls.update();
+
+  const bytes = Uint8Array.from(atob('__GLB_BASE64__'), c => c.charCodeAt(0));
+  const gltf = await new GLTFLoader().parseAsync(bytes.buffer, '');
+  scene.add(gltf.scene);
+  const mixer = new THREE.AnimationMixer(gltf.scene);
+
+  const bar = document.getElementById('bar');
+  const button = (label, onClick) => {
+    const b = Object.assign(document.createElement('button'), { textContent: label, onclick: onClick });
+    bar.append(b);
+    return b;
+  };
+  let action = null;
+  const play = clip => {
+    const next = mixer.clipAction(clip).reset();
+    if (clip.name === 'death') { next.setLoop(THREE.LoopOnce); next.clampWhenFinished = true; }   // stays down; click again to replay
+    next.play();
+    if (action && action !== next) action.crossFadeTo(next, 0.2);
+    action = next;
+    clipButtons.forEach(b => b.setAttribute('aria-pressed', b.textContent === clip.name));
+  };
+  const clipButtons = gltf.animations.map(clip => button(clip.name, () => play(clip)));
+  play(gltf.animations.find(c => c.name === opt.get('clip')) || gltf.animations[0]);
+
+  const resize = () => {
+    renderer.setPixelRatio(devicePixelRatio);
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.aspect = innerWidth / innerHeight;
+    if (flat) { camera.right = flat / 2 * camera.aspect; camera.left = -camera.right; }
+    camera.updateProjectionMatrix();
+  };
+  addEventListener('resize', resize);
+  resize();
+
+  const frozen = opt.get('t');
+  let last = performance.now();
+  renderer.setAnimationLoop(() => {
+    const now = performance.now(), dt = (now - last) / 1000;
+    last = now;
+    if (frozen === null) mixer.update(dt); else mixer.setTime(Math.min(+frozen, action.getClip().duration - 1e-4));
+    controls.update();
+    renderer.render(scene, camera);
+  });
+} catch (e) { fail(e); }
+</script>
+</body>
+</html>

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PixelCanvas, OUTLINE, toDataUri, computeCellHeight, writePreviewSheet, buildSheet } from './canvas.mjs';
-import { buildHeroMechs, buildAllyMechs } from './mechs.mjs';
+import { buildAllyMechs } from './mechs.mjs';
 import { buildKaijus } from './kaijus.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -325,14 +325,12 @@ const PROPS = {
   rocks3: makeProp(16, 16, 16, 28, g => drawRocks(g, 3)),
 };
 
-const heroesRaw = buildHeroMechs();
 const unitsRaw = { ...buildKaijus(), ...buildAllyMechs() };
 const fxRaw = { explosion: drawExplosion() };
 
 if (PREVIEW) {
   const previewPath = path.join(ROOT, '.verify/artifacts/sprite-preview.png');
   writePreviewSheet(previewPath, [
-    heroesRaw.warrior, heroesRaw.mage, heroesRaw.archer,
     unitsRaw.brute, unitsRaw.necromancer, unitsRaw.stormcaller, unitsRaw.tyrant,
     fxRaw.explosion,
   ]);
@@ -349,7 +347,7 @@ function stripRaw(obj) {
 }
 
 const SPRITES = {
-  heroes: stripRaw(heroesRaw),
+  heroes: {},   // filled by src/<hero>-skin.js (tools/models/render-skin.mjs)
   projectiles: {
     arrow: drawProjArrow(),
     fireball: drawProjFireball(),

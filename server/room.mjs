@@ -22,7 +22,8 @@
 //   ['x', x, y, w, h, color, ms]                   Feel.flashRect
 //   ['g', heroId, color, alpha, x, y]              Hero.afterimage (a sprite-frame ghost)
 //   ['p', x, y, color]                             GameScene.ping (minimap)
-//   ['d', unitId]                                  a unit's body falls (play its death where it was last seen)
+//   ['d', id]                                      a unit's or building's body falls (play its death where it was last seen)
+//   ['t', id, targetId]                            a building, lane tower or the Keep fires (its body's shot)
 //   ['s', name]                                    Sfx.play (once per snapshot per name)
 //   ['e', name, ...args]                           a scene event (NetEvents)
 // While a command runs, its notices and its PRIVATE_SOUNDS (errors, purchases) go to the acting player only; the
@@ -30,7 +31,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { loadGame } from '../tools/sim/realm.mjs';
 
-loadGame(workerData.repo, ['GameScene', 'Feel', 'Sfx', 'Hero', 'HeroKit', 'Unit', 'SimBot', 'SKILL_KEYS', 'Commands', 'NetFlags', 'NetPose', 'NetEvents']);
+loadGame(workerData.repo, ['GameScene', 'Feel', 'Sfx', 'Hero', 'HeroKit', 'Unit', 'Building', 'SimBot', 'SKILL_KEYS', 'Commands', 'NetFlags', 'NetPose', 'NetEvents']);
 const PRIVATE_SOUNDS = new Set(['error', 'buy', 'build', 'gold', 'click', 'ready']);
 
 const STEP = CONFIG.sim.step, STEP_MS = STEP * 1000, SNAP_EVERY = Math.max(1, Math.round(1 / (CONFIG.net.snapHz * STEP)));
@@ -70,7 +71,7 @@ Sfx.play = sound;
 Hero.prototype.afterimage = function (color = this.color, alpha = 0.5, x = this.x, y = this.y) { record('g', [this.id, color, alpha, x, y]); };
 // Attack swings: a counter per unit in the snapshot, so a client starts the attack tag when it changes.
 Unit.prototype.playAttack = function () { this.atkN = ((this.atkN || 0) + 1) & 255; };
-Unit.prototype.leaveCorpse = function () { record('d', [this.id]); };
+Unit.prototype.leaveCorpse = Building.prototype.leaveCorpse = function () { record('d', [this.id]); };
 const performAttack = Hero.prototype.performAttack;
 Hero.prototype.performAttack = function (...a) { this.atkN = ((this.atkN || 0) + 1) & 255; return performAttack.apply(this, a); };
 // Skill zones carry the id of the skill whose cast made them (the client colours them by it).
@@ -89,6 +90,7 @@ function hookEvents(sc) {
     if (out) (out.to ? fx.to[out.to.id] : fx.all).push(['e', name, ...out.a.map(wire)]);
     return emit.call(this, name, ...args);
   };
+  sc.structureShot = (s, target) => record('t', [s, target]);
   sc.ping = (x, y, color) => record('p', [x, y, color]);   // GameScene.update ages pings; the server never calls it
 }
 
@@ -108,21 +110,22 @@ function apply(sc, pid, m) {
 const deg = (a) => ((Math.round(a * 180 / Math.PI) % 360) + 360) % 360;
 // Rows by id, each kept as its JSON text. Units and projectiles split into a static row (what it is) and a dynamic
 // row (where it is, how it is), so a moving enemy resends only the second.
-// Static: [id, side (0 enemy, 1 player), kind, maxHp, owner, radius, look, rate (an enemy's attacks per s, wave modifier included; else 0)]. A creep's kind is its CONFIG.allies key, an
+// Static: [id, side (0 enemy, 1 player), kind, maxHp, owner, radius, look, rate (attacks per s: an enemy's with the wave modifier, a creep's with its attack-speed buffs; a summon's 0)]. A creep's kind is its CONFIG.allies key, an
 // enemy's its type (`look`: its elite affixes and lieutenant flag, `{ elite, lt }`, else 0); a summon's (owner: its hero's id) is its skill id and `look` the spec fields it is drawn from and
 // the inspect panel shows (`damage` per hit and `every`, s between attacks, are live: a change re-sends the row).
 const SUMMON_LOOK = ['sprite', 'heroSprite', 'scale', 'tint', 'color', 'shape', 'range', 'speed', 'armor'];
 const summonLook = (u) => ({ ...Object.fromEntries(SUMMON_LOOK.filter(k => u.spec[k] != null).map(k => [k, u.spec[k]])), damage: Math.round(u.damage), every: u.spec.interval() });
+const attackRate = (u) => (u.isCreep ? u.rate * u.atkSpeedMul : u.rate);
 const unitStatic = (u, side, kind) => [u.id, side, kind, Math.round(u.maxHp), u.owner ? u.owner.hero.id : 0, Math.round(u.radius),
-  u.owner ? summonLook(u) : u.elite ? { elite: u.elite.affixes, lt: u.elite.lt ? 1 : 0 } : 0, side === 0 ? round2(u.rate) : 0];
+  u.owner ? summonLook(u) : u.elite ? { elite: u.elite.affixes, lt: u.elite.lt ? 1 : 0 } : 0, u.owner ? 0 : round2(attackRate(u))];
 const unitDynamic = (u) => [u.id, Math.round(u.x), Math.round(u.y), deg(u.facing), Math.ceil(u.hp), NetFlags.of(u), u.atkN || 0];
 const rows = (list, row) => list.map(o => [o.id, JSON.stringify(row(o))]);
-// Static unit rows only change on max HP / radius / elite changes; keep their JSON text on the unit.
+// Static unit rows only change on max HP / radius / elite / attack rate changes; keep their JSON text on the unit.
 const unitStaticJson = (u, side, kind) => {
   if (u.owner) return JSON.stringify(unitStatic(u, side, kind));
-  const hp = Math.round(u.maxHp), radius = Math.round(u.radius), elite = u.elite;
-  if (u._sJson !== undefined && u._sSide === side && u._sKind === kind && u._sHp === hp && u._sR === radius && u._sElite === elite) return u._sJson;
-  u._sSide = side; u._sKind = kind; u._sHp = hp; u._sR = radius; u._sElite = elite;
+  const hp = Math.round(u.maxHp), radius = Math.round(u.radius), elite = u.elite, rate = attackRate(u);
+  if (u._sJson !== undefined && u._sSide === side && u._sKind === kind && u._sHp === hp && u._sR === radius && u._sElite === elite && u._sRate === rate) return u._sJson;
+  u._sSide = side; u._sKind = kind; u._sHp = hp; u._sR = radius; u._sElite = elite; u._sRate = rate;
   return (u._sJson = JSON.stringify(unitStatic(u, side, kind)));
 };
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);

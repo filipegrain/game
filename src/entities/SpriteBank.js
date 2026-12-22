@@ -1,6 +1,6 @@
 // SpriteBank: every embedded sprite as a Phaser texture (static 2D pixel art with NEAREST filtering).
-// Hero and Kaiju textures come from src/<name>-skin.js (rendered from the 3D models by tools/models/render-skin.mjs and render-kaiju.mjs), projectile and
-// effect textures from src/sprites.js, unit and prop textures from src/world-sprites.js (both from tools/pixelart/build.mjs).
+// Hero, Kaiju and structure textures (and the lane mechs') come from src/<name>-skin.js (rendered from the 3D models by tools/models/render-*.mjs), projectile and
+// effect textures from src/sprites.js, unit textures and prop images (stamped by Terrain, no texture) from src/world-sprites.js (both from tools/pixelart/build.mjs).
 
 const SpriteBank = {
   images: {},   // texture key -> HTMLImageElement
@@ -16,6 +16,7 @@ const SpriteBank = {
     };
     for (const k in SPRITES.heroes) add(SpriteBank.heroKey(k), SPRITES.heroes[k]);
     for (const k in SPRITES.kaijus) add(SpriteBank.kaijuKey(k), SPRITES.kaijus[k]);
+    for (const k in SPRITES.structures) add(SpriteBank.structureKey(k), SPRITES.structures[k]);
     for (const k in SPRITES.projectiles) add(SpriteBank.projKey(k), SPRITES.projectiles[k]);
     for (const k in SPRITES.fx) add(SpriteBank.fxKey(k), SPRITES.fx[k]);
     for (const k in WORLD_SPRITES.units) add(SpriteBank.unitKey(k), WORLD_SPRITES.units[k]);
@@ -25,6 +26,7 @@ const SpriteBank = {
 
   heroKey(hero) { return 'hero_' + hero; },
   kaijuKey(name) { return 'kaiju_' + name; },
+  structureKey(name) { return 'structure_' + name; },
   unitKey(name) { return 'unit_' + name; },
   propKey(name) { return 'prop_' + name; },
   projKey(name) { return 'proj_' + name; },
@@ -47,10 +49,8 @@ const SpriteBank = {
     { row: 4, flip: false }, // 6: N
     { row: 3, flip: false }, // 7: NE
   ],
-  dir8(facing) {
-    const oct = ((Math.round(facing / (Math.PI / 4)) % 8) + 8) % 8;
-    return this.DIR8[oct];
-  },
+  octant(facing) { return ((Math.round(facing / (Math.PI / 4)) % 8) + 8) % 8; },
+  dir8(facing) { return this.DIR8[this.octant(facing)]; },
 
   // Shared horizontal flip with dead-zone, facing dispatch and death tilt for UnitSprite; speed tracking for HeroSprite too.
   flipFor(facing, current, deadZone) {
@@ -96,25 +96,21 @@ const SpriteBank = {
       tm.get(key).setFilter(F.NEAREST);
     };
     for (const k in SPRITES.heroes) sheet(this.heroKey(k), SPRITES.heroes[k]);
-    // Kaiju frames are cut to their pixels: the trim puts each back in place on its uncut picture.
-    for (const k in SPRITES.kaijus) {
-      const key = this.kaijuKey(k), s = SPRITES.kaijus[k], img = this.images[key], frames = {};
-      if (tm.exists(key) || !img || !img.complete) continue;
+    // Kaiju and structure frames are cut to their pixels: the trim puts each back in place on its uncut picture.
+    const atlas = (key, s) => {
+      const img = this.images[key], frames = {};
+      if (tm.exists(key) || !img || !img.complete) return;
       for (const [name, [x, y, w, h, left, top]] of Object.entries(s.frames)) {
         frames[name] = { frame: { x, y, w, h }, trimmed: true, sourceSize: { w: s.frameW, h: s.frameH }, spriteSourceSize: { x: s.ox + left, y: s.oy + top, w, h } };
       }
       tm.addAtlasJSONHash(key, img, { frames });
       tm.get(key).setFilter(F.NEAREST);
-    }
+    };
+    for (const k in SPRITES.kaijus) atlas(this.kaijuKey(k), SPRITES.kaijus[k]);
+    for (const k in SPRITES.structures) atlas(this.structureKey(k), SPRITES.structures[k]);
     for (const k in SPRITES.projectiles) sheet(this.projKey(k), SPRITES.projectiles[k]);
     for (const k in SPRITES.fx) sheet(this.fxKey(k), SPRITES.fx[k]);
     for (const k in WORLD_SPRITES.units) sheet(this.unitKey(k), WORLD_SPRITES.units[k]);
-    for (const k in WORLD_SPRITES.props) {
-      const key = this.propKey(k);
-      if (tm.exists(key) || !this.images[key] || !this.images[key].complete) continue;
-      tm.addImage(key, this.images[key]);
-      tm.get(key).setFilter(F.NEAREST);
-    }
   },
 
   // Registers (once) and returns the south-facing idle Phaser animation key for `hero`, or null if unavailable.
@@ -144,6 +140,16 @@ const SpriteBank = {
   },
   // The south-facing frame names of a Kaiju's clip.
   kaijuFrames(name, clip) { return SPRITES.kaijus[name].clips[clip].map((_, i) => `${clip}_0_${i}`); },
+
+  // The same for a structure's idle, a turret's facing south.
+  structureIdleAnim(scene, name) {
+    const key = this.structureKey(name), animKey = key + '_idle';
+    if (!scene.anims.exists(animKey)) {
+      scene.anims.create({ key: animKey, frames: this.structureFrames(name).map(frame => ({ key, frame })), duration: StructureSprite.view(name).len.idle * 1000, repeat: -1 });
+    }
+    return animKey;
+  },
+  structureFrames(name) { const s = SPRITES.structures[name], row = StructureSprite.aims(s) ? 2 : 0; return s.clips.idle.map((_, i) => `idle_${row}_${i}`); },
 
   // Attack timing shared by Hero wind-up logic and simulation.
   attackTiming(hero, interval, cap) {

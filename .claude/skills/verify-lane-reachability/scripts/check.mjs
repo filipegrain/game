@@ -5,33 +5,35 @@
 //
 //   node check.mjs              run the properties against the working tree, on every map in MAPS
 //   node check.mjs --map id     only that map
-//   node check.mjs --self-test  also run each mutant and require that the check FAILS on it
+//   node check.mjs --self-test  also run each mutant (one process each, side by side) and require that the check FAILS on it
+//   node check.mjs --mutant name  only that mutant: exit 0 if it was caught
 //
 // Exit code 0 = all properties hold (and, with --self-test, every mutant was caught).
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-const FILES = ['src/map.js', 'src/config.js', 'src/systems/Pathing.js', 'src/systems/Combat.js', 'src/entities/Building.js', 'src/entities/Tower.js', 'src/entities/Keep.js', 'src/systems/BuildSystem.js'];
+const FILES = ['src/map.js', 'src/config.js', 'src/systems/Pathing.js', 'src/systems/Combat.js', 'src/entities/Structure.js', 'src/entities/Building.js', 'src/entities/Tower.js', 'src/entities/Keep.js', 'src/systems/BuildSystem.js'];
 
 // Broken variants used to prove the check can fail. Each is a literal text edit on one real source file.
 const MUTANTS = {
-  'build-allows-trees-and-rocks': { file: 'src/systems/BuildSystem.js', find: 'if (tile !== TILE_T.GRASS && tile !== TILE_T.DIRT) terrain = true;', replace: '', expect: 'P3' },
+  'build-allows-trees-and-rocks': { file: 'src/systems/BuildSystem.js', find: 'if (!p.isBuildable(x, y)) terrain = true;', replace: '', expect: 'P3' },
   'route-rule-skipped': { file: 'src/systems/BuildSystem.js', find: 'if (this.scene.pathing.wouldDisconnect(tx, ty, CONFIG.buildings.footprint))', replace: 'if (false)', expect: 'P4' },
-  'spawn-inside-rock': { file: 'src/map.js', find: "{ name: 'MID', x: 63.5, y: 5.5 }", replace: "{ name: 'MID', x: 3.5, y: 38.5 }", expect: 'P1' },
-  'flow-field-hole': { file: 'src/systems/Pathing.js', find: 'if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }', replace: 'if (nd < field[ni] && ni !== 33 * W + 71) { field[ni] = nd; heap.push(ni, nd); }', expect: 'P1' },   // (71,33): mid-lane dirt
+  'spawn-inside-rock': { file: 'src/map.js', find: "{ name: 'CENTRO', x: 61, y: 11.5 }", replace: "{ name: 'CENTRO', x: 4.5, y: 38.5 }", expect: 'P1' },
+  'flow-field-hole': { file: 'src/systems/Pathing.js', find: 'if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }', replace: 'if (nd < field[ni] && ni !== 40 * W + 60) { field[ni] = nd; heap.push(ni, nd); }', expect: 'P1' },   // (60,40): mid-lane dirt
   'bridge-waypoint-wrong-lane': { file: 'src/systems/Pathing.js', find: 'const bf = this.layer(unit.ghost).bridgeDist[unit.lane];', replace: 'const bf = this.layer(unit.ghost).bridgeDist[(unit.lane + 1) % this.bridgeDist.length];', expect: 'P2' },   // on this map a lane's direct route already passes its towers, so skipping the bridge alone is not a failure
 };
 
-const MUTANT_MAP = 'river';   // the map whose tiles and markers the MUTANTS name
+const MUTANT_MAP = 'orla';   // the map whose tiles and markers the MUTANTS name
 
 function load(mutant) {
   // Anything the code under test touches for drawing or sound is a no-op that returns itself.
   const noop = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : noop, apply: () => noop });
-  const ctx = vm.createContext({ Phaser: { Math: { Clamp: (v, a, b) => Math.max(a, Math.min(b, v)) } }, Feel: noop, Sfx: noop, UnitSprite: { prop: () => null }, Settings: { data: {} }, drawShadow: noop, drawFace: noop, drawRaisedTop: noop, shade: () => 0, console, Math });
+  const ctx = vm.createContext({ Phaser: { Math: { Clamp: (v, a, b) => Math.max(a, Math.min(b, v)) } }, Feel: noop, Sfx: noop, StructureSprite: { make: () => null }, Settings: { data: {} }, drawShadow: noop, drawFace: noop, drawRaisedTop: noop, shade: () => 0, console, Math });
   for (const f of FILES) {
     let src = fs.readFileSync(path.join(REPO, f), 'utf8');
     if (mutant && mutant.file === f) {
@@ -43,7 +45,7 @@ function load(mutant) {
   return vm.runInContext('({ CONFIG, MAPS, TILE_T, Pathing, Building, Tower, Keep, BuildSystem })', ctx);
 }
 
-// mapId: the MAPS id to check (CONFIG.useMap); none: the first map. The mutants are written for 'river' (MUTANT_MAP).
+// mapId: the MAPS id to check (CONFIG.useMap); none: the first map. The mutants are written for MUTANT_MAP.
 function run(mutant, mapId) {
   const { CONFIG, TILE_T, Pathing, Tower, Keep, BuildSystem } = load(mutant);
   if (mapId) CONFIG.useMap(mapId);
@@ -97,7 +99,7 @@ function run(mutant, mapId) {
   // every tower of lane i; a creep from lane i's first tower reaches spawn i the same way in reverse.
   // "Passes" = comes within PASS_R, the radius at which laneNext counts the bridge as reached (flow distance 3).
   // A looser radius lets any route into the Keep pass every tower that stands near it, so dropping the
-  // bridge waypoint would go unnoticed (the bridge-waypoint-skipped mutant).
+  // bridge waypoint would go unnoticed (the bridge-waypoint-wrong-lane mutant).
   const PASS_R = 3 * T;
   const walk = (x, y, lane, field) => {
     const u = { x, y, lane, viaBridge: true }, near = new Set();
@@ -175,6 +177,16 @@ const report = (name, r) => {
   }
 };
 
+// One mutant: whether the property it breaks reported a failure.
+const mutantArg = process.argv.includes('--mutant') ? process.argv[process.argv.indexOf('--mutant') + 1] : null;
+if (mutantArg) {
+  const mu = MUTANTS[mutantArg];
+  if (!mu) { console.error('no mutant ' + mutantArg); process.exit(1); }
+  const hit = run(mu, MUTANT_MAP).fails.find(f => f.prop === mu.expect);
+  console.log(`mutant ${mutantArg}: ${hit ? `caught by ${mu.expect} (${hit.msg})` : `NOT CAUGHT (expected ${mu.expect})`}`);
+  process.exit(hit ? 0 : 1);
+}
+
 const argMap = process.argv.includes('--map') ? process.argv[process.argv.indexOf('--map') + 1] : null;
 const mapIds = load(null).MAPS.map(m => m.id).filter(id => !argMap || id === argMap);
 if (!mapIds.length) { console.error('no map with id ' + argMap); process.exit(1); }
@@ -185,11 +197,8 @@ for (const id of mapIds) {
   if (base.fails.length) exit = 1;
 }
 if (process.argv.includes('--self-test')) {
-  for (const [name, mu] of Object.entries(MUTANTS)) {
-    const r = run(mu, MUTANT_MAP);
-    const caught = r.fails.some(f => f.prop === mu.expect);
-    console.log(`mutant ${name}: ${caught ? 'caught by ' + mu.expect : 'NOT CAUGHT (expected ' + mu.expect + ')'}`);
-    if (!caught) exit = 1;
-  }
+  const codes = await Promise.all(Object.keys(MUTANTS).map(name => new Promise(done =>
+    spawn(process.execPath, [fileURLToPath(import.meta.url), '--mutant', name], { stdio: 'inherit' }).on('close', done))));
+  if (codes.some(c => c !== 0)) exit = 1;
 }
 process.exit(exit);

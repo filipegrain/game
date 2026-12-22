@@ -1,4 +1,4 @@
-// The rendered 2.5D top-down 8-directional pixel-art body of a creep or summon (WORLD_SPRITES.units); Kaijus have KaijuSprite.
+// The rendered 2.5D top-down 8-directional pixel-art body of a summon (WORLD_SPRITES.units); Kaijus and lane mechs have KaijuSprite.
 // Uses 5 directional rows (S, SE, E, NE, N) with horizontal flip for SW/W/NW, and 4 animation columns
 // (idle, walk0, walk1, attack). The balance sim never creates one (unit.body is null there).
 
@@ -82,24 +82,6 @@ class UnitSprite {
   }
 
   destroy() { if (this.img) { this.img.destroy(); this.img = null; } }
-
-  // A structure's still (WORLD_SPRITES.props) standing at (x, y) with `depth`, or null in the sim or without the
-  // texture. `drawnHeight` is its height above the ground point in world px.
-  static prop(scene, name, x, y, depth) {
-    if (scene.headless || typeof WORLD_SPRITES === 'undefined') return null;
-    const p = WORLD_SPRITES.props[name], key = SpriteBank.propKey(name);
-    if (!p || !scene.textures.exists(key)) return null;
-    const k = p.scale != null ? p.scale : 1;
-    const img = scene.add.image(x, y, key).setOrigin(p.ox / p.w, p.oy / p.h).setScale(k).setDepth(depth);
-    img.drawnHeight = p.height * k;
-    return img;
-  }
-
-  // Damage flash on a structure still.
-  static flashProp(img, flash) {
-    if (flash) img.setTint(CONFIG.view.structureFlash).setTintMode(Phaser.TintModes.ADD);
-    else img.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
-  }
 }
 
 // A dead unit's sprite: lies there (tilted & darkened by UnitSprite.die) for V.corpseTime s, then fades out over V.fadeTime.

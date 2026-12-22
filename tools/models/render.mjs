@@ -1,4 +1,4 @@
-// Poses and draws the .glb models in one headless Chrome page. Shared by render-skin.mjs and render-kaiju.mjs (the game's sprite sheets) and the
+// Poses and draws the .glb models in one headless Chrome page. Shared by render-skin.mjs and atlas.mjs (the game's sprite sheets) and the
 // image-to-3d-model skill (reference comparison). Needs Chrome or Edge (CHROME_PATH overrides) and network for three.js.
 
 import fs from 'node:fs';
@@ -17,7 +17,7 @@ const VIEWER = fs.readFileSync(path.join(HERE, 'viewer.html'), 'utf8');   // the
 // `data` (sent as JSON), `loadImage(url)`, `canvas(w, h)` and `loadModel(base64, hide)` (hide: joints left out of the picture), whose result is
 //   { clips: { name: seconds }, draw(ctx, view, x, y, w, h) }
 // view: { clip, t: seconds or u: 0..1, yaw, pitch: degrees, ppu: px per model unit, ox, oy: where in the tile the point
-// between the feet lands, ss: supersampling }. yaw 0 sees the front, 90 the model's left side. The light stays with the camera.
+// between the feet lands, ss: supersampling, turn: { joint, deg } (that joint turned about the model's vertical axis, on top of the clip) }. yaw 0 sees the front, 90 the model's left side. The light stays with the camera.
 export async function inChrome(body, data = {}, { timeout = 90000 } = {}) {
   const importmap = VIEWER.match(/<script type="importmap">[\s\S]*?<\/script>/)[0];
   const html = `<!doctype html><meta charset="utf-8">${importmap}<script type="module">
@@ -80,10 +80,14 @@ const PAGE = `
     const camera = new THREE.OrthographicCamera();
     let playing = null;
     return { clips, draw(ctx, v, x, y, w, h) {
-      const { clip = 'idle', yaw = 0, pitch = 0, ppu, ox = w / 2, oy = h * 0.9, ss = 3 } = v;
+      const { clip = 'idle', yaw = 0, pitch = 0, ppu, ox = w / 2, oy = h * 0.9, ss = 3, turn } = v;
       if (!(clip in clips)) throw new Error('no clip "' + clip + '" (has: ' + Object.keys(clips).join(', ') + ')');
       if (playing !== clip) { mixer.stopAllAction(); mixer.clipAction(gltf.animations.find(a => a.name === clip)).play(); playing = clip; }
       mixer.setTime(Math.min(v.t ?? (v.u || 0) * clips[clip], clips[clip] - 1e-4));
+      // The mixer only writes what changed since its last frame, so the turned joint is put back after the picture.
+      const o = turn && gltf.scene.getObjectByName(turn.joint), was = o && [o.position.clone(), o.quaternion.clone()];
+      if (turn && !o) throw new Error('no joint "' + turn.joint + '" to turn');
+      if (o) { const up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion().setFromAxisAngle(up, turn.deg * Math.PI / 180); o.quaternion.premultiply(q); o.position.applyQuaternion(q); }
       gltf.scene.rotation.y = -yaw * Math.PI / 180;
       Object.assign(camera, { left: -ox / ppu, right: (w - ox) / ppu, top: oy / ppu, bottom: -(h - oy) / ppu, near: 0.1, far: 100 });
       const p = pitch * Math.PI / 180;
@@ -92,6 +96,7 @@ const PAGE = `
       camera.updateProjectionMatrix();
       renderer.setSize(w * ss, h * ss, false);
       renderer.render(scene, camera);
+      if (o) { o.position.copy(was[0]); o.quaternion.copy(was[1]); }
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(renderer.domElement, x, y, w, h);

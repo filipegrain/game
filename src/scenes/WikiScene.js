@@ -313,7 +313,7 @@ class WikiScene extends Phaser.Scene {
     return t;
   }
 
-  // The entry's picture inside the box: an animated unit on a ring, a structure still, or a skill/item icon.
+  // The entry's picture inside the box: an animated unit on a ring, an animated structure, or a skill/item icon.
   picture(g, e, bx, by, bw, bh) {
     const box = Math.min(bw, bh), cx = bx + bw / 2, cy = by + bh / 2, P = e.pic;
     const fallback = () => { g.save(); g.translateCanvas(cx, cy); drawShape(g, e.shape || 'circle', box * 0.22, e.color, { line: 2, lineColor: 0xffffff, lineAlpha: 0.8 }); g.restore(); };
@@ -324,11 +324,11 @@ class WikiScene extends Phaser.Scene {
       const m = box * 0.05, anim = kaiju ? SpriteBank.kaijuIdleAnim(this, P.unit) : null, up = kaiju && KaijuSprite.view(P.unit).lift ? box * 0.2 : 0;   // up: room for the ring under a flying one
       const { o, scale, body } = this.fitted(key, anim, kaiju ? SpriteBank.kaijuFrames(P.unit, KaijuSprite.rest(kaiju)) : [0], cx, by + bh - m - up, bw - m * 2, bh - m * 2 - up);
       this.shadowRing(g, o.x + s.ox * scale, o.y + s.oy * scale, Math.min(bw * 0.7, body.w * scale * 0.8), e.color);
-    } else if (P.prop) {
-      const key = SpriteBank.propKey(P.prop);
-      if (!WORLD_SPRITES.props[P.prop] || !this.textures.exists(key)) return fallback();
+    } else if (P.structure) {
+      const key = SpriteBank.structureKey(P.structure);
+      if (!SPRITES.structures[P.structure] || !this.textures.exists(key)) return fallback();
       const m = box * 0.05;
-      this.fitted(key, null, ['__BASE'], cx, by + bh - m, bw - m * 2, bh - m * 2);
+      this.fitted(key, SpriteBank.structureIdleAnim(this, P.structure), SpriteBank.structureFrames(P.structure), cx, by + bh - m, bw - m * 2, bh - m * 2);
     } else if (P.skill) {
       drawSkillIcon(g, P.skill, cx, cy, box * 0.26);
     } else if (P.item) {
@@ -537,7 +537,7 @@ class WikiScene extends Phaser.Scene {
       name: 'Bateria Costeira', color: 0x6fb6ff, sub: 'Fixa no mapa',
       stats: 'Vida ' + t.hp + '  ·  Dano ' + t.damage + ' × ' + t.rate + '/s  ·  Alcance ' + t.range + '  ·  Armadura ' + t.armor +
         '\nRegenera ' + WIKI_PCT(t.regenPct) + ' vida máx./s  ·  +' + WIKI_PCT(CONFIG.keep.towerScaling) + ' vida e dano por nível da Base',
-      desc: t.desc, pic: { prop: 'laneTower' },
+      desc: t.desc, pic: { structure: 'laneTower' },
     };
   }
 
@@ -548,7 +548,7 @@ class WikiScene extends Phaser.Scene {
       stats: 'Vida ' + K.hp + ' (+' + K.hpPerLevel + ' por nível)' +
         '\nDisparos a partir do nível ' + K.attack.from + ': ' + K.attack.damage + ' de dano (+' + WIKI_PCT(K.attack.damageGrowth) + '/nível), alcance ' + K.attack.range +
         '\nRepara a si mesma e estruturas próximas a partir do nível ' + K.repair.from + ': ' + K.repair.base + ' vida/s (+' + K.repair.perLevel + '/nível)',
-      desc: K.desc, pic: { prop: 'keep' },
+      desc: K.desc, pic: { structure: 'keep' },
     };
   }
 
@@ -563,7 +563,7 @@ class WikiScene extends Phaser.Scene {
     if (b.income) lines.push('Por onda: ' + b.income.join(' / ') + ' créditos  ·  por segundo: ' + CONFIG.economy.mineTick.join(' / ') + ' créditos (por nível)');
     return {
       name: b.name, color: b.core != null ? b.core : b.color, sub: 'Custo ' + b.cost + ' créditos  ·  melhorias ' + ups.join(' / ') + ' créditos',
-      stats: lines.join('\n'), desc: b.desc, pic: { prop: k },
+      stats: lines.join('\n'), desc: b.desc, pic: { structure: k },
       extras: b.specs ? [
         { head: 'NV 3 · A · ' + b.specs.a.name, color: '#38bdf8', text: b.specs.a.desc },
         { head: 'NV 3 · B · ' + b.specs.b.name, color: '#facc15', text: b.specs.b.desc },

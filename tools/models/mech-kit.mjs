@@ -481,12 +481,21 @@ export function createMech({ name, title, materials, edges = {}, outline = 0.032
     return out;
   }
 
-  // How deep the solids of `movers` joints sink into those of `body` joints in one pose: { depth, at }. Solids smaller than
-  // 0.09 are ignored; `margin` fattens the body; `skip(joint, center)` leaves body solids out (where a limb is attached).
+  // Whether a joint, or one it hangs from, is scaled away in a solved pose.
+  function hidden(solved, id) {
+    for (let n = N(id); n; n = n.parent && N(n.parent)) if (solved[n.name]?.s < 0.1) return true;
+    return false;
+  }
+
+  // How deep the solids of `movers` joints sink into those of `body` joints in one pose: { depth, at }. Hidden joints, and solids smaller
+  // than 0.09, are ignored; `margin` fattens the body; `skip(joint, center)` leaves body solids out (where a limb is attached).
   function overlap(solved, movers, body, { margin = 0, skip = () => false } = {}) {
     const W = world(solved);
     let best = { depth: 0, at: '' };
-    const pick = names => solids.filter(s => names.includes(s.n) && prepare(s).reach > 0.09);
+    const pick = names => {
+      const shown = names.filter(id => !hidden(solved, id));
+      return solids.filter(s => shown.includes(s.n) && prepare(s).reach > 0.09);
+    };
     const targets = pick(body).filter(s => !skip(s.n, s.center));
     for (const a of pick(movers)) for (const b of targets) {
       const wa = W[a.n], wb = W[b.n], back = qinv(wb.q);

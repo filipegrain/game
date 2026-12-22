@@ -64,7 +64,7 @@ class GameScene extends Phaser.Scene {
     this.followT = 0;
     this.pointerInside = false;
     this.seenBosses = new Set();   // boss ids already announced this run
-    this.corpses = [];             // sprite bodies playing their death (UnitSprite.die, KaijuSprite.die)
+    this.corpses = [];             // sprite bodies playing their death (UnitSprite.die, KaijuSprite.die, StructureSprite.die)
 
     this.pathing = new Pathing(this, false);
     this.drawMap();
@@ -602,6 +602,9 @@ class GameScene extends Phaser.Scene {
     return p;
   }
 
+  // A building, lane tower or the Keep fired at `target`: its body shows it (the room sends it to its players instead).
+  structureShot(s, target) { if (s.body) s.body.shoot(target); }
+
   addBuilding(b) {
     this.buildings.push(b);
     this.pathing.occupyBuilding(b);
@@ -700,7 +703,7 @@ class GameScene extends Phaser.Scene {
     const realDt = Math.min(delta / 1000, 0.05);
     this.updateCamera(realDt);
     this.pings = this.pings.filter(p => (p.t -= realDt) > 0);
-    if (this.ended) { this.drawOverlays(); return; }
+    if (this.ended) { this.updateCorpses(realDt); this.drawOverlays(); return; }   // the Keep's fall plays out
     if (this.online) { this.followCursor(realDt); this.steerJetpack(realDt); this.net.update(realDt); this.drawOverlays(); return; }   // the room runs the game
     if (this.paused || this.modalOpen()) { this.drawOverlays(); return; }   // level-up pick and ascension freeze too
     if (this.hitstop > 0) { this.hitstop -= realDt; this.drawOverlays(); return; }
@@ -724,7 +727,7 @@ class GameScene extends Phaser.Scene {
     } else this.rightHeld = false;
   }
 
-  // Sprite bodies of dead units (Corpse and KaijuCorpse, from UnitSprite.die and KaijuSprite.die).
+  // Sprite bodies of dead units and structures (Corpse, KaijuCorpse and StructureCorpse).
   updateCorpses(dt) {
     if (this.corpses.length) this.corpses = this.corpses.filter(c => c.update(dt));
   }
@@ -834,8 +837,8 @@ class GameScene extends Phaser.Scene {
     for (const a of this.allies) {
       if (!a.alive || !vis(a.x, a.y)) continue;
       if (sg && a.body && !(a.status.polyT > 0)) {
-        const w = a.radius * CONFIG.view.shadowMul;
-        sg.fillEllipse(a.x, a.y, w, w * sq);
+        const w = a.body.shadow || a.radius * CONFIG.view.shadowMul;
+        sg.fillEllipse(a.x, a.y, w, w * (a.body.shadow ? CONFIG.view.kaijuSprite.shadowSquash : sq));
       }
       if (a.hp < a.maxHp) bar(a.x, headY(a) - 7, 20, 3, a.hp / a.maxHp, 0x4ade80);
       if (a.atkSpeedMul > 1) { g.lineStyle(1.5, 0xffb347, 0.8); g.strokeCircle(a.x, a.y, a.radius + 3); }

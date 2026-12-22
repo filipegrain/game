@@ -2,6 +2,7 @@
 const SPRITES = {
  "heroes": {},
  "kaijus": {},
+ "structures": {},
  "projectiles": {
   "arrow": {
    "frameW": 16,

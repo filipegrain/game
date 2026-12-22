@@ -275,16 +275,12 @@ class Enemy extends Unit {
   }
 
   // What the body is doing (KaijuSprite), as in Boss.pose: 'strike' while a basic attack winds up, 'cast' while a heal does, else null.
-  // An online puppet knows no targets: it counts from its last hit (NetWorld) while it stands still, unless the room sends its pose (NetPose).
+  // The room sends some puppets' poses (NetPose).
   pose() {
     if (this.netPose !== undefined) return this.netPose;
     const V = CONFIG.view.kaijuSprite.common, d = this.def, t = this.target;
     if (d.healEvery && this.specialT < V.healLead && this.healsNext()) return ['cast', 1 - Math.max(0, this.specialT) / V.healLead];
-    const lead = Math.min(V.strikeLead, V.strikeShare / this.rate);
-    if (d.noAttack || this.atkCd >= lead) return null;
-    if (this.scene.net) { if (this.atkCd < -V.strikeLate || this.body.moveSpeed > CONFIG.view.kaijuSprite.walkSpeed) return null; }
-    else if (!this.validTarget(t) || t.edgeDist(this.x, this.y) - this.radius > this.range) return null;
-    return ['strike', 1 - Math.max(0, this.atkCd) / lead];
+    return d.noAttack ? null : this.strikePose(this.rate, () => this.validTarget(t) && t.edgeDist(this.x, this.y) - this.radius <= this.range);
   }
 
   // Someone in reach will be due a heal when this shaman's is ready.

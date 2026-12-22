@@ -106,6 +106,12 @@ class Ally extends Unit {
     else this.navigateTo(r.x, r.y, sp, dt, 1500, A.regroupArrive);
   }
 
+  // What the body is doing (KaijuSprite): winding up a hit, or nothing special.
+  pose() {
+    const t = this.target;
+    return this.strikePose(this.rate * this.atkSpeedMul, () => t && t.alive && t.edgeDist(this.x, this.y) - this.radius <= this.range);
+  }
+
   attack(t) {
     this.atkCd = 1 / (this.rate * this.atkSpeedMul);
     this.playAttack();

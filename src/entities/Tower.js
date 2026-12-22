@@ -1,8 +1,9 @@
 // Allied lane tower: fixed on the map, shoots enemies, can be destroyed for good. Creeps come from the Keep, so a
 // lane keeps getting them after its towers fall (WaveManager.spawnCreeps).
 
-class Tower {
+class Tower extends Structure {
   constructor(scene, lane, order, def) {
+    super();
     this.scene = scene;
     this.id = scene.newId();   // stable for the whole run: the online protocol names things by it
     this.lane = lane;
@@ -19,10 +20,9 @@ class Tower {
     this.flashT = 0;
     this.maxHp = this.hp = CONFIG.tower.hp;
     this.mul = 1;
-    const headless = scene.headless;
-    this.gfx = headless ? null : scene.add.graphics().setDepth(CONFIG.depthY(this.y + this.radius)).setPosition(this.x, this.y);
-    this.img = UnitSprite.prop(scene, 'laneTower', this.x, this.y, CONFIG.depthY(this.y + this.radius));
-    if (this.img) this.height = this.img.drawnHeight - CONFIG.view.towerFlag;   // the roof, below the flag
+    const depth = CONFIG.depthY(this.y + this.radius);
+    this.gfx = scene.headless ? null : scene.add.graphics().setDepth(depth).setPosition(this.x, this.y);
+    this.makeBody('laneTower', depth);
     this.applyKeepLevel(scene.keep.level);
     this.redraw();
   }
@@ -42,7 +42,7 @@ class Tower {
 
   redraw(flash) {
     if (!this.gfx) return;
-    if (this.img) { UnitSprite.flashProp(this.img, flash); return; }
+    if (this.body) { this.body.flash(flash); return; }
     const g = this.gfx, r = this.radius, H = this.height;
     g.clear();
     drawShadow(g, 0, r, r * 2.5, 16);
@@ -70,6 +70,7 @@ class Tower {
 
   update(dt) {
     if (!this.alive) return;
+    if (this.body) this.body.update(dt);
     Combat.regen(this, CONFIG.tower.regenPct * (CONFIG.diff.towerRegenMul ?? 1), dt);
     if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) this.redraw(); }
     this.cd -= dt;
@@ -78,8 +79,9 @@ class Tower {
     if (!target) return;
     this.cd = 1 / CONFIG.tower.rate;
     const dmg = this.damage;
-    this.scene.spawnProjectile({   // ground origin as before (gameplay); launchHeight puts the drawn bolt on the roof
-      x: this.x, y: this.y - 10, launchHeight: this.height - 10, target, speed: CONFIG.tower.projSpeed, color: 0x7ee8ff, kind: 'bolt',
+    this.scene.structureShot(this, target);
+    this.scene.spawnProjectile({   // ground origin as before (gameplay); launchHeight puts the drawn bolt at the barrels
+      x: this.x, y: this.y - 10, launchHeight: this.muzzle, target, speed: CONFIG.tower.projSpeed, color: 0x7ee8ff, kind: 'bolt',
       onHit: (p, t) => { if (t) Combat.dealDamage(t, dmg, { source: this }); },
     });
     Sfx.play('arrow');
@@ -94,7 +96,7 @@ class Tower {
     this.scene.events.emit('notice', 'Bateria costeira da rota ' + CONFIG.map.spawns[this.lane].name + ' destruída');
     this.scene.ping(this.x, this.y, 0xff3030);
     this.scene.events.emit('towerLost', this);
-    if (this.gfx) { this.gfx.destroy(); this.gfx = null; }
-    if (this.img) { this.img.destroy(); this.img = null; }
+    this.leaveCorpse();
+    this.destroy();
   }
 }

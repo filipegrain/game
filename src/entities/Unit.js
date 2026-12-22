@@ -32,7 +32,7 @@ class Unit {
     this.nav = { goal: null, path: null, idx: 0, repath: 0 };
     // Pre-declared spatial/separation fields so V8 keeps Unit/Enemy hidden classes monomorphic.
     this._sx = 0; this._sy = 0; this._sc = 0; this._gi = 0; this._pi = 0;
-    this.body = o.sprite ? UnitSprite.make(this, o.sprite) : null;   // a Kaiju's SPRITES.kaijus[o.sprite] or WORLD_SPRITES.units[o.sprite]; null in the sim
+    this.body = o.sprite ? UnitSprite.make(this, o.sprite) : null;   // a Kaiju's or lane mech's SPRITES.kaijus[o.sprite] or WORLD_SPRITES.units[o.sprite]; null in the sim
     // Sprite-backed units draw their ground shadows in one batched GameScene.shadowG layer (no per-unit Graphics breaking WebGL batches).
     this.gfx = (headless || this.body) ? null : scene.add.graphics();
     this.redraw();
@@ -253,6 +253,14 @@ class Unit {
   // Sprite body: advance its clock (stun and freeze hold the pose), play the attack, leave the corpse on death
   // (it plays its death tag in scene.corpses).
   animate(dt) { if (this.body && !this.stunned) this.body.update(dt); }
+  // pose() of a basic attack winding up (KaijuSprite): from `strikeLead` s before atkCd runs out, if its target is in reach. An online puppet
+  // knows no targets: it counts from its last hit (NetWorld) while it stands still.
+  strikePose(rate, inReach) {
+    const V = CONFIG.view.kaijuSprite.common, lead = Math.min(V.strikeLead, V.strikeShare / rate);
+    if (this.atkCd >= lead) return null;
+    if (this.scene.net ? this.atkCd < -V.strikeLate || this.body.moveSpeed > CONFIG.view.kaijuSprite.walkSpeed : !inReach()) return null;
+    return ['strike', 1 - Math.max(0, this.atkCd) / lead];
+  }
   playAttack() { if (this.body) this.body.attack(); }
   leaveCorpse() { if (this.body) this.body.die(); }
 }

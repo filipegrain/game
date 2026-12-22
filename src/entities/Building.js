@@ -1,8 +1,9 @@
 // Grid buildings: towers and gold mines. They block movement; enemies attack the ones in their way. `owner` is the
 // Player who placed it: a Gold Mine pays only its owner, and only the owner can sell it.
 
-class Building {
+class Building extends Structure {
   constructor(scene, type, tx, ty, owner) {
+    super();
     this.scene = scene;
     this.id = scene.newId();   // stable for the whole run: the online protocol names things by it
     this.owner = owner;
@@ -32,11 +33,10 @@ class Building {
     this.flashT = 0;
     const depth = CONFIG.depthY(this.y + this.radius), headless = scene.headless;
     this.gfx = headless ? null : scene.add.graphics().setDepth(depth + 0.0001).setPosition(this.x, this.y);
-    this.img = UnitSprite.prop(scene, type, this.x, this.y, depth);
-    if (this.img) this.height = Math.min(this.img.drawnHeight, CONFIG.view.buildingBarMax);
+    this.makeBody(type, depth);
     if (this.type !== 'mine' && scene.keep) this.applyKeepLevel(scene.keep.level);
     this.redraw();
-    if (!this.img) Feel.popScale(this.gfx, 1.25, 100);
+    if (!this.body) Feel.popScale(this.gfx, 1.25, 100);
   }
 
   get specDef() { return this.level >= 3 && this.spec && this.def.specs ? this.def.specs[this.spec] : null; }
@@ -94,8 +94,8 @@ class Building {
     if (!g) return;
     const d = this.def, h = CONFIG.px(this.fp / 2), H = this.height;
     g.clear();
-    if (this.img) {   // the still, with the level pips on the ground in front
-      UnitSprite.flashProp(this.img, flash);
+    if (this.body) {   // the sprite, with the level pips on the ground in front
+      this.body.flash(flash);
       const sp = this.specDef, pipCol = sp ? sp.color : 0xffd23f;
       if (sp) { g.lineStyle(2, pipCol, 0.75); g.strokeCircle(0, 0, h + 3); }
       for (let i = 0; i < this.level; i++) {
@@ -136,6 +136,7 @@ class Building {
 
   update(dt) {
     if (!this.alive) return;
+    if (this.body) this.body.update(dt);
     if (this.boostT > 0) { this.boostT -= dt; if (this.boostT <= 0) { this.boostMul = 1; this.dmgBoostMul = 1; } }
     if (this.type !== 'mine') Combat.regen(this, CONFIG.buildings.regenPct, dt);
     if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) this.redraw(); }
@@ -152,17 +153,18 @@ class Building {
     const d = this.def, sc = this.scene, sp = this.specDef;
     const dmg = this.damage;
     this.shotCount++;
+    sc.structureShot(this, target);
     if (this.type === 'arrow') {
       if (sp && sp.pierce) {
         const dx = target.x - this.x, dy = target.y - this.y, l = Math.hypot(dx, dy) || 1;
         sc.spawnProjectile({
-          x: this.x, y: this.y, launchHeight: this.height, dir: { x: dx / l, y: dy / l }, speed: d.projSpeed * 1.2,
+          x: this.x, y: this.y, launchHeight: this.muzzle, dir: { x: dx / l, y: dy / l }, speed: d.projSpeed * 1.2,
           maxDist: this.range + 40, hitTeam: 'enemy', color: sp.color, kind: 'bolt', radius: 4, pierce: sp.pierce,
           onHit: (p, t) => { if (t) Combat.dealDamage(t, dmg, { source: this }); },
         });
       } else {
         sc.spawnProjectile({
-          x: this.x, y: this.y, launchHeight: this.height, target, speed: d.projSpeed, color: sp ? sp.color : 0xfef08a, kind: 'bolt',
+          x: this.x, y: this.y, launchHeight: this.muzzle, target, speed: d.projSpeed, color: sp ? sp.color : 0xfef08a, kind: 'bolt',
           onHit: (p, t) => {
             if (!t) return;
             const mul = sp && sp.bossMul && (t.isBoss || (t.elite && t.elite.lt)) ? sp.bossMul : 1;
@@ -176,7 +178,7 @@ class Building {
       const tx = target.x + target.vx * lead * 0.8, ty = target.y + target.vy * lead * 0.8;
       const aoe = d.aoe + (sp && sp.aoeBonus || 0);
       sc.spawnProjectile({
-        x: this.x, y: this.y, launchHeight: this.height, tx, ty, speed: d.projSpeed, color: sp ? sp.color : 0x222222, kind: 'ball', radius: 6,
+        x: this.x, y: this.y, launchHeight: this.muzzle, tx, ty, speed: d.projSpeed, color: sp ? sp.color : 0x222222, kind: 'ball', radius: 6,
         onHit: (p, t, x, y) => {
           for (const e of Combat.enemiesInRadius(x, y, aoe)) {
             const mul = sp && sp.shieldMul && e.shieldHp > 0 ? sp.shieldMul : 1;
@@ -217,7 +219,7 @@ class Building {
       const aoe = d.aoe + (sp && sp.aoeBonus || 0);
       const doFreeze = sp && sp.freezeEvery && (this.shotCount % sp.freezeEvery === 0);
       sc.spawnProjectile({
-        x: this.x, y: this.y, launchHeight: this.height, target, speed: d.projSpeed, color: sp ? sp.color : 0x5ee0ff, kind: 'ball', radius: 5,
+        x: this.x, y: this.y, launchHeight: this.muzzle, target, speed: d.projSpeed, color: sp ? sp.color : 0x5ee0ff, kind: 'ball', radius: 5,
         onHit: (p, t, x, y) => {
           for (const e of Combat.enemiesInRadius(x, y, aoe)) {
             Combat.dealDamage(e, dmg, { source: this, color: '#9fe9ff' });
@@ -257,7 +259,7 @@ class Building {
     this.maxHp = this.calcMaxHp();
     this.hp = this.maxHp;   // a level-up repairs the building to full
     this.redraw();
-    if (!this.img) Feel.popScale(this.gfx, 1.35, 120);
+    if (!this.body) Feel.popScale(this.gfx, 1.35, 120);
     Feel.burst(this.x, this.y, 0xffd23f, 12);
     Feel.ring(this.x, this.y, 30, 0x7cf29a, { from: 12, duration: 320, width: 2 });
   }
@@ -276,17 +278,12 @@ class Building {
     if (!this.alive) return;
     const sc = this.scene;
     Relics.onBuildingDie(this);
+    this.leaveCorpse();
     Feel.burst(this.x, this.y, 0x9ca3af, 24);
     Feel.shake(0.006, 200);
     Sfx.play('explode');
     sc.events.emit('notice', this.def.name + ' destruída');
     sc.events.emit('buildingLost', this);
     sc.removeBuilding(this);
-  }
-
-  destroy() {
-    this.alive = false;
-    if (this.gfx) { this.gfx.destroy(); this.gfx = null; }
-    if (this.img) { this.img.destroy(); this.img = null; }
   }
 }

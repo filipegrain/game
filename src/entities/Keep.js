@@ -1,8 +1,9 @@
 // The Keep: lose condition. It levels up endlessly (one new level every CONFIG.keep.unlockEvery waves); every level
 // powers up creeps, lane towers and the Keep itself, which shoots arrows and repairs structures from set levels.
 
-class Keep {
+class Keep extends Structure {
   constructor(scene) {
+    super();
     this.scene = scene;
     this.id = scene.newId();   // stable for the whole run: the online protocol names things by it
     const k = CONFIG.map.keep, T = CONFIG.TILE;
@@ -19,10 +20,9 @@ class Keep {
     this.armor = 5;
     this.atkCd = 0;
     this.flashT = 0;
-    const headless = scene.headless;
-    this.gfx = headless ? null : scene.add.graphics().setDepth(CONFIG.depthY(this.ry + this.rh));
-    this.img = UnitSprite.prop(scene, 'keep', this.x, this.y, CONFIG.depthY(this.ry + this.rh));
-    if (this.img) this.height = this.img.drawnHeight - this.rh / 2;   // above the footprint's north edge
+    const depth = CONFIG.depthY(this.ry + this.rh);
+    this.gfx = scene.headless ? null : scene.add.graphics().setDepth(depth);
+    this.makeBody('keep', depth, this.rh / 2);   // bars above the footprint's north edge
     this.redraw();
   }
 
@@ -78,10 +78,10 @@ class Keep {
     if (!g) return;
     g.clear();
     const x = this.rx, y = this.ry, w = this.rw, h = this.rh, H = this.height;
-    if (this.img) UnitSprite.flashProp(this.img, flash);
+    if (this.body) this.body.flash(flash);
     else this.drawShape(flash);
     if (!this.levelT) this.levelT = this.scene.add.text(0, 0, '', { fontFamily: 'Arial Black, Arial', fontSize: '16px', color: '#ffd23f', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
-    this.levelT.setText(this.level > 1 ? 'NV ' + this.level : '').setPosition(x + w / 2, this.img ? y + h + CONFIG.view.keepLevelGap :y + h / 2 - H).setDepth(CONFIG.depthY(y + h) + 0.001);
+    this.levelT.setText(this.level > 1 ? 'NV ' + this.level : '').setPosition(x + w / 2, this.body ? y + h + CONFIG.view.keepLevelGap : y + h / 2 - H).setDepth(CONFIG.depthY(y + h) + 0.001);
   }
 
   drawShape(flash) {
@@ -144,6 +144,7 @@ class Keep {
 
   update(dt) {
     if (!this.alive) return;
+    if (this.body) this.body.update(dt);
     const td = this.def;
     if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) this.redraw(); }
     if (td.repair) {
@@ -157,9 +158,10 @@ class Keep {
         const targets = Combat.closestEnemiesCenter(this.x, this.y, td.attack.range, td.attack.shots);
         if (targets.length) {
           this.atkCd = 1 / td.attack.rate;
+          this.scene.structureShot(this, targets[0]);
           for (const t of targets) {
             this.scene.spawnProjectile({
-              x: this.x, y: this.y - 20, launchHeight: this.height - 20, target: t, speed: 800, color: 0x60d5ff, kind: 'bolt',
+              x: this.x, y: this.y - 20, launchHeight: this.muzzle, target: t, speed: 800, color: 0x60d5ff, kind: 'bolt',
               onHit: (p, tgt) => { if (tgt) Combat.dealDamage(tgt, td.attack.damage, { source: this }); },
             });
           }
@@ -172,6 +174,7 @@ class Keep {
   die() {
     if (!this.alive) return;
     this.alive = false;
+    this.leaveCorpse();
     Feel.burst(this.x, this.y, 0x9ca3af, 60);
     Feel.burst(this.x, this.y, 0xff5030, 40);
     Feel.shake(0.02, 600);

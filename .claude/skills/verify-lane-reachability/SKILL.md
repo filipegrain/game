@@ -13,11 +13,12 @@ description: Exhaustively checks, on the real game code, that enemies can always
 
 ```sh
 node .claude/skills/verify-lane-reachability/scripts/check.mjs              # every map in MAPS, ~35 s each
-node .claude/skills/verify-lane-reachability/scripts/check.mjs --map river  # one map (its MAPS id)
-node .claude/skills/verify-lane-reachability/scripts/check.mjs --self-test  # ~3.5 min, also proves the check can fail (mutants run on the river map)
+node .claude/skills/verify-lane-reachability/scripts/check.mjs --map orla   # one map (its MAPS id)
+node .claude/skills/verify-lane-reachability/scripts/check.mjs --self-test  # ~20 s, also proves the check can fail (mutants run side by side on the orla map)
+node .claude/skills/verify-lane-reachability/scripts/check.mjs --mutant flow-field-hole  # one mutant: exit 0 if caught
 ```
 
-You need Node 22+. There are no npm packages and no browser. The script loads the real `src/config.js`, `src/systems/Pathing.js`, `src/entities/Building.js`, `src/entities/Tower.js`, `src/entities/Keep.js` and `src/systems/BuildSystem.js` into a Node `vm` context in `index.html` order. Drawing (`scene.add`, `Feel`) and sound (`Sfx`) are no-op stubs. `Phaser.Math.Clamp` is the only Phaser function the code under test calls. Exit code 0 means every property holds and, with `--self-test`, every mutant was caught.
+You need Node 22+. There are no npm packages and no browser. The script loads the real `src/config.js`, `src/systems/Pathing.js`, `src/entities/Structure.js`, `src/entities/Building.js`, `src/entities/Tower.js`, `src/entities/Keep.js` and `src/systems/BuildSystem.js` into a Node `vm` context in `index.html` order. Drawing (`scene.add`, `Feel`) and sound (`Sfx`) are no-op stubs. `Phaser.Math.Clamp` is the only Phaser function the code under test calls. Exit code 0 means every property holds and, with `--self-test`, every mutant was caught.
 
 ## Properties
 
@@ -74,6 +75,6 @@ After any change to the covered code, read the diff against this table, run `--s
 | --- | --- | --- |
 | `build-allows-trees-and-rocks` | drop the `isBuildable` rejection in `BuildSystem.check` | P3 |
 | `route-rule-skipped` | `checkPlace` never calls `wouldDisconnect` | P4 |
-| `spawn-inside-rock` | MID spawn moved into rock at (3.5, 38.5) | P1 |
-| `flow-field-hole` | `fillField` never relaxes mid-lane tile (71,33) | P1 |
+| `spawn-inside-rock` | CENTRO spawn moved into rock at (4.5, 38.5) | P1 |
+| `flow-field-hole` | `fillField` never relaxes mid-lane tile (60,40) | P1 |
 | `bridge-waypoint-wrong-lane` | `laneNext` routes each lane via the next lane's bridge | P2 |

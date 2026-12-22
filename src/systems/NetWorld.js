@@ -65,10 +65,13 @@ class NetWorld {
     for (const [id, u] of this.units) this.drawUnit(u, this.tracks.get(id), rt, dt);
     for (const [id, p] of this.projs) this.drawProjectile(p, this.tracks.get(id), rt, dt);
     Combat.rebuildEnemies(); Combat.rebuildPlayers();   // the client never steps: keep picking queries current
-    const flashing = (s) => { if (s.alive && s.flashT > 0 && (s.flashT -= dt) <= 0) s.redraw(); };
-    for (const b of sc.buildings) flashing(b);
-    for (const t of sc.towers) flashing(t);
-    flashing(sc.keep);
+    const animate = (s) => {
+      if (s.alive && s.flashT > 0 && (s.flashT -= dt) <= 0) s.redraw();
+      if (s.body) s.body.update(dt);
+    };
+    for (const b of sc.buildings) animate(b);
+    for (const t of sc.towers) animate(t);
+    animate(sc.keep);
     sc.updateCorpses(dt);
     this.drawZones();
 
@@ -111,6 +114,7 @@ class NetWorld {
       case 'end': {
         this.net.close();
         NetClient.clearSeat();
+        if (!m.won || this.sc.waves.endless) this.sc.keep.leaveCorpse();   // it fell
         this.sc.showResults(Object.assign(m.results[m.you], { online: true }));
         break;
       }
@@ -168,7 +172,7 @@ class NetWorld {
       for (let i = 0; i < spawnUnits.length; i++) this.spawnUnit(spawnUnits[i]);
       for (let i = 0; i < updateUnits.length; i++) {
         const st = updateUnits[i], u = this.units.get(st[0]);
-        if (u) { u.maxHp = st[3]; if (st[6]) { u.netDamage = st[6].damage; u.netEvery = st[6].every; } }
+        if (u) { u.maxHp = st[3]; if (u.isCreep) u.rate = st[7]; if (st[6]) { u.netDamage = st[6].damage; u.netEvery = st[6].every; } }
       }
       for (let i = 0; i < applyUnits.length; i++) this.applyUnit(applyUnits[i]);
       for (let i = 0; i < m.h.length; i++) this.applyHero(m.h[i]);
@@ -180,7 +184,7 @@ class NetWorld {
       this.applyWaves(m.w);
       if (sc.mapEvents && m.evObj !== undefined) sc.mapEvents.applyNet(m.evObj);
       if (m.end) { sc.waves.endless = !!m.end[0]; sc.victoryPending = !!m.end[1]; }
-      for (let i = 0; i < m.tw.length; i++) this.applyTower(m.tw[i]);
+      for (let i = 0; i < m.tw.length; i++) this.applyTower(m.tw[i], m.full);
       for (let i = 0; i < m.b.length; i++) this.applyBuilding(m.b[i]);
       for (const u of sc.enemies) if (u.netPose) u.netPose = null;
       for (const [id, name, k] of m.po || []) { const u = this.units.get(id); if (u) u.netPose = [name, k]; }
@@ -223,7 +227,7 @@ class NetWorld {
       else if (CONFIG.enemies[kind]) {
         u = new Enemy(sc, kind, x, y, NET_MODS);
         if (look && look.elite) u.makeElite(look.elite, !!look.lt);   // the look; HP and radius are the room's below
-        u.rate = rate;   // with the wave's modifier: Enemy.pose times wind-ups by it
+        u.rate = rate;   // with the wave's modifier: Unit.strikePose times wind-ups by it
       }
       if (u && NetPose.sent(u)) u.netPose = null;   // the room says what its body does
     } else if (owner) {
@@ -234,7 +238,7 @@ class NetWorld {
         u.netDamage = spec.damage; u.netEvery = every;   // the room's live values, updated with the static row
         u.inspectNote = null;   // its time left is the room's
       }
-    } else if (CONFIG.allies[kind]) u = new Ally(sc, kind, x, y, sc.keep.level, null);
+    } else if (CONFIG.allies[kind]) { u = new Ally(sc, kind, x, y, sc.keep.level, null); u.rate = rate; }   // rate: with its attack-speed buffs, updated with the static row
     if (!u) return;
     u.atkCd = -1;   // no hit seen yet
     u.id = id; u.maxHp = maxHp; u.hp = d[4]; u.radius = radius; u.facing = d[3] * Math.PI / 180; u.atkN = d[6];
@@ -251,7 +255,7 @@ class NetWorld {
     this.setFlags(u, r[5]);
     if (r[6] !== u.atkN) {
       u.atkN = r[6];
-      if (u.rate) u.atkCd = 1 / u.rate;   // Enemy.pose winds the next one up
+      if (u.rate) u.atkCd = 1 / u.rate;   // Unit.strikePose winds the next one up
       u.playAttack();
       if (u.sprite) u.sprite.attack(SpriteBank.attackTiming(u.heroKey, u.spec.interval(), 0), true);   // a Mirror Image
     }
@@ -357,15 +361,14 @@ class NetWorld {
     wv.queues.forEach((q, i) => { q.items = (w[6] >> i) & 1 ? [null] : []; });
   }
 
-  // [id, hp (0: fallen), maxHp]
-  applyTower(r) {
+  // [id, hp (0: fallen), maxHp]; full: from a full snapshot (a join or rejoin), where a fallen one fell long ago
+  applyTower(r, full) {
     const t = this.towers.get(r[0]);
     if (!t || !t.alive) return;
     t.id = r[0];
     if (r[1] <= 0) {   // its fall's effects and notice come as events
-      t.alive = false;
-      if (t.gfx) { t.gfx.destroy(); t.gfx = null; }
-      if (t.img) { t.img.destroy(); t.img = null; }
+      if (!full) t.leaveCorpse();
+      t.destroy();
       return;
     }
     if (r[1] < t.hp) t.onDamaged();
@@ -484,7 +487,12 @@ class NetWorld {
       case 'x': Feel.flashRect(...a); break;
       case 'g': { const h = this.heroIds.get(a[0]); if (h && h.alive) h.afterimage(a[1], a[2], a[3], a[4]); break; }
       case 'p': sc.ping(a[0], a[1], a[2]); break;
-      case 'd': { const u = this.units.get(a[0]); if (u) u.leaveCorpse(); break; }
+      case 'd': { const u = this.units.get(a[0]) || this.builds.get(a[0]); if (u) u.leaveCorpse(); break; }
+      case 't': {
+        const s = this.builds.get(a[0]) || this.towers.get(a[0]) || (a[0] === sc.keep.id ? sc.keep : null);
+        if (s) sc.structureShot(s, this.units.get(a[1]) || null);
+        break;
+      }
       case 's': Sfx.play(a[0]); break;
       case 'e': this.sceneEvent(a[0], a.slice(1)); break;
       // 'h' (hitstop) is the room's own pause; the screen draws on

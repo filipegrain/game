@@ -1,6 +1,6 @@
-// A Kaiju's body (enemies and bosses): an atlas rendered from its 3D model (SPRITES.kaijus[name], src/<name>-skin.js, made by tools/models/render-kaiju.mjs) in
+// The body of a Kaiju (enemies and bosses) or a lane mech (Ally): an atlas rendered from its 3D model (SPRITES.kaijus[name], src/<name>-skin.js, made by tools/models/render-kaiju.mjs, or render-defense.mjs for the mechs) in
 // 5 directions (SpriteBank.DIR8). Same interface as UnitSprite, whose place it takes in Unit.body. It plays what the unit's pose() (Boss,
-// Enemy) says it is doing, so wind-ups fill with their telegraph; numbers in CONFIG.view.kaijuSprite. Never created in the sim or a room.
+// Enemy, Ally) says it is doing, so wind-ups fill with their telegraph; numbers in CONFIG.view.kaijuSprite. Never created in the sim or a room.
 
 class KaijuSprite {
   static view(name) { const V = CONFIG.view.kaijuSprite; return { ...V, ...(CONFIG.bosses[name] ? null : V.common), ...V.sheets[name] }; }

@@ -52,11 +52,9 @@ const CONFIG = {
     sideShade: 0.6,       // side/front faces: base color × this
     towerShade: 0.8,      // lane tower front face (lighter: its top face is dark)
     tower: 44,            // lane tower
-    towerFlag: 12,        // a lane tower still's bars sit this far below its top (on the roof, under the flag)
     building: 26,
-    buildingBarMax: 120,  // a building still's bars sit at most this high (the cannon is short, the arrow tower tall)
     keep: 40,
-    keepLevelGap: 14,     // the Keep still's "LV n" label sits this far below its footprint
+    keepLevelGap: 14,     // the Keep's "LV n" label sits this far below its footprint
     projLift: 14,         // projectiles fly this high (from a structure: start at its top, descend to this)
     // Hero sprites (src/entities/HeroSprite.js): sheets rendered from the 3D models by tools/models/render-skin.mjs, drawn
     // with NEAREST filtering and anchored at the feet (the sheet's ox, oy).
@@ -99,8 +97,8 @@ const CONFIG = {
       },
     },
     frozenTint: 0x9fe9ff,   // icy tint on frozen units (shape and sprite)
-    structureFlash: 0x803020,   // added to a structure still when it takes damage
-    // Enemies, creeps and structures (WORLD_SPRITES, tools/pixelart/build.mjs): static 2D pixel art with
+    structureFlash: 0x803020,   // added to a structure's body when it takes damage
+    // The golem (WORLD_SPRITES.units, tools/pixelart/build.mjs): static 2D pixel art with
     // NEAREST filtering. Palms, buildings and rocks are baked into the ground by Terrain.
     worldSprite: {
       pxPerM: 24,        // world px per metre
@@ -118,8 +116,8 @@ const CONFIG = {
       fadeTime: 0.5,     // s to fade it out
     },
     // Kaijus (src/entities/KaijuSprite.js): atlases rendered from the 3D models by tools/models/render-kaiju.mjs. The body follows
-    // pose() (Boss, Enemy), so a cast's wind-up fills its telegraph and the blow lands with the damage. The values up here are the
-    // bosses'; `common` replaces some for every other Kaiju, and `sheets` for one.
+    // pose() (Boss, Enemy, Ally), so a cast's wind-up fills its telegraph and the blow lands with the damage. The values up here are the
+    // bosses'; `common` replaces some for every other body, and `sheets` for one. The lane mechs (render-defense.mjs) play the same way.
     kaijuSprite: {
       scale: 2 / 3,        // one sheet pixel per screen pixel at the default zoom and resolution (as heroSprite)
       strike: { clip: 'attack', to: 0.5 },   // the pose of a basic attack, as in `poses` below: it lands at `to`
@@ -147,8 +145,8 @@ const CONFIG = {
         len: { idle: 2, attack: 0.9, special: 1.2 },
         deathLen: 1.2, corpseTime: 1.8, fadeTime: 0.5,
       },
-      // Per Kaiju (bosses by their id, regular ones by their CONFIG.enemies type, 'tenente' for every lieutenant). stride: px walked per walk cycle. shadow: ground shadow width (px). lift: px above the ground of an airborne one.
-      // poses: what pose() (Boss, Enemy) names -> { clip, to } (plays up to `to` as the wind-up fills, the rest after the blow),
+      // Per Kaiju (bosses by their id, regular ones by their CONFIG.enemies type, 'tenente' for every lieutenant, lane mechs by 'ally_' + their CONFIG.allies kind). stride: px walked per walk cycle. shadow: ground shadow width (px). lift: px above the ground of an airborne one.
+      // poses: what pose() (Boss, Enemy, Ally) names -> { clip, to } (plays up to `to` as the wind-up fills, the rest after the blow),
       // { clip, to, hold, hz, intro } (gets to `to` in `intro` s, then goes back and forth between `to` and `hold`, hz times a second) or { clip, loop } (cycles per second).
       sheets: {
         warlord: { stride: 48, shadow: 118, poses: { cast: { clip: 'special', to: 2 / 3 } } },
@@ -165,6 +163,28 @@ const CONFIG = {
         shaman: { stride: 50, shadow: 40, poses: { cast: { clip: 'special', to: 0.5 } } },
         carrier: { stride: 90, shadow: 40 },
         tenente: { stride: 48, shadow: 62, flash: 0x363636, deathLen: 1.6, corpseTime: 2.6 },
+        ally_soldier: { stride: 34, shadow: 34, len: { idle: 2, attack: 0.8 } },
+        ally_archer: { stride: 34, shadow: 34, len: { idle: 2, attack: 0.8 } },
+      },
+    },
+    // Structures (src/entities/StructureSprite.js): atlases rendered from the 3D models by tools/models/render-defense.mjs.
+    structureSprite: {
+      scale: 2 / 3,        // one sheet pixel per screen pixel at the default zoom and resolution (as heroSprite)
+      barSink: 0.6,        // bars sit (1 - this) × its radius above a structure's top
+      turnStep: 0.07,      // s a turret takes per eighth of a turn while it follows its target (a shot snaps to it)
+      corpseTime: 5,       // s after it falls before its wreck fades out
+      fadeTime: 1,         // s to fade it out
+      // Per structure (a CONFIG.buildings type, 'laneTower', 'keep'). drop: px the model stands below the centre of its footprint, so its
+      // front reaches the footprint's. muzzle: px above the point its shots start from that they are drawn at. len: s each clip takes.
+      // incomeEvery: s between a power plant's income pulses (a look only: it pays every tick).
+      len: { idle: 2.4, death: 1.6 },
+      sheets: {
+        arrow: { drop: 14, muzzle: 31, len: { attack: 0.35, attack2: 0.35 } },
+        cannon: { drop: 14, muzzle: 32, len: { attack: 1.1, attack2: 1.1 } },
+        frost: { drop: 14, muzzle: 49, len: { attack: 0.6 } },
+        mine: { drop: 14, incomeEvery: 4, len: { income: 1 } },
+        laneTower: { drop: 8, muzzle: 37, corpseTime: 12, len: { attack: 0.55, attack2: 0.55 } },
+        keep: { drop: 45, muzzle: 33, len: { idle: 4, attack: 0.6, death: 1.7 } },   // its fall ends before the game-over screen comes
       },
     },
     projSprite: { scale: 1.5 },   // hero basic-attack projectile sprites (16px cells)

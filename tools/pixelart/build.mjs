@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PixelCanvas, OUTLINE, toDataUri, computeCellHeight, writePreviewSheet, buildSheet } from './canvas.mjs';
-import { buildAllyMechs } from './mechs.mjs';
+import { buildGolem } from './mechs.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PREVIEW = process.argv.includes('--preview');
@@ -156,102 +156,6 @@ function makeProp(hw, hh, ox, oy, drawFn) {
   };
 }
 
-function drawKeep(g) {
-  // 80x80 -> 160x160, ox=80, oy=128
-  const conc = '#64748b', concDk = '#334155', concHi = '#94a3b8';
-  const haz = '#eab308', hazDk = '#1e293b', blue = '#0ea5e9', cyan = '#67e8f9';
-  g.bevelRect(10, 44, 60, 20, concDk, conc, '#1e293b');
-  g.bevelRect(12, 42, 56, 18, conc, concHi, concDk);
-  // Left & right hangar wings
-  g.bevelRect(14, 28, 18, 22, conc, concHi, concDk);
-  g.bevelRect(48, 28, 18, 22, conc, concHi, concDk);
-  g.rect(16, 26, 14, 4, concHi);
-  g.rect(50, 26, 14, 4, concHi);
-  // Hangar doors
-  g.rect(18, 40, 10, 14, hazDk);
-  g.rect(52, 40, 10, 14, hazDk);
-  // Central command bunker
-  g.bevelRect(28, 22, 24, 34, conc, concHi, concDk);
-  // Glowing cyan geodesic reactor dome
-  g.shadedEllipse(40, 21, 10, 7, blue, cyan, '#0369a1');
-  g.ellipse(40, 20, 6, 4, cyan);
-  g.hline(36, 44, 18, '#ecfeff');
-  g.rect(38, 19, 4, 2, '#ecfeff');
-  // Radar tower on right wing
-  g.rect(56, 10, 4, 18, concDk);
-  g.rect(52, 8, 12, 3, concHi);
-  g.px(58, 6, cyan);
-  // Main central bay gate + hazard stripes
-  g.rect(33, 44, 14, 14, hazDk);
-  g.hline(35, 44, 46, cyan);
-  for (let x = 14; x < 66; x += 4) {
-    g.rect(x, 59, 2, 2, haz);
-    g.rect(x + 2, 59, 2, 2, hazDk);
-  }
-}
-
-function drawLaneTower(g) {
-  // 32x40 -> 64x80, ox=32, oy=66
-  g.bevelRect(8, 22, 16, 11, '#475569', '#64748b', '#1e293b');
-  g.bevelRect(10, 12, 12, 16, '#64748b', '#94a3b8', '#334155');
-  g.rect(11, 13, 10, 4, '#94a3b8');
-  g.bevelRect(9, 7, 14, 6, '#334155', '#475569', '#1e293b');
-  g.hline(4, 9, 9, '#cbd5e1');
-  g.hline(4, 9, 11, '#cbd5e1');
-  g.rect(14, 4, 4, 3, '#0ea5e9');
-  g.rect(15, 4, 2, 2, '#67e8f9');
-  for (let x = 9; x < 23; x += 4) {
-    g.rect(x, 30, 2, 2, '#eab308');
-    g.rect(x + 2, 30, 2, 2, '#1e293b');
-  }
-}
-
-function drawAutocannon(g) {
-  // 32x32 -> 64x64, ox=32, oy=52
-  g.bevelRect(9, 17, 14, 9, '#475569', '#64748b', '#1e293b');
-  g.bevelRect(11, 13, 10, 6, '#cbd5e1', '#e2e8f0', '#64748b');
-  g.bevelRect(10, 9, 12, 5, '#e2e8f0', '#f8fafc', '#94a3b8');
-  g.hline(19, 28, 10, '#64748b');
-  g.hline(19, 28, 12, '#64748b');
-  g.px(28, 10, '#fef08a'); g.px(28, 12, '#fef08a');
-  g.rect(13, 10, 3, 2, '#38bdf8');
-}
-
-function drawMissileBattery(g) {
-  // 32x32 -> 64x64, ox=32, oy=52
-  g.bevelRect(8, 17, 16, 9, '#334155', '#475569', '#1e293b');
-  g.bevelRect(10, 12, 12, 7, '#475569', '#64748b', '#334155');
-  g.bevelRect(8, 7, 7, 7, '#1e293b', '#334155', '#0f172a');
-  g.bevelRect(17, 7, 7, 7, '#1e293b', '#334155', '#0f172a');
-  g.px(10, 9, '#f97316'); g.px(12, 9, '#f97316'); g.px(10, 11, '#fb923c'); g.px(12, 11, '#fb923c');
-  g.px(19, 9, '#f97316'); g.px(21, 9, '#f97316'); g.px(19, 11, '#fb923c'); g.px(21, 11, '#fb923c');
-  g.hline(10, 21, 24, '#eab308');
-}
-
-function drawCryoTower(g) {
-  // 32x32 -> 64x64, ox=32, oy=52
-  g.bevelRect(9, 18, 14, 8, '#334155', '#475569', '#1e293b');
-  g.poly([[8, 25], [11, 20], [13, 25]], '#67e8f9');
-  g.poly([[19, 25], [21, 20], [24, 25]], '#67e8f9');
-  g.bevelRect(11, 10, 10, 10, '#64748b', '#94a3b8', '#334155');
-  g.hline(12, 19, 12, '#22d3ee');
-  g.hline(12, 19, 15, '#22d3ee');
-  g.poly([[12, 10], [16, 2], [20, 10]], '#06b6d4');
-  g.poly([[14, 9], [16, 4], [18, 9]], '#a5f3fc');
-}
-
-function drawSolarPlant(g) {
-  // 32x32 -> 64x64, ox=32, oy=52
-  g.bevelRect(8, 18, 16, 8, '#475569', '#64748b', '#1e293b');
-  g.bevelRect(10, 14, 12, 6, '#334155', '#475569', '#1e293b');
-  g.bevelRect(5, 9, 7, 7, '#ca8a04', '#facc15', '#854d0e');
-  g.rect(6, 10, 5, 5, '#facc15');
-  g.bevelRect(20, 9, 7, 7, '#ca8a04', '#facc15', '#854d0e');
-  g.rect(21, 10, 5, 5, '#facc15');
-  g.bevelRect(13, 9, 6, 7, '#94a3b8', '#cbd5e1', '#475569');
-  g.rect(15, 11, 2, 3, '#fde047');
-}
-
 function drawPalm(g, lean) {
   // 16x24 -> 32x48, ox=16, oy=44
   const tx = 8 + lean;
@@ -308,12 +212,6 @@ function drawRocks(g, variant) {
 }
 
 const PROPS = {
-  keep: makeProp(80, 80, 80, 128, drawKeep),
-  laneTower: makeProp(32, 40, 32, 66, drawLaneTower),
-  arrow: makeProp(32, 32, 32, 52, drawAutocannon),
-  cannon: makeProp(32, 32, 32, 52, drawMissileBattery),
-  frost: makeProp(32, 32, 32, 52, drawCryoTower),
-  mine: makeProp(32, 32, 32, 52, drawSolarPlant),
   palm1: makeProp(16, 24, 16, 44, g => drawPalm(g, 1)),
   palm2: makeProp(16, 24, 16, 44, g => drawPalm(g, -1)),
   palm3: makeProp(16, 24, 16, 44, g => drawPalm(g, 0)),
@@ -324,13 +222,13 @@ const PROPS = {
   rocks3: makeProp(16, 16, 16, 28, g => drawRocks(g, 3)),
 };
 
-const unitsRaw = buildAllyMechs();
+const unitsRaw = { golem: buildGolem() };
 const fxRaw = { explosion: drawExplosion() };
 
 if (PREVIEW) {
   const previewPath = path.join(ROOT, '.verify/artifacts/sprite-preview.png');
   writePreviewSheet(previewPath, [
-    unitsRaw.ally_soldier, unitsRaw.ally_archer, unitsRaw.golem,
+    unitsRaw.golem,
     fxRaw.explosion,
   ]);
   console.log('Generated preview:', previewPath);
@@ -347,7 +245,8 @@ function stripRaw(obj) {
 
 const SPRITES = {
   heroes: {},   // filled by src/<hero>-skin.js (tools/models/render-skin.mjs)
-  kaijus: {},   // filled by src/<kaiju>-skin.js (tools/models/render-kaiju.mjs)
+  kaijus: {},   // filled by src/<kaiju>-skin.js (tools/models/render-kaiju.mjs), and by the lane mechs' (render-defense.mjs)
+  structures: {},   // filled by src/<defence>-skin.js (tools/models/render-defense.mjs)
   projectiles: {
     arrow: drawProjArrow(),
     fireball: drawProjFireball(),

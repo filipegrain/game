@@ -12,9 +12,9 @@ import { inChrome } from './render.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CELL = { w: 240, h: 176 }, ANCHOR = { x: 120, y: 132 };   // the point between the feet; room below for a fall toward the camera
 const COLS = 15, PPU = 20;                                      // frames per row, px per model unit...
-// ...× the mech's size: the mage towers over the warrior, the archer is the small one. Sized here rather than when drawn, so
+// ...× the mech's size: the mage towers over the other two. Sized here rather than when drawn, so
 // every mech keeps one sheet pixel per screen pixel (CONFIG.view.heroSprite.scale).
-const SIZE = { warrior: 1, mage: 1.22, archer: 0.83 };
+const SIZE = { warrior: 1, mage: 1.22, archer: 1 };
 const PITCH = 24;                                               // the camera looks down, like the game's 3/4 view
 // Where the camera stands; east is turned a little toward it so the face shows. West is east mirrored by the game.
 const YAW = { south: 0, east: -72, north: 180 };

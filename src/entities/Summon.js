@@ -58,7 +58,8 @@ class Summon extends Unit {
       if (color != null || this.status.frozen) this.sprite.tint(color, this.status.frozen);
       else this.sprite.img.setTint(this.spec.tint).setTintMode(Phaser.TintModes.MULTIPLY);
       if (this.gfx) this.gfx.clear();
-      if (this.gfx && Feel.enabled) drawShadow(this.gfx, 0, 0, this.radius * 2.3, this.radius * 2.3 * CONFIG.view.squash);
+      const w = this.radius * 2.3 * this.sprite.view.ground;
+      if (this.gfx && Feel.enabled) drawShadow(this.gfx, 0, 0, w, w * CONFIG.view.squash);
       return;
     }
     super.redraw(color);

@@ -86,14 +86,14 @@ const CONFIG = {
       attackFit: 0.95,      // the attack pose fills at most this share of the attack interval
       fadeTime: 0.4,        // s the corpse takes to fade after corpseTime
       ghostTime: 0.22,      // s a dash/speed-trail afterimage takes to fade
-      // Per hero (SpriteBank.view merges them over the shared values above). The mechs' sizes are in their sheets: mage 1.22,
-      // warrior 1, archer 0.83 (SIZE in tools/models/render-skin.mjs); `height` and `ground` follow them. skillAnim: the cast tag (a skill def's
+      // Per hero (SpriteBank.view merges them over the shared values above). The mechs' sizes are drawn into
+      // their sheets (SIZE in tools/models/render-skin.mjs); `height` and `ground` follow them. skillAnim: the cast tag (a skill def's
       // `anim` overrides it). hitFrame: the sheet frame of the attack where the blow lands, shown the moment damage is dealt
       // (without it the frames are spread evenly over the attack).
       sheets: {
         warrior: { skillAnim: 'attack', hitFrame: 7, attackFollow: 0.26 },
         mage: { skillAnim: 'spell', height: 68, ground: 1.4 },
-        archer: { skillAnim: 'spell', height: 46, ground: 0.95 },
+        archer: { skillAnim: 'spell', ground: 1.15 },
       },
     },
     frozenTint: 0x9fe9ff,   // icy tint on frozen units (shape and sprite)

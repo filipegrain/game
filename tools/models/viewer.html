@@ -44,7 +44,8 @@ try {
     scene.add(light);
   }
   // </lights>
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(2.1, 40), new THREE.MeshBasicMaterial({ color: 0x1b1920 }));
+  const ground = new THREE.Mesh(   // resized to the model below
+    new THREE.CircleGeometry(2.1, 40), new THREE.MeshBasicMaterial({ color: 0x1b1920 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.04;
   scene.add(ground);
@@ -54,12 +55,14 @@ try {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 2.25, 0);
   const yaw = +(opt.get('yaw') ?? 20) * Math.PI / 180, pitch = +(opt.get('pitch') ?? 12) * Math.PI / 180;
-  camera.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(12.5).add(controls.target);
-  controls.update();
-
   const bytes = Uint8Array.from(atob('__GLB_BASE64__'), c => c.charCodeAt(0));
   const gltf = await new GLTFLoader().parseAsync(bytes.buffer, '');
   scene.add(gltf.scene);
+  // Wide models (Kaijus with tails, wings) get a bigger floor and a camera further back.
+  const size = new THREE.Box3().setFromObject(gltf.scene).getSize(new THREE.Vector3()), wide = Math.max(1, size.x / 4.6, size.z / 4.6);
+  ground.scale.setScalar(wide);
+  camera.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(12.5 * wide).add(controls.target);
+  controls.update();
   const mixer = new THREE.AnimationMixer(gltf.scene);
 
   const bar = document.getElementById('bar');

@@ -1,4 +1,4 @@
-// Poses and draws the .glb models in one headless Chrome page. Shared by render-skin.mjs (the game's sprite sheets) and the
+// Poses and draws the .glb models in one headless Chrome page. Shared by render-skin.mjs and render-boss.mjs (the game's sprite sheets) and the
 // image-to-3d-model skill (reference comparison). Needs Chrome or Edge (CHROME_PATH overrides) and network for three.js.
 
 import fs from 'node:fs';
@@ -14,7 +14,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const VIEWER = fs.readFileSync(path.join(HERE, 'viewer.html'), 'utf8');   // the three.js version and the lights come from it
 
 // Runs the body of an async function in a page and returns the string or canvas (as PNG bytes) it returns. The body sees
-// `data` (sent as JSON), `loadImage(url)`, `canvas(w, h)` and `loadModel(base64)`, whose result is
+// `data` (sent as JSON), `loadImage(url)`, `canvas(w, h)` and `loadModel(base64, hide)` (hide: joints left out of the picture), whose result is
 //   { clips: { name: seconds }, draw(ctx, view, x, y, w, h) }
 // view: { clip, t: seconds or u: 0..1, yaw, pitch: degrees, ppu: px per model unit, ox, oy: where in the tile the point
 // between the feet lands, ss: supersampling }. yaw 0 sees the front, 90 the model's left side. The light stays with the camera.
@@ -66,7 +66,7 @@ export async function inChrome(body, data = {}, { timeout = 90000 } = {}) {
 const PAGE = `
   const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
   const loadImage = async src => { const i = new Image(); i.src = src; await i.decode(); return i; };
-  async function loadModel(base64) {
+  async function loadModel(base64, hide = []) {
     const THREE = await import('three');
     const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -75,6 +75,7 @@ const PAGE = `
     ${VIEWER.match(/<lights>.*\n([\s\S]*?)\n.*<\/lights>/)[1]}
     const gltf = await new GLTFLoader().parseAsync(Uint8Array.from(atob(base64), c => c.charCodeAt(0)).buffer, '');
     scene.add(gltf.scene);
+    for (const name of hide) { const o = gltf.scene.getObjectByName(name); if (!o) throw new Error('no joint "' + name + '" to hide'); o.visible = false; }
     const mixer = new THREE.AnimationMixer(gltf.scene), clips = Object.fromEntries(gltf.animations.map(a => [a.name, a.duration]));
     const camera = new THREE.OrthographicCamera();
     let playing = null;

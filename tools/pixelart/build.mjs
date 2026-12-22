@@ -331,7 +331,7 @@ const fxRaw = { explosion: drawExplosion() };
 if (PREVIEW) {
   const previewPath = path.join(ROOT, '.verify/artifacts/sprite-preview.png');
   writePreviewSheet(previewPath, [
-    unitsRaw.brute, unitsRaw.necromancer, unitsRaw.stormcaller, unitsRaw.tyrant,
+    unitsRaw.brute, unitsRaw.shaman, unitsRaw.carrier,
     fxRaw.explosion,
   ]);
   console.log('Generated preview:', previewPath);
@@ -348,6 +348,7 @@ function stripRaw(obj) {
 
 const SPRITES = {
   heroes: {},   // filled by src/<hero>-skin.js (tools/models/render-skin.mjs)
+  bosses: {},   // filled by src/<boss>-skin.js (tools/models/render-boss.mjs)
   projectiles: {
     arrow: drawProjArrow(),
     fireball: drawProjFireball(),

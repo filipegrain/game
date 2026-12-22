@@ -11,11 +11,14 @@ import { inChrome } from './render.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CELL = { w: 240, h: 176 }, ANCHOR = { x: 120, y: 132 };   // the point between the feet; room below for a fall toward the camera
-const COLS = 15, PPU = 20;                                      // frames per row, px per model unit
+const COLS = 15, PPU = 20;                                      // frames per row, px per model unit...
+// ...× the mech's size: the mage towers over the warrior, the archer is the small one. Sized here rather than when drawn, so
+// every mech keeps one sheet pixel per screen pixel (CONFIG.view.heroSprite.scale).
+const SIZE = { warrior: 1, mage: 1.22, archer: 0.83 };
 const PITCH = 24;                                               // the camera looks down, like the game's 3/4 view
 // Where the camera stands; east is turned a little toward it so the face shows. West is east mirrored by the game.
 const YAW = { south: 0, east: -72, north: 180 };
-const ANIMS = ['idle', 'walking', 'attack', 'fly', 'special', 'death'];   // idle first: frame 0 is the front-facing still
+const ANIMS = ['idle', 'walking', 'attack', 'attack2', 'fly', 'special', 'death'];   // idle first: frame 0 is the front-facing still
 const LOOPS = new Set(['idle', 'walking', 'fly']);              // no repeated last frame; the others end on their last pose
 
 async function render(hero) {
@@ -23,11 +26,12 @@ async function render(hero) {
   const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
   const has = new Set(json.animations.map(a => a.name));
   const rows = ANIMS.filter(a => has.has(a)).flatMap(clip => Object.keys(YAW).map(dir => ({ clip, dir, yaw: YAW[dir], last: LOOPS.has(clip) ? COLS : COLS - 1 })));
+  const ppu = PPU * (SIZE[hero] || 1);
   const png = await inChrome(`
-    const m = await loadModel(data.glb), { rows, COLS, CELL, ANCHOR, PPU, PITCH } = data;
+    const m = await loadModel(data.glb), { rows, COLS, CELL, ANCHOR, ppu, PITCH } = data;
     const c = canvas(COLS * CELL.w, rows.length * CELL.h), g = c.getContext('2d');
     rows.forEach((r, y) => { for (let x = 0; x < COLS; x++)
-      m.draw(g, { clip: r.clip, u: x / r.last, yaw: r.yaw, pitch: PITCH, ppu: PPU, ox: ANCHOR.x, oy: ANCHOR.y, ss: 4 }, x * CELL.w, y * CELL.h, CELL.w, CELL.h); });
+      m.draw(g, { clip: r.clip, u: x / r.last, yaw: r.yaw, pitch: PITCH, ppu, ox: ANCHOR.x, oy: ANCHOR.y, ss: 4 }, x * CELL.w, y * CELL.h, CELL.w, CELL.h); });
     // Crisp edges: a pixel is in or out, as in the rest of the game's pixel art. Report art that touches its cell's border.
     const img = g.getImageData(0, 0, c.width, c.height), px = img.data;
     for (let i = 3; i < px.length; i += 4) px[i] = px[i] < 110 ? 0 : 255;
@@ -38,7 +42,7 @@ async function render(hero) {
       if ((cx === 0 || cy === 0 || cx === CELL.w - 1 || cy === CELL.h - 1) && px[(y * c.width + x) * 4 + 3]) { const r = rows[Math.floor(y / CELL.h)]; cut.add(r.clip + '-' + r.dir); }
     }
     if (cut.size) throw new Error('drawn past the edge of the cell: ' + [...cut].join(', '));
-    return c;`, { glb: glb.toString('base64'), rows, COLS, CELL, ANCHOR, PPU, PITCH });
+    return c;`, { glb: glb.toString('base64'), rows, COLS, CELL, ANCHOR, ppu, PITCH });
 
   const anims = {};
   rows.forEach((r, i) => { (anims[r.clip] ||= {})[r.dir] = i; });

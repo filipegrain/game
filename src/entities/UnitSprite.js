@@ -1,11 +1,12 @@
-// The rendered 2.5D top-down 8-directional pixel-art body of an enemy, boss, creep or summon (WORLD_SPRITES.units).
+// The rendered 2.5D top-down 8-directional pixel-art body of an enemy, creep or summon (WORLD_SPRITES.units); bosses have BossSprite.
 // Uses 5 directional rows (S, SE, E, NE, N) with horizontal flip for SW/W/NW, and 4 animation columns
-// (idle, walk0/flap0, walk1/flap1, attack). The balance sim never creates one (unit.body is null there).
+// (idle, walk0, walk1, attack). The balance sim never creates one (unit.body is null there).
 
 class UnitSprite {
   // The unit's body, or null in the sim or when the sheet is missing.
   static make(unit, name) {
     const sc = unit.scene;
+    if (!sc.headless && SPRITES.bosses[name]) return sc.textures.exists(SpriteBank.bossKey(name)) ? new BossSprite(unit, name) : null;
     if (sc.headless || typeof WORLD_SPRITES === 'undefined' || !WORLD_SPRITES.units[name] || !sc.textures.exists(SpriteBank.unitKey(name))) return null;
     return new UnitSprite(unit, name);
   }
@@ -17,10 +18,9 @@ class UnitSprite {
     const s = this.sheet;
     this.cols = s.cols || 1;
     this.rows = s.rows || 1;
-    this.flyLift = s.flyLift || 0;
     this.scale = s.scale || CONFIG.view.worldSprite.scale;
-    this.height = s.height * this.scale + this.flyLift;
-    this.img = unit.scene.add.sprite(unit.x, unit.y - this.flyLift, this.texture, 0).setOrigin(s.ox / s.frameW, s.oy / s.frameH).setScale(this.scale);
+    this.height = s.height * this.scale;
+    this.img = unit.scene.add.sprite(unit.x, unit.y, this.texture, 0).setOrigin(s.ox / s.frameW, s.oy / s.frameH).setScale(this.scale);
     this.flip = false;
     this.dirRow = 0;
     this.frame = 0;
@@ -48,7 +48,6 @@ class UnitSprite {
     let col = 0;
     if (this.cols >= 4) {
       if (this.atkT > 0) col = 3;
-      else if (this.flyLift > 0) col = 1 + (Math.floor(this.animT * V.flapHz) & 1);
       else if (this.moveSpeed > V.walkSpeed) {
         const hz = Math.max(V.walkHzMin, Math.min(V.walkHzMax, (this.moveSpeed / V.walkRef) * V.walkHzBase));
         col = 1 + (Math.floor(this.animT * hz) & 1);
@@ -57,8 +56,7 @@ class UnitSprite {
     const f = this.dirRow * this.cols + col;
     if (f !== this.frame) { this.frame = f; this.img.setFrame(f); }
 
-    const lift = this.flyLift ? this.flyLift + Math.sin(this.animT * V.hoverHz) * V.hoverAmp : 0;
-    this.img.setPosition(u.x, u.y - lift).setDepth(CONFIG.depthY(u.y) + 0.0001).setFlipX(this.flip).setVisible(!(u.status.polyT > 0));
+    this.img.setPosition(u.x, u.y).setDepth(CONFIG.depthY(u.y) + 0.0001).setFlipX(this.flip).setVisible(!(u.status.polyT > 0));
   }
 
   // flash: a filled colour; frozen: icy; recolor: a multiply tint
@@ -101,13 +99,13 @@ class UnitSprite {
   }
 }
 
-// A dead unit's static sprite: lies tilted & darkened for corpseTime, then fades out.
+// A dead unit's sprite: lies there (tilted & darkened by UnitSprite.die) for V.corpseTime s, then fades out over V.fadeTime.
 class Corpse {
-  constructor(img) { Object.assign(this, { img, t: 0 }); }
+  constructor(img, V = CONFIG.view.worldSprite) { Object.assign(this, { img, V, t: 0 }); }
 
   // Advances it; false once it is gone (and destroyed).
   update(dt) {
-    const V = CONFIG.view.worldSprite;
+    const V = this.V;
     this.t += dt;
     if (this.t > V.corpseTime) this.img.setAlpha(Math.max(0, 1 - (this.t - V.corpseTime) / V.fadeTime));
     if (this.t <= V.corpseTime + V.fadeTime) return true;

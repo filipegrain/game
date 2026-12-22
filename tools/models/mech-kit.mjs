@@ -1,4 +1,4 @@
-// Shared kit for the low-poly 3D mech models: maths, convex solids, two-bone IK, overlap check and the glTF writer.
+// Shared kit for the low-poly 3D mech and Kaiju models: maths, convex solids, two-bone IK, overlap check and the glTF writer.
 // Used by tools/models/build-<hero>-model.mjs, which hold each mech's proportions, rig and poses.
 //
 // Space: +Y up, +Z is the mech's front, feet at y = 0. Every part is a convex solid parented to one joint (no skinning).
@@ -67,6 +67,15 @@ export function twoBone(from, to, a, b, pole, what) {
   const mid = add(add(from, mul(dir, along)), mul(side, Math.sqrt(Math.max(0, a * a - along * along))));
   const bone = (p, q) => { const y = norm(sub(p, q)); return qbasis(x, y, cross(x, y)); };
   return [bone(from, mid), bone(mid, to)];
+}
+
+// Solves a two-bone limb into `out` (a solved pose): joints [upper, lower, end] from `from` to `target` { p, q }, bone lengths
+// a and b, bending toward `pole`; parentQ is the rotation of the joint `upper` hangs from. All in one space. Works for any leg or arm.
+export function solveLimb(out, [upper, lower, end], parentQ, from, target, a, b, pole) {
+  const [u, l] = twoBone(from, target.p, a, b, pole, upper);
+  out[upper] = { q: qmul(qinv(parentQ), u) };
+  out[lower] = { q: qmul(qinv(u), l) };
+  out[end] = { q: qmul(qinv(l), target.q) };
 }
 
 // One foot of a walk at phase ph: planted and sliding back at walking speed for the first half, swinging forward for the rest.
@@ -254,6 +263,18 @@ export function createMech({ name, title, materials, edges = {}, outline = 0.032
   }
   const N = id => nodes[nodeIndex[id]];
 
+  // One side's arm and leg joints, for any two-armed or two-legged rig. at: the shoulder relative to the torso, the hip relative to the hips.
+  function armJoints(k, at, upper, fore) {
+    node('upperArm' + k, 'torso', at);
+    node('foreArm' + k, 'upperArm' + k, [0, -upper, 0]);
+    node('hand' + k, 'foreArm' + k, [0, -fore, 0]);
+  }
+  function legJoints(k, at, thigh, shin) {
+    node('thigh' + k, 'hips', at);
+    node('shin' + k, 'thigh' + k, [0, -thigh, 0]);
+    node('foot' + k, 'shin' + k, [0, -shin, 0]);
+  }
+
   // The skeleton every mech shares: adds root, hips, torso and head, and returns
   //   limbs(k, s): adds one side's arm and leg joints; arm(...) and leg(...): solve them with IK into `out`.
   // UPPER, FORE, THIGH, SHIN: bone lengths; HIPS, TORSO, HEAD and shoulder(s), hip(s): joints in model space at rest.
@@ -262,33 +283,29 @@ export function createMech({ name, title, materials, edges = {}, outline = 0.032
     node('hips', name, HIPS);
     node('torso', 'hips', sub(TORSO, HIPS));
     node('head', 'torso', sub(HEAD, TORSO));
-    function limb(out, [upper, lower, end], parentQ, from, target, a, b, pole) {
-      const [u, l] = twoBone(from, target.p, a, b, pole, upper);
-      out[upper] = { q: qmul(qinv(parentQ), u) };
-      out[lower] = { q: qmul(qinv(u), l) };
-      out[end] = { q: qmul(qinv(l), target.q) };
-    }
     return {
       limbs(k, s) {
-        node('upperArm' + k, 'torso', sub(shoulder(s), TORSO));
-        node('foreArm' + k, 'upperArm' + k, [0, -UPPER, 0]);
-        node('hand' + k, 'foreArm' + k, [0, -FORE, 0]);
-        node('thigh' + k, 'hips', sub(hip(s), HIPS));
-        node('shin' + k, 'thigh' + k, [0, -THIGH, 0]);
-        node('foot' + k, 'shin' + k, [0, -SHIN, 0]);
+        armJoints(k, sub(shoulder(s), TORSO), UPPER, FORE);
+        legJoints(k, sub(hip(s), HIPS), THIGH, SHIN);
       },
       // hand: { p, q } in the space `torso` ({ p, q }) is given in; without it, relative to the torso. elbow: the way it points,
       // relative to the torso.
       arm(out, k, s, hand, elbow, torso = { p: [0, 0, 0], q: ID }) {
         const from = add(torso.p, qrot(torso.q, sub(shoulder(s), TORSO)));
-        limb(out, ['upperArm' + k, 'foreArm' + k, 'hand' + k], torso.q, from, hand, UPPER, FORE, qrot(torso.q, elbow));
+        solveLimb(out, ['upperArm' + k, 'foreArm' + k, 'hand' + k], torso.q, from, hand, UPPER, FORE, qrot(torso.q, elbow));
       },
       // hips and foot: { p, q } in model space.
       leg(out, k, s, foot, hips) {
         const from = add(hips.p, qrot(hips.q, sub(hip(s), HIPS)));
-        limb(out, ['thigh' + k, 'shin' + k, 'foot' + k], hips.q, from, foot, THIGH, SHIN, qrot(hips.q, [s * 0.18, 0, 1]));
+        solveLimb(out, ['thigh' + k, 'shin' + k, 'foot' + k], hips.q, from, foot, THIGH, SHIN, qrot(hips.q, [s * 0.18, 0, 1]));
       },
     };
+  }
+
+  // A chain of joints for a tail, neck or tentacle: id0, id1, ... at `points` (model space at rest), the first hanging from
+  // `parent`, whose own joint is at `origin`. Draw segment i with part(ids[i], points[i]); bend it by rotating each joint. Returns the ids.
+  function chain(id, parent, origin, points) {
+    return points.map((p, i) => { node(id + i, i ? id + (i - 1) : parent, sub(p, i ? points[i - 1] : origin)); return id + i; });
   }
 
   function emit(n, mat, faces, center, flip) {
@@ -543,5 +560,5 @@ export function createMech({ name, title, materials, edges = {}, outline = 0.032
     console.log(`${name}.glb: ${(glb.length / 1024).toFixed(0)} KB, ${triangles} triangles, ${nodes.length} nodes, clips: ${Object.keys(clips).join(', ')}`);
   }
 
-  return { node, part, rig, overlap, report, write };
+  return { node, chain, armJoints, legJoints, part, rig, world, overlap, report, write };
 }

@@ -17,6 +17,7 @@
 //   ['r', x, y, radius, color, opts]               Feel.ring
 //   ['l', a, b, color, ms]                         Feel.bolt (a, b: unit ids, or [x, y])
 //   ['a', x, y, radius, angle, arcRad, color, ms]  Feel.arc
+//   ['w', heroId, radius, arcRad, crit, [[x, y]]]  Feel.slash (the bodies struck)
 //   ['i', x, y, shape, r, color, rot, alpha]       Feel.afterimage
 //   ['x', x, y, w, h, color, ms]                   Feel.flashRect
 //   ['g', heroId, color, alpha, x, y]              Hero.afterimage (a sprite-frame ghost)
@@ -60,8 +61,9 @@ function sound(name) {
   (actor ? fx.to[actor.id] : fx.all).push(['s', name]);
 }
 
-const FEEL = { burst: 'b', damageNumber: 'n', floatText: 'f', shake: 'k', hitstop: 'h', ring: 'r', bolt: 'l', arc: 'a', afterimage: 'i', flashRect: 'x' };
+const FEEL = { burst: 'b', damageNumber: 'n', floatText: 'f', shake: 'k', slash: 'w', hitstop: 'h', ring: 'r', bolt: 'l', arc: 'a', afterimage: 'i', flashRect: 'x' };
 for (const [name, code] of Object.entries(FEEL)) Feel[name] = (...a) => record(code, a);
+Feel.shake = (k, ms) => { fx.all.push([FEEL.shake, Math.round(k * 1e4) / 1e4, ms]); };   // shares of the view's width: wire() would round 0.004 to 0
 Feel.popScale = Feel.fadeAway = () => { };
 Feel.enabled = false;   // nothing is drawn here (drawBody and the sprite paths stay off, as in the sim)
 Sfx.play = sound;
@@ -157,11 +159,13 @@ function world(sc, perf) {
       return [p.id, h.id, Math.round(h.x), Math.round(h.y), deg(h.facing), Math.ceil(h.hp), Math.round(h.maxHp), NetFlags.ofHero(h),
         h.level, h.alive ? 1 : 0, round1(h.respawnT), h.atkN || 0];
     }),
-    c: [], z: [], ev: fx.all,
+    c: [], z: [], po: [], ev: fx.all,
     evObj: sc.mapEvents ? sc.mapEvents.serialize() : null,
     end: [w.endless ? 1 : 0, sc.victoryPending ? 1 : 0],
   };
   for (const e of sc.enemies) {
+    const pose = e.isBoss ? e.pose() : null;
+    if (pose) s.po.push([e.id, pose[0], round2(pose[1])]);   // what a boss's body is doing (Boss.pose)
     if (e.casts) for (const c of e.casts) {
       const d = c.danger;
       if (!d) continue;

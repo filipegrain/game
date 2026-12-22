@@ -277,16 +277,16 @@ class WikiScene extends Phaser.Scene {
     const tex = this.textures.get(key), b = { x0: Infinity, y0: Infinity, x1: -1, y1: -1 };
     for (const name of frames) {
       const f = tex.get(name), c = document.createElement('canvas');
-      c.width = f.cutWidth; c.height = f.cutHeight;
+      c.width = f.realWidth; c.height = f.realHeight;   // a trimmed frame's pixels in their place
       const ctx = c.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+      ctx.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x, f.y, f.cutWidth, f.cutHeight);
       const d = ctx.getImageData(0, 0, c.width, c.height).data;
       for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
         if (d[(y * c.width + x) * 4 + 3] < alpha) continue;
         if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y;
       }
     }
-    if (b.x1 < 0) { const f = tex.get(frames[0]); Object.assign(b, { x0: 0, y0: 0, x1: f.cutWidth, y1: f.cutHeight }); }
+    if (b.x1 < 0) { const f = tex.get(frames[0]); Object.assign(b, { x0: 0, y0: 0, x1: f.realWidth, y1: f.realHeight }); }
     b.w = b.x1 - b.x0 + 1; b.h = b.y1 - b.y0 + 1;
     return (cache[id] = b);
   }
@@ -318,11 +318,11 @@ class WikiScene extends Phaser.Scene {
     const box = Math.min(bw, bh), cx = bx + bw / 2, cy = by + bh / 2, P = e.pic;
     const fallback = () => { g.save(); g.translateCanvas(cx, cy); drawShape(g, e.shape || 'circle', box * 0.22, e.color, { line: 2, lineColor: 0xffffff, lineAlpha: 0.8 }); g.restore(); };
     if (P.unit) {
-      const s = WORLD_SPRITES.units[P.unit], key = SpriteBank.unitKey(P.unit);
+      const boss = SPRITES.bosses[P.unit], s = boss || WORLD_SPRITES.units[P.unit], key = boss ? SpriteBank.bossKey(P.unit) : SpriteBank.unitKey(P.unit);
       if (!s || !this.textures.exists(key)) { this.shadowRing(g, cx, by + bh - box * 0.16, box * 0.62, e.color); return fallback(); }
-      // Fitted to static frame 0, with the ring at the unit's feet.
-      const m = box * 0.05;
-      const { o, scale, body } = this.fitted(key, null, [0], cx, by + bh - m, bw - m * 2, bh - m * 2);
+      // A boss's idle loop, or static frame 0, fitted with the ring at the unit's feet.
+      const m = box * 0.05, anim = boss ? SpriteBank.bossIdleAnim(this, P.unit) : null, up = boss && BossSprite.view(P.unit).lift ? box * 0.2 : 0;   // up: room for the ring under a flying one
+      const { o, scale, body } = this.fitted(key, anim, boss ? SpriteBank.bossFrames(P.unit, BossSprite.rest(boss)) : [0], cx, by + bh - m - up, bw - m * 2, bh - m * 2 - up);
       this.shadowRing(g, o.x + s.ox * scale, o.y + s.oy * scale, Math.min(bw * 0.7, body.w * scale * 0.8), e.color);
     } else if (P.prop) {
       const key = SpriteBank.propKey(P.prop);

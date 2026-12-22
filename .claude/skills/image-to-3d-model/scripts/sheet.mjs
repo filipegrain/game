@@ -2,6 +2,7 @@
 //   node sheet.mjs measure <image> <out.png> [--units 4.6] [--ground Y --ppu N --cx a,b,...]
 //   node sheet.mjs compare <id> <image> <out.png> --ground Y --ppu N --cx a,b,... --views front,right,back,left [--clip idle --t 0]
 //   node sheet.mjs shots <id> <out.png> "clip=walking&t=0.2&yaw=40&pitch=10" ... [--size 420x460] [--ppu 80]
+// --wide: model units shown across each view in measure and compare (default 4.4; pass 7 to 9 for long tails and wings).
 // --ground: image row of the soles. --ppu: image px per model unit. --cx: image column of each view's body axis.
 // --views: where the character looks in each view (front, back, right or left of the image), or a camera yaw in degrees.
 import fs from 'node:fs';
@@ -71,22 +72,22 @@ if (mode === 'measure') {
   const cx = nums(opt.cx) ?? found.views.map(v => v.axis);
   console.log(`use: --ground ${ground} --ppu ${ppu} --cx ${cx.join(',')}`);
   save(out, await inChrome(`${GRID}
-    const { cx, ground, ppu } = data, img = await loadImage(data.src), P = 130, w = 4.4 * P, h = 5.8 * P, k = P / ppu, n = Math.min(2, cx.length);
+    const { cx, ground, ppu, wide } = data, img = await loadImage(data.src), P = 130, w = wide * P, h = 5.8 * P, k = P / ppu, n = Math.min(2, cx.length);
     const c = canvas(w * n, h * Math.ceil(cx.length / n)), g = c.getContext('2d');
     cx.forEach((x, i) => {
       const X = i % n * w, Y = Math.floor(i / n) * h, ox = w / 2, oy = 5.4 * P;
       g.save(); g.beginPath(); g.rect(X, Y, w, h); g.clip(); g.drawImage(img, X + ox - x * k, Y + oy - ground * k, img.naturalWidth * k, img.naturalHeight * k); g.restore();
       grid(g, X, Y, w, h, ox, oy, P);
     });
-    return c;`, { src: image(file), cx, ground, ppu }));
+    return c;`, { src: image(file), cx, ground, ppu, wide: +(opt.wide || 4.4) }));
 } else if (mode === 'compare') {
   const [id, file, out] = rest, cx = nums(opt.cx), YAW = { front: 0, back: 180, right: -90, left: 90 };
   if (!cx || !opt.ground || !opt.ppu || !opt.views) throw new Error('compare needs --ground, --ppu, --cx and --views (measure prints the first three)');
   const yaws = opt.views.split(',').map(v => YAW[v] ?? +v);
   if (yaws.length !== cx.length || yaws.some(Number.isNaN)) throw new Error('--views needs one name or yaw per --cx');
   save(out, await inChrome(`${GRID}
-    const { cx, ground, ppu, yaws, view } = data, img = await loadImage(data.src), m = await loadModel(data.glb);
-    const P = Math.min(90, 1900 / cx.length / 4.2), w = Math.round(4.2 * P), h = Math.round(5.6 * P), k = P / ppu, ox = w / 2, oy = Math.round(5.2 * P);
+    const { cx, ground, ppu, yaws, view, wide } = data, img = await loadImage(data.src), m = await loadModel(data.glb);
+    const P = Math.min(90, 1900 / cx.length / wide), w = Math.round(wide * P), h = Math.round(5.6 * P), k = P / ppu, ox = w / 2, oy = Math.round(5.2 * P);
     const c = canvas(w * cx.length, h * 3), g = c.getContext('2d');
     g.fillStyle = '#777'; g.fillRect(0, 0, c.width, c.height);
     cx.forEach((x, i) => {
@@ -95,7 +96,7 @@ if (mode === 'measure') {
       ref(0); mine(h); ref(2 * h); mine(2 * h, 0.5);
       for (const Y of [0, h, 2 * h]) grid(g, X, Y, w, h, ox, oy, P);
     });
-    return c;`, { src: image(file), glb: model(id), cx, ground: +opt.ground, ppu: +opt.ppu, yaws, view: { clip: opt.clip || 'idle', t: +(opt.t || 0) } }));
+    return c;`, { src: image(file), glb: model(id), cx, ground: +opt.ground, ppu: +opt.ppu, yaws, wide: +(opt.wide || 4.4), view: { clip: opt.clip || 'idle', t: +(opt.t || 0) } }));
 } else if (mode === 'shots') {
   const [id, out, ...shots] = rest, [w, h] = (opt.size || '420x460').split('x').map(Number);
   const views = shots.map(s => Object.fromEntries([...new URLSearchParams(s)].map(([k, v]) => [k, k === 'clip' ? v : +v])));

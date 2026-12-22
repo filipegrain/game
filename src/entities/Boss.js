@@ -74,10 +74,6 @@ class Boss extends Enemy {
       dmg: mods.dmg * C.bossDmg[i],
     });
     super(scene, type, x, y, bossMods, d);
-    if (this.body && d.spriteScale) {
-      this.body.img.setScale(this.body.scale * d.spriteScale);
-      this.body.height *= d.spriteScale;
-    }
 
     this.casts = [];
     this.castG = null;
@@ -321,14 +317,14 @@ class Boss extends Enemy {
     if (this.breath) {
       const br = this.breath;
       out.push({
-        x: this.x, y: this.y, a: br.angle, len: br.len, w: br.w, color: 0xff5030, alpha: 0.62,
-        coreColor: 0xffe066, coreScale: 0.45, coreAlpha: 0.78,
+        x: this.x, y: this.y, a: br.angle, len: br.len, w: br.w, color: 0xd946ef, alpha: 0.62,
+        coreColor: 0xffe4ff, coreScale: 0.45, coreAlpha: 0.78,
       });
     }
     if (this.siege && this.siege.active) {
       out.push({
         x: this.x, y: this.y, a: this.siege.sweepAngle, len: this.def.sweepLen, w: this.def.sweepWidth,
-        color: 0xff9a3c, alpha: 0.48,
+        color: 0x22d3ee, alpha: 0.48,
       });
     }
     return out;
@@ -440,11 +436,28 @@ class Boss extends Enemy {
     return ze;
   }
 
+  // ---------------------------------------------------------------- the body's pose
+  // What the body is doing, as [pose, progress 0..1], or null: 'strike' (a basic attack about to land), 'cast' or the name a cast gave
+  // itself (winding up), 'channel' (beams, siege mode), 'charge'. BossSprite plays it; a room sends it to its players (netPose there).
+  pose() {
+    if (this.netPose !== undefined) return this.netPose;
+    if (this.charge) return ['charge', 1];
+    if (this.spin || this.breath || (this.siege && this.siege.active)) return ['channel', 1];
+    const c = this.casts.find(c => c.pose);
+    if (c) return [c.pose, 1 - Math.max(0, c.t) / c.total];
+    const t = this.target, lead = CONFIG.view.bossSprite.strikeLead;
+    if (this.stunned || this.atkCd >= lead || !this.validTarget(t) || t.edgeDist(this.x, this.y) - this.radius > this.range) return null;
+    return ['strike', 1 - Math.max(0, this.atkCd) / lead];
+  }
+
+  // Unlike other bodies it keeps moving through a stun (it staggers in its idle); only ice holds it still.
+  animate(dt) { if (this.body && !this.status.frozen) this.body.update(dt); }
+
   // ---------------------------------------------------------------- shared casts
+  // A cast that roots the boss (`lock`) poses its body; one that doesn't may set `pose` itself.
   addCast(total, draw, done, lock = false) {
     if (!this.castG && !this.scene.headless) this.castG = this.scene.add.graphics().setDepth(8);
-    const c = { t: total, total, draw, done, lock, danger: null };
-    this.playAttack();
+    const c = { t: total, total, draw, done, lock, danger: null, pose: lock ? 'cast' : null };
     this.casts.push(c);
     return c;
   }

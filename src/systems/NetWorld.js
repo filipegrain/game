@@ -182,6 +182,8 @@ class NetWorld {
       if (m.end) { sc.waves.endless = !!m.end[0]; sc.victoryPending = !!m.end[1]; }
       for (let i = 0; i < m.tw.length; i++) this.applyTower(m.tw[i]);
       for (let i = 0; i < m.b.length; i++) this.applyBuilding(m.b[i]);
+      for (const u of sc.enemies) if (u.netPose) u.netPose = null;
+      for (const [id, name, k] of m.po || []) { const u = this.units.get(id); if (u) u.netPose = [name, k]; }
       this.casts = m.c; this.zones = m.z;
       for (let i = 0; i < m.ev.length; i++) this.replay(m.ev[i]);   // before removals: body falls ('d') before removal
       for (let i = 0; i < m.ug.length; i++) this.removeUnit(m.ug[i]);
@@ -217,7 +219,7 @@ class NetWorld {
     const [, side, kind, maxHp, owner, radius, look] = t.st, d = t.first, x = d[1], y = d[2];
     let u = null;
     if (side === 0) {
-      if (CONFIG.bosses[kind]) u = new Boss(sc, kind, x, y, NET_MODS);
+      if (CONFIG.bosses[kind]) { u = new Boss(sc, kind, x, y, NET_MODS); u.netPose = null; }   // the room says what its body does
       else if (CONFIG.enemies[kind]) {
         u = new Enemy(sc, kind, x, y, NET_MODS);
         if (look && look.elite) u.makeElite(look.elite, !!look.lt);   // the look; HP and radius are the room's below
@@ -284,7 +286,7 @@ class NetWorld {
   // [pid, heroId, x, y, facing, hp, maxHp, flags, level, alive, respawnT, atkN]
   applyHero(r) {
     const h = this.sc.players[r[0]].hero, [, id, , , , hp, maxHp, f, level, alive, respawnT, atkN] = r;
-    if (h.id !== id) { h.id = id; this.heroIds.set(id, h); }
+    if (this.heroIds.get(id) !== h) { h.id = id; this.heroIds.set(id, h); }
     h.syncBuild(level);
     if (hp < h.hp && alive && h.alive) {
       h.flash();
@@ -305,7 +307,7 @@ class NetWorld {
     if (h.atkN === undefined) h.atkN = atkN;
     else if (atkN !== h.atkN) {   // the hit: a shot fired with no wind-up (Rapid Fire) starts on the impact frame
       h.atkN = atkN;
-      if (h.sprite && !h.sprite.playing('attack')) h.sprite.attack(h.attackTiming(), true);
+      if (h.sprite) h.sprite.impact(h.attackTiming());
     }
     if (!alive && h.alive) {
       h.alive = false; h.order = null;
@@ -472,6 +474,7 @@ class NetWorld {
       case 'r': Feel.ring(...a); break;
       case 'l': Feel.bolt(this.point(a[0]), this.point(a[1]), a[2], a[3]); break;
       case 'a': Feel.arc(...a); break;
+      case 'w': Feel.slash(this.heroIds.get(a[0]), a[1], a[2], a[3], a[4]); break;
       case 'i': Feel.afterimage(...a); break;
       case 'x': Feel.flashRect(...a); break;
       case 'g': { const h = this.heroIds.get(a[0]); if (h && h.alive) h.afterimage(a[1], a[2], a[3], a[4]); break; }

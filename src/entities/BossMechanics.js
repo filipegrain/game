@@ -368,6 +368,7 @@ Object.assign(Boss.prototype, {
       Sfx.play('dash');
     }, true);
     c.charge = true;
+    c.pose = 'ready';
     // Match actual charge collision radius (this.radius + d.chargeHitPad) so bots clear the real hitbox.
     c.danger = { kind: 'line', x: ox, y: oy, a, len: d.chargeRange, w: this.radius + d.chargeHitPad, color: 0xff5030 };
   },
@@ -490,7 +491,7 @@ Object.assign(Boss.prototype, {
       for (const u of Combat.playerUnitsInRadius(this.x, this.y, d.sweepLen + 20)) {
         if (segDist(u.x, u.y, this.x, this.y, this.x + Math.cos(sg.sweepAngle) * d.sweepLen, this.y + Math.sin(sg.sweepAngle) * d.sweepLen) <= d.sweepWidth * 0.5 + u.radius) {
           Combat.dealDamage(u, d.sweepDps * d.sweepTick * this.dmgMul, {
-            source: this, telegraph: true, dot: true, color: '#ffb347',
+            source: this, telegraph: true, dot: true, color: '#7ee8ff',
             knock: { x: Math.cos(sg.sweepAngle), y: Math.sin(sg.sweepAngle), force: d.sweepKnock },
           });
         }
@@ -570,8 +571,8 @@ Object.assign(Boss.prototype, {
     Sfx.play('boss');
 
     const c = this.addCast(d.breathWindup, (g, prog) => {
-      drawBeam(g, this.x, this.y, startA, d.breathLen, d.breathWidth, 0xff5030, 0.16 + 0.25 * prog);
-      drawArcWedge(g, this.x, this.y, centerA, d.breathArc, this.radius + 10, d.breathLen * 0.45, 0xff5030, 0.08 + 0.08 * prog);
+      drawBeam(g, this.x, this.y, startA, d.breathLen, d.breathWidth, 0xd946ef, 0.16 + 0.25 * prog);
+      drawArcWedge(g, this.x, this.y, centerA, d.breathArc, this.radius + 10, d.breathLen * 0.45, 0xd946ef, 0.08 + 0.08 * prog);
     }, () => {
       this.breath = {
         t: d.breathDuration, dur: d.breathDuration, startA, arc: d.breathArc, dir: sweepDir,
@@ -581,7 +582,7 @@ Object.assign(Boss.prototype, {
       Sfx.play('meteor');
     }, true);
     c.tyrantMajor = true;
-    c.danger = { kind: 'line', x: this.x, y: this.y, a: startA, len: d.breathLen, w: d.breathWidth * 0.5, color: 0xff5030 };
+    c.danger = { kind: 'line', x: this.x, y: this.y, a: startA, len: d.breathLen, w: d.breathWidth * 0.5, color: 0xd946ef };
     c.botDanger = [{ kind: 'wedge', x: this.x, y: this.y, a: centerA, arc: d.breathArc * 0.85, len: d.breathLen, w: d.breathWidth * 0.5 }];
   },
 
@@ -597,7 +598,7 @@ Object.assign(Boss.prototype, {
       br.tickT += d.breathTick;
       for (const u of Combat.playerUnitsInRadius(this.x, this.y, br.len + 24)) {
         if (segDist(u.x, u.y, this.x, this.y, this.x + Math.cos(br.angle) * br.len, this.y + Math.sin(br.angle) * br.len) <= br.w * 0.5 + u.radius) {
-          Combat.dealDamage(u, d.breathDps * d.breathTick * this.dmgMul, { source: this, telegraph: true, dot: true, color: '#ff6b35' });
+          Combat.dealDamage(u, d.breathDps * d.breathTick * this.dmgMul, { source: this, telegraph: true, dot: true, color: '#f0abfc' });
         }
       }
       for (const s of Combat.structuresInRadius(this.x, this.y, br.len)) {
@@ -611,7 +612,7 @@ Object.assign(Boss.prototype, {
       const dist = br.len * (0.35 + Math.random() * 0.55);
       this.addZone({
         x: this.x + Math.cos(br.angle) * dist, y: this.y + Math.sin(br.angle) * dist,
-        r: d.breathTrailRadius, color: 0xf97316, textColor: '#fb923c', duration: d.breathTrailTime, dps: d.breathTrailDps,
+        r: d.breathTrailRadius, color: 0xc026d3, textColor: '#f0abfc', duration: d.breathTrailTime, dps: d.breathTrailDps,
       });
     }
     if (br.t <= 0) {
@@ -656,6 +657,7 @@ Object.assign(Boss.prototype, {
         Feel.shake(0.01, 200);
         Sfx.play('thump');
       });
+      if (i === 0) c.pose = 'rift';
       c.danger = { kind: 'line', x: ox, y: oy, a, len: d.riftLen, w: d.riftWidth * 0.5, color: 0xef4444 };
     }
   },

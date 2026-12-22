@@ -98,9 +98,9 @@ class Hero extends Unit {
     const r = this.radius;
     if (this.sprite) {   // sprite hero: a ground shadow and a hero-colour ring at the feet; flashes tint the sprite
       if (!Feel.enabled) return;
-      const sq = CONFIG.view.squash;
-      drawShadow(g, 0, 0, r * 2.3, r * 2.3 * sq);
-      g.lineStyle(2, this.color, CONFIG.view.heroSprite.ringAlpha); g.strokeEllipse(0, 0, r * 2.1, r * 2.1 * sq);
+      const V = this.sprite.view, w = r * V.ground, sq = CONFIG.view.squash;
+      drawShadow(g, 0, 0, w * 2.3, w * 2.3 * sq);
+      g.lineStyle(2, this.color, V.ringAlpha); g.strokeEllipse(0, 0, w * 2.1, w * 2.1 * sq);
       this.sprite.tint(color, this.status.frozen);
       return;
     }
@@ -672,7 +672,7 @@ class Hero extends Unit {
   performAttack(t, windup = 0) {
     this.atkCd = this.attackInterval() - windup;
     this.windupT = 0; this.windupTarget = null;
-    if (this.sprite && !this.sprite.playing('attack')) this.sprite.attack(this.attackTiming(), true);   // Rapid Fire's moving shots
+    if (this.sprite) this.sprite.impact(this.attackTiming());
     const d = this.def;
     const critMul = this.rollCrit(true), crit = critMul > 1;
     const empowered = this.spellbladeT > 0 && this.stats.spellblade > 0;
@@ -690,14 +690,17 @@ class Hero extends Unit {
     }, o));
     if (d.attack === 'cleave') {
       // every enemy in the cleaveArc cone toward the target
-      const reach = this.radius + d.cleaveReach, arc = d.cleaveArc * Math.PI / 180;
+      const reach = this.radius + d.cleaveReach, arc = d.cleaveArc * Math.PI / 180, struckAt = [];
       for (const e of Combat.enemiesInRadius(this.x, this.y, reach)) {
         if (e !== t && (!struck(e) || Math.abs(Combat.angleDiff(this.facing, Math.atan2(e.y - this.y, e.x - this.x))) > arc / 2)) continue;
+        struckAt.push([e.x, bodyY(e)]);
         hit(e, { x: e.x - this.x, y: e.y - this.y, force: d.cleaveKnock });
       }
-      Feel.arc(this.x, this.y, reach + 8, this.facing, arc, crit ? 0xffd23f : 0xffffff, 150);
-      Sfx.play('hit');
-      if (crit) Feel.hitstop(CONFIG.feel.hitstop.small);
+      Feel.slash(this, reach + 8, arc, crit, struckAt);
+      Sfx.play('slash');
+      const stop = CONFIG.feel.hitstop;
+      if (this === this.scene.me.hero) Feel.hitstop(crit ? stop.cleaveCrit : stop.cleave);
+      else if (crit) Feel.hitstop(stop.small);
     } else if (d.attack === 'splash') {
       shoot({
         color: crit ? 0xffd23f : 0xff7a2a, kind: 'bolt', radius: crit ? 7 : 6, sprite: 'fireball', crit,

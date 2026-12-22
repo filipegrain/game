@@ -242,7 +242,7 @@ function blitFrame(dst, dstW, src, srcW, srcH, dx, dy) {
 // Builds a cols x rows spritesheet of cellW x cellH native sprites integer-upscaled by `upscale`.
 // Rows: 0=S, 1=SE, 2=E, 3=NE, 4=N (SW/W/NW use flipX on SE/E/NE at runtime).
 export function buildSheet({
-  cols, rows, cellW, cellH, upscale = 2, ox, oy, scale, flyLift = 0, outlineMaxY, drawCell,
+  cols, rows, cellW, cellH, upscale = 2, ox, oy, scale, outlineMaxY, drawCell,
 }) {
   const frameW = cellW * upscale;
   const frameH = cellH * upscale;
@@ -269,7 +269,6 @@ export function buildSheet({
     _raw: { sheetW, sheetH, buf: sheetBuf },
   };
   if (scale != null) out.scale = scale;
-  if (flyLift) out.flyLift = flyLift;
   return out;
 }
 

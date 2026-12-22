@@ -91,19 +91,20 @@ define('localStorage', {
 // Browser-only scripts: pixel-art sheets, terrain painting, UI scenes and menus. The sim, rooms and test clients never
 // run them, so loading them would only cost startup time and memory (world-sprites.js alone is ~270 KB).
 const SKIP = new Set([
-  'src/sprites.js', 'src/warrior-skin.js', 'src/mage-skin.js', 'src/archer-skin.js', 'src/world-sprites.js',
+  'src/sprites.js', 'src/world-sprites.js',
   'src/systems/Terrain.js', 'src/systems/Resolution.js', 'src/systems/Keybinds.js', 'src/systems/ControlsUI.js',
   'src/systems/NetClient.js', 'src/systems/NetWorld.js',
-  'src/entities/HeroSprite.js',
+  'src/entities/HeroSprite.js', 'src/entities/BossSprite.js',
   'src/scenes/MenuScene.js', 'src/scenes/LoadingScene.js', 'src/scenes/UIScene.js', 'src/scenes/GameOverScene.js',
   'src/scenes/WikiScene.js', 'src/scenes/LobbyScene.js', 'src/scenes/MapEditorScene.js',
 ]);
+const skipped = f => SKIP.has(f) || f.endsWith('-skin.js');   // and every generated hero and boss skin
 // Every script index.html loads from src/, in its order, except the boot file and the browser-only scripts above.
 // Top-level const/class bindings are not globalThis properties, so the ones the tools call (plus any `names` the caller
 // asks for) are copied onto it.
 export function loadGame(repo, names = []) {
   const html = fs.readFileSync(path.join(repo, 'index.html'), 'utf8');
-  const files = [...html.matchAll(/<script src="(src\/[^"]+)"/g)].map(m => m[1]).filter(f => f !== 'src/main.js' && !SKIP.has(f));
+  const files = [...html.matchAll(/<script src="(src\/[^"]+)"/g)].map(m => m[1]).filter(f => f !== 'src/main.js' && !skipped(f));
   for (const f of files) vm.runInThisContext(fs.readFileSync(path.join(repo, f), 'utf8'), { filename: path.join(repo, f) });
   vm.runInThisContext(`Object.assign(globalThis, { ${['CONFIG', 'MAPS', 'SimRunner', 'SimReport', ...names].join(', ')} })`);
 }

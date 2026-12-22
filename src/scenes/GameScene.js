@@ -64,7 +64,7 @@ class GameScene extends Phaser.Scene {
     this.followT = 0;
     this.pointerInside = false;
     this.seenBosses = new Set();   // boss ids already announced this run
-    this.corpses = [];             // sprite bodies playing their death (UnitSprite.die)
+    this.corpses = [];             // sprite bodies playing their death (UnitSprite.die, BossSprite.die)
 
     this.pathing = new Pathing(this, false);
     this.drawMap();
@@ -724,7 +724,7 @@ class GameScene extends Phaser.Scene {
     } else this.rightHeld = false;
   }
 
-  // Sprite bodies of dead units (Corpse, from UnitSprite.die).
+  // Sprite bodies of dead units (Corpse and BossCorpse, from UnitSprite.die and BossSprite.die).
   updateCorpses(dt) {
     if (this.corpses.length) this.corpses = this.corpses.filter(c => c.update(dt));
   }
@@ -796,6 +796,13 @@ class GameScene extends Phaser.Scene {
     });
   }
 
+  // Hover and selection ring: round the body, or on the ground round the shadow of a boss (its body is too big to ring).
+  strokeUnitRing(g, u, pad) {
+    if (!u.isBoss) { g.strokeCircle(u.x, bodyY(u), u.radius + pad); return; }
+    const w = ((u.body && u.body.shadow) || u.radius * CONFIG.view.shadowMul) + pad * 2;
+    g.strokeEllipse(u.x, u.y, w, w * CONFIG.view.bossSprite.shadowSquash);
+  }
+
   drawOverlays() {
     const g = this.hpG;
     g.clear();
@@ -811,8 +818,8 @@ class GameScene extends Phaser.Scene {
     for (const e of this.enemies) {
       if (!e.alive || !vis(e.x, e.y)) continue;
       if (sg && e.body && !(e.status.polyT > 0)) {
-        const w = e.radius * (e.isBoss ? CONFIG.view.bossShadowMul : CONFIG.view.shadowMul);
-        sg.fillEllipse(e.x, e.y, w, w * sq);
+        const w = e.body.shadow || e.radius * CONFIG.view.shadowMul;
+        sg.fillEllipse(e.x, e.y, w, w * (e.isBoss ? CONFIG.view.bossSprite.shadowSquash : sq));
       }
       if (e.elite) {   // elite ring in its first affix's colour; a lieutenant's is double
         const c = CONFIG.elites.types[e.elite.affixes[0]].color;
@@ -875,7 +882,7 @@ class GameScene extends Phaser.Scene {
       ig.lineBetween(w.x - 16, w.y, w.x + 16, w.y); ig.lineBetween(w.x, w.y - 16, w.x, w.y + 16);
     } else {
       const u = this.unitAt(w.x, w.y);   // hover ring on any inspectable unit
-      if (u) { ig.lineStyle(2, u.team === 'enemy' ? 0xff4040 : 0xffd23f, 0.6); ig.strokeCircle(u.x, bodyY(u), u.radius + 4); }
+      if (u) { ig.lineStyle(2, u.team === 'enemy' ? 0xff4040 : 0xffd23f, 0.6); this.strokeUnitRing(ig, u, 4); }
     }
     this.build.drawGhost(ig, w.x, w.y);
     this.drawBuildGrid();
@@ -890,7 +897,7 @@ class GameScene extends Phaser.Scene {
         if (sel.range) { ig.lineStyle(1.5, 0xffd23f, 0.4); ig.strokeCircle(sel.x, sel.y, sel.range); }
       }
     }
-    const ins = this.inspectTarget;   // inspected unit: the same gold ring on its body
-    if (ins && ins.alive) { ig.lineStyle(2, 0xffd23f, 0.9); ig.strokeCircle(ins.x, bodyY(ins), ins.radius + 6); }
+    const ins = this.inspectTarget;   // inspected unit: the same gold ring
+    if (ins && ins.alive) { ig.lineStyle(2, 0xffd23f, 0.9); this.strokeUnitRing(ig, ins, 6); }
   }
 }

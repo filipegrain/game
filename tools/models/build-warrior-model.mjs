@@ -1,7 +1,7 @@
 // Builds the low-poly 3D model of the Warrior Mech ("Cangaceiro de Ferro"): blue armor, visor, chest reactor, hot sword.
 // Usage: node tools/models/build-warrior-model.mjs [--check]     (--check prints how far arms and sword sink into the body, per frame)
 // Outputs:
-//   - assets/models/warrior.glb          (glTF 2.0: rigid node rig, clips idle / walking / attack / fly / death)
+//   - assets/models/warrior.glb          (glTF 2.0: rigid node rig, clips idle / walking / attack / attack2 / fly / death)
 //   - assets/models/warrior-viewer.html  (viewer.html with the model embedded; opens straight from disk)
 //
 // About 4.4 units tall. "L" is the mech's left (+X). Proportions are measured on the four-view reference sheet.
@@ -21,6 +21,7 @@ const MATERIALS = {
   ember:      { color: 0xa62406, emissive: 0x7a1602 },
   glow:       { color: 0xff7d0a, emissive: 0xff6400 },
   glowHot:    { color: 0xffe04a, emissive: 0xffc62a },
+  plasma:     { color: 0xfffbe6, emissive: 0xfff3c4 },   // white-hot heart of the slash
   outline:    { color: 0x121116, unlit: true },
 };
 
@@ -43,6 +44,8 @@ node('sword', 'torso');
 const BLASTS = [[0.25, 2.95, 0.9], [-0.75, 3.55, 0.2], [0.1, 3.2, -0.62]];   // where it blows up when it dies
 BLASTS.forEach((p, i) => node('boom' + i, 'torso', sub(p, TORSO)));
 node('swordTip', 'sword', [0, 0, TIP]);     // empty: for trails and sparks
+const TRAILS = 8;                           // slash trails, one per drawn frame of both cuts (see TRAIL), scaled to 0 until theirs
+for (let i = 0; i < TRAILS; i++) node('trail' + i, 'warrior');
 for (const [k, s] of SIDES) {
   node('jet' + k, 'torso', sub([s * 0.44, 2.86, -0.54], TORSO));   // exhaust flame, scaled to 0 until it flies
   rig.limbs(k, s);
@@ -253,7 +256,7 @@ const restFoot = s => ({ p: [s * 0.72, ANKLE, ANKLE_Z], q: euler([0, s * 10, 0])
 
 // pose: { hips: offset, lean: torso rotation, head: rotation, feet: { L, R }, and optionally sword and fist: { p, q }
 // relative to the torso, elbow: { L, R } bend directions, pelvis: hips rotation, jet: flame size, booms: explosion sizes,
-// grip: { p, q } of the right fist off the sword }
+// grip: { p, q } of the right fist off the sword, trail: index of the slash trail showing }
 function solve(pose) {
   const out = {};
   const hipsP = add(HIPS, pose.hips);
@@ -261,6 +264,7 @@ function solve(pose) {
   out.hips = { t: hipsP, q: hipsQ };
   out.torso = { q: qmul(qinv(hipsQ), torsoQ) };
   BLASTS.forEach((_, i) => { out['boom' + i] = { s: booms[i] || 0 }; });
+  for (let i = 0; i < TRAILS; i++) out['trail' + i] = { s: pose.trail === i ? 1 : 0 };
   out.head = { q: qmul(qinv(torsoQ), pose.head) };
   const { sword = REST_SWORD, fist = REST_FIST } = pose;
   out.sword = { t: sword.p, q: sword.q };
@@ -281,39 +285,113 @@ function hold(p, dir, edge) {
   const z = norm(dir), x = norm(cross(edge, z));
   return { p, q: qbasis(x, cross(z, x), z) };
 }
-// The cleave, in model space: t, torso yaw, hips drop, hand, blade direction, edge direction.
-const CLEAVE = [
-  [0.00,   0, 0,    null],
-  [0.14, -24, 0.04, [-1.3, 2.3, 0.1],   [-0.85, 0.1, 0.45],  [0, 1, 0.1]],
-  [0.30, -46, 0.08, [-1.2, 2.85, -0.4], [-0.75, 0.45, -0.5], [-0.3, 0.6, 0.7]],
-  [0.40, -36, 0.1,  [-1.35, 2.75, 0.1], [-0.95, 0.15, 0.1],  [0.1, 0.2, 1]],
-  [0.48,  -4, 0.12, [-0.8, 2.52, 1.04], [-0.45, 0, 0.9],     [0.9, 0.05, 0.45]],
-  [0.56,  30, 0.12, [0.12, 2.48, 1.32],  [0.6, -0.05, 0.8],   [0.8, 0, -0.6]],
-  [0.64,  44, 0.1,  [0.3, 2.45, 1.25],  [0.98, -0.12, 0.15], [0.15, 0, -1]],
-  [0.74,  42, 0.09, [0.28, 2.42, 1.25], [0.98, -0.16, 0.12], [0.15, 0, -1]],
-  [0.87,  12, 0.04, [-0.85, 2.2, 0.95], [0.1, -0.3, 0.95],   [0.6, 0.7, 0.1]],
-  [1.00,   0, 0,    null],
-];
-const FISTS = [[0, null], [0.3, [1, 2.35, 0.55]], [0.6, [1.12, 2.15, -0.1]], [0.74, [1.12, 2.15, -0.1]], [1, null]];   // left fist, relative to the unturned torso
-
-// Segment of a key table at t: its index and the position inside it.
-const segment = (keys, t) => {
-  const i = Math.min(keys.length - 2, keys.findLastIndex(k => k[0] <= t));
-  return [i, (t - keys[i][0]) / (keys[i + 1][0] - keys[i][0])];
+// The two cleaves, keyed on the frames of the game's sheet (tools/models/render-skin.mjs draws frames 0..14 of the clip):
+// a deep coil, one frame of cut, contact on frame HIT (CONFIG.view.heroSprite.sheets.warrior.hitFrame), overshoot, recovery.
+// Model space: f; yaw, pitch and roll of the torso; pelvis yaw; hips offset; the feet as [x, z, lift, yaw, heel up in
+// degrees]; the hand, the blade's direction and its edge's (absent: the rest hold); the left fist (relative to the unturned torso).
+const CUT_FRAMES = 14, HIT = 7, TOE = 0.68;   // TOE: ankle to toe tip, which a raised heel turns on
+const FEET = { L: [0.72, 0, 0, 10, 0], R: [-0.72, 0, 0, -10, 0] };
+const CUTS = {
+  attack: { swing: [5, 8.6], trails: 0, keys: [
+    { f: 0 },
+    { f: 2, yaw: -40, pitch: 6, pelvis: -16, hips: [-0.1, -0.16, -0.08], R: [-0.74, -0.1, 0, -24, 0],
+      hand: [-1.5, 2.75, -0.35], dir: [-0.8, 0.5, -0.35], edge: [0.2, 0.6, 0.5], fist: [0.95, 2.6, 0.75] },
+    { f: 5, yaw: -74, pitch: -4, roll: 4, pelvis: -30, hips: [-0.22, -0.3, -0.22], L: [0.58, 0.35, 0.22, 4, -14], R: [-0.74, -0.2, 0, -34, 0],
+      hand: [-1.3, 3.3, -1.25], dir: [-0.6, 0.6, -0.55], edge: [-0.5, 0.2, 0.8], fist: [0.75, 2.75, 0.95] },
+    { f: 6, yaw: -34, pitch: 6, pelvis: -6, hips: [-0.06, -0.36, 0.16], L: [0.56, 0.9, 0.1, 2, -10], R: [-0.74, -0.2, 0, -34, 0],
+      hand: [-1.5, 3.0, 0.25], dir: [-1, 0.16, 0.15], edge: [0.1, -0.2, 1], fist: [1.0, 2.5, 0.5] },
+    { f: 7, yaw: 20, pitch: 14, roll: 0, pelvis: 12, hips: [0.06, -0.46, 0.6], L: [0.56, 1.3, 0, 4, 0], R: [-0.74, -0.22, 0, -34, 18],
+      hand: [-0.3, 2.5, 1.85], dir: [0.2, -0.12, 1], edge: [1, -0.3, 0], fist: [1.2, 2.3, -0.2] },
+    { f: 8, yaw: 62, pitch: 15, roll: -4, pelvis: 24, hips: [0.12, -0.52, 0.7], L: [0.56, 1.3, 0, 4, 0], R: [-0.74, -0.22, 0, -34, 24],
+      hand: [0.6, 2.16, 1.88], dir: [1, -0.24, 0.1], edge: [0.1, -0.3, -1], fist: [1.25, 2.3, -0.45] },
+    { f: 9, yaw: 72, pitch: 16, roll: -5, pelvis: 26, hips: [0.13, -0.54, 0.7], L: [0.56, 1.3, 0, 4, 0], R: [-0.74, -0.22, 0, -34, 24],
+      hand: [0.68, 2.04, 1.76], dir: [0.92, -0.26, -0.4], edge: [-0.4, -0.2, -0.9], fist: [1.25, 2.3, -0.45] },
+    { f: 11, yaw: 66, pitch: 13, roll: -3, pelvis: 22, hips: [0.1, -0.46, 0.58], L: [0.56, 1.3, 0, 4, 0], R: [-0.74, -0.18, 0, -30, 9],
+      hand: [0.58, 2.04, 1.64], dir: [0.96, -0.34, -0.2], edge: [-0.2, -0.2, -0.9], fist: [1.2, 2.2, -0.2] },
+    { f: 13, yaw: 16, pitch: 6, pelvis: 6, hips: [0, -0.16, 0.12], L: [0.66, 0.35, 0.14, 8, 0], R: [-0.72, -0.05, 0, -14, 0],
+      hand: [-0.8, 2.1, 1.05], dir: [0.1, -0.4, 0.95], edge: [0.6, 0.7, 0.1] },
+    { f: 14 },
+  ] },
+  attack2: { swing: [5, 8.6], trails: 4, keys: [
+    { f: 0 },
+    { f: 2, yaw: 32, pitch: 8, pelvis: 12, hips: [0.08, -0.18, -0.02], L: [0.74, -0.08, 0, 20, 0],
+      hand: [-0.25, 2.7, 1.45], dir: [0.6, 0.35, 0.75], edge: [0.6, 0.4, -0.4], fist: [1.15, 2.2, -0.1] },
+    { f: 5, yaw: 70, pitch: -2, roll: -4, pelvis: 28, hips: [0.18, -0.34, -0.12], L: [0.74, -0.15, 0, 30, 0], R: [-0.56, 0.35, 0.22, -4, -14],
+      hand: [0.72, 3.1, 1.1], dir: [0.7, 0.62, -0.4], edge: [0.5, 0, 0.9], fist: [1.25, 2.3, -0.4] },
+    { f: 6, yaw: 44, pitch: 6, pelvis: 8, hips: [0.06, -0.38, 0.22], L: [0.74, -0.15, 0, 30, 0], R: [-0.54, 0.9, 0.1, -2, -10],
+      hand: [0.45, 2.95, 1.6], dir: [0.95, 0.28, 0.3], edge: [-0.2, -0.2, 1], fist: [1.2, 2.3, -0.3] },
+    { f: 7, yaw: -8, pitch: 14, pelvis: -10, hips: [-0.04, -0.46, 0.6], L: [0.74, -0.18, 0, 30, 18], R: [-0.54, 1.3, 0, -4, 0],
+      hand: [-0.75, 2.5, 1.9], dir: [-0.15, -0.12, 1], edge: [-1, -0.3, 0], fist: [1.1, 2.4, 0.1] },
+    { f: 8, yaw: -50, pitch: 13, roll: 4, pelvis: -22, hips: [-0.1, -0.52, 0.68], L: [0.74, -0.18, 0, 30, 24], R: [-0.54, 1.3, 0, -4, 0],
+      hand: [-1.6, 2.0, 0.8], dir: [-1, -0.28, 0], edge: [-0.1, -0.3, -1], fist: [0.95, 2.6, 0.5] },
+    { f: 9, yaw: -62, pitch: 13, roll: 5, pelvis: -26, hips: [-0.12, -0.54, 0.68], L: [0.74, -0.18, 0, 30, 24], R: [-0.54, 1.3, 0, -4, 0],
+      hand: [-1.65, 1.95, 0.25], dir: [-0.85, -0.24, -0.5], edge: [-0.5, -0.2, -0.8], fist: [0.9, 2.65, 0.6] },
+    { f: 11, yaw: -54, pitch: 11, roll: 3, pelvis: -20, hips: [-0.1, -0.46, 0.56], L: [0.74, -0.16, 0, 26, 9], R: [-0.54, 1.3, 0, -4, 0],
+      hand: [-1.62, 1.98, 0.25], dir: [-0.88, -0.24, -0.38], edge: [-0.4, -0.2, -0.8], fist: [0.9, 2.6, 0.6] },
+    { f: 13, yaw: -14, pitch: 4, pelvis: -6, hips: [0, -0.14, 0.1], L: [0.72, -0.04, 0, 14, 0], R: [-0.66, 0.35, 0.14, -8, 0],
+      hand: [-1.3, 1.95, 0.35], dir: [-0.6, -0.45, 0.5], edge: [0, 0.8, 0.3] },
+    { f: 14 },
+  ] },
 };
+// Every key filled in: the hold relative to the torso, so the arm follows the twist.
+for (const c of Object.values(CUTS)) {
+  c.keys = c.keys.map(({ f, yaw = 0, pitch = 0, roll = 0, pelvis = 0, hips = [0, 0, 0], L = FEET.L, R = FEET.R, hand, dir, edge, fist }) => {
+    const back = qinv(euler([pitch, yaw, roll])), h = hand && hold(hand, dir, edge);
+    const at = [0, 0, 0].map((_, i) => HIPS[i] + hips[i] + qrot(euler([0, pelvis, 0]), sub(TORSO, HIPS))[i]);
+    return { f, body: [yaw, pitch, roll, pelvis, ...hips], L, R, sword: h ? { p: qrot(back, sub(h.p, at)), q: qmul(back, h.q) } : REST_SWORD, fist: fist ? sub(fist, TORSO) : REST_FIST.p };
+  });
+}
 // Catmull-Rom through values v (arrays) at segment i.
 function curve(v, i, k) {
   const [a, b, c, d] = [v[Math.max(0, i - 1)], v[i], v[i + 1], v[Math.min(v.length - 1, i + 2)]];
   return b.map((_, n) => b[n] + 0.5 * k * (c[n] - a[n] + k * (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n] + k * (3 * (b[n] - c[n]) + d[n] - a[n]))));
 }
-// Keys as torso-relative holds, so the arm follows the twist.
-const cleaveLean = yaw => euler([5 * Math.abs(yaw) / 46, yaw, 0]);
-const cleaveHips = drop => [0, -drop, drop];
-const SLASH = CLEAVE.map(([, yaw, drop, p, dir, edge]) => {
-  if (!p) return REST_SWORD;
-  const back = qinv(cleaveLean(yaw)), h = hold(p, dir, edge);
-  return { p: qrot(back, sub(h.p, add(TORSO, cleaveHips(drop)))), q: qmul(back, h.q) };
-});
+function cut({ keys, swing, trails }, t) {
+  const f = t * CUT_FRAMES, i = Math.min(keys.length - 2, keys.findLastIndex(k => k.f <= f + 1e-6)), a = keys[i], b = keys[i + 1];
+  const k = (f - a.f) / (b.f - a.f), slow = f < swing[0] || f > swing[1] ? smooth(k) : k;
+  const [yaw, pitch, roll, pelvis, ...hips] = lerp(a.body, b.body, slow);
+  const foot = side => { const [x, z, lift, turn, heel] = lerp(a[side], b[side], slow); return { p: [x, ANKLE + lift + TOE * Math.sin(Math.max(0, heel) * Math.PI / 180), ANKLE_Z + z], q: euler([heel, turn, 0]) }; };
+  const shown = Math.floor(f + 1e-6) - HIT;
+  return {
+    hips, pelvis: euler([0, pelvis, 0]), lean: euler([pitch, yaw, roll]), head: euler([4, yaw * 0.22, 0]),
+    feet: { L: foot('L'), R: foot('R') },
+    elbow: { R: lerp([-0.3, 0, -1], [-1, 0.1, -0.35], smooth(f / 4) * (1 - smooth((f - 11) / 3))) },
+    sword: { p: curve(keys.map(h => h.sword.p), i, slow), q: nlerp(a.sword.q, b.sword.q, slow) },
+    fist: { p: lerp(a.fist, b.fist, slow), q: REST_FIST.q },
+    ...(shown >= 0 && shown < TRAIL.length && { trail: trails + shown }),
+  };
+}
+
+// The slash trail: the crescent the blade has swept, redrawn for each frame from contact on as pixel artists do, thick and
+// white-hot at first, then a cooling line that breaks up. from, to: the stretch of the swing shown (frames); wide: its
+// thickness at the thickest; heat: how many of the layers it has; gaps: leaves out every gaps-th piece.
+const TRAIL = [
+  { from: 5.3, to: 7, wide: 2.1, heat: 4 },
+  { from: 5.7, to: 8, wide: 1.9, heat: 4 },
+  { from: 6.4, to: 8.3, wide: 0.95, heat: 3 },
+  { from: 6.9, to: 8.4, wide: 0.42, heat: 2, gaps: 3 },
+];
+// Layers from the cold rim to the heart: material, start and end across the crescent (0: the outer edge), thickness.
+const HEAT = [['ember', 0, 1, 0.03], ['glow', 0.05, 0.8, 0.05], ['glowHot', 0.1, 0.56, 0.07], ['plasma', 0.16, 0.36, 0.09]];
+function buildTrail(c) {
+  const PIECES = 18, OUT = TIP + 0.55;
+  TRAIL.forEach(({ from, to, wide, heat, gaps }, n) => {
+    const p = part('trail' + (c.trails + n));
+    const blade = Array.from({ length: PIECES + 1 }, (_, i) => mech.world(solve(cut(c, (from + (to - from) * i / PIECES) / CUT_FRAMES))).sword);
+    for (let i = 0; i < PIECES; i++) {
+      if (gaps && i % gaps === gaps - 1) continue;
+      const k = (i + 0.5) / PIECES, w = wide * k ** 0.8 * (n ? Math.min(1, (1 - k) * 5 + 0.25) : 1);   // thin tail; from the second frame on, a thin tip too
+      for (const [mat, a, b, thick] of HEAT.slice(0, heat)) {
+        const [o0, o1, i0, i1] = [a, a, b, b].map((r, j) => { const s = blade[i + j % 2]; return add(s.p, qrot(s.q, [0, 0, OUT - w * r])); });
+        const mid = q => lerp(q[0], q[1], 0.5), top = mid([o0, o1]), bot = mid([i0, i1]), y = norm(sub(top, bot));
+        const along = sub(lerp(o1, i1, 0.5), lerp(o0, i0, 0.5)), d = along[0] * y[0] + along[1] * y[1] + along[2] * y[2];
+        const x = norm(sub(along, y.map(v => v * d))), L = Math.hypot(...sub(o1, o0)) * 1.06, l = Math.hypot(...sub(i1, i0)) * 1.06;
+        p.box(mat, lerp(top, bot, 0.5), [L, Math.hypot(...sub(top, bot)), thick], { ...flat, q: qbasis(x, y, cross(x, y)), bot: [l / L, 1] });
+      }
+    }
+  });
+}
+Object.values(CUTS).forEach(buildTrail);
 
 // How it falls (see collapse in mech-kit.mjs).
 const FALL = {
@@ -345,19 +423,9 @@ const CLIPS = {
       sword: { p: add(REST_SWORD.p, [-0.05, 0.14, 0.14 + 0.22 * stride]), q: qmul(euler([-10 - 6 * stride, 0, 0]), REST_SWORD.q) },
     };
   } },
-  // Winds up over the right shoulder, slashes flat across the front (contact at about 50% of the clip) and recovers.
-  attack: { time: 0.9, frames: 30, pose: t => {
-    const [i, k] = segment(CLEAVE, t), [yaw, drop] = curve(CLEAVE.map(c => [c[1], c[2]]), i, k);
-    const [fi, fk] = segment(FISTS, t), fist = lerp(FISTS[fi][1] ? sub(FISTS[fi][1], TORSO) : REST_FIST.p, FISTS[fi + 1][1] ? sub(FISTS[fi + 1][1], TORSO) : REST_FIST.p, smooth(fk));
-    return {
-      hips: cleaveHips(drop), lean: cleaveLean(yaw),
-      head: euler([3 * drop / 0.12, yaw * 0.25, 0]),
-      feet: standing(),
-      elbow: { R: lerp([-0.3, 0, -1], [-1, 0.1, -0.35], smooth(t / 0.4) * (1 - smooth((t - 0.76) / 0.24))) },
-      sword: { p: curve(SLASH.map(h => h.p), i, k), q: nlerp(SLASH[i].q, SLASH[i + 1].q, k) },
-      fist: { p: fist, q: REST_FIST.q },
-    };
-  } },
+  // Forehand from high behind the right shoulder, then a backhand from over the left one: the game alternates them.
+  attack: { time: 0.9, frames: CUT_FRAMES * 2, pose: t => cut(CUTS.attack, t) },
+  attack2: { time: 0.9, frames: CUT_FRAMES * 2, pose: t => cut(CUTS.attack2, t) },
   // Jetpack flight: body pitched forward, legs trailing, sword swept back beside the right leg.
   fly: { time: 0.8, frames: 24, pose: t => {
     const w = Math.sin(t * TAU), v = Math.cos(t * TAU);

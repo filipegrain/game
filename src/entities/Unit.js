@@ -32,7 +32,7 @@ class Unit {
     this.nav = { goal: null, path: null, idx: 0, repath: 0 };
     // Pre-declared spatial/separation fields so V8 keeps Unit/Enemy hidden classes monomorphic.
     this._sx = 0; this._sy = 0; this._sc = 0; this._gi = 0; this._pi = 0;
-    this.body = o.sprite ? UnitSprite.make(this, o.sprite) : null;   // WORLD_SPRITES.units[o.sprite]; null in the sim
+    this.body = o.sprite ? UnitSprite.make(this, o.sprite) : null;   // WORLD_SPRITES.units[o.sprite] or a boss's SPRITES.bosses; null in the sim
     // Sprite-backed units draw their ground shadows in one batched GameScene.shadowG layer (no per-unit Graphics breaking WebGL batches).
     this.gfx = (headless || this.body) ? null : scene.add.graphics();
     this.redraw();

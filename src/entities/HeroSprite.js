@@ -11,6 +11,7 @@ class HeroSprite {
     this.img = SpriteBank.anchorHero(hero.scene.add.sprite(hero.x, hero.y, this.texture, 0), hero.heroKey).setScale(V.scale);
     this.flip = false;
     this.oneShot = null;
+    this.backhand = true;   // the last swing was the sheet's `attack2` (a sheet with one alternates them)
     this.frame = 0;
     this.animT = 0;
     this.walkPhase = 0;
@@ -24,8 +25,19 @@ class HeroSprite {
   }
 
   attack(tm, fromImpact) {
+    this.backhand = !this.backhand;
     this.oneShot = { tag: 'attack', t: fromImpact ? tm.windup : 0, len: tm.len, pre: tm.windup };
   }
+
+  // The blow lands now: the swing under way jumps to its impact frame, or one starts there (a shot with no wind-up).
+  impact(tm) {
+    const o = this.oneShot;
+    if (!this.playing('attack') || !o.pre) this.attack(tm, true);   // (a skill's pose has no wind-up)
+    else if (o.t < o.pre) o.t = o.pre;
+  }
+
+  // Which way the last swing went over the ground, seen from above: -1 counter-clockwise on screen (the forehand), 1 clockwise.
+  swingDir() { return (this.backhand && this.sheet.anims.attack2 ? 1 : -1) * (this.flip ? -1 : 1); }
 
   cancelAttack() {
     if (this.playing('attack') && this.oneShot.t < this.oneShot.pre) this.oneShot = null;
@@ -35,7 +47,11 @@ class HeroSprite {
 
   isDying(maxT) { return this.playing('death') && this.oneShot.t < maxT; }
 
-  oneShotCol(o) { return Math.min(this.cols - 1, Math.floor((o.t / Math.max(0.05, o.len)) * this.cols)); }
+  oneShotCol(o) {
+    const hit = this.view.hitFrame, spread = (t, len, n) => Math.min(n - 1, Math.floor(t / len * n));
+    if (!hit || !o.pre) return spread(o.t, Math.max(0.05, o.len), this.cols);
+    return o.t < o.pre ? spread(o.t, o.pre, hit) : hit + spread(o.t - o.pre, Math.max(0.05, o.len - o.pre), this.cols - hit);
+  }
 
   cast(def) { this.play(def.anim || this.view.skillAnim, this.view.skillLen); }
 
@@ -67,10 +83,11 @@ class HeroSprite {
     }
     if (!o) return;
     o.t += dt;
+    if (o.pre && (h.windupT > 0 || h.netWindup)) o.t = Math.min(o.t, o.pre - 1e-3);   // the blow waits for the hit (impact)
     if (o.tag === 'death') {
       if (o.t >= o.len) this.img.setVisible(false);
       else if (o.t > V.corpseTime) this.img.setAlpha(Math.max(0, 1 - (o.t - V.corpseTime) / V.fadeTime));
-    } else if (o.t >= o.len) {
+    } else if (o.t >= o.len || (o.pre && o.t >= o.pre + V.attackHold && this.moveSpeed > V.walkSpeed)) {
       this.oneShot = null;
     }
   }
@@ -90,7 +107,7 @@ class HeroSprite {
       anim = 'fly';
       col = Math.floor(this.animT * V.flyHz) % this.cols;
     } else if (isSkill || isAttack) {
-      anim = isSkill && anims.special ? 'special' : 'attack';   // the warrior has no special
+      anim = isSkill && anims.special ? 'special' : this.backhand && o.pre && anims.attack2 ? 'attack2' : 'attack';   // the warrior has no special
       col = this.oneShotCol(o);
     } else if (isMoving) {
       anim = 'walking';

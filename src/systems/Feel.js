@@ -59,7 +59,7 @@ const Sfx = {
     if (this.suppressed || Settings.data.mute || !this.ensure()) return;
     if (this.ctx.state === 'suspended') return;
     const now = performance.now();
-    const minGap = { hit: 45, shoot: 60, enemyHit: 70, gold: 60, arrow: 70, death: 50, meteor: 40 }[name] || 0;
+    const minGap = { hit: 45, shoot: 60, enemyHit: 70, slash: 60, gold: 60, arrow: 70, death: 50, meteor: 40 }[name] || 0;
     if (this.last[name] && now - this.last[name] < minGap) return;
     this.last[name] = now;
     switch (name) {
@@ -70,6 +70,7 @@ const Sfx = {
       case 'shoot': this.tone(900, 0.06, 'triangle', 0.1, 500); break;
       case 'arrow': this.noise(0.05, 0.08, 4000); break;
       case 'cannon': this.noise(0.25, 0.3, 500); this.tone(90, 0.2, 'sine', 0.3, 40); break;
+      case 'slash': this.noise(0.16, 0.3, 4200); this.tone(620, 0.14, 'sawtooth', 0.13, 110); this.tone(95, 0.16, 'sine', 0.32, 42); break;
       case 'swoosh': this.noise(0.14, 0.22, 3000); this.tone(300, 0.12, 'sine', 0.08, 900); break;
       case 'dash': this.noise(0.2, 0.25, 1800); this.tone(200, 0.18, 'sawtooth', 0.12, 600); break;
       case 'thump': this.tone(70, 0.35, 'sine', 0.5, 35); this.noise(0.3, 0.35, 400); break;
@@ -193,6 +194,7 @@ const Feel = {
     this.scene = scene;
     this.emitters = {};
     this.numbers = [];
+    this.shaken = { power: 0, until: 0 };
     if (!this.enabled || scene.headless) return;   // sim/server: no damage-number pool or particle texture
     if (!scene.textures.exists('px')) {
       const g = scene.make.graphics({ x: 0, y: 0, add: false });
@@ -248,10 +250,20 @@ const Feel = {
     this.scene.tweens.add({ targets: t, y: y - 40, alpha: 0, duration: dur, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
   },
 
+  // Every camera shake. `intensity` is a share of the view's width; CONFIG.feel.shake softens and caps it, and it dies away
+  // over its duration. A shake holds the next ones back until `rest` s after its end, unless they are clearly stronger, so a
+  // horde's hits don't add up to one long tremor.
   shake(intensity = 0.005, duration = 120) {
     if (!this.enabled) return;
     if (!Settings.data.shake || !this.scene) return;
-    this.scene.cameras.main.shake(duration, intensity);
+    const S = CONFIG.feel.shake, cam = this.scene.cameras.main, now = this.scene.time.now;
+    const power = Math.min(S.max, intensity * S.mul), ms = duration * S.time;
+    if (power <= 0 || (now < this.shaken.until && power < this.shaken.power * S.override)) return;
+    this.shaken = { power, until: now + ms + S.rest * 1000 };
+    // Phaser scales the offset by the camera's zoom twice (render scale included): undo it, so a shake looks the same at any
+    // zoom and resolution.
+    const k = power / (cam.zoom * cam.zoom);
+    cam.shake(ms, k, true, (c, progress) => c.shakeEffect.intensity.set(k * (1 - progress)));
   },
 
   hitstop(seconds) {
@@ -304,6 +316,37 @@ const Feel = {
     };
     draw();
     this.scene.tweens.add({ targets: state, a: 0, r: radius, duration, ease: 'Quad.easeOut', onUpdate: draw, onComplete: () => g.destroy() });
+  },
+
+  // The warrior's cleave on the ground: a plasma crescent as wide as the cone it hits, sweeping the way hero `h`'s sprite
+  // swings, a cut mark across every body it struck (hits: [[x, y], ...]) and sparks.
+  slash(h, radius, arcRad, crit, hits = []) {
+    if (!this.enabled || !this.scene || !h) return;
+    const S = CONFIG.feel.slash, a = h.facing, s = h.sprite, dir = s ? s.swingDir() : 1, from = a - dir * arcRad / 2;
+    const g = this.scene.add.graphics().setDepth(S.depth).setPosition(h.x, h.y);
+    const marks = hits.slice(0, S.marks).map(([x, y], i) => ({ x: x - h.x, y: y - h.y, a: a + dir * (Math.PI / 2 + S.markTilt) + (i % 3 - 1) * S.markSpread }));
+    const layers = crit ? S.critLayers : S.layers, N = S.segments, state = { p: 0 };
+    const draw = () => {
+      const p = state.p, head = S.start + (1 - S.start) * Math.min(1, p / S.sweep), tail = Math.max(0, (p - S.sweep) / (1 - S.sweep)) ** S.tailEase;
+      g.clear();
+      for (const [color, out, inn, alpha] of layers) {
+        const outer = [], inner = [];
+        for (let i = 0; i <= N; i++) {
+          const k = i / N, t = from + dir * arcRad * (tail + (head - tail) * k), wide = radius * S.width * k ** S.taper * Math.min(1, (1 - k) * S.tip + S.tipMin) * (1 - S.thin * p);
+          outer.push({ x: Math.cos(t) * (radius - wide * out), y: Math.sin(t) * (radius - wide * out) });
+          inner.unshift({ x: Math.cos(t) * (radius - wide * inn), y: Math.sin(t) * (radius - wide * inn) });
+        }
+        g.fillStyle(color, alpha * (1 - p * p)); g.fillPoints([...outer, ...inner], true);
+      }
+      const len = S.markLen * (crit ? S.markCrit : 1) * (0.5 + 0.5 * Math.min(1, p * S.markGrow)), thin = S.markWidth * (1 - p) ** S.markFade;
+      for (const m of marks) for (const [color, k] of [[layers[0][0], 1], [0xffffff, S.markCore]]) {
+        const cx = Math.cos(m.a), cy = Math.sin(m.a), L = len * (0.7 + 0.3 * k), W = thin * k;
+        g.fillStyle(color, 1 - p); g.fillPoints([{ x: m.x - cx * L, y: m.y - cy * L }, { x: m.x - cy * W, y: m.y + cx * W }, { x: m.x + cx * L, y: m.y + cy * L }, { x: m.x + cy * W, y: m.y - cx * W }], true);
+      }
+    };
+    draw();
+    this.scene.tweens.add({ targets: state, p: 1, duration: S.time * 1000, onUpdate: draw, onComplete: () => g.destroy() });
+    for (const m of marks) this.burst(h.x + m.x, h.y + m.y, S.sparkColor, S.sparks);
   },
 
   afterimage(x, y, shape, r, color, rotation = 0, alpha = 0.5) {

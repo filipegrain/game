@@ -49,7 +49,6 @@ const CONFIG = {
     facingBuckets: 24,    // rotating bodies redraw only when the facing crosses into another of these directions
     shadowAlpha: 0.3,
     shadowMul: 2.1,       // ground shadow radius multiplier for standard units
-    bossShadowMul: 2.4,   // ground shadow radius multiplier for bosses
     sideShade: 0.6,       // side/front faces: base color × this
     towerShade: 0.8,      // lane tower front face (lighter: its top face is dark)
     tower: 44,            // lane tower
@@ -62,14 +61,15 @@ const CONFIG = {
     // Hero sprites (src/entities/HeroSprite.js): sheets rendered from the 3D models by tools/models/render-skin.mjs, drawn
     // with NEAREST filtering and anchored at the feet (the sheet's ox, oy).
     heroSprite: {
-      scale: 0.66,
+      scale: 2 / 3,         // one sheet pixel per screen pixel at the default zoom and resolution (1.5 px per world px)
       height: 56,           // the hero's drawn height above the feet (headY/bodyY anchors) with a sprite body
+      ground: 1,            // × the size of the shadow and ring at the feet
       smooth: false,        // pixel-crisp texture filtering
       deathLen: 1.2,        // s the death animation takes; its last frame then stays until corpseTime
       ringAlpha: 0.9,       // hero-colour ring at the feet
       hitPct: 0.05,         // a hit of at least this share of max HP plays the hurt animation
       corpseTime: 2.6,      // s after dying before the body fades out
-      menuScale: 3.6,       // the selected hero filling the menu's left panel
+      menuScale: 10 / 3,    // the selected hero filling the menu's left panel (the mage's shoulder pods end just below the tagline)
       loadingScale: 2.2,    // the picked hero on the loading screen
       leapLift: 40,         // px Leap Slam lifts the sprite off the ground at the top of the arc
       walkSpeed: 5,         // px/s above which the hero plays walk instead of idle
@@ -84,20 +84,23 @@ const CONFIG = {
       windupShare: 0.45,    // share of the attack interval spent in wind-up (capped by hero.windup)
       attackMinLen: 0.1,    // minimum attack pose duration (s)
       attackFollow: 0.1,    // follow-through after wind-up (s)
+      attackHold: 0.1,      // s of a longer follow-through that play before walking may cut it short
       attackFit: 0.95,      // the attack pose fills at most this share of the attack interval
       fadeTime: 0.4,        // s the corpse takes to fade after corpseTime
       ghostTime: 0.22,      // s a dash/speed-trail afterimage takes to fade
-      // Per hero (SpriteBank.view merges them over the shared values above). skillAnim: the cast tag (a skill def's
-      // `anim` overrides it).
+      // Per hero (SpriteBank.view merges them over the shared values above). The mechs' sizes are in their sheets: mage 1.22,
+      // warrior 1, archer 0.83 (SIZE in tools/models/render-skin.mjs); `height` and `ground` follow them. skillAnim: the cast tag (a skill def's
+      // `anim` overrides it). hitFrame: the sheet frame of the attack where the blow lands, shown the moment damage is dealt
+      // (without it the frames are spread evenly over the attack).
       sheets: {
-        warrior: { skillAnim: 'attack' },
-        mage: { skillAnim: 'spell', scale: 0.68 },
-        archer: { skillAnim: 'spell' },
+        warrior: { skillAnim: 'attack', hitFrame: 7, attackFollow: 0.26 },
+        mage: { skillAnim: 'spell', height: 68, ground: 1.4 },
+        archer: { skillAnim: 'spell', height: 46, ground: 0.95 },
       },
     },
     frozenTint: 0x9fe9ff,   // icy tint on frozen units (shape and sprite)
     structureFlash: 0x803020,   // added to a structure still when it takes damage
-    // Enemies, bosses, creeps and structures (WORLD_SPRITES, tools/pixelart/build.mjs): static 2D pixel art with
+    // Enemies, creeps and structures (WORLD_SPRITES, tools/pixelart/build.mjs): static 2D pixel art with
     // NEAREST filtering. Palms, buildings and rocks are baked into the ground by Terrain.
     worldSprite: {
       pxPerM: 24,        // world px per metre
@@ -110,12 +113,40 @@ const CONFIG = {
       walkHzMin: 3,      // minimum walk cycle rate (Hz)
       walkHzMax: 9,      // maximum walk cycle rate (Hz)
       walkHzBase: 4.2,   // walk cycle rate at walkRef (Hz)
-      flapHz: 5.5,       // wing flap cycle rate for airborne units (Hz)
-      hoverHz: 4.5,      // hover bobbing frequency for airborne units (rad/s)
-      hoverAmp: 3,       // hover bobbing amplitude for airborne units (px)
       attackLen: 0.24,   // attack pose duration (s)
       corpseTime: 1.5,   // s a body lies after death before fading out
       fadeTime: 0.5,     // s to fade it out
+    },
+    // Bosses (src/entities/BossSprite.js): atlases rendered from the 3D models by tools/models/render-boss.mjs. The body follows
+    // Boss.pose(), so a cast's wind-up fills its telegraph and the blow lands with the damage.
+    bossSprite: {
+      scale: 2 / 3,        // one sheet pixel per screen pixel at the default zoom and resolution (as heroSprite)
+      strike: { clip: 'attack', to: 0.5 },   // the pose of a basic attack, as in `poses` below: it lands at `to`
+      restrikeFrom: 0.65,  // a hit restarts the attack clip only once the last one played to here (share of the clip)
+      strikeLead: 0.45,    // s before a basic attack lands that its wind-up starts
+      followFrom: 0.8,     // a wind-up that ends (not by its hit) before this share is dropped; later, it follows through
+      finishTo: 0.9,       // a special's follow-through plays to here (share of the clip) before a basic attack may start
+      shadowSquash: 0.55,  // height of the ground shadow, × its width
+      flash: 0x363636,     // added to the body when it is hit
+      walkSpeed: 8,        // px/s: slower than this plays idle
+      walkHzMin: 0.55,     // walk cycles per second, slowest...
+      walkHzMax: 1.9,      // ...and fastest
+      len: { idle: 2, fly: 0.9, attack: 0.9, special: 1.5 },   // s each clip takes at its own pace
+      deathLen: 1.7,       // s the death animation takes; its last frame then lies there until corpseTime
+      corpseTime: 4.5,     // s after dying before the body fades out
+      fadeTime: 0.8,       // s to fade it out
+      dropTime: 0.35,      // s an airborne boss takes to hit the ground as it dies
+      // Per boss. stride: px walked per walk cycle. shadow: ground shadow width (px). lift: px above the ground of an airborne one.
+      // poses: what Boss.pose() names -> { clip, to } (plays up to `to` as the wind-up fills, the rest after the blow),
+      // { clip, to, hold, hz, intro } (gets to `to` in `intro` s, then goes back and forth between `to` and `hold`, hz times a second) or { clip, loop } (cycles per second).
+      sheets: {
+        warlord: { stride: 48, shadow: 118, poses: { cast: { clip: 'special', to: 2 / 3 } } },
+        necromancer: { stride: 70, shadow: 96, poses: { cast: { clip: 'special', to: 0.66 } } },
+        stormcaller: { shadow: 78, lift: 24, poses: { cast: { clip: 'special', to: 0.42 }, channel: { clip: 'special', to: 0.42, hold: 0.76, hz: 1.4, intro: 0 } } },
+        ravager: { stride: 62, shadow: 112, poses: { ready: { clip: 'attack', to: 0.32 }, charge: { clip: 'special', loop: 2 } } },
+        siegebreaker: { stride: 46, shadow: 128, poses: { channel: { clip: 'special', to: 0.62, hold: 0.76, hz: 1.1, intro: 0.5 } } },
+        tyrant: { stride: 60, shadow: 150, poses: { cast: { clip: 'special', to: 0.5 }, channel: { clip: 'special', to: 0.5, hold: 0.82, hz: 1, intro: 0 }, rift: { clip: 'attack', to: 0.5 } } },
+      },
     },
     projSprite: { scale: 1.5 },   // hero basic-attack projectile sprites (16px cells)
   },
@@ -353,7 +384,6 @@ const CONFIG = {
       armor: 5, aggro: 340, gold: 600, boss: true, final: true, structureMul: 1,
       hint: 'suas escamas resistem a tudo — vigie o instante em que o reator ventila calor',
       mechanics: ['atomicBreath', 'tectonicRift', 'extinctionPulse', 'enrage'],
-      spriteScale: 1,         // native 128x128 -> 256x256 box already scales 2x over regular units
       scalesMul: 0.84,
       breathEvery: 11, breathWindup: 1.2, breathDuration: 2.8, breathLen: 480, breathWidth: 38, breathArc: 2.45,
       breathTick: 0.2, breathDps: 135, breathStructMul: 0.6,
@@ -755,7 +785,37 @@ const CONFIG = {
 
   // ---------------------------------------------------------------- FEEL
   feel: {
-    hitstop: { small: 0.03, charge: 0.055, ult: 0.08, boss: 0.07 },
+    hitstop: { small: 0.03, charge: 0.055, ult: 0.08, boss: 0.07, cleave: 0.03, cleaveCrit: 0.055 },   // cleave: the local warrior's hits
+    // Camera shake (Feel.shake): callers pass a share of the view's width (0.003 a hit taken … 0.02 the Keep falling) and ms.
+    shake: {
+      mul: 0.4,         // × the asked intensity...
+      max: 0.005,       // ...never above this (6.4 px of the 1280 px view), fading to nothing over the shake
+      time: 0.7,        // × the asked duration
+      rest: 0.35,       // s of calm after a shake before the next one...
+      override: 1.5,    // ...unless it is this many times stronger than the last
+    },
+    // The warrior's cleave (Feel.slash). Layers: color, outer and inner edge across the crescent (0..1), alpha.
+    slash: {
+      time: 0.2,        // s on screen
+      start: 0.55,      // share of the cone already crossed when the blow lands (the blade is in front by then)
+      sweep: 0.2,       // share of the time the crescent takes to cross the rest
+      width: 0.46,      // crescent thickness, share of the reach
+      depth: 34, segments: 14,        // draw depth; steps along the crescent's curve
+      taper: 0.8,       // how the crescent thickens from its tail (exponent)
+      tip: 3, tipMin: 0.06,           // how fast it narrows at the head, and the share of the thickness left there
+      thin: 0.5,        // share of the thickness lost over its time
+      tailEase: 0.7,    // how the tail catches up with the head (exponent; below 1 starts fast)
+      layers: [[0xff5a14, 0, 1, 0.45], [0xff9a1f, 0.05, 0.7, 0.6], [0xffe04a, 0.1, 0.45, 0.85], [0xffffff, 0.16, 0.3, 1]],
+      critLayers: [[0xff9a1f, 0, 1, 0.55], [0xffd23f, 0.05, 0.8, 0.75], [0xfff3a0, 0.08, 0.6, 0.9], [0xffffff, 0.12, 0.42, 1]],
+      marks: 6,         // most struck bodies that get a cut mark and sparks
+      markLen: 26, markWidth: 5,   // px, half the mark's length and thickness
+      markCrit: 1.35,   // × the mark's length on a crit
+      markGrow: 5,      // a mark opens from half to full length in 1/markGrow of the time
+      markFade: 1.5,    // how a mark thins out (exponent)
+      markTilt: 0.5, markSpread: 0.25,   // rad a mark leans off the radial cut, and the difference between neighbours
+      markCore: 0.5,    // white heart of a mark, × its thickness
+      sparks: 5, sparkColor: 0xffa630,
+    },
     damageNumberPool: 70,
   },
 

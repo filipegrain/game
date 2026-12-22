@@ -117,9 +117,10 @@ const CONFIG = {
       corpseTime: 1.5,   // s a body lies after death before fading out
       fadeTime: 0.5,     // s to fade it out
     },
-    // Bosses (src/entities/BossSprite.js): atlases rendered from the 3D models by tools/models/render-boss.mjs. The body follows
-    // Boss.pose(), so a cast's wind-up fills its telegraph and the blow lands with the damage.
-    bossSprite: {
+    // Kaijus (src/entities/KaijuSprite.js): atlases rendered from the 3D models by tools/models/render-kaiju.mjs. The body follows
+    // pose() (Boss, Enemy), so a cast's wind-up fills its telegraph and the blow lands with the damage. The values up here are the
+    // bosses'; `common` replaces some for every other Kaiju, and `sheets` for one.
+    kaijuSprite: {
       scale: 2 / 3,        // one sheet pixel per screen pixel at the default zoom and resolution (as heroSprite)
       strike: { clip: 'attack', to: 0.5 },   // the pose of a basic attack, as in `poses` below: it lands at `to`
       restrikeFrom: 0.65,  // a hit restarts the attack clip only once the last one played to here (share of the clip)
@@ -136,8 +137,18 @@ const CONFIG = {
       corpseTime: 4.5,     // s after dying before the body fades out
       fadeTime: 0.8,       // s to fade it out
       dropTime: 0.35,      // s an airborne boss takes to hit the ground as it dies
-      // Per boss. stride: px walked per walk cycle. shadow: ground shadow width (px). lift: px above the ground of an airborne one.
-      // poses: what Boss.pose() names -> { clip, to } (plays up to `to` as the wind-up fills, the rest after the blow),
+      common: {
+        strikeLead: 0.4,   // s of wind-up before a basic attack...
+        strikeShare: 0.45, // ...but at most this share of the attack interval
+        healLead: 0.5,     // s of wind-up before a shaman's heal (its 'cast' pose)
+        strikeLate: 0.15,  // s an online puppet holds a wind-up whose hit has not arrived
+        flash: 0x484848,
+        walkHzMax: 2.3,
+        len: { idle: 2, attack: 0.9, special: 1.2 },
+        deathLen: 1.2, corpseTime: 1.8, fadeTime: 0.5,
+      },
+      // Per Kaiju (bosses by their id, regular ones by their CONFIG.enemies type, 'tenente' for every lieutenant). stride: px walked per walk cycle. shadow: ground shadow width (px). lift: px above the ground of an airborne one.
+      // poses: what pose() (Boss, Enemy) names -> { clip, to } (plays up to `to` as the wind-up fills, the rest after the blow),
       // { clip, to, hold, hz, intro } (gets to `to` in `intro` s, then goes back and forth between `to` and `hold`, hz times a second) or { clip, loop } (cycles per second).
       sheets: {
         warlord: { stride: 48, shadow: 118, poses: { cast: { clip: 'special', to: 2 / 3 } } },
@@ -146,6 +157,14 @@ const CONFIG = {
         ravager: { stride: 62, shadow: 112, poses: { ready: { clip: 'attack', to: 0.32 }, charge: { clip: 'special', loop: 2 } } },
         siegebreaker: { stride: 46, shadow: 128, poses: { channel: { clip: 'special', to: 0.62, hold: 0.76, hz: 1.1, intro: 0.5 } } },
         tyrant: { stride: 60, shadow: 150, poses: { cast: { clip: 'special', to: 0.5 }, channel: { clip: 'special', to: 0.5, hold: 0.82, hz: 1, intro: 0 }, rift: { clip: 'attack', to: 0.5 } } },
+        grunt: { stride: 21, shadow: 44, len: { idle: 2, attack: 0.8 } },
+        runner: { stride: 91, shadow: 42, len: { idle: 2, attack: 0.6 } },
+        brute: { stride: 17, shadow: 60, walkHzMax: 1.5, len: { idle: 2, attack: 1 } },
+        archer: { stride: 25, shadow: 44 },
+        sapper: { stride: 22, shadow: 48 },
+        shaman: { stride: 50, shadow: 40, poses: { cast: { clip: 'special', to: 0.5 } } },
+        carrier: { stride: 90, shadow: 40 },
+        tenente: { stride: 48, shadow: 62, flash: 0x363636, deathLen: 1.6, corpseTime: 2.6 },
       },
     },
     projSprite: { scale: 1.5 },   // hero basic-attack projectile sprites (16px cells)
@@ -268,7 +287,7 @@ const CONFIG = {
   elites: {
     from: 5, chance: 0.03, perWave: 0.005, max: 0.14, affixes: 1,
     hp: 2.4, dmg: 1.3, gold: 4, scale: 1.3, knockResist: 2,
-    lieutenant: { from: 8, types: ['brute', 'grunt'], hp: 10, dmg: 1.8, gold: 25, scale: 1.8, affixes: 2, knockResist: 4, stunMul: 0.6 },
+    lieutenant: { from: 8, types: ['brute', 'grunt'], sprite: 'tenente', hp: 10, dmg: 1.8, gold: 25, scale: 1.8, affixes: 2, knockResist: 4, stunMul: 0.6 },
     types: {
       hasted: { name: 'Acelerado', color: 0xffd23f, speed: 1.35, rate: 1.35 },
       shielded: { name: 'Blindado', color: 0x60a5fa, shield: 0.6 },                 // a shield of this share of max HP soaks hits first

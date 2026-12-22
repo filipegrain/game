@@ -1,4 +1,4 @@
-// The rendered 2.5D top-down 8-directional pixel-art body of an enemy, creep or summon (WORLD_SPRITES.units); bosses have BossSprite.
+// The rendered 2.5D top-down 8-directional pixel-art body of a creep or summon (WORLD_SPRITES.units); Kaijus have KaijuSprite.
 // Uses 5 directional rows (S, SE, E, NE, N) with horizontal flip for SW/W/NW, and 4 animation columns
 // (idle, walk0, walk1, attack). The balance sim never creates one (unit.body is null there).
 
@@ -6,7 +6,7 @@ class UnitSprite {
   // The unit's body, or null in the sim or when the sheet is missing.
   static make(unit, name) {
     const sc = unit.scene;
-    if (!sc.headless && SPRITES.bosses[name]) return sc.textures.exists(SpriteBank.bossKey(name)) ? new BossSprite(unit, name) : null;
+    if (!sc.headless && SPRITES.kaijus[name]) return sc.textures.exists(SpriteBank.kaijuKey(name)) ? new KaijuSprite(unit, name) : null;
     if (sc.headless || typeof WORLD_SPRITES === 'undefined' || !WORLD_SPRITES.units[name] || !sc.textures.exists(SpriteBank.unitKey(name))) return null;
     return new UnitSprite(unit, name);
   }
@@ -30,6 +30,9 @@ class UnitSprite {
     this.lastY = unit.y;
     this.moveSpeed = 0;
   }
+
+  // Drawn k times as large (a bigger golem).
+  grow(k) { this.img.setScale(this.scale * k); this.height *= k; }
 
   attack() { this.atkT = CONFIG.view.worldSprite.attackLen; }
 

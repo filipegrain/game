@@ -30,7 +30,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { loadGame } from '../tools/sim/realm.mjs';
 
-loadGame(workerData.repo, ['GameScene', 'Feel', 'Sfx', 'Hero', 'HeroKit', 'Unit', 'SimBot', 'SKILL_KEYS', 'Commands', 'NetFlags', 'NetEvents']);
+loadGame(workerData.repo, ['GameScene', 'Feel', 'Sfx', 'Hero', 'HeroKit', 'Unit', 'SimBot', 'SKILL_KEYS', 'Commands', 'NetFlags', 'NetPose', 'NetEvents']);
 const PRIVATE_SOUNDS = new Set(['error', 'buy', 'build', 'gold', 'click', 'ready']);
 
 const STEP = CONFIG.sim.step, STEP_MS = STEP * 1000, SNAP_EVERY = Math.max(1, Math.round(1 / (CONFIG.net.snapHz * STEP)));
@@ -108,13 +108,13 @@ function apply(sc, pid, m) {
 const deg = (a) => ((Math.round(a * 180 / Math.PI) % 360) + 360) % 360;
 // Rows by id, each kept as its JSON text. Units and projectiles split into a static row (what it is) and a dynamic
 // row (where it is, how it is), so a moving enemy resends only the second.
-// Static: [id, side (0 enemy, 1 player), kind, maxHp, owner, radius, look]. A creep's kind is its CONFIG.allies key, an
+// Static: [id, side (0 enemy, 1 player), kind, maxHp, owner, radius, look, rate (an enemy's attacks per s, wave modifier included; else 0)]. A creep's kind is its CONFIG.allies key, an
 // enemy's its type (`look`: its elite affixes and lieutenant flag, `{ elite, lt }`, else 0); a summon's (owner: its hero's id) is its skill id and `look` the spec fields it is drawn from and
 // the inspect panel shows (`damage` per hit and `every`, s between attacks, are live: a change re-sends the row).
 const SUMMON_LOOK = ['sprite', 'heroSprite', 'scale', 'tint', 'color', 'shape', 'range', 'speed', 'armor'];
 const summonLook = (u) => ({ ...Object.fromEntries(SUMMON_LOOK.filter(k => u.spec[k] != null).map(k => [k, u.spec[k]])), damage: Math.round(u.damage), every: u.spec.interval() });
 const unitStatic = (u, side, kind) => [u.id, side, kind, Math.round(u.maxHp), u.owner ? u.owner.hero.id : 0, Math.round(u.radius),
-  u.owner ? summonLook(u) : u.elite ? { elite: u.elite.affixes, lt: u.elite.lt ? 1 : 0 } : 0];
+  u.owner ? summonLook(u) : u.elite ? { elite: u.elite.affixes, lt: u.elite.lt ? 1 : 0 } : 0, side === 0 ? round2(u.rate) : 0];
 const unitDynamic = (u) => [u.id, Math.round(u.x), Math.round(u.y), deg(u.facing), Math.ceil(u.hp), NetFlags.of(u), u.atkN || 0];
 const rows = (list, row) => list.map(o => [o.id, JSON.stringify(row(o))]);
 // Static unit rows only change on max HP / radius / elite changes; keep their JSON text on the unit.
@@ -164,8 +164,8 @@ function world(sc, perf) {
     end: [w.endless ? 1 : 0, sc.victoryPending ? 1 : 0],
   };
   for (const e of sc.enemies) {
-    const pose = e.isBoss ? e.pose() : null;
-    if (pose) s.po.push([e.id, pose[0], round2(pose[1])]);   // what a boss's body is doing (Boss.pose)
+    const pose = NetPose.sent(e) ? e.pose() : null;
+    if (pose) s.po.push([e.id, pose[0], round2(pose[1])]);   // what the body of a boss or shaman is doing (pose())
     if (e.casts) for (const c of e.casts) {
       const d = c.danger;
       if (!d) continue;

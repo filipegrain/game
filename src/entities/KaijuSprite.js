@@ -1,21 +1,21 @@
-// A boss's body: an atlas rendered from its 3D model (SPRITES.bosses[name], src/<name>-skin.js, made by tools/models/render-boss.mjs) in
-// 5 directions (SpriteBank.DIR8). Same interface as UnitSprite, whose place it takes in Unit.body. It plays what Boss.pose() says the
-// boss is doing, so wind-ups fill with their telegraph; numbers in CONFIG.view.bossSprite. Never created in the sim or a room.
+// A Kaiju's body (enemies and bosses): an atlas rendered from its 3D model (SPRITES.kaijus[name], src/<name>-skin.js, made by tools/models/render-kaiju.mjs) in
+// 5 directions (SpriteBank.DIR8). Same interface as UnitSprite, whose place it takes in Unit.body. It plays what the unit's pose() (Boss,
+// Enemy) says it is doing, so wind-ups fill with their telegraph; numbers in CONFIG.view.kaijuSprite. Never created in the sim or a room.
 
-class BossSprite {
-  static view(name) { const V = CONFIG.view.bossSprite; return { ...V, ...V.sheets[name] }; }
+class KaijuSprite {
+  static view(name) { const V = CONFIG.view.kaijuSprite; return { ...V, ...(CONFIG.bosses[name] ? null : V.common), ...V.sheets[name] }; }
   static rest(sheet) { return sheet.clips.idle ? 'idle' : 'fly'; }
 
   constructor(unit, name) {
     this.unit = unit;
     this.name = name;
-    this.sheet = SPRITES.bosses[name];
-    this.V = BossSprite.view(name);
+    this.sheet = SPRITES.kaijus[name];
+    this.V = KaijuSprite.view(name);
     this.rows = 5;
     this.scale = this.V.scale;
     this.height = this.sheet.height * this.scale - unit.radius * 0.6;   // headY adds the radius back: bars sit just above the body
     this.shadow = this.V.shadow;
-    this.rest = BossSprite.rest(this.sheet);
+    this.rest = KaijuSprite.rest(this.sheet);
     this.flip = false;
     this.dirRow = 0;
     this.animT = Math.random() * 2;
@@ -29,9 +29,12 @@ class BossSprite {
     this.act = null;       // { clip, u, special }: the follow-through playing out (special: of a cast, not of a basic attack)
     this.clip = this.rest;
     this.frame = `${this.rest}_0_0`;
-    this.img = unit.scene.add.sprite(unit.x, unit.y, SpriteBank.bossKey(name), this.frame)
+    this.img = unit.scene.add.sprite(unit.x, unit.y, SpriteBank.kaijuKey(name), this.frame)
       .setOrigin(this.sheet.ox / this.sheet.frameW, this.sheet.oy / this.sheet.frameH).setScale(this.scale);
   }
+
+  // An elite's bigger body.
+  grow(k) { this.img.setScale(this.scale * k); this.height *= k; this.shadow *= k; }
 
   poseDef(name) { return name === 'strike' ? this.V.strike : this.V.poses[name]; }
 
@@ -46,10 +49,12 @@ class BossSprite {
   finishing() { return !!this.act && this.act.special && this.act.u < this.V.finishTo; }
 
   update(dt) {
-    const V = this.V, p = this.unit.pose();
+    const V = this.V, u = this.unit, p = u.pose();
     this.animT += dt;
-    SpriteBank.trackSpeed(this, this.unit, dt);
-    if (this.moveSpeed > V.walkSpeed && V.stride) this.walkT += dt * Math.max(V.walkHzMin, Math.min(V.walkHzMax, this.moveSpeed / V.stride));
+    // Backing off from a unit while facing it: the steps play backwards.
+    const back = u.def.keepRange && (u.x - this.lastX) * Math.cos(u.facing) + (u.y - this.lastY) * Math.sin(u.facing) < 0 ? -1 : 1;
+    SpriteBank.trackSpeed(this, u, dt);
+    if (this.moveSpeed > V.walkSpeed && V.stride) this.walkT = (this.walkT + 1 + back * dt * Math.max(V.walkHzMin, Math.min(V.walkHzMax, this.moveSpeed / V.stride))) % 1;
     let name = p && this.poseDef(p[0]) ? p[0] : null;
     if (this.pose && name !== this.pose && (!name || name === 'strike')) this.release();
     if (name === 'strike' && this.finishing()) name = null;
@@ -84,7 +89,7 @@ class BossSprite {
       return [d.clip, d.to + (d.hold - d.to) * (0.5 - 0.5 * Math.cos((this.poseT - d.intro) * d.hz * Math.PI * 2))];
     }
     if (this.act) return [this.act.clip, this.act.u];
-    if (this.moveSpeed > V.walkSpeed && this.sheet.clips.walking) return ['walking', this.walkT % 1];
+    if (this.moveSpeed > V.walkSpeed && this.sheet.clips.walking) return ['walking', this.walkT];
     return [this.rest, (this.animT / V.len[this.rest]) % 1];
   }
 
@@ -100,12 +105,12 @@ class BossSprite {
   sync() {
     const u = this.unit;
     SpriteBank.syncFacing(this, u.facing, 0);
-    const [clip, at] = this.moment(), f = BossSprite.frameAt(this.sheet, clip, this.dirRow, at);
+    const [clip, at] = this.moment(), f = KaijuSprite.frameAt(this.sheet, clip, this.dirRow, at);
     if (f !== this.frame) { this.frame = f; this.img.setFrame(f); }
     this.img.setPosition(u.x, u.y).setDepth(CONFIG.depthY(u.y) + 0.0001).setFlipX(this.flip).setVisible(!(u.status.polyT > 0));
   }
 
-  // A hit brightens the body instead of filling it white: bosses are hit all the time and would never be seen.
+  // A hit brightens the body instead of filling it white: Kaijus are hit all the time and would never be seen.
   tint(flash, frozen, recolor) {
     if (flash != null) this.img.setTint(this.V.flash).setTintMode(Phaser.TintModes.ADD);
     else UnitSprite.prototype.tint.call(this, null, frozen, recolor);
@@ -115,15 +120,15 @@ class BossSprite {
   die() {
     if (!this.img) return;
     this.img.clearTint().setTintMode(Phaser.TintModes.MULTIPLY).setVisible(true);
-    this.unit.scene.corpses.push(new BossCorpse(this));
+    this.unit.scene.corpses.push(new KaijuCorpse(this));
     this.img = null;
   }
 
   destroy() { if (this.img) { this.img.destroy(); this.img = null; } }
 }
 
-// A dying boss: plays its death where it stood (falling to the ground first if it flew), lies there, then fades out.
-class BossCorpse extends Corpse {
+// A dying Kaiju: plays its death where it stood (falling to the ground first if it flew), lies there, then fades out.
+class KaijuCorpse extends Corpse {
   constructor(body) {
     super(body.img, body.V);
     Object.assign(this, { sheet: body.sheet, row: body.dirRow, y: body.unit.y });
@@ -132,7 +137,7 @@ class BossCorpse extends Corpse {
 
   update(dt) {
     const V = this.V, fall = Math.min(1, this.t / V.dropTime);
-    this.img.setFrame(BossSprite.frameAt(this.sheet, 'death', this.row, (this.t + dt) / V.deathLen)).setY(this.y - (V.lift || 0) * (1 - fall * fall));
+    this.img.setFrame(KaijuSprite.frameAt(this.sheet, 'death', this.row, (this.t + dt) / V.deathLen)).setY(this.y - (V.lift || 0) * (1 - fall * fall));
     return super.update(dt);
   }
 }

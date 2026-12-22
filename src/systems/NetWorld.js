@@ -216,14 +216,16 @@ class NetWorld {
   spawnUnit(id) {
     const t = this.tracks.get(id), sc = this.sc;
     if (!t || !t.first || this.units.has(id)) return;
-    const [, side, kind, maxHp, owner, radius, look] = t.st, d = t.first, x = d[1], y = d[2];
+    const [, side, kind, maxHp, owner, radius, look, rate] = t.st, d = t.first, x = d[1], y = d[2];
     let u = null;
     if (side === 0) {
-      if (CONFIG.bosses[kind]) { u = new Boss(sc, kind, x, y, NET_MODS); u.netPose = null; }   // the room says what its body does
+      if (CONFIG.bosses[kind]) { u = new Boss(sc, kind, x, y, NET_MODS); }
       else if (CONFIG.enemies[kind]) {
         u = new Enemy(sc, kind, x, y, NET_MODS);
         if (look && look.elite) u.makeElite(look.elite, !!look.lt);   // the look; HP and radius are the room's below
+        u.rate = rate;   // with the wave's modifier: Enemy.pose times wind-ups by it
       }
+      if (u && NetPose.sent(u)) u.netPose = null;   // the room says what its body does
     } else if (owner) {
       const h = this.heroIds.get(owner);
       if (h) {
@@ -234,6 +236,7 @@ class NetWorld {
       }
     } else if (CONFIG.allies[kind]) u = new Ally(sc, kind, x, y, sc.keep.level, null);
     if (!u) return;
+    u.atkCd = -1;   // no hit seen yet
     u.id = id; u.maxHp = maxHp; u.hp = d[4]; u.radius = radius; u.facing = d[3] * Math.PI / 180; u.atkN = d[6];
     this.setFlags(u, d[5]);
     (side === 0 ? sc.enemies : sc.allies).push(u);
@@ -248,6 +251,7 @@ class NetWorld {
     this.setFlags(u, r[5]);
     if (r[6] !== u.atkN) {
       u.atkN = r[6];
+      if (u.rate) u.atkCd = 1 / u.rate;   // Enemy.pose winds the next one up
       u.playAttack();
       if (u.sprite) u.sprite.attack(SpriteBank.attackTiming(u.heroKey, u.spec.interval(), 0), true);   // a Mirror Image
     }
@@ -425,6 +429,7 @@ class NetWorld {
     this.sample(track, rt);
     const o = this.out;
     u.x = o.x; u.y = o.y; u.facing = o.a; u.vx = o.vx; u.vy = o.vy;
+    if (u.atkCd > -1) u.atkCd -= dt;
     u.animate(dt);
     if (u.sprite && !u.stunned) u.sprite.update(dt);
     if (u.flashT > 0 && (u.flashT -= dt) <= 0) u.redraw();

@@ -6,7 +6,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PixelCanvas, OUTLINE, toDataUri, computeCellHeight, writePreviewSheet, buildSheet } from './canvas.mjs';
 import { buildAllyMechs } from './mechs.mjs';
-import { buildKaijus } from './kaijus.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PREVIEW = process.argv.includes('--preview');
@@ -325,13 +324,13 @@ const PROPS = {
   rocks3: makeProp(16, 16, 16, 28, g => drawRocks(g, 3)),
 };
 
-const unitsRaw = { ...buildKaijus(), ...buildAllyMechs() };
+const unitsRaw = buildAllyMechs();
 const fxRaw = { explosion: drawExplosion() };
 
 if (PREVIEW) {
   const previewPath = path.join(ROOT, '.verify/artifacts/sprite-preview.png');
   writePreviewSheet(previewPath, [
-    unitsRaw.brute, unitsRaw.shaman, unitsRaw.carrier,
+    unitsRaw.ally_soldier, unitsRaw.ally_archer, unitsRaw.golem,
     fxRaw.explosion,
   ]);
   console.log('Generated preview:', previewPath);
@@ -348,7 +347,7 @@ function stripRaw(obj) {
 
 const SPRITES = {
   heroes: {},   // filled by src/<hero>-skin.js (tools/models/render-skin.mjs)
-  bosses: {},   // filled by src/<boss>-skin.js (tools/models/render-boss.mjs)
+  kaijus: {},   // filled by src/<kaiju>-skin.js (tools/models/render-kaiju.mjs)
   projectiles: {
     arrow: drawProjArrow(),
     fireball: drawProjFireball(),

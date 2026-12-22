@@ -58,7 +58,10 @@ class Enemy extends Unit {
       if (A.shield) this.shieldHp = this.maxHp * A.shield;   // a Shielded elite
       if (A.lifesteal) this.lifesteal += A.lifesteal;
     }
-    if (this.body) { this.body.img.setScale(this.body.scale * m.scale); this.body.height *= m.scale; }
+    if (this.body) {   // a lieutenant has its own body, whatever type it was rolled from; an elite a bigger one
+      const own = lt ? UnitSprite.make(this, m.sprite) : null;
+      if (own) { this.body.destroy(); this.body = own; } else this.body.grow(m.scale);
+    }
     if (this.gfx) this.redraw();
     if (!this.scene.headless) {
       const name = affixes.map(a => E.types[a].name).join(' ') + (lt ? ' Sub-Alfa' : '');
@@ -269,6 +272,29 @@ class Enemy extends Unit {
       }
       if (t.isHero) Sfx.play('hit');
     }
+  }
+
+  // What the body is doing (KaijuSprite), as in Boss.pose: 'strike' while a basic attack winds up, 'cast' while a heal does, else null.
+  // An online puppet knows no targets: it counts from its last hit (NetWorld) while it stands still, unless the room sends its pose (NetPose).
+  pose() {
+    if (this.netPose !== undefined) return this.netPose;
+    const V = CONFIG.view.kaijuSprite.common, d = this.def, t = this.target;
+    if (d.healEvery && this.specialT < V.healLead && this.healsNext()) return ['cast', 1 - Math.max(0, this.specialT) / V.healLead];
+    const lead = Math.min(V.strikeLead, V.strikeShare / this.rate);
+    if (d.noAttack || this.atkCd >= lead) return null;
+    if (this.scene.net) { if (this.atkCd < -V.strikeLate || this.body.moveSpeed > CONFIG.view.kaijuSprite.walkSpeed) return null; }
+    else if (!this.validTarget(t) || t.edgeDist(this.x, this.y) - this.radius > this.range) return null;
+    return ['strike', 1 - Math.max(0, this.atkCd) / lead];
+  }
+
+  // Someone in reach will be due a heal when this shaman's is ready.
+  healsNext() {
+    let any = false;
+    const r = this.def.healRadius;
+    Combat.eachEnemyNear(this.x, this.y, r, (e) => {   // candidates only: the same reach test as Combat.enemiesInRadius
+      if (e !== this && e.healT <= this.specialT && Math.hypot(e.x - this.x, e.y - this.y) <= r + e.radius) any = true;
+    });
+    return any;
   }
 
   updateSpecial(dt) {

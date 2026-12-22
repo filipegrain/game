@@ -94,11 +94,11 @@ const SKIP = new Set([
   'src/sprites.js', 'src/world-sprites.js',
   'src/systems/Terrain.js', 'src/systems/Resolution.js', 'src/systems/Keybinds.js', 'src/systems/ControlsUI.js',
   'src/systems/NetClient.js', 'src/systems/NetWorld.js',
-  'src/entities/HeroSprite.js', 'src/entities/BossSprite.js',
+  'src/entities/HeroSprite.js', 'src/entities/KaijuSprite.js',
   'src/scenes/MenuScene.js', 'src/scenes/LoadingScene.js', 'src/scenes/UIScene.js', 'src/scenes/GameOverScene.js',
   'src/scenes/WikiScene.js', 'src/scenes/LobbyScene.js', 'src/scenes/MapEditorScene.js',
 ]);
-const skipped = f => SKIP.has(f) || f.endsWith('-skin.js');   // and every generated hero and boss skin
+const skipped = f => SKIP.has(f) || f.endsWith('-skin.js');   // and every generated hero and Kaiju skin
 // Every script index.html loads from src/, in its order, except the boot file and the browser-only scripts above.
 // Top-level const/class bindings are not globalThis properties, so the ones the tools call (plus any `names` the caller
 // asks for) are copied onto it.

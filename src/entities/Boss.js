@@ -438,14 +438,14 @@ class Boss extends Enemy {
 
   // ---------------------------------------------------------------- the body's pose
   // What the body is doing, as [pose, progress 0..1], or null: 'strike' (a basic attack about to land), 'cast' or the name a cast gave
-  // itself (winding up), 'channel' (beams, siege mode), 'charge'. BossSprite plays it; a room sends it to its players (netPose there).
+  // itself (winding up), 'channel' (beams, siege mode), 'charge'. KaijuSprite plays it; a room sends it to its players (netPose there).
   pose() {
     if (this.netPose !== undefined) return this.netPose;
     if (this.charge) return ['charge', 1];
     if (this.spin || this.breath || (this.siege && this.siege.active)) return ['channel', 1];
     const c = this.casts.find(c => c.pose);
     if (c) return [c.pose, 1 - Math.max(0, c.t) / c.total];
-    const t = this.target, lead = CONFIG.view.bossSprite.strikeLead;
+    const t = this.target, lead = CONFIG.view.kaijuSprite.strikeLead;
     if (this.stunned || this.atkCd >= lead || !this.validTarget(t) || t.edgeDist(this.x, this.y) - this.radius > this.range) return null;
     return ['strike', 1 - Math.max(0, this.atkCd) / lead];
   }

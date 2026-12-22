@@ -34,7 +34,7 @@ class Summon extends Unit {
     this.target = null;
     this.rotates = true;
     this.airLift = 0; this.airSwell = 1;   // HeroSprite reads these (a summon never leaps)
-    if (this.body && spec.scale) { this.body.img.setScale(this.body.scale * spec.scale); this.body.height *= spec.scale; }   // a bigger golem
+    if (this.body && spec.scale) this.body.grow(spec.scale);   // a bigger golem
     if (spec.heroSprite && !scene.headless && scene.textures.exists(SpriteBank.heroKey(spec.heroSprite))) {
       this.heroKey = spec.heroSprite;
       this.sprite = new HeroSprite(this);

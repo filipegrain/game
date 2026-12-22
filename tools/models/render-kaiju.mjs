@@ -1,11 +1,11 @@
-// Renders the bosses' 3D models into the sprite atlases the game plays (src/entities/BossSprite.js).
-// Usage: node tools/models/render-boss.mjs [boss ...]     (default: all six)
-// Reads assets/models/<boss>.glb (tools/models/build-<boss>-model.mjs). Outputs:
-//   - src/<boss>-skin.js               (sets SPRITES.bosses.<boss>: the embedded atlas and where each frame is in it)
-//   - assets/models/<boss>-sheet.png   (the atlas)
+// Renders the Kaijus' 3D models into the sprite atlases the game plays (src/entities/KaijuSprite.js).
+// Usage: node tools/models/render-kaiju.mjs [model ...]     (default: all of KAIJUS; several runs can go in parallel)
+// Reads assets/models/<model>.glb (tools/models/build-<model>-model.mjs). Outputs:
+//   - src/<model>-skin.js               (sets SPRITES.kaijus.<key>: the embedded atlas and where each frame is in it)
+//   - assets/models/<model>-sheet.png   (the atlas)
 //
-// Bosses are long, winged and tailed, so instead of a grid of cells every frame is cut to its pixels and packed, and the
-// atlas has at most 255 colours: that keeps six of them small enough to embed.
+// Kaijus are long, winged and tailed, so instead of a grid of cells every frame is cut to its pixels and packed, and each
+// atlas has at most 255 colours: that keeps them small enough to embed.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,15 +21,24 @@ const YAW = [0, -38, -76, -128, 180];            // S, SE, E, NE, N as in Sprite
 const loop = n => Array.from({ length: n }, (_, i) => i / n);
 const shot = (hit, pre, post) => [...Array.from({ length: pre }, (_, i) => hit * i / pre), ...Array.from({ length: post }, (_, i) => hit + (1 - hit) * i / (post - 1))];
 const death = shot(0.5, 6, 7);
-// ppu: sheet px per model unit (1.5 per world px at CONFIG.view.bossSprite.scale). hide: joints the game draws itself (its beams follow the
-// real aim). clips: { name in the game: moments } or { name: [clip in the model, moments] }; the first is the still for the wiki.
-const BOSSES = {
+// ppu: sheet px per model unit (1.5 per world px at CONFIG.view.kaijuSprite.scale). hide: joints the game draws itself (its beams follow the
+// real aim). key: the name in SPRITES.kaijus, for a regular Kaiju its CONFIG.enemies type (default: the model's name). clips: { name in the game: moments } or { name: [clip in the model, moments] }; the first is the still for the wiki.
+const KAIJUS = {
   warlord:      { ppu: 33, clips: { idle: loop(8), walking: loop(12), attack: shot(0.5, 6, 6), special: shot(2 / 3, 8, 6), death } },
   necromancer:  { ppu: 33, clips: { idle: loop(10), walking: loop(12), attack: shot(0.5, 6, 6), special: shot(0.66, 8, 6), death } },
   stormcaller:  { ppu: 31, clips: { fly: loop(12), attack: ['airattack', shot(0.5, 6, 6)], special: ['airspecial', shot(0.42, 5, 11)], death } },
   ravager:      { ppu: 29, clips: { idle: loop(8), walking: loop(12), attack: shot(0.5, 7, 6), special: loop(10), death } },
   siegebreaker: { ppu: 31, hide: ['blast'], clips: { idle: loop(8), walking: loop(12), attack: shot(0.5, 6, 6), special: shot(0.62, 8, 7), death } },
   tyrant:       { ppu: 42, hide: ['breath'], clips: { idle: loop(8), walking: loop(12), attack: shot(0.5, 8, 6), special: shot(0.5, 7, 9), death } },
+  // Regular Kaijus: every blow lands at 0.5; the death moments are the poses that read (peak, landing, lying still).
+  rastejante:         { key: 'grunt', ppu: 15.5, clips: { idle: loop(8), walking: loop(12), attack: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.58, 0.7, 0.85], death: [0, 0.08, 0.19, 0.28, 0.33, 0.39, 0.44, 0.5, 0.57, 0.69, 0.78, 1] } },
+  celeris:            { key: 'runner', ppu: 15.5, clips: { idle: loop(8), walking: loop(12), attack: [0, 0.1, 0.2, 0.32, 0.42, 0.5, 0.6, 0.72, 0.86], death: [0, 0.09, 0.2, 0.3, 0.42, 0.5, 0.62, 0.76, 1] } },
+  couracado:          { key: 'brute', ppu: 20, clips: { idle: loop(8), walking: loop(12), attack: [0, 0.1, 0.2, 0.3, 0.41, 0.5, 0.62, 0.74, 0.87], death: [0, 0.12, 0.24, 0.36, 0.5, 0.57, 0.7, 1] } },
+  'acido-spitter':    { key: 'archer', ppu: 17, clips: { idle: loop(8), walking: loop(12), attack: [0, 0.11, 0.22, 0.34, 0.42, 0.5, 0.62, 0.74, 0.87], death: [0, 0.08, 0.2, 0.33, 0.42, 0.5, 0.57, 0.76, 1] } },
+  demolidor:          { key: 'sapper', ppu: 17.5, clips: { idle: loop(8), walking: loop(12), attack: [0, 0.1, 0.2, 0.3, 0.39, 0.5, 0.6, 0.73, 0.87], death: [0, 0.12, 0.25, 0.38, 0.5, 0.62, 0.8, 1] } },
+  simbionte:          { key: 'shaman', ppu: 20, clips: { idle: loop(8), walking: loop(12), attack: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.73, 0.87], special: [0, 0.12, 0.22, 0.32, 0.41, 0.5, 0.66, 0.78, 0.9], death: [0, 0.11, 0.18, 0.33, 0.44, 0.56, 0.67, 1] } },
+  'portador-dourado': { key: 'carrier', ppu: 20, clips: { idle: [0, 0.11, 0.22, 0.34, 0.46, 0.58, 0.7, 0.85], walking: loop(14), death: [0, 0.12, 0.21, 0.3, 0.4, 0.5, 0.57, 0.64, 1] } },
+  tenente:            { ppu: 30, clips: { idle: loop(8), walking: loop(12), attack: [0, 0.1, 0.2, 0.29, 0.38, 0.44, 0.5, 0.58, 0.7, 0.85], death: [0, 0.075, 0.2, 0.35, 0.45, 0.525, 0.575, 0.65, 0.8, 1] } },
 };
 
 // Draws, cuts, reduces the colours and packs. Returns { w, h, palette, pixels (base64), frames: { name: [x, y, w, h, left, top] } }, left and
@@ -100,12 +109,13 @@ function png({ w, h, palette, pixels }) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('PLTE', Buffer.from(palette)), chunk('tRNS', Buffer.from([0])), chunk('IDAT', zlib.deflateSync(rows, { level: 9, memLevel: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
 
-async function render(boss) {
-  const spec = BOSSES[boss];
-  if (!spec) throw new Error(`no boss "${boss}" (has: ${Object.keys(BOSSES).join(', ')})`);
+async function render(model) {
+  const spec = KAIJUS[model];
+  if (!spec) throw new Error(`no Kaiju "${model}" (has: ${Object.keys(KAIJUS).join(', ')})`);
+  const key = spec.key || model;
   const clips = Object.entries(spec.clips).map(([name, v]) => (typeof v[0] === 'string' ? [name, ...v] : [name, name, v]));
   const jobs = clips.flatMap(([name, clip, us]) => YAW.flatMap((yaw, d) => us.map((u, i) => ({ name: `${name}_${d}_${i}`, clip, u, yaw }))));
-  const glb = fs.readFileSync(path.join(ROOT, `assets/models/${boss}.glb`)).toString('base64');
+  const glb = fs.readFileSync(path.join(ROOT, `assets/models/${model}.glb`)).toString('base64');
   const out = JSON.parse((await inChrome(PAGE, { glb, hide: spec.hide || [], jobs, ppu: spec.ppu, pitch: PITCH }, { timeout: 900000 })).toString());
   const file = png({ ...out, pixels: Buffer.from(out.pixels, 'base64') });
   const still = clips[0][0], tops = clips[0][2].map((_, i) => -out.frames[`${still}_0_${i}`][5]).sort((a, b) => a - b);
@@ -116,12 +126,12 @@ async function render(boss) {
     clips: Object.fromEntries(clips.map(([name, , us]) => [name, us.map(u => +u.toFixed(4))])),
     frames: out.frames, src: 'data:image/png;base64,' + file.toString('base64'),
   };
-  fs.writeFileSync(path.join(ROOT, `assets/models/${boss}-sheet.png`), file);
-  fs.writeFileSync(path.join(ROOT, `src/${boss}-skin.js`), `// GENERATED by tools/models/render-boss.mjs from assets/models/${boss}.glb.\n`
-    + `// The boss's animated atlas, as SPRITES.bosses.${boss}.\n`
-    + `if (typeof SPRITES !== 'undefined' && SPRITES.bosses) {\n  SPRITES.bosses.${boss} = ${JSON.stringify(sheet)};\n}\n`);
-  console.log(`${boss}: ${out.w}x${out.h}, ${jobs.length} frames, ${(file.length / 1024).toFixed(0)} KB, ${sheet.height} px tall (${clips.map(c => c[0]).join(', ')})`);
+  fs.writeFileSync(path.join(ROOT, `assets/models/${model}-sheet.png`), file);
+  fs.writeFileSync(path.join(ROOT, `src/${model}-skin.js`), `// GENERATED by tools/models/render-kaiju.mjs from assets/models/${model}.glb.\n`
+    + `// The Kaiju's animated atlas, as SPRITES.kaijus.${key}.\n`
+    + `if (typeof SPRITES !== 'undefined' && SPRITES.kaijus) {\n  SPRITES.kaijus.${key} = ${JSON.stringify(sheet)};\n}\n`);
+  console.log(`${model}: ${out.w}x${out.h}, ${jobs.length} frames, ${(file.length / 1024).toFixed(0)} KB, ${sheet.height} px tall (${clips.map(c => c[0]).join(', ')})`);
 }
 
-const bosses = process.argv.slice(2);
-for (const b of bosses.length ? bosses : Object.keys(BOSSES)) await render(b);
+const models = process.argv.slice(2);
+for (const m of models.length ? models : Object.keys(KAIJUS)) await render(m);

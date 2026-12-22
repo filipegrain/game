@@ -1,5 +1,5 @@
 // SpriteBank: every embedded sprite as a Phaser texture (static 2D pixel art with NEAREST filtering).
-// Hero and boss textures come from src/<name>-skin.js (rendered from the 3D models by tools/models/render-skin.mjs and render-boss.mjs), projectile and
+// Hero and Kaiju textures come from src/<name>-skin.js (rendered from the 3D models by tools/models/render-skin.mjs and render-kaiju.mjs), projectile and
 // effect textures from src/sprites.js, unit and prop textures from src/world-sprites.js (both from tools/pixelart/build.mjs).
 
 const SpriteBank = {
@@ -15,7 +15,7 @@ const SpriteBank = {
       all.push(img.decode().catch(err => console.error('[sprites] could not decode', key, err)));
     };
     for (const k in SPRITES.heroes) add(SpriteBank.heroKey(k), SPRITES.heroes[k]);
-    for (const k in SPRITES.bosses) add(SpriteBank.bossKey(k), SPRITES.bosses[k]);
+    for (const k in SPRITES.kaijus) add(SpriteBank.kaijuKey(k), SPRITES.kaijus[k]);
     for (const k in SPRITES.projectiles) add(SpriteBank.projKey(k), SPRITES.projectiles[k]);
     for (const k in SPRITES.fx) add(SpriteBank.fxKey(k), SPRITES.fx[k]);
     for (const k in WORLD_SPRITES.units) add(SpriteBank.unitKey(k), WORLD_SPRITES.units[k]);
@@ -24,7 +24,7 @@ const SpriteBank = {
   },
 
   heroKey(hero) { return 'hero_' + hero; },
-  bossKey(name) { return 'boss_' + name; },
+  kaijuKey(name) { return 'kaiju_' + name; },
   unitKey(name) { return 'unit_' + name; },
   propKey(name) { return 'prop_' + name; },
   projKey(name) { return 'proj_' + name; },
@@ -96,9 +96,9 @@ const SpriteBank = {
       tm.get(key).setFilter(F.NEAREST);
     };
     for (const k in SPRITES.heroes) sheet(this.heroKey(k), SPRITES.heroes[k]);
-    // Boss frames are cut to their pixels: the trim puts each back in place on its uncut picture.
-    for (const k in SPRITES.bosses) {
-      const key = this.bossKey(k), s = SPRITES.bosses[k], img = this.images[key], frames = {};
+    // Kaiju frames are cut to their pixels: the trim puts each back in place on its uncut picture.
+    for (const k in SPRITES.kaijus) {
+      const key = this.kaijuKey(k), s = SPRITES.kaijus[k], img = this.images[key], frames = {};
       if (tm.exists(key) || !img || !img.complete) continue;
       for (const [name, [x, y, w, h, left, top]] of Object.entries(s.frames)) {
         frames[name] = { frame: { x, y, w, h }, trimmed: true, sourceSize: { w: s.frameW, h: s.frameH }, spriteSourceSize: { x: s.ox + left, y: s.oy + top, w, h } };
@@ -134,16 +134,16 @@ const SpriteBank = {
     return animKey;
   },
 
-  // The same for a boss's resting loop (idle, or fly for one that never lands).
-  bossIdleAnim(scene, name) {
-    const key = this.bossKey(name), animKey = key + '_idle', clip = BossSprite.rest(SPRITES.bosses[name]);
+  // The same for a Kaiju's resting loop (idle, or fly for one that never lands).
+  kaijuIdleAnim(scene, name) {
+    const key = this.kaijuKey(name), animKey = key + '_idle', clip = KaijuSprite.rest(SPRITES.kaijus[name]);
     if (!scene.anims.exists(animKey)) {
-      scene.anims.create({ key: animKey, frames: this.bossFrames(name, clip).map(frame => ({ key, frame })), duration: CONFIG.view.bossSprite.len[clip] * 1000, repeat: -1 });
+      scene.anims.create({ key: animKey, frames: this.kaijuFrames(name, clip).map(frame => ({ key, frame })), duration: KaijuSprite.view(name).len[clip] * 1000, repeat: -1 });
     }
     return animKey;
   },
-  // The south-facing frame names of a boss clip.
-  bossFrames(name, clip) { return SPRITES.bosses[name].clips[clip].map((_, i) => `${clip}_0_${i}`); },
+  // The south-facing frame names of a Kaiju's clip.
+  kaijuFrames(name, clip) { return SPRITES.kaijus[name].clips[clip].map((_, i) => `${clip}_0_${i}`); },
 
   // Attack timing shared by Hero wind-up logic and simulation.
   attackTiming(hero, interval, cap) {

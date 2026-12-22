@@ -1,4 +1,4 @@
-// Poses and draws the .glb models in one headless Chrome page. Shared by render-skin.mjs and render-boss.mjs (the game's sprite sheets) and the
+// Poses and draws the .glb models in one headless Chrome page. Shared by render-skin.mjs and render-kaiju.mjs (the game's sprite sheets) and the
 // image-to-3d-model skill (reference comparison). Needs Chrome or Edge (CHROME_PATH overrides) and network for three.js.
 
 import fs from 'node:fs';

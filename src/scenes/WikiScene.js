@@ -318,11 +318,11 @@ class WikiScene extends Phaser.Scene {
     const box = Math.min(bw, bh), cx = bx + bw / 2, cy = by + bh / 2, P = e.pic;
     const fallback = () => { g.save(); g.translateCanvas(cx, cy); drawShape(g, e.shape || 'circle', box * 0.22, e.color, { line: 2, lineColor: 0xffffff, lineAlpha: 0.8 }); g.restore(); };
     if (P.unit) {
-      const boss = SPRITES.bosses[P.unit], s = boss || WORLD_SPRITES.units[P.unit], key = boss ? SpriteBank.bossKey(P.unit) : SpriteBank.unitKey(P.unit);
+      const kaiju = SPRITES.kaijus[P.unit], s = kaiju || WORLD_SPRITES.units[P.unit], key = kaiju ? SpriteBank.kaijuKey(P.unit) : SpriteBank.unitKey(P.unit);
       if (!s || !this.textures.exists(key)) { this.shadowRing(g, cx, by + bh - box * 0.16, box * 0.62, e.color); return fallback(); }
-      // A boss's idle loop, or static frame 0, fitted with the ring at the unit's feet.
-      const m = box * 0.05, anim = boss ? SpriteBank.bossIdleAnim(this, P.unit) : null, up = boss && BossSprite.view(P.unit).lift ? box * 0.2 : 0;   // up: room for the ring under a flying one
-      const { o, scale, body } = this.fitted(key, anim, boss ? SpriteBank.bossFrames(P.unit, BossSprite.rest(boss)) : [0], cx, by + bh - m - up, bw - m * 2, bh - m * 2 - up);
+      // A Kaiju's idle loop, or static frame 0, fitted with the ring at the unit's feet.
+      const m = box * 0.05, anim = kaiju ? SpriteBank.kaijuIdleAnim(this, P.unit) : null, up = kaiju && KaijuSprite.view(P.unit).lift ? box * 0.2 : 0;   // up: room for the ring under a flying one
+      const { o, scale, body } = this.fitted(key, anim, kaiju ? SpriteBank.kaijuFrames(P.unit, KaijuSprite.rest(kaiju)) : [0], cx, by + bh - m - up, bw - m * 2, bh - m * 2 - up);
       this.shadowRing(g, o.x + s.ox * scale, o.y + s.oy * scale, Math.min(bw * 0.7, body.w * scale * 0.8), e.color);
     } else if (P.prop) {
       const key = SpriteBank.propKey(P.prop);
@@ -510,7 +510,7 @@ class WikiScene extends Phaser.Scene {
         return { name: A.name, color: A.color, sub: 'Afixo de elite', desc: affix[k] ? affix[k](A) : '', pic: { item: { shape: 'hexagon', color: A.color } } };
       }),
       { name: 'Tenente', color: 0xff4040, shape: 'square', sub: 'A partir da onda ' + L.from + '  ·  ' + L.types.map(t => CONFIG.enemies[t].name).join(' ou '),
-        desc: `Um mini-chefe de elite liderando uma avenida: ×${L.hp} vida, ×${L.dmg} dano, ${L.affixes} afixos, ×${L.gold} recompensa. Resiste a atordoamentos e empurrões.`, pic: { unit: L.types[0] } },
+        desc: `Um mini-chefe de elite liderando uma avenida: ×${L.hp} vida, ×${L.dmg} dano, ${L.affixes} afixos, ×${L.gold} recompensa. Resiste a atordoamentos e empurrões.`, pic: { unit: L.sprite } },
       ...Object.keys(M).map(k => ({ name: M[k].name + ' (onda)', color: 0xff7ab0, sub: 'Modificador de onda', desc: M[k].desc[0].toUpperCase() + M[k].desc.slice(1) + '.', pic: { item: { shape: 'diamond', color: 0xff7ab0 } } })),
     ];
   }

@@ -64,7 +64,7 @@ class GameScene extends Phaser.Scene {
     this.followT = 0;
     this.pointerInside = false;
     this.seenBosses = new Set();   // boss ids already announced this run
-    this.corpses = [];             // sprite bodies playing their death (UnitSprite.die, BossSprite.die)
+    this.corpses = [];             // sprite bodies playing their death (UnitSprite.die, KaijuSprite.die)
 
     this.pathing = new Pathing(this, false);
     this.drawMap();
@@ -724,7 +724,7 @@ class GameScene extends Phaser.Scene {
     } else this.rightHeld = false;
   }
 
-  // Sprite bodies of dead units (Corpse and BossCorpse, from UnitSprite.die and BossSprite.die).
+  // Sprite bodies of dead units (Corpse and KaijuCorpse, from UnitSprite.die and KaijuSprite.die).
   updateCorpses(dt) {
     if (this.corpses.length) this.corpses = this.corpses.filter(c => c.update(dt));
   }
@@ -800,7 +800,7 @@ class GameScene extends Phaser.Scene {
   strokeUnitRing(g, u, pad) {
     if (!u.isBoss) { g.strokeCircle(u.x, bodyY(u), u.radius + pad); return; }
     const w = ((u.body && u.body.shadow) || u.radius * CONFIG.view.shadowMul) + pad * 2;
-    g.strokeEllipse(u.x, u.y, w, w * CONFIG.view.bossSprite.shadowSquash);
+    g.strokeEllipse(u.x, u.y, w, w * CONFIG.view.kaijuSprite.shadowSquash);
   }
 
   drawOverlays() {
@@ -819,7 +819,7 @@ class GameScene extends Phaser.Scene {
       if (!e.alive || !vis(e.x, e.y)) continue;
       if (sg && e.body && !(e.status.polyT > 0)) {
         const w = e.body.shadow || e.radius * CONFIG.view.shadowMul;
-        sg.fillEllipse(e.x, e.y, w, w * (e.isBoss ? CONFIG.view.bossSprite.shadowSquash : sq));
+        sg.fillEllipse(e.x, e.y, w, w * (e.body.shadow ? CONFIG.view.kaijuSprite.shadowSquash : sq));
       }
       if (e.elite) {   // elite ring in its first affix's colour; a lieutenant's is double
         const c = CONFIG.elites.types[e.elite.affixes[0]].color;

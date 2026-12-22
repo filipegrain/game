@@ -2,7 +2,7 @@
 
 Jogo top-down 2D em pixel art de defesa costeira inspirado em *Pacific Rim* (Mechs vs Kaijus), construído com Phaser 4. Escolha seu Jaeger Mech (**Cangaceiro de Ferro**, **Chumbo Grosso** ou **Onça Atômica**), cada um com 3 habilidades e 1 suprema fixas (mais a habilidade nativa **Mochila a Jato** em **D**), e defenda a **Base de Defesa** contra 30 ondas de kaijus emergindo do mar em três rotas (com opção de continuar no **Modo Infinito** após vencer). A onda 30 traz o kaiju chefe final (**Agora F*deu**). Você vence ao derrotá-lo e perde se a Base cair. De 3 a 6 jogadores jogam juntos online ou com bots aliados (bots completam o esquadrão automaticamente até no mínimo 3 Mechs), cada um com sua cor de assento.
 
-Em tempo de execução o jogo não carrega arquivos externos de imagem ou som: toda a pixel art 2.5D (aliados e kaijus comuns em 64×64→128×128 com animação em 8 direções, além de estruturas, coqueiros e prédios costeiros) é gerada por `tools/pixelart/build.mjs` e embutida em base64, assim como as folhas animadas dos seis chefes (renderizadas de modelos 3D animados, em 8 direções, com poses ligadas às mecânicas de cada um) e as dos heróis (do Cangaceiro de Ferro em `src/warrior-skin.js`, do Chumbo Grosso em `src/mage-skin.js` e da Onça Atômica em `src/archer-skin.js`, renderizadas dos modelos 3D em `assets/models/` por `tools/models/render-skin.mjs`), e todos os efeitos sonoros são sintetizados via WebAudio. Por isso o jogo roda direto de um arquivo local.
+Em tempo de execução o jogo não carrega arquivos externos de imagem ou som: toda a pixel art 2.5D (aliados em 64×64→128×128 com animação em 8 direções, além de estruturas, coqueiros e prédios costeiros) é gerada por `tools/pixelart/build.mjs` e embutida em base64, assim como as folhas animadas dos sete kaijus comuns, do Sub-Alfa e dos seis chefes (renderizadas de modelos 3D animados, em 8 direções, com poses ligadas às mecânicas de cada um) e as dos heróis (do Cangaceiro de Ferro em `src/warrior-skin.js`, do Chumbo Grosso em `src/mage-skin.js` e da Onça Atômica em `src/archer-skin.js`, renderizadas dos modelos 3D em `assets/models/` por `tools/models/render-skin.mjs`), e todos os efeitos sonoros são sintetizados via WebAudio. Por isso o jogo roda direto de um arquivo local.
 
 ## Como Jogar
 
@@ -41,7 +41,7 @@ As teclas (exceto Q/W/E/R e D) podem ser reconfiguradas em **CONTROLES** no menu
 ## Mecânicas
 
 - **Ondas:** cada nova onda começa 8 s após a anterior ser eliminada. A cada 5 ondas surge um Kaiju Chefe (Enchente, Sereia do Capiroto, Pombo Raio, Tubatouro ou Sinistro), e na onda 30 chega o **Agora F*deu**.
-- **Elites e Sub-Alfas:** a partir da onda 5, kaijus podem surgir como elites (**Acelerado**, **Blindado**, **Parasita**, **Volátil**). A partir da onda 8, ondas sem chefe trazem um kaiju **Sub-Alfa** liderando uma rota.
+- **Elites e Sub-Alfas:** a partir da onda 5, kaijus podem surgir como elites (**Acelerado**, **Blindado**, **Parasita**, **Volátil**). A partir da onda 8, ondas sem chefe trazem um kaiju **Sub-Alfa** liderando uma rota, com corpo próprio (o Tenente) e os atributos de um Couraçado ou Rastejante reforçado.
 - **Modificadores de Onda:** a partir da onda 4, ondas periódicas (a cada 2 ondas sem chefe) ganham modificadores (**Frenesi**, **Carapaça**, **Enxame**).
 - **Dificuldades (Normal / Difícil):** o modo **Difícil** traz kaijus mais rápidos, resistentes e letais, mais elites, menos créditos, menor regeneração das baterias costeiras, ressurgimento mais longo e ondas com dois chefes já a partir da onda 20 (vs onda 25 no Normal).
 - **Rotas e Defesas:** cada rota possui Baterias Costeiras e Mechs aliados (Mech de Patrulha e Mech Artilheiro) que avançam a partir da Base. Enquanto qualquer Bateria Costeira estiver de pé, a Base de Defesa fica protegida por um escudo. Evoluir a Base também fortalece mechs aliados, baterias costeiras e torres construídas.
@@ -74,7 +74,7 @@ JavaScript puro sem etapa de build. Os scripts carregam em ordem em `index.html`
 node tools/pixelart/build.mjs               # regenera src/sprites.js e src/world-sprites.js (pixel art 2.5D; --preview gera folhas de prévia)
 node tools/models/build-mage-model.mjs      # gera assets/models/mage.glb (modelo 3D animado) e mage-viewer.html; idem build-warrior-model.mjs e build-archer-model.mjs (--check mede se braços e arma atravessam o corpo e se algo afunda no chão)
 node tools/models/render-skin.mjs [mech]    # renderiza os modelos 3D nas skins do jogo (o porte de cada mech é o SIZE do script): src/<mech>-skin.js e assets/models/<mech>-sheet.png (usa Chrome ou Edge headless e precisa de internet para o three.js)
-node tools/models/render-boss.mjs [chefe]    # o mesmo para os chefes (warlord, necromancer, stormcaller, ravager, siegebreaker, tyrant; modelos gerados por build-<chefe>-model.mjs): src/<chefe>-skin.js e assets/models/<chefe>-sheet.png
+node tools/models/render-kaiju.mjs [kaiju]    # o mesmo para os chefes (warlord, necromancer, stormcaller, ravager, siegebreaker, tyrant) e os kaijus comuns (rastejante, celeris, couracado, acido-spitter, demolidor, simbionte, portador-dourado) e o Sub-Alfa (tenente); modelos gerados por build-<kaiju>-model.mjs: src/<kaiju>-skin.js e assets/models/<kaiju>-sheet.png
 node .claude/skills/verify-lane-reachability/scripts/check.mjs   # valida rotas e construções do mapa
 node tools/sim.mjs --quick                  # simulação headless de balanceamento (.verify/artifacts/)
 node tools/sim.mjs --hero mage --players 3 --difficulty hard --map orla --seeds 4 --waves 20
@@ -86,7 +86,7 @@ node server/test-clients.mjs                # testes do servidor co-op
 Flags da simulação: `--hero`, `--loadout`, `--party`, `--strategy`, `--seeds`, `--waves`, `--players`, `--difficulty`, `--map`, `--workers`, `--profile`, `--set path=valor`, `--full-json` (mantém o log bruto de cada run no JSON) e `--compare relatorio.json` (imprime deltas de ondas, mortes, DPS e flags). Sem `--strategy`, o sweep roda as estratégias padrão (`carry`, `turtle`, `economy`, `idle`; `keepRush` e `balanced` só com `--strategy`); `--players 5` ou `6` usa os cenários extras de `CONFIG.sim.extraScenarios`. O relatório sinaliza lutas de chefe com mediana abaixo de 20 s e taxa de vitórias fora da faixa de cada dificuldade. O JSON traz `config` na raiz e, por cenário, só os agregados; `--full-json` adiciona `runs`.
 
 ```
-assets/         modelos 3D dos 3 mechs e dos 6 chefes com visualizador e as folhas de sprites renderizadas deles (assets/models/); nada aqui é carregado em tempo de execução
+assets/         modelos 3D dos 3 mechs, dos 6 chefes, dos 7 kaijus comuns e do Sub-Alfa com visualizador e as folhas de sprites renderizadas deles (assets/models/); nada aqui é carregado em tempo de execução
 src/scenes/     menu, lobby, loading, game, HUD, wiki, game over, editor de mapa
 src/entities/   mechs (heróis), kaijus, chefes, aliados, defesas, baterias, base, projéteis
 src/heroes/     kits de habilidades dos 3 mechs

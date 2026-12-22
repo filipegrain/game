@@ -186,6 +186,97 @@ export function addExplosion(p, size = 1) {
 // Size of a steady jet flame at t of a looping clip.
 export const flicker = t => 1 + 0.16 * Math.sin(t * Math.PI * 8) + 0.08 * Math.sin(t * Math.PI * 12);
 
+// ---------------------------------------------------------------------------
+// Organic shapes on top of the convex solids
+// ---------------------------------------------------------------------------
+const DEG = 180 / Math.PI;
+// Euler angles (the kit's X, Z, Y order) of a basis; slabs only take angles.
+const angles = (x, y, z) => [Math.atan2(-z[1], y[1]) * DEG, Math.atan2(-x[2], x[0]) * DEG, Math.asin(Math.max(-1, Math.min(1, x[1]))) * DEG];
+// Convex outline pts ([across, along] from `at`) lying along `dir`, facing `normal`, `thick` deep, cut like a gem.
+export function plate(p, mat, pts, at, dir, normal, thick, o = {}) {
+  const y = norm(dir), x = norm(cross(y, normal)), z = cross(x, y);
+  const m = mul(pts.reduce((a, q) => [a[0] + q[0], a[1] + q[1]], [0, 0]).concat(0), 1 / pts.length);
+  const c = add(at, add(mul(x, m[0]), mul(y, m[1])));
+  p.slab(mat, 'z', pts.map(q => [c[0] + q[0] - m[0], c[1] + q[1] - m[1]]), c[2] - thick / 2, c[2] + thick / 2, { bev: thick * 0.5, ...o, rot: angles(x, y, z) });
+}
+// Pointed plate: base at `at`, tip along dir.
+export const leaf = (p, mat, at, dir, normal, l, w, thick = 0.12, o) => plate(p, mat,
+  [[-0.3 * w, 0], [0.3 * w, 0], [0.5 * w, 0.36 * l], [0.34 * w, 0.72 * l], [0.05 * w, l], [-0.05 * w, l], [-0.34 * w, 0.72 * l], [-0.5 * w, 0.36 * l]], at, dir, normal, thick, o);
+export const oval = (rx, ry, n = 10) => Array.from({ length: n }, (_, i) => { const a = (i + 0.5) / n * Math.PI * 2; return [Math.cos(a) * rx, Math.sin(a) * ry]; });
+// Muscle: an oval lying along `dir`, facing `normal`.
+export const muscle = (p, mat, c, dir, normal, w, l, thick, o) => plate(p, mat, oval(w / 2, l / 2, o?.n), c, dir, normal, thick, { bev: thick * 0.36, ...o });
+// Curved horn or claw through pts, w wide (along `side`) and d deep at each of them.
+export function horn(p, mat, pts, w, d, side, o = {}) {
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], y = norm(sub(b, a)), z = norm(cross(side, y)), x = cross(y, z), last = i === pts.length - 1;
+    const bev = Math.min(w[i - 1], d[i - 1]) * 0.47, L = len(sub(b, a)), more = i > 1 ? bev : 0, after = last ? 0 : bev;
+    const at = (v, q) => v[i - 1] + (v[i] - v[i - 1]) * q / L, size = q => [at(w, q), at(d, q)], [w0, d0] = size(-more), [w1, d1] = size(L + after);
+    p.box(mat, add(a, mul(y, (L + after - more) / 2)), [w0, L + more + after, d0], { bev, top: [w1 / w0, d1 / d0], ...o, q: qbasis(x, y, z) });
+  }
+}
+// Round claw through pts with radii r.
+export function claw(p, mat, pts, r, sides = 6) {
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], last = i === pts.length - 1;
+    p.pipe(mat, a, last ? b : add(b, mul(norm(sub(b, a)), r[i] * 0.3)), r[i - 1], r[i], { sides });
+  }
+}
+// A point or direction on the side s (1: as given, -1: mirrored).
+export const mirrorX = (s, v) => [v[0] * s, v[1], v[2]];
+
+// ---------------------------------------------------------------------------
+// Free meshes: one surface through rings of points, outlined only at its silhouette. The builder keeps them per joint and hands them over
+// as that joint's `geo` in solve().
+// ---------------------------------------------------------------------------
+// Adds a convex face to geo ({ material: { pos, nrm, idx } }).
+export function addFace(geo, materials, mat, pts, nrs) {
+  if (!materials[mat]) throw new Error('no material ' + mat);
+  const g = geo[mat] ||= { pos: [], nrm: [], idx: [] }, base = g.pos.length / 3;
+  pts.forEach((p, i) => { g.pos.push(...p); g.nrm.push(...nrs[i]); });
+  for (let i = 2; i < pts.length; i++) g.idx.push(base, base + i - 1, base + i);
+}
+// rings: lists of the same number of points. paint({ i: ring, k: side, c: middle of the rings }, normal, middle) => material; face(mat, pts,
+// normals) takes each face. first, last: how that end is closed: a point (the tip of a cone over it), 'flat', or nothing for an end buried
+// in another shape, which gets no outline. line: the outline's width; soft: smooth normals.
+export function skinRings(rings, { first, last, line, soft, paint, face }) {
+  const n = rings[0].length, quads = [], mid = r => mul(r.reduce(add), 1 / r.length), all = [...rings];
+  for (let i = 1; i < rings.length; i++) for (let k = 0; k < n; k++) quads.push({ i: i - 1, k, at: [[i - 1, k], [i - 1, (k + 1) % n], [i, (k + 1) % n], [i, k]], c: lerp(mid(rings[i - 1]), mid(rings[i]), 0.5) });
+  for (const [tip, r] of [[first, 0], [last, rings.length - 1]]) if (tip) {
+    all.push([tip === 'flat' ? mid(rings[r]) : tip]);
+    for (let k = 0; k < n; k++) quads.push({ i: r, k, at: r ? [[r, k], [r, (k + 1) % n], [all.length - 1, 0]] : [[all.length - 1, 0], [r, (k + 1) % n], [r, k]], c: mid(rings[r ? r - 1 : 1]) });
+  }
+  const P = ([i, k]) => all[i][k], sums = all.map(r => r.map(() => [0, 0, 0]));
+  let out = 0;
+  for (const q of quads) {
+    const [a, b, c, d] = q.at.map(P);
+    q.n = mul(d ? cross(sub(c, a), sub(d, b)) : cross(sub(b, a), sub(c, a)), 0.5);
+    out += dot(q.n, sub(mul(add(a, c), 0.5), q.c));
+  }
+  for (const q of quads) {
+    if (out < 0) { q.n = mul(q.n, -1); q.at.reverse(); }
+    for (const [i, k] of q.at) sums[i][k] = add(sums[i][k], q.n);
+  }
+  const N = ([i, k]) => (len(sums[i][k]) > 1e-9 ? norm(sums[i][k]) : [0, 1, 0]);
+  for (const q of quads) {
+    if (len(q.n) < 1e-7) continue;
+    const pts = q.at.map(P), nr = norm(q.n);
+    face(paint(q, nr, mid(pts)), pts, soft ? q.at.map(N) : pts.map(() => nr));
+    if (!line || (q.i === 0 && !first) || (q.i === rings.length - 2 && !last)) continue;
+    const hull = q.at.map(v => add(P(v), mul(N(v), line))).reverse();
+    face('outline', hull, hull.map(() => mul(nr, -1)));
+  }
+}
+// A closed ring from its right half (top to bottom), and the index in that half of a side of it.
+export const ring = half => [...half, ...half.slice(1, -1).reverse().map(([x, y, z]) => [-x, y, z])];
+export const ringSide = (k, half) => Math.min(k, 2 * half - 3 - k);
+// Row i (fractions between rows) of a table of numbers.
+export const between = (table, i) => { const j = Math.min(table.length - 2, Math.floor(i)); return lerp(table[j], table[j + 1], i - j); };
+// The lower jaw's line from its hinge gape to chin ([y, z]): (d along it, x, up from it) => point.
+export function jawLine(gape, chin) {
+  const rim = norm([0, chin[0] - gape[0], chin[1] - gape[1]]), up = [0, rim[2], -rim[1]];
+  return (d, x, h) => add([x, gape[0], gape[1]], add(mul(rim, d), mul(up, h)));
+}
+
 const linear = hex => [16, 8, 0].map(sh => {
   const c = (hex >> sh & 255) / 255;
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -194,10 +285,11 @@ const linear = hex => [16, 8, 0].map(sh => {
 // ---------------------------------------------------------------------------
 // Death, shared by every mech: hit and staggering, down on the knees, then face down with the weapon dropped alongside.
 // ---------------------------------------------------------------------------
-// Value at t of a key table [[t, value, ease?], ...]; 'fall' speeds up into its key, the rest ease both ways.
+// Value at t of a key table [[t, value, ease?], ...]. The ease into a key: 'fall' speeds up, 'out' slows down, 'even' does neither, none eases both ways.
+const EASE = { fall: k => k * k, out: k => 1 - (1 - k) ** 2, even: k => k };
 export function track(t, keys) {
-  const i = Math.min(keys.length - 2, keys.findLastIndex(k => k[0] <= t));
-  const [a, b] = [keys[i], keys[i + 1]], k = Math.min(1, (t - a[0]) / (b[0] - a[0])), e = b[2] === 'fall' ? k * k : smooth(k);
+  const i = Math.max(0, Math.min(keys.length - 2, keys.findLastIndex(k => k[0] <= t + 1e-9)));
+  const [a, b] = [keys[i], keys[i + 1]], e = (EASE[b[2]] || smooth)(Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))));
   return typeof a[1] === 'number' ? a[1] + (b[1] - a[1]) * e : lerp(a[1], b[1], e);
 }
 const within = (from, to, max) => { const d = sub(to, from), l = len(d); return l <= max ? to : add(from, mul(d, max / l)); };

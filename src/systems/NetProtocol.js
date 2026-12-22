@@ -1,6 +1,7 @@
 // The online protocol's shared vocabulary. The room (server/room.mjs) encodes with it and the browser (NetWorld)
 // decodes with it, so the two ends can't drift apart.
 //   NetFlags:  a unit's status as one integer of bits (snapshot rows)
+//   NetPose:   whose pose() the room sends (snapshot `po`)
 //   NetEvents: the scene events a room forwards to its clients, each with how it is sent and how a client re-emits it
 
 const NetFlags = {
@@ -21,6 +22,9 @@ const NetFlags = {
       | (h.jetT > 0 ? F.JET : 0);
   },
 };
+
+// Whose pose() the room sends: bosses, and shamans, whose heals a client can't foresee. Other puppets work theirs out (Enemy.pose).
+const NetPose = { sent: u => u.isBoss || !!u.def.healEvery };
 
 // name → {
 //   send(x, ...args): on the room, with x = { sc, actor } (actor: the Player whose command is running, or null).

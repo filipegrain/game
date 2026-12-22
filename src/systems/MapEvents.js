@@ -43,7 +43,7 @@ class MapEvents {
       const mods = Object.assign({}, baseMods, { hp: baseMods.hp * C.hpMul, gold: baseMods.gold });
       const u = sc.spawnEnemy('carrier', pt.x, pt.y, mods);
       u.lane = lane;
-      u.viaBridge = true;
+      u.viaOuter = true;
       this.active = { type: 'carrier', x: u.x, y: u.y, r: 28, prog: 0, left: C.duration, maxLeft: C.duration, unit: u };
       sc.ping(u.x, u.y, C.color);
       sc.events.emit('notice', 'EVENTO: ' + C.name + ' — ' + C.desc);

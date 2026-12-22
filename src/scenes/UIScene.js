@@ -342,12 +342,13 @@ class UIScene extends Phaser.Scene {
     this.region(X - 4, Y - 4, W + 8, H + 8);
     const bg = this.add.graphics().setDepth(UI_DEPTH.panel);
     bg.fillStyle(0x0f131a, 0.95); bg.fillRect(X - 4, Y - 4, W + 8, H + 8);
-    bg.fillStyle(0x3c7a44, 1); bg.fillRect(X, Y, W, H);
+    bg.fillStyle(CONFIG.tileColors['.'], 1); bg.fillRect(X, Y, W, H);
     const p = this.gs.pathing, s = this.mm.s, T = CONFIG.TILE;
-    const MM = { [TILE_T.DIRT]: 0x3e4652, [TILE_T.BRIDGE]: 0xcfc9b8, [TILE_T.WATER]: 0x1a6a9c, [TILE_T.ROCK]: 0x565c66, [TILE_T.TREE]: 0x2f7d44, [TILE_T.KEEP]: 0x60a5fa };
+    const MM = { [TILE_T.KEEP]: 0x60a5fa };
+    for (const ch in TILE_CHARS) MM[TILE_CHARS[ch]] = CONFIG.tileColors[ch];
     for (let y = 0; y < CONFIG.MAP_H; y++) for (let x = 0; x < CONFIG.MAP_W; x++) {
       const t = p.tileType(x, y);
-      if (t === TILE_T.GRASS) continue;
+      if (t === TILE_T.SAND) continue;
       bg.fillStyle(MM[t], 1);
       bg.fillRect(X + x * T * s, Y + y * T * s, T * s + 0.5, T * s + 0.5);
     }
@@ -1198,7 +1199,7 @@ class UIScene extends Phaser.Scene {
     this.setText(this.nextText, 'next', wv.nextIn != null
       ? (finalNext ? 'Onda final' : 'Onda ' + wv.next.n) + ' em ' + Math.max(0, Math.ceil(wv.nextIn)) + 's'
         + (finalNext ? '  CHEFE FINAL' : wv.next.bossList.length ? '  CHEFE' + (wv.next.bossList.length > 1 ? ' ×' + wv.next.bossList.length : '') : '')
-      : 'Limpa!');
+      : 'Limpe a onda!');
     const ev = gs.mapEvents && gs.mapEvents.current();
     this.eventBg.setVisible(!!ev); this.eventText.setVisible(!!ev);
     if (ev) {

@@ -33,7 +33,7 @@ const HELP = `cdg — drive Castle Defense (headless Chrome + CDP)
                              instead (no static server: e.g. the co-op server, http://localhost:8080/)
   --as <name>                with any command: a separate named instance (its own Chrome and state file)
   doctor                     read-only health check of the instance this checkout launched
-  start <hero> [ids]         MenuScene -> LobbyScene -> GameScene (warrior|mage|archer, 3 skill ids + 1 ultimate id, comma-separated) via the menu flow
+  start <hero>               MenuScene -> LobbyScene -> GameScene (warrior|mage|archer) via the menu flow
   state                      compact JSON snapshot of scenes and game state
   eval <js>                  evaluate JS in the page (globals: game, CONFIG, ...); prints JSON result
   wait <js> [timeoutMs]      poll until the JS expression is truthy (default 10000 ms)
@@ -309,7 +309,7 @@ async function main() {
         const heroAt = await evaluate(c, `(() => { const n = Object.keys(CONFIG.heroes).length, i = ${heroes.indexOf(hero)}; return { x: MENU.tabX(i, n) + MENU.tabW(n) / 2, y: MENU.top + MENU.tabH / 2 }; })()`);
         await click(c, heroAt.x, heroAt.y);
         // PLAY, then the lobby's START: click the real button rectangles, so neither layout is mirrored here. The
-        // lobby starts the saved local party (a fresh profile has no bots; `?players=N` still adds dev teammates).
+        // lobby starts the saved local party (two default bots on a fresh profile; `?players=N` fills it up to N).
         const btnAt = (scene, btn) => evaluate(c, `(() => { const r = game.scene.getScene('${scene}').${btn}.r; return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
         const playAt = await btnAt('MenuScene', 'confirmBtn');
         await click(c, playAt.x, playAt.y);

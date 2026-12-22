@@ -193,6 +193,7 @@ const CONFIG = {
   // The painted ground (src/systems/Terrain.js): 1:1 world pixels rendered in 2×2 pixel-art texel blocks, baked
   // once per game into NEAREST-filtered canvas chunks.
   terrain: {
+    occluderSheet: 2048,  // side of the sheets the strips drawn over units are packed into
     chunk: 1024,          // max canvas side
     treeJitter: 0.3,      // a palm/tree stands up to this many tiles off its tile centre...
     bldgJitter: 0.08,     // ...an urban building...
@@ -200,22 +201,41 @@ const CONFIG = {
     innerRockJitter: 0.4, // ...and one inside a rock field
     innerRockGap: 0.4,    // share of a rock field's inner tiles left bare so it doesn't read as a grid
     shallowRadius: 2,     // water tiles within this many tiles of land render as shallow water
-    beachDepth: 6,        // tiles inland from ocean water that become beach sand (stops at boardwalk)
+    beachDepth: 6,        // tiles inland from ocean water that become the beach (umbrellas; palms there stand on sand)
     coastalTreeRadius: 4, // trees within this many tiles of water render as coastal palms
-    inlandBldgChance: 0.70, // share of inland tree tiles rendered as coastal buildings
-    bridgeWaterSpan: 3,   // span (tiles) to detect canal bridges and ocean piers vs boardwalk
+    inlandBldgChance: 0.70, // share of the city's tree tiles away from water rendered as buildings
+    cityMinTiles: 60,     // tree fields at least this big (tiles) are the city; smaller ones are palm groves
+    edgeWarp: 2.5,        // how far (texels) noise bends the edges between sand, water, rock and greenery
+    shelfWarp: 13,        // the same for the edge between shallow and deep water
+    foamWidth: 0.22,      // solid surf along the shore, as a lead over the other material (1 = 8 texels)...
+    foamFringe: 0.4,      // ...and how far its broken outer fringe reaches
+    wetWidth: 0.3,        // wet sand along the water, measured like foamWidth...
+    dampWidth: 0.6,       // ...the damp sand behind it...
+    dampFringe: 0.2,      // ...and how far its broken edge reaches past that
+    curbWidth: 0.13,      // light kerb along the avenues, measured the same way...
+    curbShadowWidth: 0.27, // ...and where the darker line inside it ends
+    greenRim: 0.2,        // dark rim of the greenery where it meets sand
+    duneContrast: 5.2,    // how strongly the dunes swing between the sand tones
+    duneW: 70,            // width of a dune (texels)...
+    duneH: 46,            // ...and its height
+    rippleFrom: 0.56,     // wind ripples show where their noise (0..1) is above this: higher = fewer
+    rippleGap: 7,         // texels from one ripple to the next
+    decoChance: 0.07,     // chance of a small detail (dune grass, pebbles, starfish, driftwood) on an open sand tile
     umbrellaChance: 0.09, // chance of a beach umbrella on open beach sand
     umbrellaSpawnClear: 4.5, // min distance (tiles) from enemy spawns for beach umbrellas
     portalRadius: 38,     // Kaiju ocean breach radius (world px)
     portalAspect: 0.72,   // vertical squash of the Kaiju breach ellipse
   },
 
+  // Flat colour of each map tile character (TILE_CHARS), for the minimap and the map editor.
+  tileColors: { '.': 0xd9c28c, ':': 0x3e4652, '~': 0x1a6a9c, '#': 0x565c66, 'T': 0x2f7d44 },
+
   // ---------------------------------------------------------------- MAP
   // Terrain and markers of the map being played live in src/map.js (MAPS, edited with the map editor); CONFIG.useMap
-  // copies one in (the first until the lobby picks another). Buildings go on grass or dirt.
+  // copies one in (the first until the lobby picks another). Buildings go on sand or road.
   map: {
     ...MAPS[0],
-    grassCost: 3,                   // flow-field cost of a grass tile (dirt/bridge = 1): waves keep to the lanes
+    sandCost: 3,                    // flow-field cost of a sand tile (road = 1): waves keep to the lanes
     spawnClear: 4,                  // no building within this many tiles of an enemy spawn
   },
 
@@ -619,19 +639,19 @@ const CONFIG = {
     },
     archer: {
       volley: {
-        name: 'Salva de Mísseis', cast: 'aim', aim: 'cone', cd: 5.5, range: 520, arc: 0.9, arrows: 13, speed: 1300, damage: 60, adMul: 1.15, pierce: 2,
+        name: 'Salva de Mísseis', cast: 'aim', aim: 'cone', cd: 5.5, range: 520, arc: 0.9, arrows: 13, speed: 1300, damage: 70, adMul: 1.15, pierce: 2,
         icon: ['triangle', 0xfacc15], desc: 'Dispara um leque de 13 micromísseis em cone; cada um atravessa até dois kaijus.',
         up: [{ name: 'Salva Tripla', desc: 'Dispara três salvas em sequência rápida, cada uma mais aberta.', bursts: 3, burstDelay: 0.3, burstArc: 0.22 },
         { name: 'Anel Balístico', desc: 'Os disparos saem em círculo completo e atravessam quatro kaijus.', ring: true, ringStagger: 0.13, arrows: 20, pierce: 4 }]
       },
       rain: {
-        name: 'Chuva de Fragmentação', cast: 'aim', aim: 'circle', cd: 12, range: 560, radius: 140, duration: 3, dps: 36, tick: 0.25, slow: 0.6,
+        name: 'Chuva de Fragmentação', cast: 'aim', aim: 'circle', cd: 12, range: 560, radius: 140, duration: 3, dps: 40, tick: 0.25, slow: 0.6,
         icon: ['hexagon', 0xa3e635], desc: 'Satura uma área com projéteis de fragmentação por 3s, ferindo e desacelerando tudo dentro.',
         up: [{ name: 'Bombardeio Duplo', desc: 'Uma segunda barragem menor persegue o kaiju mais próximo.', twin: true, twinRadius: 0.6, twinChase: 420, twinSpeed: 130, twinMul: 0.7 },
         { name: 'Chuva de Aço', desc: 'A zona cresce 50% e termina com uma salva massiva que empurra todos os kaijus.', grow: 0.5, finale: true, finaleKnock: 260, finaleRadius: 1.15, finaleMul: 4 }]
       },
       trap: {
-        name: 'Mina Terrestre', cast: 'aim', aim: 'circle', cd: 6, range: 420, radius: 110, trigger: 34, arm: 0.3, life: 60, max: 3, damage: 155, root: 1.5, markVuln: 0.2, markTime: 4,
+        name: 'Mina Terrestre', cast: 'aim', aim: 'circle', cd: 5, range: 420, radius: 110, trigger: 34, arm: 0.3, life: 60, max: 3, damage: 155, root: 1.5, markVuln: 0.2, markTime: 4,
         icon: ['square', 0xf97316], desc: 'Instala uma mina (até 3). Ao detonar, prende kaijus próximos e aplica Marca de Alvo (+20% de dano recebido de qualquer aliado por 4s).',
         up: [{ name: 'Submunições', desc: 'A mina espalha três cargas secundárias que detonam 0,25s depois.', cluster: 3, clusterRadius: 90, clusterDelay: 0.25, clusterOffset: 55, clusterMul: 0.45 },
         { name: 'Rede de Demolição', desc: 'Uma mina detona todas as minas armadas e as explosões deixam o solo incendiado.', network: true, scorchTime: 3, scorchDps: 40 }]
@@ -991,8 +1011,8 @@ const CONFIG = {
       towerLeakDiv: 250,
       towerScoreEps: 0.05,   // only switch the chosen lane when its score beats the tie-break score by this much
       // co-op lanes (SimBot.coopFocus): each bot holds a lane no human is in and all bots group on a living boss
-      laneKeepRadius: 320,   // a human hero this close to the Keep (px) is in no lane
-      laneSwitch: 0.75,      // a human's lane changes once another lane is this fraction of the current one's distance
+      laneKeepRadius: 352,   // a human hero this close to the Keep (px) is in no lane: covers the junction where the lanes merge
+      laneSwitch: 0.75,      // a human's lane is set or changes once a lane is within this fraction of the runner-up's or current one's distance
       helpHumanFd: 20,       // a bot with a clear lane helps in a human's lane only against enemies this close to the Keep (flow distance)
       laneOwnThreatPad: 26,  // flow-distance beyond the lane's nearest standing battery that counts as threatening it
       laneNoTowerThreatPad: 14,  // fallback threat margin past bossKeepFd when the lane has no standing battery

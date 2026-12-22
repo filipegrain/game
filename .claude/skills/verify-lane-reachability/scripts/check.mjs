@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Exhaustive check of the reachability promises on the REAL game code (no hand model).
-// Loads src/map.js, src/config.js, src/systems/Pathing.js, src/entities/{Building,Tower,Keep}.js and src/systems/BuildSystem.js
+// Loads the scripts in FILES (map, config, pathing, combat, structures, BuildSystem and SimBot)
 // into a Node vm the way index.html's <script> tags would, with rendering/sound stubbed out.
 //
 //   node check.mjs              run the properties against the working tree, on every map in MAPS
@@ -12,20 +12,22 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-const FILES = ['src/map.js', 'src/config.js', 'src/systems/Pathing.js', 'src/systems/Combat.js', 'src/entities/Structure.js', 'src/entities/Building.js', 'src/entities/Tower.js', 'src/entities/Keep.js', 'src/systems/BuildSystem.js'];
+const FILES = ['src/map.js', 'src/config.js', 'src/systems/Pathing.js', 'src/systems/Combat.js', 'src/entities/Structure.js', 'src/entities/Building.js', 'src/entities/Tower.js', 'src/entities/Keep.js', 'src/systems/BuildSystem.js', 'src/sim/SimBot.js'];
 
 // Broken variants used to prove the check can fail. Each is a literal text edit on one real source file.
 const MUTANTS = {
   'build-allows-trees-and-rocks': { file: 'src/systems/BuildSystem.js', find: 'if (!p.isBuildable(x, y)) terrain = true;', replace: '', expect: 'P3' },
   'route-rule-skipped': { file: 'src/systems/BuildSystem.js', find: 'if (this.scene.pathing.wouldDisconnect(tx, ty, CONFIG.buildings.footprint))', replace: 'if (false)', expect: 'P4' },
   'spawn-inside-rock': { file: 'src/map.js', find: "{ name: 'CENTRO', x: 61, y: 11.5 }", replace: "{ name: 'CENTRO', x: 4.5, y: 38.5 }", expect: 'P1' },
-  'flow-field-hole': { file: 'src/systems/Pathing.js', find: 'if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }', replace: 'if (nd < field[ni] && ni !== 40 * W + 60) { field[ni] = nd; heap.push(ni, nd); }', expect: 'P1' },   // (60,40): mid-lane dirt
-  'bridge-waypoint-wrong-lane': { file: 'src/systems/Pathing.js', find: 'const bf = this.layer(unit.ghost).bridgeDist[unit.lane];', replace: 'const bf = this.layer(unit.ghost).bridgeDist[(unit.lane + 1) % this.bridgeDist.length];', expect: 'P2' },   // on this map a lane's direct route already passes its towers, so skipping the bridge alone is not a failure
+  'flow-field-hole': { file: 'src/systems/Pathing.js', find: 'if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }', replace: 'if (nd < field[ni] && ni !== 40 * W + 60) { field[ni] = nd; heap.push(ni, nd); }', expect: 'P1' },   // (60,40): mid-lane road
+  'outer-waypoint-wrong-lane': { file: 'src/systems/Pathing.js', find: 'const outer = this.layer(unit.ghost).outerDist[unit.lane];', replace: 'const outer = this.layer(unit.ghost).outerDist[(unit.lane + 1) % this.outerDist.length];', expect: 'P2' },   // on this map a lane's direct route already passes its towers, so skipping the outer tower alone is not a failure
+  'lane-guessed-from-battery': { file: 'src/sim/SimBot.js', find: 'const ds = scene.pathing.laneDistances(h.x, h.y),', replace: 'const ds = CONFIG.map.towers.map(l => Math.hypot(h.x - CONFIG.px(l.at(-1).x), h.y - CONFIG.px(l.at(-1).y))),', expect: 'P5' },
+  'battery-reaches-spawn': { file: 'src/map.js', find: '{ x: 21.5, y: 33 }', replace: '{ x: 22, y: 25.5 }', expect: 'P6' },
 };
 
 const MUTANT_MAP = 'orla';   // the map whose tiles and markers the MUTANTS name
@@ -42,12 +44,14 @@ function load(mutant) {
     }
     vm.runInContext(src, ctx, { filename: f });
   }
-  return vm.runInContext('({ CONFIG, MAPS, TILE_T, Pathing, Building, Tower, Keep, BuildSystem })', ctx);
+  return vm.runInContext('({ CONFIG, MAPS, TILE_T, Pathing, Building, Tower, Keep, BuildSystem, SimBot })', ctx);
 }
 
 // mapId: the MAPS id to check (CONFIG.useMap); none: the first map. The mutants are written for MUTANT_MAP.
-function run(mutant, mapId) {
-  const { CONFIG, TILE_T, Pathing, Tower, Keep, BuildSystem } = load(mutant);
+// `only`: skip the slow sweeps (P3, P4) unless it names them.
+function run(mutant, mapId, only) {
+  const wants = (prop) => !only || only === prop;
+  const { CONFIG, TILE_T, Pathing, Tower, Keep, BuildSystem, SimBot } = load(mutant);
   if (mapId) CONFIG.useMap(mapId);
   let nextId = 1;
   const scene = { buildings: [], towers: [], newId: () => nextId++ };   // stable entity ids (GameScene.newId)
@@ -95,14 +99,14 @@ function run(mutant, mapId) {
     }
   }
 
-  // P2: lane routes. An enemy from spawn i (Pathing.laneNext via the lane's bridge) reaches the Keep and passes
+  // P2: lane routes. An enemy from spawn i (Pathing.laneNext via the lane's outer tower) reaches the Keep and passes
   // every tower of lane i; a creep from lane i's first tower reaches spawn i the same way in reverse.
-  // "Passes" = comes within PASS_R, the radius at which laneNext counts the bridge as reached (flow distance 3).
+  // "Passes" = comes within PASS_R, the radius at which laneNext counts the outer tower as reached (flow distance 3).
   // A looser radius lets any route into the Keep pass every tower that stands near it, so dropping the
-  // bridge waypoint would go unnoticed (the bridge-waypoint-wrong-lane mutant).
+  // outer waypoint would go unnoticed (the outer-waypoint-wrong-lane mutant).
   const PASS_R = 3 * T;
   const walk = (x, y, lane, field) => {
-    const u = { x, y, lane, viaBridge: true }, near = new Set();
+    const u = { x, y, lane, viaOuter: true }, near = new Set();
     for (let steps = 0; steps < W * H; steps++) {
       for (const t of scene.towers) if (t.lane === lane && Math.hypot(t.x - u.x, t.y - u.y) <= PASS_R) near.add(t.order);
       const n = p.laneNext(u, field);
@@ -123,18 +127,41 @@ function run(mutant, mapId) {
     else if (c.near.size !== n) fail('P2', `creeps of lane ${s.name} pass only ${c.near.size}/${n} of their lane's towers`);
   });
 
-  // P3: for every building type and tile, BuildSystem.checkPlace accepts only grass/dirt footprints, and an
+  // P5: a hero walking out from the Keep along lane i's route, or up to 2 tiles beside it, is never taken for being in
+  // another lane (SimBot.heroLane, which decides the lanes bots leave to the players), and is placed in lane i by its end.
+  p.laneDistances(0, 0);   // fills p.laneRoutes
+  m.spawns.forEach((s, lane) => {
+    for (const [ox, oy] of [[0, 0], [-2, 0], [2, 0], [0, -2], [0, 2]]) {
+      const pl = { hero: { alive: true, x: 0, y: 0 } }, sc = { pathing: p, keep: scene.keep, laneGuess: new Map() };
+      let last = null;
+      for (const [rx, ry] of [...p.laneRoutes[lane]].reverse()) {
+        const x = rx + ox * T, y = ry + oy * T;
+        if (!p.isWalkable(p.tileOf(x), p.tileOf(y))) continue;
+        pl.hero.x = x; pl.hero.y = y;
+        last = SimBot.heroLane(sc, pl);
+        if (last != null && last !== lane) { fail('P5', `a hero on ${s.name}'s route at tile (${p.tileOf(x)},${p.tileOf(y)}) is taken for being in ${m.spawns[last].name}`); break; }
+      }
+      if (last == null) fail('P5', `a hero who walked all of ${s.name}'s route is in no lane`);
+    }
+  });
+
+  // P6: no battery can shoot enemies right at a spawn.
+  m.towers.forEach((l, lane) => l.forEach((t, j) => m.spawns.forEach(s => {
+    if (Tower.reachesSpawn(t, s)) fail('P6', `battery ${j + 1} of ${m.spawns[lane].name} reaches the ${s.name} spawn (${Math.round(CONFIG.px(Math.hypot(t.x - s.x, t.y - s.y)))} px, range ${CONFIG.tower.range})`);
+  })));
+
+  // P3: for every building type and tile, BuildSystem.checkPlace accepts only sand/road footprints, and an
   // accepted footprint leaves every spawn with a route to the Keep. Keep levels gate no building, so level 1 covers all.
   const fp = CONFIG.buildings.footprint;
   const types = Object.keys(CONFIG.buildings).filter(k => CONFIG.buildings[k] && CONFIG.buildings[k].cost);
   let accepted = 0;
-  for (let ty = -fp; ty < H + fp; ty++) for (let tx = -fp; tx < W + fp; tx++) {
+  if (wants('P3')) for (let ty = -fp; ty < H + fp; ty++) for (let tx = -fp; tx < W + fp; tx++) {
     const ok = types.filter(t => build.checkPlace(t, tx, ty).ok);
     if (!ok.length) continue;
     accepted++;
     let terrain = true;
     p.forEachFootprint(tx, ty, fp, (x, y) => { if (!p.isBuildable(x, y)) terrain = false; });
-    if (!terrain) { fail('P3', `${ok[0]} accepted at (${tx},${ty}) on rock, trees, water or a bridge`); continue; }
+    if (!terrain) { fail('P3', `${ok[0]} accepted at (${tx},${ty}) on rock, trees or water`); continue; }
     const idx = [];
     p.forEachFootprint(tx, ty, fp, (x, y) => { const i = p.idx(x, y); idx.push(i); p.setBuilding(i, true); });
     p.fillField(p.dist, p.keepGoals);
@@ -146,7 +173,7 @@ function run(mutant, mapId) {
   // P4: an adversarial builder that keeps placing on the current enemy route (BuildSystem.checkPlace, then
   // Pathing.occupyBuilding as the game does) never walls a spawn off from the Keep, however many buildings pile up.
   let placed = 0;
-  for (let round = 0; round < 400; round++) {
+  if (wants('P4')) for (let round = 0; round < 400; round++) {
     let spot = null;
     for (const [lane, s] of m.spawns.entries()) {
       let x = s.x * T, y = s.y * T;
@@ -168,7 +195,7 @@ function run(mutant, mapId) {
 }
 
 const report = (name, r) => {
-  const props = ['P1', 'P2', 'P3', 'P4'];
+  const props = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'];
   console.log(`${name}: ${JSON.stringify(r.stats)}`);
   for (const pr of props) {
     const fs_ = r.fails.filter(f => f.prop === pr);
@@ -182,7 +209,7 @@ const mutantArg = process.argv.includes('--mutant') ? process.argv[process.argv.
 if (mutantArg) {
   const mu = MUTANTS[mutantArg];
   if (!mu) { console.error('no mutant ' + mutantArg); process.exit(1); }
-  const hit = run(mu, MUTANT_MAP).fails.find(f => f.prop === mu.expect);
+  const hit = run(mu, MUTANT_MAP, mu.expect).fails.find(f => f.prop === mu.expect);
   console.log(`mutant ${mutantArg}: ${hit ? `caught by ${mu.expect} (${hit.msg})` : `NOT CAUGHT (expected ${mu.expect})`}`);
   process.exit(hit ? 0 : 1);
 }
@@ -191,14 +218,16 @@ const argMap = process.argv.includes('--map') ? process.argv[process.argv.indexO
 const mapIds = load(null).MAPS.map(m => m.id).filter(id => !argMap || id === argMap);
 if (!mapIds.length) { console.error('no map with id ' + argMap); process.exit(1); }
 let exit = 0;
+// the mutants run in their own processes beside the maps below; their output waits until the maps are reported
+const mutants = !process.argv.includes('--self-test') ? [] : Object.keys(MUTANTS).map(name => new Promise(done =>
+  execFile(process.execPath, [fileURLToPath(import.meta.url), '--mutant', name], (err, out, errOut) => done({ failed: !!err, text: out + errOut }))));
 for (const id of mapIds) {
   const base = run(null, id);
   report('working tree, map ' + id, base);
   if (base.fails.length) exit = 1;
 }
-if (process.argv.includes('--self-test')) {
-  const codes = await Promise.all(Object.keys(MUTANTS).map(name => new Promise(done =>
-    spawn(process.execPath, [fileURLToPath(import.meta.url), '--mutant', name], { stdio: 'inherit' }).on('close', done))));
-  if (codes.some(c => c !== 0)) exit = 1;
+for (const m of await Promise.all(mutants)) {
+  process.stdout.write(m.text);
+  if (m.failed) exit = 1;
 }
 process.exit(exit);

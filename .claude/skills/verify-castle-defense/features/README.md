@@ -15,7 +15,8 @@ This directory is the maintained source for verifying what a player can do in Ca
 - Drive with `key`, `click`, `wclick` and `wmove`. Use `eval` and `state` only to read state or find targets.
 - Find world targets with `eval` rather than hard-coding them. Map tiles are 32 px, so world = `CONFIG.px(tile) + 16` for a tile centre.
 - Wait with `wait '<expr>' <ms>`, never with a fixed sleep.
-- The camera is free and starts on the Keep. `wclick` only reaches points on screen: move the camera first (left-click the minimap, or hold Space to centre on the hero).
+- The camera starts locked on the hero and follows it. `wclick` only reaches points on screen: for others, left-click the minimap (which frees the camera). Space toggles the lock.
+- Every game is co-op with at least two bots, so nothing pauses it: the pause button and Escape open a menu over the running game. While that menu is open it takes every key, so skill and build keys do nothing. If a key seems dead, check `game.scene.getScene('UIScene').overlayOpen()`.
 - Wave 1 comes after `CONFIG.waves.firstDelay` s; each next one `clearDelay` s after the last is dead. To skip ahead without waiting in real time, say so in the report and step the scene: `eval '(()=>{const gs=game.scene.getScene("GameScene"); for(let i=0;i<30*40;i++) gs.step(1/30)})()'`.
 
 ## Proof and skip reporting
@@ -31,6 +32,6 @@ Each feature file has an H1 title and one paragraph, then exactly four H2 sectio
 ## Features
 
 - [Start a game](./start-game.md) covers choosing a hero in the menu and entering the game.
-- [Hero movement and skills](./hero-skills.md) covers right-click move, and the aim, instant and auto skill casts for both heroes.
+- [Hero movement and skills](./hero-skills.md) covers right-click move, and the aim and instant skill casts, cancelling, cooldowns and the jetpack.
 - [Build towers](./build.md) covers the build panel and hotkeys, placement validity, gold spending, and cancelling.
-- [Waves and level-up picks](./waves-picks.md) covers starting a wave, enemies spawning and dying, XP, and picking an item.
+- [Waves and level-up picks](./waves-picks.md) covers starting a wave, enemies spawning and dying, the level-up, re-rolling and picking an item.

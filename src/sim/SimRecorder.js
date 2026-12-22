@@ -59,7 +59,7 @@ class SimRecorder {
     //   hero-s while enemies were alive (both summed over heroes)
     //   telegraphDamage: damage heroes took from boss telegraphs (slam, storm, charge, mortar)
     //   retargetsPerMin: enemy target switches (one unit to another) per enemy-minute
-    //   creepOffLane: share of creep samples standing nearer another lane than their own (SimBot.laneDistances;
+    //   creepOffLane: share of creep samples standing nearer another lane than their own (Pathing.laneDistances;
     //   meaningless on a single-route map, where the lanes share one road)
     this.openCasts = [];     // [{ hero, id, born, until, cast, hits: Map<enemy, time> }]: opens on a cast, or on a hit with none open
     this.castHits = {};      // skill id -> { def, counts: [casts with 0 hits, casts with 1 hit] }
@@ -123,7 +123,7 @@ class SimRecorder {
     this.sampleT = S.laneSampleEvery;
     for (const a of sc.allies) {
       if (!a.alive || !a.isCreep) continue;
-      const ds = SimBot.laneDistances(a.x, a.y);
+      const ds = sc.pathing.laneDistances(a.x, a.y);
       this.creepSamples++;
       if (ds[a.lane] > Math.min(...ds) + S.offLaneMargin) this.creepOff++;
     }

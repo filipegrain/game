@@ -1,14 +1,14 @@
 # Build towers
 
-The player opens the build panel, picks a building, sees a green or red placement ghost, and left-clicks a valid grass or dirt tile anywhere on the map (not rocks, trees, river, bridges, the Keep's surroundings or spawns). Buildings block movement, and a spot that would cut every path from a spawn to the Keep is rejected. Gold is deducted and the building appears. Invalid tiles show a notice and cost nothing.
+The player opens the build panel, picks a building, sees a green or red placement ghost, and left-clicks a valid sand or road tile anywhere on the map (not rocks, trees, water, the Keep's surroundings or spawns). Buildings block movement, and a spot that would cut every path from a spawn to the Keep is rejected. Gold is deducted and the building appears. Invalid tiles show a notice and cost nothing.
 
 ## Sub-features
 
 - `build-open` opens the panel with V or the BUILD button.
-- `build-pick` picks a building with a hotkey (1–4) or a panel button. Locked tiers show a notice.
-- `build-max` toggles MAX under the cards: placement buys the highest level the current gold covers (level 3 only once the Keep is tier 4), and the setting survives a reload.
+- `build-pick` picks a building with a hotkey (1–4) or a panel button.
+- `build-max` toggles MAX (MÁX) under the cards: placement buys the highest level the current gold covers (up to level 3), and the setting survives a reload.
 - `build-place` places a building on a valid tile and deducts its cost (or the MAX plan's total).
-- `build-invalid` rejects rocks/trees/water/bridges, the Keep's surroundings, spawns, route-blocking spots and unaffordable buildings, showing a reason and keeping the gold.
+- `build-invalid` rejects rocks/trees/water, the Keep's surroundings, spawns, route-blocking spots and unaffordable buildings, showing a reason and keeping the gold.
 - `build-cancel` stops placing with right-click or Escape.
 
 ## How to get to it (user POV)
@@ -21,15 +21,20 @@ The player opens the build panel, picks a building, sees a green or red placemen
 
 Preconditions:
 
-- `node $CDG start warrior normal` (300 gold; every building type is available from the start).
+- `node $CDG start warrior` (`CONFIG.startGold`, 200, plus a slow passive tick, so read gold just before and after each step; every building type is available from the start). The lobby fills the party with two bots, which build too: look for your own tile in `state.buildings`, not for the only entry.
 
-- **Find a valid tile.** Run `node $CDG eval "(() => { const gs = game.scene.getScene('GameScene'), h = gs.me.hero, out = []; for (let ty = 0; ty < CONFIG.MAP_H; ty++) for (let tx = 0; tx < CONFIG.MAP_W; tx++) if (gs.build.check('arrow', tx, ty).ok) out.push({ tx, ty, wx: CONFIG.px(tx) + 16, wy: CONFIG.px(ty) + 16, d: Math.hypot(CONFIG.px(tx) - h.x, CONFIG.px(ty) - h.y) }); out.sort((a, b) => a.d - b.d); return out.slice(0, 3); })()"`. At commit 4a5cb6e the nearest one was tile (5,26), world (176,848).
+- **Find a valid tile.** Run the command below. It lists the three valid 2×2 spots nearest the hero that are on screen and not under the HUD: `tx,ty` is the footprint's top-left tile and `wx,wy` the world point to click. Nothing is hardcoded, so it works on any map. Run it again before every placement.
+
+  ```sh
+  node $CDG eval "(() => { const gs = game.scene.getScene('GameScene'), ui = game.scene.getScene('UIScene'), h = gs.me.hero, half = CONFIG.buildings.footprint * CONFIG.TILE / 2, out = []; for (let ty = 0; ty < CONFIG.MAP_H; ty++) for (let tx = 0; tx < CONFIG.MAP_W; tx++) { if (!gs.build.check('arrow', tx, ty).ok) continue; const wx = tx * CONFIG.TILE + half, wy = ty * CONFIG.TILE + half, s = gs.toScreen(wx, wy); if (s.x > 40 && s.x < CONFIG.VIEW_W - 40 && s.y > 60 && s.y < CONFIG.VIEW_H - 40 && !ui.isOverUI(s.x, s.y)) out.push({ tx, ty, wx, wy, d: Math.round(Math.hypot(wx - h.x, wy - h.y)) }); } return out.sort((a, b) => a.d - b.d).slice(0, 3); })()"
+  ```
+
 - **Open and pick.** Run `node $CDG key KeyV` then `node $CDG key Digit1`. `state.placing` is `"arrow"`.
-- **Ghost.** Find a grass tile on screen near the Keep with `eval` (`gs.build.check('arrow', tx, ty).ok`), `wmove` to its centre, then `node $CDG shot build/ghost.png`. A green footprint shows with the range circle.
-- **Place.** Run `node $CDG wclick 176 848`. `state.buildings` contains `{type:"arrow", level:1, tx:5, ty:26}` and `gold` dropped by `CONFIG.buildings.arrow.cost` (300 → 200).
-- **MAX build.** With the panel still open (200 gold left) click the MAX button at (1170, 138). Read `gs.build.maxBuild` (true) and `gs.build.plan('arrow')` (200 gold covers level 2, so `{level:2, cost:180}`). Find another valid tile with `gs.build.check`, since (5,26) is now occupied, and `wclick` it: the new building's `level` is 2 and gold drops by 180 (200 → 20). Click MAX again and `plan('arrow')` is `{level:1, cost:100}`. Quit to the menu (pause → QUIT) and reload the page: MAX is still on, because a mid-run reload is blocked by the game's unload guard.
-- **MAX level 3.** Setup: grant gold with `eval` (`gs.me.economy.gold = 400`), then `gs.build.plan('arrow')` reaches `{level:3, cost:300}`. Setup must be disclosed in the report.
-- **Invalid.** While still placing, `wclick` a tree or rock tile found with `eval` (`gs.pathing.tileType(tx, ty) === TILE_T.TREE`). No building is added, gold is unchanged, and a notice shows "Build on grass or dirt".
+- **Ghost.** Run `node $CDG wmove <wx> <wy>` with the first spot found, then `node $CDG shot build/ghost.png`. A green footprint shows with the range circle.
+- **Place.** Run `node $CDG wclick <wx> <wy>` with the same spot. `state.buildings` gains an `arrow` at level 1 on that `tx,ty`, and gold drops by `CONFIG.buildings.arrow.cost` (100).
+- **MAX build.** Setup: `eval "game.scene.getScene('GameScene').me.economy.gold = 200"` (disclose it in the report). With the panel still open, click the MAX button at (1170, 138). `BuildSystem.maxBuild(gs.me)` is true and `gs.build.plan('arrow')` is `{level:2, cost:180}`. Find a new valid tile and `wclick` it: the new building's `level` is 2 and gold drops by 180. Click MAX again and `plan('arrow')` is `{level:1, cost:100}`. The setting is saved as `maxBuild` in `localStorage.cd_settings`; to see it survive a reload, leave MAX on and quit to the menu first (pause → QUIT), because the game's unload guard blocks a mid-run reload.
+- **MAX level 3.** Setup, with MAX on: set the gold to 400 the same way (disclose it). `gs.build.plan('arrow')` is `{level:3, cost:300}`.
+- **Invalid.** While still placing, `wclick` a tree or rock tile that is on screen and not under the HUD, found with `eval` (`gs.pathing.tileType(tx, ty) === TILE_T.TREE`, with the same `toScreen` and `isOverUI` tests as above). No building is added, no gold is spent, and a notice shows "Construa na areia ou na avenida".
 - **Other types.** Run `node $CDG key Digit2`. `placing` becomes `cannon` (no Keep gate).
 - **Cancel.** Run `node $CDG key Escape`. `state.placing` is null.
 - **Proof.** Run `node $CDG shot build/placed.png` with the tower visible, plus `state` and `logs`.
@@ -37,6 +42,6 @@ Preconditions:
 ## Gotchas
 
 - Placing doesn't exit placement mode. `placing` stays set after a successful build, so cancel before driving other left-clicks.
-- Escape works in layers: it cancels aim, then placement, then cursor mode, then selection, and only then pauses. Press it once per layer.
-- The valid-tile list depends on the map in `CONFIG.map`. Always recompute it with `build.check`, and never reuse the example tile after a map change.
-- Building checks read `economy.canAfford`, so after spending, the same tile list can turn invalid with the reason "Not enough gold".
+- Escape works in layers: it cancels aim, then placement, then cursor mode, then selection, and only then opens the pause menu, which takes every key until it is closed. Press it once per layer.
+- The valid-tile list depends on the map, the camera and what is already built (bots build too). Always recompute it, and never write a tile into this recipe.
+- Building checks read `economy.canAfford`, so after spending, the same tile list can turn invalid with the reason "Créditos insuficientes".

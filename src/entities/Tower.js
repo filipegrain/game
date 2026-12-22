@@ -28,6 +28,8 @@ class Tower extends Structure {
   }
 
   get range() { return CONFIG.tower.range; }
+  // Whether a battery at map marker `t` could shoot enemies right at the spawn marker `s` (both in tiles).
+  static reachesSpawn(t, s) { return CONFIG.px(Math.hypot(t.x - s.x, t.y - s.y)) <= CONFIG.tower.range; }
   get damage() {
     const sc = this.scene, rel = typeof Relics !== 'undefined' ? Relics.structMul(sc) : 1;
     return CONFIG.tower.damage * this.mul * rel * (sc.structureDmgMul || 1);

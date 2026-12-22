@@ -175,7 +175,7 @@ class WaveManager {
         if (it.elite) e.makeElite(it.elite, it.lt);
         if (it.boss) { this.scene.ping(sp.x, sp.y, 0xff2020); Sfx.play('boss'); }   // a staggered boss arrives
         e.lane = lane;
-        e.viaBridge = true;
+        e.viaOuter = true;
       }
     });
 

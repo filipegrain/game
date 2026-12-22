@@ -34,7 +34,7 @@ class Enemy extends Unit {
     this.holding = false;    // holdBack: waiting behind the front line
     // Pre-declared fields so V8 keeps Enemy hidden classes monomorphic across spawns/elites/summons.
     this.lane = null;
-    this.viaBridge = false;
+    this.viaOuter = false;
     this.stuck = false;
     this.isSummon = false;
     this.summoner = null;
@@ -159,7 +159,7 @@ class Enemy extends Unit {
     if (this.progT > 0) return;
     this.progT = 1.5;
     const p = this.scene.pathing;
-    const fd = p.flowDistAt(this.x, this.y, this.viaBridge ? p.bridgeDist[this.lane] : p.dist);
+    const fd = p.flowDistAt(this.x, this.y, this.viaOuter ? p.outerDist[this.lane] : p.dist);
     this.stuck = !this.target && fd >= this.lastFd - 0.5;
     this.lastFd = fd;
   }
@@ -224,7 +224,7 @@ class Enemy extends Unit {
     this.holdT -= dt;
     if (this.holdT <= 0) {
       this.holdT = d.holdCheck;
-      const p = this.scene.pathing, field = this.viaBridge ? p.bridgeDist[this.lane] : p.dist;
+      const p = this.scene.pathing, field = this.viaOuter ? p.outerDist[this.lane] : p.dist;
       let pack = null, best = d.holdBehind;
       Combat.eachEnemyNear(this.x, this.y, d.holdBehind, (e) => {
         if (e === this || e.def.holdBehind || e.isBoss) return;

@@ -1,4 +1,4 @@
-// Allied lane creep: spawned at the Keep when a wave starts, marches down its lane (via the lane's bridge) toward the
+// Allied lane creep: spawned at the Keep when a wave starts, marches down its lane (via the lane's outer tower) toward the
 // enemy spawn and fights the enemies it meets. With nothing in aggro it hunts the nearest enemy in its own lane, then
 // anywhere on the map, and only walks on toward the spawn once no enemy is left. Keep levels scale its HP and damage.
 // When a wave is cleared the survivors walk to a slot (`holdSlot`) around their lane's hold point, in front of its
@@ -22,7 +22,7 @@ class Ally extends Unit {
     this.retargetT = Math.random() * 0.3;
     this.target = null;
     this.rotates = d.shape === 'diamond';
-    this.viaBridge = true;   // walk to the lane's bridge first
+    this.viaOuter = true;   // walk to the lane's outer tower first
     this.holdSlot = null;    // { x, y } slot to walk back to and hold, or null while marching
     this.homing = false;     // walking back: pathing straight to the slot (walkBack)
   }
@@ -30,7 +30,7 @@ class Ally extends Unit {
   // Walk back to `slot` ({ x, y }) and hold there until march().
   holdAt(slot) { this.holdSlot = slot; this.homing = false; this.target = null; this.clearNav(); }
 
-  march() { this.holdSlot = null; this.viaBridge = true; this.clearNav(); }
+  march() { this.holdSlot = null; this.viaOuter = true; this.clearNav(); }
 
   // Keep level → HP and damage. Gained max HP is also healed.
   applyKeepLevel(level) {

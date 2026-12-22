@@ -1,7 +1,7 @@
 // Tile map, collision, flow fields (enemies → Keep, creeps → enemy spawns) and A* (hero/creeps).
 
-const TILE_T = { GRASS: 0, DIRT: 1, BRIDGE: 2, WATER: 3, ROCK: 4, TREE: 5, KEEP: 6 };
-const TILE_CHARS = { '.': TILE_T.GRASS, ':': TILE_T.DIRT, '=': TILE_T.BRIDGE, '~': TILE_T.WATER, '#': TILE_T.ROCK, 'T': TILE_T.TREE };
+const TILE_T = { SAND: 0, ROAD: 1, WATER: 2, ROCK: 3, TREE: 4, KEEP: 5 };
+const TILE_CHARS = { '.': TILE_T.SAND, ':': TILE_T.ROAD, '~': TILE_T.WATER, '#': TILE_T.ROCK, 'T': TILE_T.TREE };
 
 // Binary min-heap of int items on typed arrays (flow fields and A* run it hot). Grows when full:
 // typed arrays drop out-of-range writes silently. pop() leaves the popped priority in `lastPrio`.
@@ -69,14 +69,14 @@ class Pathing {
     this.pathHeap = new MinHeap(1024);                                  // findPath's own queue, so neither can corrupt the other
     this.dist = new Float32Array(n);                                    // flow distance to the Keep
     this.spawnDist = CONFIG.map.spawns.map(() => new Float32Array(n));  // flow distance to each enemy spawn
-    this.bridgeDist = CONFIG.map.spawns.map(() => new Float32Array(n)); // flow distance to each lane's bridge (its outermost tower)
+    this.outerDist = CONFIG.map.spawns.map(() => new Float32Array(n)); // flow distance to each lane's outermost tower
     this.freeDist = new Float32Array(n);                                // the same three, ignoring buildings (ghost units)
     this.freeSpawnDist = CONFIG.map.spawns.map(() => new Float32Array(n));
-    this.freeBridgeDist = CONFIG.map.spawns.map(() => new Float32Array(n));
+    this.freeOuterDist = CONFIG.map.spawns.map(() => new Float32Array(n));
     // The two movement layers, picked by `layer(ghost)`: every `ghost` flag below resolves through it.
-    this.solid = { walk: this.walk, open: this.open, dist: this.dist, spawnDist: this.spawnDist, bridgeDist: this.bridgeDist };
-    this.free = { walk: this.ground, open: this.groundOpen, dist: this.freeDist, spawnDist: this.freeSpawnDist, bridgeDist: this.freeBridgeDist };
-    this.freeFields = new Set([this.freeDist, ...this.freeSpawnDist, ...this.freeBridgeDist]);
+    this.solid = { walk: this.walk, open: this.open, dist: this.dist, spawnDist: this.spawnDist, outerDist: this.outerDist };
+    this.free = { walk: this.ground, open: this.groundOpen, dist: this.freeDist, spawnDist: this.freeSpawnDist, outerDist: this.freeOuterDist };
+    this.freeFields = new Set([this.freeDist, ...this.freeSpawnDist, ...this.freeOuterDist]);
     this.fieldsDirty = false;
     this.bfSeen = new Uint32Array(n); this.bfBlocked = new Uint32Array(n); this.bfStamp = 0;
     this.bfQueue = new Int32Array(n);
@@ -98,13 +98,13 @@ class Pathing {
     m.grid.forEach((row, y) => { for (let x = 0; x < this.W; x++) this.tiles[this.idx(x, y)] = TILE_CHARS[row[x]] ?? TILE_T.ROCK; });
     const k = m.keep;
     for (let y = k.y; y < k.y + k.h; y++) for (let x = k.x; x < k.x + k.w; x++) this.tiles[this.idx(x, y)] = TILE_T.KEEP;
-    for (let i = 0; i < this.tiles.length; i++) { this.refreshWalk(i); this.ground[i] = this.tiles[i] <= TILE_T.BRIDGE ? 1 : 0; this.cost[i] = this.tileCost(i); }
+    for (let i = 0; i < this.tiles.length; i++) { this.refreshWalk(i); this.ground[i] = this.tiles[i] <= TILE_T.ROAD ? 1 : 0; this.cost[i] = this.tileCost(i); }
     for (let i = 0; i < this.tiles.length; i++) { this.refreshOpen(i); this.refreshOpen(i, true); }
     this.keepGoals = [];   // walkable tiles touching the Keep
     for (let y = k.y - 1; y <= k.y + k.h; y++) for (let x = k.x - 1; x <= k.x + k.w; x++)
-      if (this.inBounds(x, y) && this.tiles[this.idx(x, y)] <= TILE_T.BRIDGE) this.keepGoals.push(this.idx(x, y));
+      if (this.inBounds(x, y) && this.tiles[this.idx(x, y)] <= TILE_T.ROAD) this.keepGoals.push(this.idx(x, y));
     this.spawnTiles = m.spawns.map(s => this.idx(Math.floor(s.x), Math.floor(s.y)));
-    this.bridgeTiles = m.towers.map(l => { const t = l[l.length - 1]; return this.idx(Math.floor(t.x), Math.floor(t.y)); });
+    this.outerTiles = m.towers.map(l => { const t = l[l.length - 1]; return this.idx(Math.floor(t.x), Math.floor(t.y)); });
   }
 
   idx(x, y) { return y * this.W + x; }
@@ -114,10 +114,10 @@ class Pathing {
   // `ghost`: measured for a unit that walks through buildings (the building-free field).
   keepDistAt(px, py, ghost = false) { const x = this.tileOf(px), y = this.tileOf(py); return this.isWalkable(x, y, ghost) ? this.layer(ghost).dist[this.idx(x, y)] : Infinity; }
   tileType(x, y) { return this.inBounds(x, y) ? this.tiles[this.idx(x, y)] : TILE_T.ROCK; }
-  isGround(x, y) { return this.tileType(x, y) <= TILE_T.BRIDGE; }   // walkable terrain, ignoring buildings
-  isPath(x, y) { const t = this.tileType(x, y); return t === TILE_T.DIRT || t === TILE_T.BRIDGE; }
-  isBuildable(x, y) { const t = this.tileType(x, y); return t === TILE_T.GRASS || t === TILE_T.DIRT; }
-  refreshWalk(i) { this.walk[i] = this.tiles[i] <= TILE_T.BRIDGE && !this.building[i] ? 1 : 0; }   // the only writer of `walk`
+  isGround(x, y) { return this.tileType(x, y) <= TILE_T.ROAD; }   // walkable terrain, ignoring buildings
+  isPath(x, y) { return this.tileType(x, y) === TILE_T.ROAD; }
+  isBuildable(x, y) { return this.isGround(x, y); }
+  refreshWalk(i) { this.walk[i] = this.tiles[i] <= TILE_T.ROAD && !this.building[i] ? 1 : 0; }   // the only writer of `walk`
   // The only writer of `building`: keeps the `walk` mask in step. Does not recompute the flow fields.
   setBuilding(i, b) {
     this.building[i] = b; this.refreshWalk(i);
@@ -132,7 +132,7 @@ class Pathing {
     for (let ny = y - 1; ny <= y + 1; ny++) for (let nx = x - 1; nx <= x + 1; nx++) if (!this.isWalkable(nx, ny, ghost)) open = 0;
     this.layer(ghost).open[i] = open;
   }
-  tileCost(i) { return this.tiles[i] === TILE_T.GRASS ? CONFIG.map.grassCost : 1; }
+  tileCost(i) { return this.tiles[i] === TILE_T.SAND ? CONFIG.map.sandCost : 1; }
   buildingAt(x, y) { return this.inBounds(x, y) ? this.building[this.idx(x, y)] : null; }
   forEachFootprint(tx, ty, fp, fn) {
     for (let y = ty; y < ty + fp; y++) for (let x = tx; x < tx + fp; x++) fn(x, y);
@@ -284,7 +284,7 @@ class Pathing {
     return this.isWalkable(x + dx, y, ghost) && this.isWalkable(x, y + dy, ghost);
   }
 
-  // Dijkstra from seed tiles over walkable tiles; grass costs more than dirt so units keep to the lanes.
+  // Dijkstra from seed tiles over walkable tiles; sand costs more than road so units keep to the lanes.
   // Hot (7 fields per building change): typed-array heap, the walk mask, neighbours unrolled in DIRS8 order.
   // `walk`: the mask to fill over (default the building-aware one).
   fillField(field, seeds, walk = this.walk) {
@@ -319,7 +319,7 @@ class Pathing {
   fillFields(L, spawnFields = true) {
     this.fillField(L.dist, this.keepGoals, L.walk);
     if (spawnFields) L.spawnDist.forEach((f, i) => this.fillField(f, [this.spawnTiles[i]], L.walk));
-    L.bridgeDist.forEach((f, i) => this.fillField(f, [this.bridgeTiles[i]], L.walk));
+    L.outerDist.forEach((f, i) => this.fillField(f, [this.outerTiles[i]], L.walk));
   }
 
   // Refill the building-aware fields (the `free` ones never change); fillField bumps each field's generation,
@@ -363,15 +363,33 @@ class Pathing {
     return best;
   }
 
-  // Lane route: walk to the lane's bridge first (so each lane keeps its own crossing), then down `field`.
-  // unit.viaBridge is cleared once the bridge is reached.
+  // Each lane's distance (px) from (x, y) to its route: spawn → outer tower → Keep, ignoring buildings. Lanes that have
+  // merged near the Keep are equally far.
+  laneDistances(x, y) {
+    if (!this.laneRoutes) this.laneRoutes = CONFIG.map.spawns.map((s, lane) => {
+      const u = { x: CONFIG.px(s.x), y: CONFIG.px(s.y), lane, ghost: true, viaOuter: true }, pts = [[u.x, u.y]];
+      for (let n; pts.length < this.W * this.H && (n = this.laneNext(u, this.freeDist));) {
+        u.x = CONFIG.px(n.tx + 0.5); u.y = CONFIG.px(n.ty + 0.5);
+        pts.push([u.x, u.y]);
+      }
+      return pts;
+    });
+    return this.laneRoutes.map(pts => {
+      let d2 = Infinity;
+      for (const [px, py] of pts) d2 = Math.min(d2, (x - px) ** 2 + (y - py) ** 2);
+      return Math.sqrt(d2);
+    });
+  }
+
+  // Lane route: walk to the lane's outer tower first (so each lane keeps to its own road), then down `field`.
+  // unit.viaOuter is cleared once it is reached.
   laneNext(unit, field) {
-    if (unit.viaBridge) {
-      const bf = this.layer(unit.ghost).bridgeDist[unit.lane];
-      const bd = this.flowDistAt(unit.x, unit.y, bf);
-      if (bd > 3 && bd !== Infinity) return this.flowNext(unit.x, unit.y, bf);
-      // reached the bridge, or the lane's bridge route is cut off: head for the Keep instead of standing at spawn
-      unit.viaBridge = false;
+    if (unit.viaOuter) {
+      const outer = this.layer(unit.ghost).outerDist[unit.lane];
+      const d = this.flowDistAt(unit.x, unit.y, outer);
+      if (d > 3 && d !== Infinity) return this.flowNext(unit.x, unit.y, outer);
+      // reached the outer tower, or the lane's outer tower route is cut off: head for the Keep instead of standing at spawn
+      unit.viaOuter = false;
     }
     return this.flowNext(unit.x, unit.y, field);
   }

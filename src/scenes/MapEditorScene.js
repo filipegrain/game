@@ -42,8 +42,8 @@ const MapFile = {
       '// Maps: written by the map editor (Menu → Map Editor); hand edits are fine too. The lobby picks one before a game',
       '// (CONFIG.useMap); the first is the default. id: the stable key (saved pick, online rooms, sim --map); name and desc:',
       '// what the lobby shows.',
-      "// One char per 32px tile:  '.' grass   ':' dirt   '=' bridge   '~' river   '#' rock   'T' trees",
-      '// Grass, dirt and bridges are walkable. Rocks, trees and the river block everything.',
+      "// One char per 32px tile:  '.' sand   ':' road   '~' water   '#' rock   'T' trees",
+      '// Sand and roads are walkable. Rocks, trees and water block everything.',
       '// Marker positions are in tiles (centres); the Keep is its top-left tile and size.',
       'const MAPS = [',
       ...maps.flatMap(one),
@@ -105,12 +105,11 @@ const MapFile = {
 };
 
 const EDITOR_TILES = [
-  { ch: '.', label: 'Praça/Areia', color: 0xd9c28c },
-  { ch: ':', label: 'Avenida', color: 0x3e4652 },
-  { ch: '=', label: 'Calçadão', color: 0xcfc9b8 },
-  { ch: '~', label: 'Oceano', color: 0x1a6a9c },
-  { ch: '#', label: 'Costão', color: 0x565c66 },
-  { ch: 'T', label: 'Cidade/Coq.', color: 0x2f7d44 },
+  { ch: '.', label: 'Areia' },
+  { ch: ':', label: 'Avenida' },
+  { ch: '~', label: 'Oceano' },
+  { ch: '#', label: 'Costão' },
+  { ch: 'T', label: 'Cidade/Coq.' },
 ];
 const EDITOR_TOOLS = { move: 'Mover', tower: 'Bateria', rally: 'Reunião', hero: 'Mech' };
 const EDITOR_HELP = {
@@ -216,19 +215,19 @@ class MapEditorScene extends Phaser.Scene {
       if (isOn) this.toolBtns.push({ r, isOn });
       return t;
     };
-    const tileW = [82, 72, 76, 68, 66, 82];
+    const tileW = [82, 82, 82, 82, 96];
     let tx = 6;
     EDITOR_TILES.forEach((d, i) => {
       const w = tileW[i];
       btn(tx, w, `${i + 1} ${d.label}`, () => this.setTool('paint', i), () => this.tool === 'paint' && this.tile === i, 10);
-      this.ui(this.add.rectangle(tx + 4, 30, w - 8, 4, d.color).setOrigin(0));
+      this.ui(this.add.rectangle(tx + 4, 30, w - 8, 4, CONFIG.tileColors[d.ch]).setOrigin(0));
       tx += w + 4;
     });
-    const toolW = [62, 66, 68, 60];
+    const toolW = [66, 70, 72, 64];
     tx += 2;
     Object.entries(EDITOR_TOOLS).forEach(([k, label], i) => {
       const w = toolW[i];
-      btn(tx, w, `${(i + 7) % 10} ${label}`, () => this.setTool(k), () => this.tool === k, 10);
+      btn(tx, w, `${(EDITOR_TILES.length + i + 1) % 10} ${label}`, () => this.setTool(k), () => this.tool === k, 10);
       tx += w + 4;
     });
     this.brushText = btn(752, 80, '', () => this.setBrush(this.brushIdx + 1), null, 11);
@@ -522,7 +521,7 @@ class MapEditorScene extends Phaser.Scene {
   revalidate() {
     const m = CONFIG.map, p = new Pathing(null), at = (o) => p.idx(Math.floor(o.x), Math.floor(o.y));
     const keepDist = (o) => p.isWalkable(Math.floor(o.x), Math.floor(o.y)) ? p.dist[at(o)] : Infinity;
-    // towers are ordered from the Keep outward: the first spawns creeps, the last is the lane's bridge waypoint
+    // towers are ordered from the Keep outward: the first spawns creeps, the last is the lane's outer waypoint
     const before = JSON.stringify(m.towers);
     for (const l of m.towers) l.sort((a, b) => keepDist(a) - keepDist(b));
     if (JSON.stringify(m.towers) !== before) { p.buildMap(); p.computeFlowField(); }
@@ -535,9 +534,12 @@ class MapEditorScene extends Phaser.Scene {
     if (!p.keepGoals.length) issues.push('A Base não possui nenhum bloco transitável ao redor');
     m.spawns.forEach((s, i) => {
       place(s, `Origem ${s.name}`);
-      m.towers[i].forEach((t, j) => place(t, `Bateria ${s.name} ${j + 1}`));
-      const bridge = m.towers[i][m.towers[i].length - 1];
-      if (ground(s) && ground(bridge) && !Number.isFinite(p.spawnDist[i][at(bridge)])) issues.push(`Origem ${s.name} não alcança sua bateria externa`);
+      m.towers[i].forEach((t, j) => {
+        place(t, `Bateria ${s.name} ${j + 1}`);
+        for (const sp of m.spawns) if (Tower.reachesSpawn(t, sp)) issues.push(`Bateria ${s.name} ${j + 1} alcança a origem ${sp.name}`);
+      });
+      const outer = m.towers[i][m.towers[i].length - 1];
+      if (ground(s) && ground(outer) && !Number.isFinite(p.spawnDist[i][at(outer)])) issues.push(`Origem ${s.name} não alcança sua bateria externa`);
       const r = m.rally[i];
       place(r, `Ponto de reunião ${s.name}`);
       if (ground(r) && !Number.isFinite(p.spawnDist[i][at(r)])) issues.push(`Aliados de ${s.name} não alcançam a origem a partir do ponto de reunião`);
@@ -550,11 +552,11 @@ class MapEditorScene extends Phaser.Scene {
     this.refreshHud();
   }
 
-  // Tile path an enemy of lane i takes: down bridgeDist[i] to the lane's outer tower, then down dist to the Keep.
-  route(p, spawn, bridge, i) {
+  // Tile path an enemy of lane i takes: down outerDist[i] to the lane's outer tower, then down dist to the Keep.
+  route(p, spawn, outer, i) {
     const pts = [];
     let x = Math.floor(spawn.x), y = Math.floor(spawn.y);
-    for (const field of [p.bridgeDist[i], p.dist]) {
+    for (const field of [p.outerDist[i], p.dist]) {
       for (let guard = 0; guard < 4000; guard++) {
         pts.push([x, y]);
         const cur = field[p.idx(x, y)];
@@ -575,7 +577,7 @@ class MapEditorScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- drawing
   drawTiles() {
-    const g = this.tilesG, T = CONFIG.TILE, colors = Object.fromEntries(EDITOR_TILES.map(d => [d.ch, d.color]));
+    const g = this.tilesG, T = CONFIG.TILE, colors = CONFIG.tileColors;
     g.clear();
     CONFIG.map.grid.forEach((row, y) => {
       for (let x = 0; x < row.length;) {   // one rect per run of equal tiles
@@ -638,7 +640,7 @@ class MapEditorScene extends Phaser.Scene {
     g.clear();
     if (!h || this.tool !== 'paint' || this.pan) return;
     const n = this.brush, x0 = h.tx - ((n - 1) >> 1), y0 = h.ty - ((n - 1) >> 1);
-    g.fillStyle(EDITOR_TILES[this.tile].color, 0.45).fillRect(x0 * T, y0 * T, n * T, n * T);
+    g.fillStyle(CONFIG.tileColors[EDITOR_TILES[this.tile].ch], 0.45).fillRect(x0 * T, y0 * T, n * T, n * T);
     g.lineStyle(3, 0xffffff, 0.9).strokeRect(x0 * T, y0 * T, n * T, n * T);
   }
 }

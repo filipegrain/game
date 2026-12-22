@@ -79,7 +79,8 @@ node tools/models/render-skin.mjs [mech]    # renderiza os modelos 3D nas skins 
 node tools/models/build-torre-balistica-model.mjs   # modelos 3D animados das defesas aliadas: torre-balistica, bateria-misseis, torre-criogenica, usina-energia, bateria-costeira, base-defesa, mech-patrulha, mech-artilheiro (--check mede o que atravessa o quê, inclusive nos destroços, e o ponto mais baixo)
 node tools/models/render-kaiju.mjs [kaiju]    # o mesmo para os chefes (warlord, necromancer, stormcaller, ravager, siegebreaker, tyrant) e os kaijus comuns (rastejante, celeris, couracado, acido-spitter, demolidor, simbionte, portador-dourado) e o Sub-Alfa (tenente); modelos gerados por build-<kaiju>-model.mjs: src/<kaiju>-skin.js e assets/models/<kaiju>-sheet.png
 node tools/models/render-defense.mjs [modelo]   # renderiza as defesas aliadas (construções, bateria costeira, base e mechs de rota): src/<modelo>-skin.js e assets/models/<modelo>-sheet.png
-node .claude/skills/verify-lane-reachability/scripts/check.mjs   # valida rotas e construções do mapa
+node tools/check.mjs                        # rode antes de cada commit: valida rotas, construções, baterias, a rota que os bots atribuem a cada jogador e o balanceamento (--fast pula o balanceamento, que simula por alguns minutos quando o jogo mudou)
+node tools/balance.mjs --save               # depois de uma mudança intencional de balanceamento: salva a nova referência em tools/balance-baseline.json
 node tools/sim.mjs --quick                  # simulação headless de balanceamento (.verify/artifacts/)
 node tools/sim.mjs --hero mage --players 3 --difficulty hard --map orla --seeds 4 --waves 20
 node tools/sim.mjs --party warrior,mage,archer --quick   # party mista (um assento por herói)

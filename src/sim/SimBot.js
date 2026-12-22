@@ -325,26 +325,18 @@ class SimBot {
     return { human, bots };
   }
 
-  // The lane a player's hero is in (laneDistances); none near the Keep. Sticky (scene.laneGuess): it switches only
-  // when another lane is clearly nearer, and a dead hero keeps it.
+  // The lane a player's hero is in (Pathing.laneDistances); none near the Keep or until one lane is clearly the nearest.
+  // Sticky (scene.laneGuess): it switches only when another lane is clearly nearer, and a dead hero keeps it.
   static heroLane(scene, pl) {
     const h = pl.hero, k = scene.keep, B = CONFIG.sim.bot, guess = scene.laneGuess;
     const cur = guess.has(pl) ? guess.get(pl) : null;
     if (!h.alive) return cur;
     if (Math.hypot(h.x - k.x, h.y - k.y) < B.laneKeepRadius) { guess.set(pl, null); return null; }
-    const ds = SimBot.laneDistances(h.x, h.y), best = ds.indexOf(Math.min(...ds));
-    const lane = cur == null || ds[best] < ds[cur] * B.laneSwitch ? best : cur;
+    const ds = scene.pathing.laneDistances(h.x, h.y), best = ds.indexOf(Math.min(...ds));
+    const rival = cur == null ? Math.min(...ds.filter((d, l) => l !== best)) : ds[cur];
+    const lane = ds[best] < rival * B.laneSwitch ? best : cur;
     guess.set(pl, lane);
     return lane;
-  }
-
-  // Each lane's distance (px) from (x, y): to its nearest lane tower (the one by the Keep excepted) or its spawn.
-  static laneDistances(x, y) {
-    return CONFIG.map.spawns.map((s, l) => {
-      let d = Math.hypot(x - CONFIG.px(s.x), y - CONFIG.px(s.y));
-      CONFIG.map.towers[l].forEach((t, i) => { if (i > 0) d = Math.min(d, Math.hypot(x - CONFIG.px(t.x), y - CONFIG.px(t.y))); });
-      return d;
-    });
   }
 
   // Ranged heroes stutter-step: while the next shot is still recharging, back off from melee enemies that are on the
@@ -715,7 +707,7 @@ class SimBot {
   }
 
   // ================================================================ tower placement
-  // Coverage of lane (dirt/bridge) tiles within `range` px of a footprint at (tx, ty), weighted toward the Keep.
+  // Coverage of lane (road) tiles within `range` px of a footprint at (tx, ty), weighted toward the Keep.
   // Cached per `range` on `scene.pathing` (rebuilt with each match) because base terrain and Keep distance never change during a match.
   coverage(tx, ty, range) {
     const sc = this.scene, p = this.scene.pathing, W = p.W, H = p.H;

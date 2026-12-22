@@ -163,7 +163,7 @@ BuildSystem.RES = {
   ok: { ok: true },
   oob: { ok: false, reason: 'Fora do mapa' },
   occupied: { ok: false, reason: 'Espaço ocupado' },
-  terrain: { ok: false, reason: 'Construa em praça, areia ou avenida' },
+  terrain: { ok: false, reason: 'Construa na areia ou na avenida' },
   nearKeep: { ok: false, reason: 'Muito perto da Base' },
   spawn: { ok: false, reason: 'Muito perto da fenda kaiju' },
   gold: { ok: false, reason: 'Créditos insuficientes', gold: true },

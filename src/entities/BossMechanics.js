@@ -194,7 +194,7 @@ Object.assign(Boss.prototype, {
       const s = sc.spawnEnemy(kind, p.x, p.y, mods);
       s.color = d.summonColor; s.redraw();
       s.isSummon = true; s.summoner = this;
-      s.lane = this.lane; s.viaBridge = this.viaBridge;
+      s.lane = this.lane; s.viaOuter = this.viaOuter;
     }
     if (n > 0 || alive > 0) this.hadSummons = true;
 

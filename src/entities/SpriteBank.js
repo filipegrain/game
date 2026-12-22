@@ -113,43 +113,10 @@ const SpriteBank = {
     for (const k in WORLD_SPRITES.units) sheet(this.unitKey(k), WORLD_SPRITES.units[k]);
   },
 
-  // Registers (once) and returns the south-facing idle Phaser animation key for `hero`, or null if unavailable.
-  idleAnim(scene, hero) {
-    const texKey = this.heroKey(hero), sheet = SPRITES.heroes[hero];
-    if (!sheet || !scene.textures.exists(texKey)) return null;
-    const animKey = texKey + '_idle';
-    if (!scene.anims.exists(animKey)) {
-      const start = sheet.anims.idle.south * sheet.cols;
-      scene.anims.create({
-        key: animKey,
-        frames: scene.anims.generateFrameNumbers(texKey, { start, end: start + sheet.cols - 1 }),
-        frameRate: this.view(hero).idleHz,
-        repeat: -1,
-      });
-    }
-    return animKey;
-  },
-
-  // The same for a Kaiju's resting loop (idle, or fly for one that never lands).
-  kaijuIdleAnim(scene, name) {
-    const key = this.kaijuKey(name), animKey = key + '_idle', clip = KaijuSprite.rest(SPRITES.kaijus[name]);
-    if (!scene.anims.exists(animKey)) {
-      scene.anims.create({ key: animKey, frames: this.kaijuFrames(name, clip).map(frame => ({ key, frame })), duration: KaijuSprite.view(name).len[clip] * 1000, repeat: -1 });
-    }
-    return animKey;
-  },
-  // The south-facing frame names of a Kaiju's clip.
-  kaijuFrames(name, clip) { return SPRITES.kaijus[name].clips[clip].map((_, i) => `${clip}_0_${i}`); },
-
-  // The same for a structure's idle, a turret's facing south.
-  structureIdleAnim(scene, name) {
-    const key = this.structureKey(name), animKey = key + '_idle';
-    if (!scene.anims.exists(animKey)) {
-      scene.anims.create({ key: animKey, frames: this.structureFrames(name).map(frame => ({ key, frame })), duration: StructureSprite.view(name).len.idle * 1000, repeat: -1 });
-    }
-    return animKey;
-  },
-  structureFrames(name) { const s = SPRITES.structures[name], row = StructureSprite.aims(s) ? 2 : 0; return s.clips.idle.map((_, i) => `idle_${row}_${i}`); },
+  // The front-facing resting frame the menus and wiki show as a still.
+  heroStill(hero) { const s = SPRITES.heroes[hero]; return s.anims.idle.south * s.cols; },
+  kaijuStill(name) { return KaijuSprite.rest(SPRITES.kaijus[name]) + '_0_0'; },
+  structureStill(name) { return `idle_${StructureSprite.aims(SPRITES.structures[name]) ? 2 : 0}_0`; },   // row 2: a turret facing south
 
   // Attack timing shared by Hero wind-up logic and simulation.
   attackTiming(hero, interval, cap) {

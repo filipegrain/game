@@ -19,6 +19,8 @@ No menu (**LITORAL DEFENSE**), escolha um Mech para ver suas 3 habilidades, 1 su
 - **+ ADICIONAR BOT** adiciona bots aliados na equipe (de 2 a 5 bots no lobby local), permitindo configurar o Mech (**TROCAR MECH**) e estilo de jogo (**ESTILO**).
 - **Co-op Online**: digite seu nome e clique em **CRIAR SALA** ou digite um código e clique em **ENTRAR**.
 
+No menu, **WIKI** abre as fichas de mechs, kaijus, defesas e módulos, e **MODELOS 3D** abre a página `models.html`: uma lista com todos os modelos 3D (mechs, chefes, kaijus e defesas); clique em um (ou use ↑ / ↓) para girá-lo, dar zoom e ver suas animações (o visualizador carrega o three.js via CDN).
+
 ## Controles
 
 | Entrada | Ação |
@@ -88,7 +90,8 @@ node server/test-clients.mjs                # testes do servidor co-op
 Flags da simulação: `--hero`, `--loadout`, `--party`, `--strategy`, `--seeds`, `--waves`, `--players`, `--difficulty`, `--map`, `--workers`, `--profile`, `--set path=valor`, `--full-json` (mantém o log bruto de cada run no JSON) e `--compare relatorio.json` (imprime deltas de ondas, mortes, DPS e flags). Sem `--strategy`, o sweep roda as estratégias padrão (`carry`, `turtle`, `economy`, `idle`; `keepRush` e `balanced` só com `--strategy`); `--players 5` ou `6` usa os cenários extras de `CONFIG.sim.extraScenarios`. O relatório sinaliza lutas de chefe com mediana abaixo de 20 s e taxa de vitórias fora da faixa de cada dificuldade. O JSON traz `config` na raiz e, por cenário, só os agregados; `--full-json` adiciona `runs`.
 
 ```
-assets/         modelos 3D dos 3 mechs, dos 6 chefes, dos 7 kaijus comuns, do Sub-Alfa e das 8 defesas aliadas com visualizador e as folhas de sprites renderizadas deles (assets/models/); nada aqui é carregado em tempo de execução
+assets/         modelos 3D dos 3 mechs, dos 6 chefes, dos 7 kaijus comuns, do Sub-Alfa e das 8 defesas aliadas com visualizador e as folhas de sprites renderizadas deles (assets/models/); o jogo não carrega nada daqui, só a página models.html abre os visualizadores
+models.html     página MODELOS 3D: lista de todos os modelos e o visualizador do escolhido
 src/scenes/     menu, lobby, loading, game, HUD, wiki, game over, editor de mapa
 src/entities/   mechs (heróis), kaijus, chefes, aliados, defesas, baterias, base, projéteis
 src/heroes/     kits de habilidades dos 3 mechs

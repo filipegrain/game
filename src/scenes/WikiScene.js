@@ -94,6 +94,7 @@ class WikiScene extends Phaser.Scene {
   // Cards per page for n entries: hero cards get 2 full-height columns per page; others up to 3-4 across.
   grid(n, entries) {
     if (entries && entries[0] && entries[0].hero) return { cols: 2, rows: 1, per: 2 };
+    if (entries && entries.some(e => e.pic.structure)) return { cols: 2, rows: 2, per: 4 };   // numbers, description and two specs need the room
     const cols = n <= 3 ? Math.max(1, n) : n === 4 ? 2 : n <= 9 ? 3 : 4;
     const rows = Math.min(WIKI.maxRows, Math.ceil(n / cols));
     return { cols, rows, per: cols * rows };
@@ -209,8 +210,7 @@ class WikiScene extends Phaser.Scene {
     const artW = tw * 0.54, cx = tx + artW / 2;
     const sheet = SPRITES.heroes[h], key = SpriteBank.heroKey(h);
     if (sheet && this.textures.exists(key)) {
-      const anim = SpriteBank.idleAnim(this, h);
-      const { o, scale, body } = this.fitted(key, anim, [0], cx, by + bh - 20, artW - 12, bh - 28, 40, 200);
+      const { o, scale, body } = this.fitted(key, SpriteBank.heroStill(h), cx, by + bh - 20, artW - 12, bh - 28, 40, 200);
       const footX = o.x + sheet.frameW * scale / 2, footY = by + bh - 20;
       this.shadowRing(g, footX, footY, Math.min(artW * 0.8, body.w * scale * 1.1), e.color);
     } else {
@@ -267,38 +267,36 @@ class WikiScene extends Phaser.Scene {
     g.lineStyle(2, color != null ? color : 0x9ca3af, 0.8); g.strokeEllipse(x, y, w, w * 0.26);
   }
 
-  // The bounding box (frame px) of every visible pixel over a texture's frames, so a picture can be fitted to
-  // what is drawn instead of the whole cell. Cached per id.
+  // The bounding box (frame px) of every visible pixel of a texture's frame, so a picture can be fitted to
+  // what is drawn instead of the whole cell. Cached per texture (each is always shown by the same frame).
   // alpha: the opacity a pixel needs to count (200 leaves out the soft cast shadow).
-  bounds(id, key, frames, alpha = 40) {
+  bounds(key, frame, alpha = 40) {
     const cache = WikiScene.boundsCache || (WikiScene.boundsCache = {});
-    id += '@' + alpha;
+    const id = key + '@' + alpha;
     if (cache[id]) return cache[id];
-    const tex = this.textures.get(key), b = { x0: Infinity, y0: Infinity, x1: -1, y1: -1 };
-    for (const name of frames) {
-      const f = tex.get(name), c = document.createElement('canvas');
-      c.width = f.realWidth; c.height = f.realHeight;   // a trimmed frame's pixels in their place
-      const ctx = c.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x, f.y, f.cutWidth, f.cutHeight);
-      const d = ctx.getImageData(0, 0, c.width, c.height).data;
-      for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
-        if (d[(y * c.width + x) * 4 + 3] < alpha) continue;
-        if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y;
-      }
+    const b = { x0: Infinity, y0: Infinity, x1: -1, y1: -1 };
+    const f = this.textures.getFrame(key, frame), c = document.createElement('canvas');
+    c.width = f.realWidth; c.height = f.realHeight;   // a trimmed frame's pixels in their place
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x, f.y, f.cutWidth, f.cutHeight);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+      if (d[(y * c.width + x) * 4 + 3] < alpha) continue;
+      if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y;
     }
-    if (b.x1 < 0) { const f = tex.get(frames[0]); Object.assign(b, { x0: 0, y0: 0, x1: f.realWidth, y1: f.realHeight }); }
+    if (b.x1 < 0) Object.assign(b, { x0: 0, y0: 0, x1: f.realWidth, y1: f.realHeight });
     b.w = b.x1 - b.x0 + 1; b.h = b.y1 - b.y0 + 1;
     return (cache[id] = b);
   }
 
-  // Draws an animation (or a still: anim null) scaled so its visible pixels fill a w × h area whose bottom centre is
+  // Draws a texture's frame as a still image scaled so its visible pixels fill a w × h area whose bottom centre is
   // (cx, bottom). The height and bottom fit pixels of at least `alpha`; the width and centring those of at least
   // `bodyAlpha` (default the same), so a soft shadow can stay inside the box without pulling the figure off centre.
   // Returns the object, its scale and the body bounds.
-  fitted(key, anim, frames, cx, bottom, w, h, alpha = 40, bodyAlpha = alpha) {
-    const id = anim || key, all = this.bounds(id, key, frames, alpha), body = this.bounds(id, key, frames, bodyAlpha);
+  fitted(key, frame, cx, bottom, w, h, alpha = 40, bodyAlpha = alpha) {
+    const all = this.bounds(key, frame, alpha), body = this.bounds(key, frame, bodyAlpha);
     const scale = Math.min(h / all.h, w / body.w);
-    const o = (anim ? this.add.sprite(0, 0, key, frames[0]).play(anim) : this.add.image(0, 0, key, frames[0])).setOrigin(0).setScale(scale);
+    const o = this.add.image(0, 0, key, frame).setOrigin(0).setScale(scale);
     o.setPosition(cx - (body.x0 + body.w / 2) * scale, bottom - (all.y1 + 1) * scale);
     this.content.add(o);
     return { o, scale, body };
@@ -313,22 +311,22 @@ class WikiScene extends Phaser.Scene {
     return t;
   }
 
-  // The entry's picture inside the box: an animated unit on a ring, an animated structure, or a skill/item icon.
+  // The entry's picture inside the box: a unit on a ring, a structure, or a skill/item icon.
   picture(g, e, bx, by, bw, bh) {
     const box = Math.min(bw, bh), cx = bx + bw / 2, cy = by + bh / 2, P = e.pic;
     const fallback = () => { g.save(); g.translateCanvas(cx, cy); drawShape(g, e.shape || 'circle', box * 0.22, e.color, { line: 2, lineColor: 0xffffff, lineAlpha: 0.8 }); g.restore(); };
     if (P.unit) {
       const kaiju = SPRITES.kaijus[P.unit], s = kaiju || WORLD_SPRITES.units[P.unit], key = kaiju ? SpriteBank.kaijuKey(P.unit) : SpriteBank.unitKey(P.unit);
       if (!s || !this.textures.exists(key)) { this.shadowRing(g, cx, by + bh - box * 0.16, box * 0.62, e.color); return fallback(); }
-      // A Kaiju's idle loop, or static frame 0, fitted with the ring at the unit's feet.
-      const m = box * 0.05, anim = kaiju ? SpriteBank.kaijuIdleAnim(this, P.unit) : null, up = kaiju && KaijuSprite.view(P.unit).lift ? box * 0.2 : 0;   // up: room for the ring under a flying one
-      const { o, scale, body } = this.fitted(key, anim, kaiju ? SpriteBank.kaijuFrames(P.unit, KaijuSprite.rest(kaiju)) : [0], cx, by + bh - m - up, bw - m * 2, bh - m * 2 - up);
+      // The unit's front-facing still, fitted with the ring at the unit's feet.
+      const m = box * 0.05, up = kaiju && KaijuSprite.view(P.unit).lift ? box * 0.2 : 0;   // up: room for the ring under a flying one
+      const { o, scale, body } = this.fitted(key, kaiju ? SpriteBank.kaijuStill(P.unit) : 0, cx, by + bh - m - up, bw - m * 2, bh - m * 2 - up);
       this.shadowRing(g, o.x + s.ox * scale, o.y + s.oy * scale, Math.min(bw * 0.7, body.w * scale * 0.8), e.color);
     } else if (P.structure) {
       const key = SpriteBank.structureKey(P.structure);
       if (!SPRITES.structures[P.structure] || !this.textures.exists(key)) return fallback();
       const m = box * 0.05;
-      this.fitted(key, SpriteBank.structureIdleAnim(this, P.structure), SpriteBank.structureFrames(P.structure), cx, by + bh - m, bw - m * 2, bh - m * 2);
+      this.fitted(key, SpriteBank.structureStill(P.structure), cx, by + bh - m, bw - m * 2, bh - m * 2);
     } else if (P.skill) {
       drawSkillIcon(g, P.skill, cx, cy, box * 0.26);
     } else if (P.item) {
@@ -509,7 +507,7 @@ class WikiScene extends Phaser.Scene {
         const A = E.types[k];
         return { name: A.name, color: A.color, sub: 'Afixo de elite', desc: affix[k] ? affix[k](A) : '', pic: { item: { shape: 'hexagon', color: A.color } } };
       }),
-      { name: 'Tenente', color: 0xff4040, shape: 'square', sub: 'A partir da onda ' + L.from + '  ·  ' + L.types.map(t => CONFIG.enemies[t].name).join(' ou '),
+      { name: L.name, color: L.color, shape: 'square', sub: 'A partir da onda ' + L.from + '  ·  ' + L.types.map(t => CONFIG.enemies[t].name).join(' ou '),
         desc: `Um mini-chefe de elite liderando uma avenida: ×${L.hp} vida, ×${L.dmg} dano, ${L.affixes} afixos, ×${L.gold} recompensa. Resiste a atordoamentos e empurrões.`, pic: { unit: L.sprite } },
       ...Object.keys(M).map(k => ({ name: M[k].name + ' (onda)', color: 0xff7ab0, sub: 'Modificador de onda', desc: M[k].desc[0].toUpperCase() + M[k].desc.slice(1) + '.', pic: { item: { shape: 'diamond', color: 0xff7ab0 } } })),
     ];
@@ -534,7 +532,7 @@ class WikiScene extends Phaser.Scene {
   static towerEntry() {
     const t = CONFIG.tower;
     return {
-      name: 'Bateria Costeira', color: 0x6fb6ff, sub: 'Fixa no mapa',
+      name: t.name, color: t.color, sub: 'Fixa no mapa',
       stats: 'Vida ' + t.hp + '  ·  Dano ' + t.damage + ' × ' + t.rate + '/s  ·  Alcance ' + t.range + '  ·  Armadura ' + t.armor +
         '\nRegenera ' + WIKI_PCT(t.regenPct) + ' vida máx./s  ·  +' + WIKI_PCT(CONFIG.keep.towerScaling) + ' vida e dano por nível da Base',
       desc: t.desc, pic: { structure: 'laneTower' },
@@ -544,7 +542,7 @@ class WikiScene extends Phaser.Scene {
   static keepEntry() {
     const K = CONFIG.keep;
     return {
-      name: 'Base de Defesa', color: 0xffd23f, sub: 'Novo nível a cada ' + K.unlockEvery + ' ondas  ·  Nível 2 custa ' + K.cost.base + ' créditos (×' + K.cost.growth + ' por nível)',
+      name: K.name, color: K.color, sub: 'Novo nível a cada ' + K.unlockEvery + ' ondas  ·  Nível 2 custa ' + K.cost.base + ' créditos (×' + K.cost.growth + ' por nível)',
       stats: 'Vida ' + K.hp + ' (+' + K.hpPerLevel + ' por nível)' +
         '\nDisparos a partir do nível ' + K.attack.from + ': ' + K.attack.damage + ' de dano (+' + WIKI_PCT(K.attack.damageGrowth) + '/nível), alcance ' + K.attack.range +
         '\nRepara a si mesma e estruturas próximas a partir do nível ' + K.repair.from + ': ' + K.repair.base + ' vida/s (+' + K.repair.perLevel + '/nível)',

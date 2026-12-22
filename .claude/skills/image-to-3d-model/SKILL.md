@@ -93,6 +93,7 @@ Then validate the file: `node $S/validate.mjs <id>` must give 0 errors and 0 war
 
 ## 7. Hand over
 
+- For a new model, add it to `GROUPS` in `models.html` (menu, MODELOS 3D), with its `CONFIG` entry for the name and colour. A model missing there gives no error; it just never shows on the page.
 - Update `README.md` if it lists the models or builders, and delete `.verify/<id>/`, but only what you put there. If the only copy of the reference is in it, leave that.
 - Do not commit unless asked. The model does not change the game by itself: `node tools/models/render-skin.mjs <hero>` renders it into `src/<hero>-skin.js`, the sprites players see. For a new character, offer that instead of just doing it. For one of the three heroes, whose sprites already come from their models, run it after changing the model, or the game keeps the old look; then playtest with the `verify-castle-defense` skill.
 - Tell the user: the viewer path, which clips exist, the worst overlap left, where the model differs from the image, and which parts you invented.

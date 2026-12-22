@@ -307,7 +307,7 @@ const CONFIG = {
   elites: {
     from: 5, chance: 0.03, perWave: 0.005, max: 0.14, affixes: 1,
     hp: 2.4, dmg: 1.3, gold: 4, scale: 1.3, knockResist: 2,
-    lieutenant: { from: 8, types: ['brute', 'grunt'], sprite: 'tenente', hp: 10, dmg: 1.8, gold: 25, scale: 1.8, affixes: 2, knockResist: 4, stunMul: 0.6 },
+    lieutenant: { name: 'Sub-Alfa (Tenente)', color: 0xff5050, from: 8, types: ['brute', 'grunt'], sprite: 'tenente', hp: 10, dmg: 1.8, gold: 25, scale: 1.8, affixes: 2, knockResist: 4, stunMul: 0.6 },
     types: {
       hasted: { name: 'Acelerado', color: 0xffd23f, speed: 1.35, rate: 1.35 },
       shielded: { name: 'Blindado', color: 0x60a5fa, shield: 0.6 },                 // a shield of this share of max HP soaks hits first
@@ -650,6 +650,7 @@ const CONFIG = {
   // reached (missed ones pile up) and costs `cost.base × cost.growth^(level-2)`. Every level adds flat creep, lane tower
   // and Keep stats; arrows start at `attack.from`, repair at `repair.from`, both growing per level.
   keep: {
+    name: 'Base de Defesa', color: 0xffd23f,
     desc: 'Base de Defesa costeira: derrota se cair, mas fica protegida enquanto houver baterias costeiras de pé. Compre níveis para fortalecer mechs, baterias, torres construídas e a Base.',
     hp: 1600, hpPerLevel: 400,
     unlockEvery: 5,                  // waves per new level: level 2 at wave 5, level 3 at wave 10, ...
@@ -665,6 +666,7 @@ const CONFIG = {
     repairRadius: 1200,  // a repairing Keep also repairs structures this close (px), same HP/s
   },
   tower: {               // allied lane tower (fixed on the map; destroyed for good)
+    name: 'Bateria Costeira', color: 0x6fb6ff,
     desc: 'Bateria Costeira fixa na rota, destruída em definitivo se cair. Enquanto alguma estiver de pé, a Base fica protegida.',
     hp: 1600, armor: 6, range: 390, damage: 78, rate: 1.2, projSpeed: 750,
     regenPct: 0.01,      // allied lane towers: max HP per second, always on (scaled by CONFIG.diff.towerRegenMul)

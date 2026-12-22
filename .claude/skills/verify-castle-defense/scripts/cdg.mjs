@@ -113,17 +113,19 @@ async function worldToGame(c, wx, wy) {
   return evaluate(c, `(() => { const gs = game.scene.getScene('GameScene'); if (!game.scene.isActive('GameScene')) throw new Error('GameScene not active'); return gs.toScreen(${wx}, ${wy}); })()`);
 }
 
-async function mouse(c, type, x, y, button = 'none') {
-  const p = await toCss(c, x, y);
+async function mouse(c, type, x, y, button = 'none') { await mouseCss(c, type, await toCss(c, x, y), button); }
+
+async function mouseCss(c, type, p, button = 'none') {
   const buttons = { none: 0, left: 1, right: 2, middle: 4 }[button];
   await c.send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button, buttons: type === 'mouseReleased' ? 0 : buttons, clickCount: type === 'mouseMoved' ? 0 : 1 });
 }
 
 async function click(c, x, y, button = 'left') {
-  await mouse(c, 'mouseMoved', x, y);
-  await mouse(c, 'mousePressed', x, y, button);
+  const p = await toCss(c, x, y);   // once: the press may leave the game's page (MODELOS 3D), where `game` is gone
+  await mouseCss(c, 'mouseMoved', p);
+  await mouseCss(c, 'mousePressed', p, button);
   await sleep(30);
-  await mouse(c, 'mouseReleased', x, y, button);
+  await mouseCss(c, 'mouseReleased', p, button);
 }
 
 function keyInfo(code) {

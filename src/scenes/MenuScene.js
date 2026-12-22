@@ -40,16 +40,13 @@ const MENU = {
 };
 
 // A hero standing on a ring in its colour (menu cards, loading screen): the shadow and ring go into `g`, the
-// idle sprite (feet at x, fy) is returned, or null when the hero has no sheet.
+// still image of it facing front (feet at x, fy) is returned, or null when the hero has no sheet.
 function addHeroOnRing(scene, g, hero, x, fy, ringW, scale) {
   const color = CONFIG.heroes[hero].color, ringH = ringW / 4;
   g.fillStyle(0x000000, 0.4); g.fillEllipse(x, fy, ringW, ringH);
   g.lineStyle(Math.max(2, Math.round(ringW / 60)), color, 0.9); g.strokeEllipse(x, fy, ringW, ringH);
   if (!scene.textures.exists(SpriteBank.heroKey(hero))) return null;
-  const s = SpriteBank.anchorHero(scene.add.sprite(x, fy, SpriteBank.heroKey(hero), 0), hero).setScale(scale);
-  const anim = SpriteBank.idleAnim(scene, hero);
-  if (anim) s.play(anim);
-  return s;
+  return SpriteBank.anchorHero(scene.add.image(x, fy, SpriteBank.heroKey(hero), SpriteBank.heroStill(hero)), hero).setScale(scale);
 }
 
 // A full-screen scene's text button (menu, wiki), added to `layer`: lights up on hover, clicks with a sound.
@@ -153,9 +150,10 @@ class MenuScene extends Phaser.Scene {
       this.btn(L, x0, y, bw, bh, 'CANCELAR', () => this.backToLobby(), 0x102033, 0x1e3a5f, 13);
       this.confirmBtn = this.btn(L, x0 + bw + gap, y, bw, bh, 'CONCLUIR', () => this.confirm(), 0x24563a, 0x7cf29a, 13);
     } else {
-      const bw = 148, gap = 14, x0 = (CONFIG.VIEW_W - (bw * 2 + gap)) / 2;
+      const bw = 148, gap = 14, x0 = (CONFIG.VIEW_W - (bw * 3 + gap * 2)) / 2;
       this.btn(L, x0, y, bw, bh, 'CONTROLES', () => this.openControls(), 0x102033, 0x1e3a5f, 12);
       this.btn(L, x0 + (bw + gap), y, bw, bh, 'WIKI', () => this.scene.start('WikiScene', { from: 'menu' }), 0x102033, 0x1e3a5f, 12);
+      this.btn(L, x0 + (bw + gap) * 2, y, bw, bh, 'MODELOS 3D', () => { location.href = 'models.html' + location.search; }, 0x102033, 0x1e3a5f, 12);
       // Subtle map editor shortcut in the header bar, keeping the main footer focused.
       this.btn(L, CONFIG.VIEW_W - MENU.side - CONFIG.ui.fullscreen.w - 8 - 94, 3, 94, 22, 'EDITOR', () => this.scene.start('MapEditorScene'), 0x0b1622, 0x1e3a5f, 10);
       this.confirmBtn = this.btn(L, CONFIG.VIEW_W - MENU.side - 190, y - 3, 190, 44, 'JOGAR  ▸', () => this.confirm(), 0x7a2a2a, 0xff6060, 16);

@@ -1,5 +1,5 @@
 // Online co-op server: `node server/server.mjs [--port 8080] [--grace 60] [--setup]`.
-// One port serves the game's files (index.html and src/** only) and the WebSocket at /ws, so one tunnel URL carries
+// One port serves the game's files (index.html, models.html, src/** and the 3D model viewers only) and the WebSocket at /ws, so one tunnel URL carries
 // both. Lobbies live on this thread; each started room runs the game in its own worker (server/room.mjs).
 //   --grace S   a running room whose players have all disconnected is kept S seconds for them to rejoin
 //   --setup     lets the host's start message carry a test `setup` (late wave, levels, gold, bots); off in play
@@ -49,6 +49,10 @@ const LOBBY_GRACE_MS = S.lobbyGrace * 1000;   // a lobby seat whose connection d
 // ------------------------------------------------------------------ static files
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.css': 'text/css' };
 
+const PAGES = new Set(['index.html', 'models.html'].map(f => path.join(REPO, f)));
+const VIEWERS = path.join(REPO, 'assets', 'models');   // models.html shows the *-viewer.html files in here
+const isPublic = (file) => PAGES.has(file) || file.startsWith(SRC + path.sep) || (path.dirname(file) === VIEWERS && file.endsWith('-viewer.html'));
+
 function serveStatic(req, res) {
   const fail = (code) => { res.writeHead(code, { 'content-type': 'text/plain' }); res.end(String(code)); };
   if (req.method === 'PUT' && req.url === MAP_URL) return saveMap(req, res, fail);
@@ -56,7 +60,7 @@ function serveStatic(req, res) {
   let rel;
   try { rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).slice(1) || 'index.html'; } catch { return fail(400); }
   const file = path.resolve(REPO, rel);
-  if (file !== path.join(REPO, 'index.html') && !file.startsWith(SRC + path.sep)) return fail(404);
+  if (!isPublic(file)) return fail(404);
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return fail(404);
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'content-length': st.size, 'cache-control': 'no-cache' });

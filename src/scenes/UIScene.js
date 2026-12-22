@@ -597,7 +597,7 @@ class UIScene extends Phaser.Scene {
   updateStructure(s) {
     if (s === this.gs.keep) {
       const d = s.def, n = s.next;
-      this.setText(this.selTitle, 'selT', 'Base de Defesa — Nível ' + s.level);
+      this.setText(this.selTitle, 'selT', CONFIG.keep.name + ' — Nível ' + s.level);
       this.setText(this.selInfo, 'selI', 'Vida ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '   Unidades ' + this.gs.creepCount() +
         '\nUnidades +' + Math.round((d.creepMul - 1) * 100) + '%  Baterias +' + Math.round((d.towerMul - 1) * 100) + '%' + (d.attack ? '  Disparos ' + d.attack.damage : ''));
       this.setText(this.selUp.txt, 'selU', s.canUpgrade ? 'Evoluir ' + n.cost + ' CR' : 'Onda ' + s.unlockWave);
@@ -637,7 +637,7 @@ class UIScene extends Phaser.Scene {
         'Veloc. ' + Math.round(u.moveSpeed) + (u.stats.cdr ? '   Recarga -' + Math.round(u.stats.cdr * 100) + '%' : ''),
       ];
     } else if (u.isTower) {
-      title = 'Bateria Costeira' + lane;
+      title = CONFIG.tower.name + lane;
       lines = [
         'Vida ' + Math.ceil(u.hp) + ' / ' + u.maxHp + '  (+' + Math.round(u.maxHp * CONFIG.tower.regenPct) + '/s)   Armadura ' + u.armor,
         'Dano ' + Math.round(u.damage) + '   Alcance ' + u.range + '   Cadência ' + CONFIG.tower.rate.toFixed(2) + '/s',

@@ -19,7 +19,7 @@ Preconditions:
 
 - A fresh `launch`, with `doctor` reporting `scenes: ["MenuScene"]`.
 
-- **Menu proof.** Run `node $CDG shot start-game/menu.png`. The screenshot shows the three hero cards stacked on the left with their idle sprites, the skill grid with each skill's two ascension tiers and the Ultimate row, and the best score line.
+- **Menu proof.** Run `node $CDG shot start-game/menu.png`. The screenshot shows the three hero tabs in a row at the top left with the selected hero's still image large below them, the skill grid with each skill's two ascension tiers and the Ultimate row, and the best score line.
 - **Click flow.** Run `node $CDG start mage freeze,gravity,pool,golem`. This clicks the Mage tab at the top of the left panel (218,61), clears any remembered regular picks, clicks the three skill cards and the ultimate (`MENU.layout(hero)`, see `cdg.mjs`), PLAY and the lobby's START, then waits through `LoadingScene`. Without a list it picks the first three regular skills and the first ultimate. It prints `{"hero":"mage","gold":200}`; `hero.skillIds` is `{Q:'freeze',W:'gravity',E:'pool',R:'golem'}`.
 - **State.** Run `node $CDG state`. `active` is `["GameScene","UIScene"]`, `wave` is 0, `nextWaveIn` is just under `CONFIG.waves.firstDelay`, 8 lane towers stand, `gold` matches `CONFIG.startGold`, and the hero is at level 1 with full hp.
 - **Enter flow.** Relaunch, click three skill cards (the remembered ultimate stays picked), then `node $CDG key Enter`, `node $CDG wait "game.scene.isActive('LobbyScene')"`, `node $CDG key Enter` and `node $CDG wait "game.scene.isActive('GameScene')"`. `state` shows warrior with 200 gold.

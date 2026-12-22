@@ -150,7 +150,7 @@ class GameOverScene extends Phaser.Scene {
     const rows = [[hd.name, t.hero, hd.color], ['Baterias Costeiras', s.dmg.laneTowers, 0x93c5fd], ['Aliados', s.dmg.creeps, 0x86efac]];
     if (s.dmg.teammates) rows.splice(1, 0, ['Colegas', s.dmg.teammates, 0x38bdf8]);
     for (const type in s.dmg.buildings) rows.push([CONFIG.buildings[type] ? CONFIG.buildings[type].name : type, s.dmg.buildings[type], CONFIG.buildings[type] && CONFIG.buildings[type].core || GO.team]);
-    rows.push(['Base de Defesa', s.dmg.keep, 0xffe08a]);
+    rows.push([CONFIG.keep.name, s.dmg.keep, 0xffe08a]);
     for (const [label, v, c] of rows) this.row(p, label, fmtN(v), pct(v, all), { bar: all > 0 ? v / all : 0, barColor: c });
 
     this.head(p, 'MECH');
@@ -160,7 +160,7 @@ class GameOverScene extends Phaser.Scene {
     if (foe) this.row(p, 'Maior ameaça', this.enemyName(foe), pct(s.takenBy[foe], s.taken.hero));
 
     this.head(p, 'ESTRUTURAS E ALIADOS  (dano sofrido)');
-    this.row(p, 'Base de Defesa', fmtN(s.taken.keep));
+    this.row(p, CONFIG.keep.name, fmtN(s.taken.keep));
     this.row(p, 'Baterias Costeiras', fmtN(s.taken.towers), s.towersLost + '/' + s.towersTotal + ' perdidas', { color: s.towersLost ? GO.bad : GO.value });
     this.row(p, 'Defesas', fmtN(s.taken.buildings), s.buildingsLost ? s.buildingsLost + ' perdidas' : '');
     this.row(p, 'Aliados', fmtN(s.taken.creeps));

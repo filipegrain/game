@@ -301,8 +301,10 @@ const CONFIG = {
     enrage: { after: 150, perSec: 0.02 },   // a wave still alive after 150 s hits harder: +2% enemy damage per s past it
     skipGoldMul: 2,            // manual skip pays this × the seconds left on the interval
     earlyHp: { mul: 0.30, holdWaves: 3, fadeToWave: 10 },   // waves 1-3 have +30% HP, fading linearly to +0% at wave 10
-    baseCount: 40,             // enemies in wave 1 (all spawns together)
-    countPerWave: 11,          // + this many per wave after
+    baseCount: 20,             // enemies in wave 1 (all spawns together)
+    countPerWave: 5.5,         // + this many per wave after
+    // Few but strong: multipliers on every regular enemy's stats and bounty (WaveManager.planWave's regMods; not on bosses).
+    regular: { hp: 2, dmg: 1.2, gold: 2 },
     enemyMul: 1.15,            // flat multiplier on enemy hp and damage
     scaling: 1.0,              // how fast waves ramp: e = (wave-1) * scaling
     hpLinear: 0.18,            // hp mul = enemyMul * (1 + hpLinear*e) * hpExp^e
@@ -311,7 +313,7 @@ const CONFIG = {
     speedPerWave: 0.012,
     speedCap: 1.35,
     bossEvery: 5,              // every Nth wave is a boss wave
-    bossReplaces: 24,          // regular enemies removed from the wave per boss
+    bossReplaces: 12,          // regular enemies removed from the wave per boss
     bossTiers: [{ from: 5, count: 1 }, { from: 25, count: 2 }],   // bosses per boss wave
     finalWave: 30,             // clearing this wave wins the run; it brings the final boss (a `final` def in CONFIG.bosses) instead of the bag's
     bossStagger: 35,           // s between the bosses of one wave (each in its own lane)
@@ -345,7 +347,7 @@ const CONFIG = {
     },
     carrier: {
       desc: 'Kaiju bio-mineral veloz que foge pela rota carregando módulos raros.',
-      name: 'Portador Dourado', shape: 'diamond', color: 0xfacc15, radius: 13, hp: 280, speed: 175, damage: 1, range: 20, rate: 0.5, armor: 2, aggro: 60, gold: 120, noAttack: true,
+      name: 'Portador Dourado', shape: 'diamond', color: 0xfacc15, radius: 13, hp: 280, speed: 175, damage: 1, range: 20, rate: 0.5, armor: 2, aggro: 60, gold: 60, noAttack: true,
     },
   },
 
@@ -359,7 +361,7 @@ const CONFIG = {
   elites: {
     from: 5, chance: 0.03, perWave: 0.005, max: 0.14, affixes: 1,
     hp: 2.4, dmg: 1.3, gold: 4, scale: 1.3, knockResist: 2,
-    lieutenant: { name: 'Sub-Alfa (Tenente)', color: 0xff5050, from: 8, types: ['brute', 'grunt'], sprite: 'tenente', hp: 10, dmg: 1.8, gold: 25, scale: 1.8, affixes: 2, knockResist: 4, stunMul: 0.6 },
+    lieutenant: { name: 'Sub-Alfa (Tenente)', color: 0xff5050, from: 8, types: ['brute', 'grunt'], sprite: 'tenente', hp: 5, dmg: 0.9, gold: 12.5, scale: 1.8, affixes: 2, knockResist: 4, stunMul: 0.6 },
     types: {
       hasted: { name: 'Acelerado', color: 0xffd23f, speed: 1.35, rate: 1.35 },
       shielded: { name: 'Blindado', color: 0x60a5fa, shield: 0.6 },                 // a shield of this share of max HP soaks hits first
@@ -383,7 +385,7 @@ const CONFIG = {
     hard: {
       name: 'Difícil',
       desc: 'Kaijus mais rápidos, resistentes e letais, economia apertada e chefes duplos mais cedo. Exige domínio para vencer.',
-      ramp: 1.38, elite: 2.20, hpMul: 1.42, dmgMul: 1.90,
+      ramp: 1.38, elite: 2.20, hpMul: 1.25, dmgMul: 1.90,
       speedMul: 1.08, goldMul: 0.80, respawnMul: 1.25, towerRegenMul: 0.5, doubleBossFrom: 20,
     },
   },
@@ -424,7 +426,7 @@ const CONFIG = {
       hint: 'sua couraça pulsa em sintonia com o enxame e o vórtice',
       mechanics: ['vortexSummon'],
       ranged: true, projSpeed: 480, projKind: 'ball', keepRange: 220, kiteMul: 0.85,
-      summonEvery: 10.5, summonFirst: 4, summonWindup: 1.25, summonRadius: 85, summonCount: 7, summonCap: 14, summonColor: 0xcbb6f0, summonHpMul: 0.45,
+      summonEvery: 10.5, summonFirst: 4, summonWindup: 1.25, summonRadius: 85, summonCount: 4, summonCap: 7, summonColor: 0xcbb6f0, summonHpMul: 0.45,
       vortexAcquireRange: 480, vortexRadius: 230, vortexTime: 5.5, vortexPull: 78, vortexDps: 18,
       puddleCount: 3, puddleRadius: 82, puddleTime: 5.5, puddleDps: 24, puddleSlow: 0.68, puddleEnemyHaste: 1.35,
       shellMul: 0.6, shellMinSummons: 2, breakExpose: 4.0, breakExposeMul: 1.75, breakSlow: 0.6,
@@ -807,7 +809,7 @@ const CONFIG = {
     stalker: { name: 'Propulsores Costeiros', color: 0x38bdf8, shape: 'square', stats: { speed: 25, critChance: 0.12 } },
     edge: { name: 'Mira Crítica', color: 0xfb7185, shape: 'triangle', stats: { critDamage: 0.3 } },
     aegis: { name: 'Escudo Égide', color: 0x93c5fd, shape: 'hexagon', heroes: ['warrior'], stats: { armor: 10, hp: 180, shield: 0.09, thorns: 0.2 }, effect: { recharge: 12, minRecharge: 2 } },
-    bloodstone: { name: 'Nanorrobôs de Reparo', color: 0xef4444, shape: 'diamond', heroes: ['warrior'], stats: { hp: 150, hpRegen: 7, damage: 14, killHeal: 0.008 } },
+    bloodstone: { name: 'Nanorrobôs de Reparo', color: 0xef4444, shape: 'diamond', heroes: ['warrior'], stats: { hp: 150, hpRegen: 7, damage: 14, killHeal: 0.016 } },
     hourglass: { name: 'Resfriador de Núcleo', color: 0xe8d9a0, shape: 'hexagon', stats: { cdr: 0.09 } },
     fang: { name: 'Sifão Bioenergético', color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.07, skillLifesteal: 0.02 } },   // lifesteal: basic attacks; skillLifesteal: skill hits
     spellblade: { name: 'Capacitor de Pulso', color: 0xc084fc, shape: 'triangle', heroes: ['warrior', 'mage'], stats: { spellblade: 1 }, effect: { window: 4 } },
@@ -818,7 +820,7 @@ const CONFIG = {
   itemPickCount: 4,   // offered per pick; items whose capped stats are all at itemCaps are never offered
   itemReroll: { base: 50, growth: 1.5 },   // a new offer costs base x growth^(re-rolls already bought this run) gold
   itemPickOwnedWeight: 1,   // pick weight = 1 + item level x this (owned items show up more)
-  itemCaps: { cdr: 0.36, lifesteal: 0.21, skillLifesteal: 0.06, thorns: 0.8, critChance: 0.6, critDamage: 0.6, shield: 0.36, ward: 0.18, killHeal: 0.05, spellblade: 3, skillDamage: 1.2, itemDamage: 280, attackCdr: 0.15 },
+  itemCaps: { cdr: 0.36, lifesteal: 0.21, skillLifesteal: 0.06, thorns: 0.8, critChance: 0.6, critDamage: 0.6, shield: 0.36, ward: 0.18, killHeal: 0.1, spellblade: 3, skillDamage: 1.2, itemDamage: 280, attackCdr: 0.15 },
 
   // ---------------------------------------------------------------- BOSS RELICS
   // Offered once per boss wave cleared (1 of relicPickCount random unowned relics).
@@ -828,7 +830,7 @@ const CONFIG = {
     unstable: { name: 'Reator Instável', color: 0xf97316, desc: '+15% de redução de recarga e +20% de dano de habilidades, mas cada conjuração consome 6% da vida atual.', cdr: 0.15, skillDmg: 0.2, hpCost: 0.06 },
     cryoShatter: { name: 'Estilhaço Criogênico', color: 0x67e8f9, desc: 'Kaijus desacelerados ou congelados sofrem +15% de dano e explodem ao morrer causando dano em área.', slowVuln: 0.15, shatterRadius: 75, shatterMul: 0.14, shatterCapBase: 65, shatterCapPerLevel: 8, shatterCd: 0.35 },
     warEng: { name: 'Engenharia de Guerra', color: 0xfacc15, desc: 'Estruturas têm +20% de vida e dano. Torres destruídas explodem em área e devolvem 45% do custo.', structMul: 0.2, explodeRadius: 150, explodeDmg: 180, refund: 0.45 },
-    kaijuHarvest: { name: 'Colheita Abissal', color: 0x4ade80, desc: '+15% de créditos por abates e eliminações restauram 0,6% da vida máxima do Mech.', bountyMul: 0.15, killHeal: 0.006 },
+    kaijuHarvest: { name: 'Colheita Abissal', color: 0x4ade80, desc: '+15% de créditos por abates e eliminações restauram 1,2% da vida máxima do Mech.', bountyMul: 0.15, killHeal: 0.012 },
     kineticBarrier: { name: 'Blindagem Cinética', color: 0x93c5fd, desc: 'Ganha +12 de armadura e todo ataque básico reduz a recarga das habilidades em 0,08s extra.', armor: 12, attackCdr: 0.08 },
     orbitalSalvo: { name: 'Salva Orbital', color: 0xef4444, desc: 'A cada 10s um raio orbital cai sobre o kaiju mais forte próximo causando dano massivo em área.', every: 10, range: 650, radius: 130, dmgBase: 110, adMul: 1.1 },
     vanguardLink: { name: 'Elo de Vanguarda', color: 0xc084fc, desc: 'Mechs de patrulha aliados recebem +50% de vida e dano, e você recebe +15% de dano perto de aliados.', allyMul: 0.5, auraRange: 260, heroDmg: 0.15 },
@@ -858,7 +860,7 @@ const CONFIG = {
   events: {
     from: 4, every: 4, delay: 5,
     supply: { name: 'Cápsula de Suprimentos', color: 0x38bdf8, radius: 110, holdTime: 6, duration: 35, gold: 90, desc: 'Permaneça dentro da zona na praia para resgatar créditos e 1 Módulo.' },
-    carrier: { name: 'Portador Dourado', color: 0xfacc15, hpMul: 1.6, duration: 60, escapeDist: 52, gold: 130, freeRerolls: 2, desc: 'Abata o Kaiju Dourado antes que escape para ganhar créditos e 2 Sorteios!' },
+    carrier: { name: 'Portador Dourado', color: 0xfacc15, hpMul: 0.8, duration: 60, escapeDist: 52, gold: 130, freeRerolls: 2, desc: 'Abata o Kaiju Dourado antes que escape para ganhar créditos e 2 Sorteios!' },
     battery: { name: 'Bateria Sob Cerco', color: 0x4ade80, regenBonus: 0.03, rewardMul: 0.15, desc: 'Proteja a Bateria Costeira marcada até o fim da onda para fortalecer as estruturas.' },
   },
 
@@ -872,6 +874,8 @@ const CONFIG = {
     repathFrac: 0.22,
     separateStrength: 90,    // push-apart speed factor (px/s at full overlap)
     separateMinMul: 0.85,    // units start pushing apart inside this fraction of their combined radii
+    enemySpread: 1.4,        // the same for enemies: their bodies are drawn far wider than their radius, so they keep more room
+    enemySpreadStrength: 150,
     separateHeroPush: 0.2,   // heroes are pushed this fraction as hard as other units
     separateMaxOverlaps: 8,  // cap on pair pushes counted per unit in one separateUnits call
   },
@@ -945,7 +949,7 @@ const CONFIG = {
   },
 
   score: {
-    perWave: 150, perKill: 3, perLevel: 75, perSecond: 0.75, bestKey: 'cd_best_hard',   // key name kept so best scores from the old Hard mode carry over
+    perWave: 150, perKill: 6, perLevel: 75, perSecond: 0.75, bestKey: 'cd_best_hard',   // key name kept so best scores from the old Hard mode carry over
     historyKey: 'cd_runs', historyMax: 20
   },   // last runs' summaries, compared on the game-over screen
 

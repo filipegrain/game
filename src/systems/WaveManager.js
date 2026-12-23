@@ -135,8 +135,8 @@ class WaveManager {
       : null;
     const mods = this.mods(n);
     const regMods = Object.assign({}, mods, {
-      hp: mods.hp * CONFIG.coop.enemyHp[this.scene.players.length - 1] * mods.ramp * (mod.hp || 1),
-      gold: mods.gold * (mod.gold || 1), speed: mods.speed * (mod.speed || 1), rate: mod.rate || 1, armor: mod.armor || 0,
+      hp: mods.hp * W.regular.hp * CONFIG.coop.enemyHp[this.scene.players.length - 1] * mods.ramp * (mod.hp || 1),
+      dmg: mods.dmg * W.regular.dmg, gold: mods.gold * W.regular.gold * (mod.gold || 1), speed: mods.speed * (mod.speed || 1), rate: mod.rate || 1, armor: mod.armor || 0,
     });
     return { n, list, bossList, lieutenant, count: regular + bossList.length + (lieutenant ? 1 : 0), mods, regMods, modifier };
   }

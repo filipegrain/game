@@ -277,7 +277,7 @@ function drawPolymorphSphere(g) {
 
 // Light push-apart between units of the same team (units never block each other).
 // Cell-pair half-stencil walk (no closures, no Math.floor, capped overlaps per unit) to avoid O(N^2) spikes in bottlenecks.
-function separateUnits(list, grid, strength = CONFIG.grid.separateStrength, dt = 0.016, skipHeroes = false) {
+function separateUnits(list, grid, strength, minMul, dt, skipHeroes = false) {
   if (grid.count < 2) return;
   const G = CONFIG.grid;
   for (let i = 0; i < list.length; i++) {
@@ -291,7 +291,7 @@ function separateUnits(list, grid, strength = CONFIG.grid.separateStrength, dt =
   const pushPair = (a, b) => {
     if (a._sc >= maxOverlaps && b._sc >= maxOverlaps) return;
     const dx = b.x - a.x, dy = b.y - a.y;
-    const min = (a.radius + b.radius) * G.separateMinMul;
+    const min = (a.radius + b.radius) * minMul;
     const d2 = dx * dx + dy * dy;
     if (d2 >= min * min || d2 < 0.0001) return;
     const d = Math.sqrt(d2);

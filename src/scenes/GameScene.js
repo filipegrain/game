@@ -779,8 +779,9 @@ class GameScene extends Phaser.Scene {
     Feel.owner = null;
 
     Combat.rebuildEnemies(); Combat.rebuildPlayers();
-    separateUnits(this.enemies, Combat.egrid, CONFIG.grid.separateStrength, dt);
-    separateUnits(this.allies, Combat.ugrid, CONFIG.grid.separateStrength, dt, true);
+    const G = CONFIG.grid;
+    separateUnits(this.enemies, Combat.egrid, G.enemySpreadStrength, G.enemySpread, dt);
+    separateUnits(this.allies, Combat.ugrid, G.separateStrength, G.separateMinMul, dt, true);
 
     compactAlive(this.enemies);
     compactAlive(this.allies);

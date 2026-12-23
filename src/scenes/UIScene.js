@@ -1,7 +1,7 @@
 // HUD overlay: top bar, hero panel, minimap, build panel, level-up item picks, tooltips, notices. It shows the local
 // player (gs.me): its gold, hero and level-up choices; per-player events carry their Player or hero and the HUD
 // ignores the other players'. In co-op nothing pauses and nobody skips: SKIP and AUTO are hidden, the pause button and
-// key open the same overlay as a MENU over the running game, and the level-up picks dock at the left side (DOCK).
+// key open the same overlay as a MENU over the running game, and the level-up picks wait behind an icon at the left side (DOCK_CHIP, DOCK).
 
 const FONT = 'Arial, Helvetica, sans-serif';
 // Off-screen arrows (bosses, teammates): inset of the arrow line from the playfield edges, and the gap between arrows.
@@ -42,7 +42,8 @@ const HERO_PANEL = {                            // bottom bar, from CONFIG.ui (t
   h: CONFIG.ui.heroH,
 };
 const TOP_BAR = CONFIG.ui.topBar;
-const DOCK = { x: 8, y: TOP_BAR + 40, w: 268, row: 54, gap: 4 };   // co-op level-up picks: a column at the left edge
+const DOCK_CHIP = { x: 8, y: TOP_BAR + 40, s: 40 };   // co-op level-up picks: a small icon at the left edge that opens the DOCK column under it
+const DOCK = { x: 8, y: DOCK_CHIP.y + DOCK_CHIP.s + 6, w: 268, row: 54, gap: 4 };
 
 class UIScene extends Phaser.Scene {
   constructor() { super('UIScene'); }
@@ -60,6 +61,7 @@ class UIScene extends Phaser.Scene {
     this.lastKeepPing = 0;
     this.cache = {};
     this.chips = new Map();
+    this.dockOpen = false;   // co-op only: the level-up picks are expanded from their icon
     this.menuOpen = false;   // co-op only: the pause overlay open as a menu while the game runs
     this.input.mouse.disableContextMenu();
 
@@ -72,6 +74,7 @@ class UIScene extends Phaser.Scene {
     this.createPicks();
     this.createAscension();
     this.createRelics();
+    if (this.gs.coop) this.createDockChip();
     this.createVictoryModal();
     this.createOverlays();
     this.createTooltip();
@@ -766,6 +769,46 @@ class UIScene extends Phaser.Scene {
     this.rerollOk = null;
   }
 
+  // Co-op: the icon that stands for the open offers, so they never cover the fight unasked. It shows how many picks
+  // wait, a click expands or collapses the column, and the column closes by itself after the last pick.
+  createDockChip() {
+    const { x, y, s } = DOCK_CHIP;
+    this.region(x, y, s, s, () => this.dockCount() > 0);
+    const c = this.dockChip = this.add.container(0, 0).setDepth(UI_DEPTH.window).setVisible(false);
+    const r = this.dockChipR = this.add.rectangle(x, y, s, s, 0x0f131a, 0.85).setOrigin(0).setStrokeStyle(2, 0xffd23f).setInteractive({ useHandCursor: true });
+    r.on('pointerdown', (p) => { if (p.leftButtonDown()) { Sfx.resume(); this.setDockOpen(!this.dockOpen); } });
+    r.on('pointerover', () => this.showTip(() => (this.dockOpen ? 'Recolher aprimoramentos' : 'Abrir aprimoramentos') + '\nEscolhas pendentes: ' + this.dockCount()));
+    r.on('pointerout', () => this.hideTip());
+    const g = this.add.graphics(), cx = x + s / 2, cy = y + s / 2;
+    g.fillStyle(0xffd23f, 1);   // an up arrow: two chevrons
+    for (const dy of [-8, 2]) g.fillPoints([[0, 0], [10, 9], [10, 13], [0, 4], [-10, 13], [-10, 9]].map(([a, b]) => ({ x: cx + a, y: cy + dy + b - 3 })), true);
+    this.dockChipN = this.add.text(x + s, y, '', { fontFamily: FONT, fontSize: '11px', color: '#0f131a', backgroundColor: '#ffd23f', fontStyle: 'bold', padding: { x: 4, y: 1 } }).setOrigin(0.7, 0.3);
+    c.add([r, g, this.dockChipN]);
+  }
+
+  // Picks waiting for the local player: level-up items, skill upgrades and boss relics.
+  dockCount() {
+    const { picks, ascension: asc, relics: rel } = this.me;
+    return [picks, asc, rel].reduce((n, q) => n + (q && q.choices ? Math.max(1, q.pending) : 0), 0);
+  }
+
+  // Offers show at once in single player (a paused modal); in co-op only while the column is expanded.
+  dockReady() { return !this.gs.coop || this.dockOpen; }
+
+  setDockOpen(open) {
+    this.dockOpen = open;
+    this.refreshAscension(); this.refreshRelics(); this.refreshPicks();
+  }
+
+  updateDockChip(time) {
+    const n = this.dockCount();
+    if (!n && this.dockOpen) this.setDockOpen(false);
+    this.dockChip.setVisible(n > 0);
+    if (!n) return;
+    this.setText(this.dockChipN, 'dockN', String(n));
+    this.dockChip.setAlpha(this.dockOpen ? 1 : 0.8 + 0.2 * Math.sin(time / 300));
+  }
+
   // The co-op docked column both level-up steps use (DOCK): `n` clickable rows plus `extra` px under them, framed in
   // `color`, with a title and a "more after this" line; it owns its screen area while open() holds. A row's click
   // calls onPick(key) and its hover shows tip(key); the caller fills each row's `card` (the refresh sets its `key`).
@@ -809,7 +852,7 @@ class UIScene extends Phaser.Scene {
   updatePicks() {
     const picks = this.me.picks;
     if (!picks.choices) return;
-    this.setText(this.picksTitle, 'picksTitle', 'SUBIU DE NÍVEL ' + (this.hero.level - picks.pending + 1) + ' — ' + (this.gs.coop ? 'escolha um módulo' : 'ESCOLHA UM MÓDULO'));
+    this.setText(this.picksTitle, 'picksTitle', (this.gs.coop ? 'NÍVEL ' : 'SUBIU DE NÍVEL ') + (this.hero.level - picks.pending + 1) + ' — ' + (this.gs.coop ? 'escolha um módulo' : 'ESCOLHA UM MÓDULO'));
     this.setText(this.picksMore, 'picksMore', picks.pending > 1 ? 'mais ' + (picks.pending - 1) + ' depois' : '');
     const free = picks.freeRerolls > 0, cost = picks.rerollCost(), ok = free || this.me.economy.gold >= cost, b = this.reroll;
     this.setText(b.cost, 'rerollCost', free ? 'GRÁTIS (' + picks.freeRerolls + ')' : cost + ' CR');
@@ -822,7 +865,7 @@ class UIScene extends Phaser.Scene {
 
   // The item offer is on screen. In co-op an offer can still be open when an ascension or relic comes (nothing pauses):
   // ascension/relics take the docked spot, and the items come back once picked.
-  picksShown() { return !!this.me.picks.choices && !(this.gs.coop && (this.me.ascension.choices || (this.me.relics && this.me.relics.choices))); }
+  picksShown() { return !!this.me.picks.choices && this.dockReady() && !(this.gs.coop && (this.me.ascension.choices || (this.me.relics && this.me.relics.choices))); }
 
   refreshPicks() {
     const picks = this.me.picks, choices = picks.choices;
@@ -908,7 +951,7 @@ class UIScene extends Phaser.Scene {
 
   // Co-op: one row per skill (key, icon, name, tier step, upgrade name; hover for its description).
   createDockedAscension() {
-    const d = this.createDock(SKILL_KEYS.length, 2, 0xc084fc, () => !!this.me.ascension.choices, (key) => this.gs.act({ c: 'ascend', key }), (key) => this.ascTip(key));
+    const d = this.createDock(SKILL_KEYS.length, 2, 0xc084fc, () => this.ascShown(), (key) => this.gs.act({ c: 'ascend', key }), (key) => this.ascTip(key));
     const c = d.c;
     this.ascC = c; this.ascTitle = d.title; this.ascMore = d.more; this.ascIconG = d.iconG;
     this.ascCards = d.cards.map(({ card, cx, cy, cw }) => {
@@ -929,10 +972,12 @@ class UIScene extends Phaser.Scene {
     return base.name + '  →  ' + up.name + '\n' + up.desc + '\n' + (tier === 0 ? 'Habilidade base' : 'Atual: ' + base.up[tier - 1].name);
   }
 
+  ascShown() { return !!this.me.ascension.choices && this.dockReady(); }
+
   refreshAscension() {
     const asc = this.me.ascension, choices = asc.choices;
-    this.ascC.setVisible(!!choices);
-    if (!choices) { this.hideTip(); return; }
+    this.ascC.setVisible(this.ascShown());
+    if (!this.ascShown()) { this.hideTip(); return; }
     this.ascTitle.setText('NÍVEL ' + this.hero.level + ' — ' + (this.gs.coop ? 'aprimorar habilidade' : 'APRIMORAMENTO'));
     this.ascMore.setText(asc.pending > 1 ? 'mais ' + (asc.pending - 1) + ' depois' : '');
     const g = this.ascIconG;
@@ -955,7 +1000,7 @@ class UIScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ boss relics
-  relicsShown() { return !!(this.me.relics && this.me.relics.choices) && !(this.gs.coop && this.me.ascension.choices); }
+  relicsShown() { return !!(this.me.relics && this.me.relics.choices) && this.dockReady() && !(this.gs.coop && this.me.ascension.choices); }
 
   createRelics() {
     if (this.gs.coop) {
@@ -1191,6 +1236,7 @@ class UIScene extends Phaser.Scene {
     // top bar
     this.setText(this.goldText, 'gold', String(this.me.economy.gold));
     this.updatePicks();
+    if (this.dockChip) this.updateDockChip(time);
     this.refreshVictoryModal();
     const rate = this.me.economy.rate;
     this.setText(this.rateText, 'rate', '+' + (Number.isInteger(rate) ? rate : rate.toFixed(1)) + '/s');

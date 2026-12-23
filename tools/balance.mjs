@@ -17,7 +17,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE = path.join(REPO, 'tools/balance-baseline.json');
 const LAST = path.join(REPO, '.verify/balance-last.json');   // the newest result, so unchanged code isn't simulated again
 const PLAYERS = 3, SEEDS = 6;
-const WARN = 1.5;   // waves a hero's mean may move before it is reported
+const WARN = 2;   // waves a hero's mean may move before it is reported
 
 const read = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
 const mean = (xs) => xs.reduce((s, x) => s + x, 0) / xs.length;

@@ -43,7 +43,8 @@ const HERO_PANEL = {                            // bottom bar, from CONFIG.ui (t
 };
 const HERO_BARS = { x: HERO_PANEL.x + 10, w: 190 };   // its HP and ascension-progress bars, left of the skills
 const TOP_BAR = CONFIG.ui.topBar;
-const COLUMN = { x: 1218, y: TOP_BAR + 8, w: 54, gap: 4 };   // right edge: tower shortcuts, BASE
+const KEEP_BAR = { x: 490, w: 200 };   // Keep HP/status bar in the top bar (moved left to make room for sound controls)
+const COLUMN = { x: 1218, y: TOP_BAR + 8, w: 54, gap: 4, maxH: 22 };   // right edge: MAX toggle, tower shortcuts, BASE
 // Level-up choices: a row of cards in the middle of the playfield. While they show, PICK_KEYS take the cards in order
 // (a skill upgrade answers to the skill's own key) and REROLL_KEY buys a new item offer, instead of casting or flying.
 const PICK = { cy: (TOP_BAR + HERO_PANEL.y) / 2, head: 40, w: 230, h: 268, rerollH: 40, gap: 10, pad: 12 };
@@ -265,16 +266,19 @@ class UIScene extends Phaser.Scene {
       return img;
     });
     this.keepBarG = this.add.graphics().setDepth(UI_DEPTH.content);
-    this.keepHpText = this.text(820, mid, '', 9, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
+    this.keepHpText = this.text(KEEP_BAR.x + KEEP_BAR.w / 2, mid, '', 9, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
     const pauseTip = () => 'Menu, a partida continua (' + Keybinds.label('pause') + ' / Esc)';
-    // right end: MAX, MENU, fullscreen
-    this.maxBtn = this.button(1118, 2, 62, 20, '', () => {
-      Settings.toggle('maxBuild');   // persists; BuildSystem reads it
-      this.refreshBuildButtons();
-    }, { size: 10, color: TOGGLE_OFF, tip: () => 'Construção MÁX: paga pelo maior nível que seus créditos cobrirem\ne escolhe sozinha a especialização (A ou B) no nível 3' });
+    // right end: sound controls, MENU, fullscreen
+    this.audioBtns = {};
+    const topAudio = { mute: [864, 64], sfxVol: [932, 66], musicVol: [1002, 82], ambientVol: [1088, 92] };
+    for (const def of this.audioButtons()) {
+      const [x, w] = topAudio[def.key];
+      const b = this.button(x, 2, w, 20, '', def.onClick, { size: 9, color: TOGGLE_OFF, tip: def.tip });
+      (this.audioBtns[def.key] ||= []).push(b);
+    }
     this.pauseBtn = this.button(1184, 2, 52, 20, 'MENU', () => this.togglePauseMenu(), { size: 10, tip: pauseTip });
     addFullscreenButton(this, { x: 1240, y: 2, w: 34, h: 20, depth: UI_DEPTH.window + 40 });   // always visible, even above the pause overlay
-    if (this.gs.online) this.netText = this.text(940, mid, '', 10, '#9ca3af', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    if (this.gs.online) this.netText = this.text(702, mid, '', 10, '#9ca3af', { fontStyle: 'bold' }).setOrigin(0, 0.5);
   }
 
   // The current wave's modifier, a living lieutenant and the enrage, as icons in the top bar.
@@ -305,15 +309,32 @@ class UIScene extends Phaser.Scene {
     if (!this.gs.ended) this.setText(this.netLost, 'netLost', st.lost != null ? 'CONEXÃO PERDIDA\nreconectando… ' + Math.floor(st.lost) + 's' : '');
   }
 
-  // Sound, volume levels and screen-shake live in the menu overlay.
-  refreshToggles() {
-    if (!this.muteBtn) return;
-    this.muteBtn.txt.setText(Settings.data.mute ? 'SOM: OFF' : 'SOM: ON');
-    this.shakeBtn.txt.setText(Settings.data.shake ? 'TREMOR: ON' : 'TREMOR: OFF');
+  cycleVol(k) {
+    const steps = CONFIG.audio.volSteps;
+    const cur = Settings.volume(k);
+    const idx = steps.findIndex(v => v > cur + 0.01);
+    Settings.set(k, idx === -1 ? steps[0] : steps[idx]);
+    this.refreshToggles();
+  }
+
+  // Shared definition for the audio toggle/volume buttons shown in both the top bar and the match menu.
+  audioButtons() {
     const pct = (k) => Math.round(Settings.volume(k) * 100) + '%';
-    if (this.sfxVolBtn) this.sfxVolBtn.txt.setText('SFX: ' + pct('sfxVol'));
-    if (this.musicVolBtn) this.musicVolBtn.txt.setText('MÚSICA: ' + pct('musicVol'));
-    if (this.ambientVolBtn) this.ambientVolBtn.txt.setText('AMBIENTE: ' + pct('ambientVol'));
+    return [
+      { key: 'mute', label: () => Settings.data.mute ? 'SOM: OFF' : 'SOM: ON', onClick: () => { Settings.toggle('mute'); this.refreshToggles(); }, tip: () => 'Som ligado/desligado (' + Keybinds.label('mute') + ')' },
+      { key: 'sfxVol', label: () => 'SFX: ' + pct('sfxVol'), onClick: () => this.cycleVol('sfxVol'), tip: () => 'Volume dos efeitos sonoros (clicar alterna 0%–100%)' },
+      { key: 'musicVol', label: () => 'MÚSICA: ' + pct('musicVol'), onClick: () => this.cycleVol('musicVol'), tip: () => 'Volume da música (clicar alterna 0%–100%)' },
+      { key: 'ambientVol', label: () => 'AMBIENTE: ' + pct('ambientVol'), onClick: () => this.cycleVol('ambientVol'), tip: () => 'Volume do som ambiente do oceano (clicar alterna 0%–100%)' },
+    ];
+  }
+
+  // Sound, volume levels and screen-shake (kept in sync between the top bar and the menu overlay).
+  refreshToggles() {
+    for (const def of this.audioButtons()) {
+      const label = def.label();
+      for (const b of this.audioBtns[def.key] || []) b.txt.setText(label);
+    }
+    if (this.shakeBtn) this.shakeBtn.txt.setText(Settings.data.shake ? 'TREMOR: ON' : 'TREMOR: OFF');
   }
 
   // ------------------------------------------------------------------ bottom panel (408×56): HP and ascension bars, then the skills
@@ -480,11 +501,17 @@ class UIScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ right column
-  // One column on the right edge, always visible: a button per tower type, then BASE.
+  // One column on the right edge, always visible: MAX toggle, a button per tower type, then BASE.
   createRightColumn() {
-    const { x: X, y: Y, w: W, gap } = COLUMN, keepY = Y + BUILD_TYPES.length * (W + gap);
+    const { x: X, y: Y, w: W, gap, maxH } = COLUMN;
+    const buildY = Y + maxH + gap;
+    const keepY = buildY + BUILD_TYPES.length * (W + gap);
     this.region(X - 4, Y - 4, W + 8, keepY + W - Y + 8);
-    this.createBuildButtons(X, Y);
+    this.maxBtn = this.button(X, Y, W, maxH, '', () => {
+      Settings.toggle('maxBuild');   // persists; BuildSystem reads it
+      this.refreshBuildButtons();
+    }, { size: 9, color: TOGGLE_OFF, tip: () => 'Construção MÁX: paga pelo maior nível que seus créditos cobrirem\ne escolhe sozinha a especialização (A ou B) no nível 3' });
+    this.createBuildButtons(X, buildY);
     this.keepBtn = this.button(X, keepY, W, W, 'BASE', () => this.gs.act({ c: 'keepUpgrade' }), { size: 9, color: 0x4a3a10, hover: 0x6a5418, stroke: 0xffd23f, tip: () => this.keepTip() });
     this.keepBtn.txt.setPosition(X + W / 2, keepY + 20);
     this.keepCostT = this.text(X + W / 2, keepY + 38, '', 8, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5);
@@ -504,7 +531,6 @@ class UIScene extends Phaser.Scene {
   createBuildButtons(X, Y) {
     const S = COLUMN.w;
     this.buildBtns = {};
-    this.buildIconG = this.add.graphics().setDepth(UI_DEPTH.content + 2);
     BUILD_TYPES.forEach((type, i) => {
       const def = CONFIG.buildings[type];
       const x = X, y = Y + i * (S + COLUMN.gap);
@@ -516,6 +542,7 @@ class UIScene extends Phaser.Scene {
             def.desc;
         }
       });
+      b.icon = Icons.add(this, x + S / 2, y + 23, type, 28).setDepth(UI_DEPTH.content + 2);
       b.costT = this.text(x + S / 2, y + S - 3, def.cost + ' CR', 9, '#ffd23f', { fontStyle: 'bold' }).setOrigin(0.5, 1).setDepth(UI_DEPTH.content + 3);
       b.keyT = this.text(x + 3, y + 2, def.key, 10, '#e5e7eb', { fontStyle: 'bold' }).setDepth(UI_DEPTH.content + 3);
       b.x = x; b.y = y; b.S = S;
@@ -538,20 +565,15 @@ class UIScene extends Phaser.Scene {
   }
 
   refreshBuildButtons() {
-    const g = this.buildIconG;
-    g.clear();
     const on = !!BuildSystem.maxBuild(this.me);
     this.maxBtn.txt.setText(on ? 'MÁX: ON' : 'MÁX: OFF');
     this.maxBtn.setColor(on ? TOGGLE_ON : TOGGLE_OFF);
     this.maxBtn.bg.setStrokeStyle(2, on ? 0x7cf29a : 0x4b5563);
     BUILD_TYPES.forEach((type) => {
-      const b = this.buildBtns[type], def = CONFIG.buildings[type];
+      const b = this.buildBtns[type];
       this.refreshBuildCard(type);
       const selected = this.gs.build.placing === type;
       b.bg.setStrokeStyle(2, selected ? 0x44ff66 : 0x4b5563);
-      const cx = b.x + b.S / 2, cy = b.y + 24;
-      if (type === 'mine') { g.fillStyle(def.color, 1); g.fillRect(cx - 9, cy - 9, 18, 18); }
-      else { g.fillStyle(def.color, 1); g.fillRect(cx - 10, cy - 10, 20, 20); g.fillStyle(def.core, 1); g.fillCircle(cx, cy, 5); }
     });
   }
 
@@ -966,27 +988,18 @@ class UIScene extends Phaser.Scene {
       this.pauseLayer.add([b.bg, b.txt]);
     });
 
-    // Row 2: Quick settings strip
-    const sw = 148, sh = 28, sgap = 12, sx0 = 640 - (sw * 3 + sgap * 2) / 2, sy = 560;
-    this.muteBtn = this.button(sx0, sy, sw, sh, '', () => { Settings.toggle('mute'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Som ligado/desligado (' + Keybinds.label('mute') + ')' });
+    // Row 2: Quick settings strip & Row 3: Audio volume controls (SFX, Music, Ambient)
+    const sw = 148, sh = 28, sgap = 12, sx0 = 640 - (sw * 3 + sgap * 2) / 2, sy = 560, vy = 594;
+    const menuAudio = { mute: [sx0, sy], sfxVol: [sx0, vy], musicVol: [sx0 + (sw + sgap), vy], ambientVol: [sx0 + (sw + sgap) * 2, vy] };
+    for (const def of this.audioButtons()) {
+      const [x, y] = menuAudio[def.key];
+      const b = this.button(x, y, sw, sh, '', def.onClick, { size: 10, depth, tip: def.tip });
+      (this.audioBtns[def.key] ||= []).push(b);
+      this.pauseLayer.add([b.bg, b.txt]);
+    }
     this.shakeBtn = this.button(sx0 + (sw + sgap), sy, sw, sh, '', () => { Settings.toggle('shake'); this.refreshToggles(); }, { size: 10, depth, tip: () => 'Tremor de tela ligado/desligado' });
     const keys = this.button(sx0 + (sw + sgap) * 2, sy, sw, sh, 'CONTROLES PADRÃO', () => this.controlsUI.reset(), { size: 10, depth, tip: () => 'Restaurar controles padrão' });
-    // Row 3: Audio volume controls (SFX, Music, Ambient)
-    const cycleVol = (k) => {
-      const steps = CONFIG.audio.volSteps;
-      const cur = Settings.volume(k);
-      const idx = steps.findIndex(v => v > cur + 0.01);
-      Settings.set(k, idx === -1 ? steps[0] : steps[idx]);
-      this.refreshToggles();
-    };
-    const vy = 594;
-    this.sfxVolBtn = this.button(sx0, vy, sw, sh, '', () => cycleVol('sfxVol'), { size: 10, depth, tip: () => 'Volume dos efeitos sonoros (clicar alterna 0%–100%)' });
-    this.musicVolBtn = this.button(sx0 + (sw + sgap), vy, sw, sh, '', () => cycleVol('musicVol'), { size: 10, depth, tip: () => 'Volume da música (clicar alterna 0%–100%)' });
-    this.ambientVolBtn = this.button(sx0 + (sw + sgap) * 2, vy, sw, sh, '', () => cycleVol('ambientVol'), { size: 10, depth, tip: () => 'Volume do som ambiente do oceano (clicar alterna 0%–100%)' });
-    this.pauseLayer.add([
-      this.muteBtn.bg, this.muteBtn.txt, this.shakeBtn.bg, this.shakeBtn.txt, keys.bg, keys.txt,
-      this.sfxVolBtn.bg, this.sfxVolBtn.txt, this.musicVolBtn.bg, this.musicVolBtn.txt, this.ambientVolBtn.bg, this.ambientVolBtn.txt,
-    ]);
+    this.pauseLayer.add([this.shakeBtn.bg, this.shakeBtn.txt, keys.bg, keys.txt]);
     this.region(0, 0, 1280, 720, () => this.overlayOpen());
     this.refreshToggles();
   }
@@ -1112,14 +1125,14 @@ class UIScene extends Phaser.Scene {
     const k = gs.keep, towersAlive = gs.towers.filter(t => t.alive).length;
     const kb = this.keepBarG;
     kb.clear();
-    kb.fillStyle(0x000000, 0.6); kb.fillRect(720, 6, 200, 12);
+    kb.fillStyle(0x000000, 0.6); kb.fillRect(KEEP_BAR.x, 6, KEEP_BAR.w, 12);
     if (k.invulnerable) {
-      kb.fillStyle(0x3b82f6, 0.7); kb.fillRect(720, 6, 200, 12);
+      kb.fillStyle(0x3b82f6, 0.7); kb.fillRect(KEEP_BAR.x, 6, KEEP_BAR.w, 12);
     } else {
       const kf = Math.max(0, k.hp / k.maxHp);
-      kb.fillStyle(kf > 0.5 ? 0x22c55e : kf > 0.25 ? 0xeab308 : 0xef4444, 1); kb.fillRect(720, 6, 200 * kf, 12);
+      kb.fillStyle(kf > 0.5 ? 0x22c55e : kf > 0.25 ? 0xeab308 : 0xef4444, 1); kb.fillRect(KEEP_BAR.x, 6, KEEP_BAR.w * kf, 12);
     }
-    kb.lineStyle(1, 0x6b7280, 1); kb.strokeRect(720, 6, 200, 12);
+    kb.lineStyle(1, 0x6b7280, 1); kb.strokeRect(KEEP_BAR.x, 6, KEEP_BAR.w, 12);
     this.setText(this.keepHpText, 'khp', k.invulnerable
       ? 'PROTEGIDA · ' + towersAlive + '/' + gs.towers.length + ' baterias'
       : Math.ceil(k.hp) + ' / ' + k.maxHp + ' · Nv ' + k.level);

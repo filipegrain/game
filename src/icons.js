@@ -17,6 +17,10 @@ const Icons = {
     add(W.modifiers.types, 'wave');
     add(E.types, 'wave');
     add({ enrage: W.enrage, lieutenant: E.lieutenant }, 'wave');
+    for (const id of ['arrow', 'cannon', 'frost', 'mine']) {
+      const def = CONFIG.buildings[id];
+      info[id] = { color: def.core != null ? def.core : def.color, frame: 'skill' };
+    }
     return info;
   })(),
 
@@ -82,6 +86,12 @@ const Icons = {
       vampiric: c => s('M10 13 L4 9 M9 19 H2 M10 24 L5 29 M22 13 L28 9 M23 19 H30 M22 24 L27 29', c, 3) + o(16, 18, 8, c, 11) + o(13, 12.5, 2, W) + o(19, 12.5, 2, W),   // Parasita
       explosive: c => o(14, 19, 11, c) + s('M21 10 L25 6', c, 4) + o(27, 5, 3.6, W),   // Bomba
       lieutenant: c => head(16, 13, .95, c) + s('M6 24 L16 29.5 L26 24', W, 3.6),   // Kaiju com divisa
+
+      // Defesas aliadas (silhuetas mantendo a cor do núcleo/tipo)
+      arrow: c => b(4, 23, 24, 6, c, 1.5) + p('M7 23 L10 17 H22 L25 23Z', c) + p('M10 17 L12 10 H20 L22 17Z', c) + b(12.2, 2, 3.1, 10, c, 0.8) + b(16.7, 2, 3.1, 10, c, 0.8) + b(12, 12.5, 8, 2.5, K, 0.6),   // Torre Balística: bunker + torre + canos duplos
+      cannon: c => b(4, 23, 24, 6, c, 1.5) + b(11, 16, 10, 7, c, 1) + b(2, 6, 9, 13, c, 1.5) + b(21, 6, 9, 13, c, 1.5) + b(11, 10, 10, 5, c, 1) + o(4.6, 9.6, 1.4, K) + o(8.4, 9.6, 1.4, K) + o(4.6, 14.4, 1.4, K) + o(8.4, 14.4, 1.4, K) + o(23.6, 9.6, 1.4, K) + o(27.4, 9.6, 1.4, K) + o(23.6, 14.4, 1.4, K) + o(27.4, 14.4, 1.4, K) + b(14, 11.2, 4, 2.6, W, 0.6),   // Bateria de Mísseis: base larga + 2 pods 2x2
+      frost: c => b(5, 24, 22, 5, c, 1.5) + b(12, 14, 8, 10, c, 1) + b(3, 15, 6, 9, c, 2.5) + b(23, 15, 6, 9, c, 2.5) + p('M16 1.5 L21.5 9 L18 15 H14 L10.5 9Z', c) + p('M16 3.5 L18.5 9 L16 13Z', W) + b(4.8, 17, 2.4, 5, W, 1) + b(24.8, 17, 2.4, 5, W, 1),   // Torre Criogênica: coluna + tanques laterais + cristal
+      mine: c => b(3, 24, 26, 5, c, 1.5) + b(2, 11, 7, 13, c, 2.5) + b(23, 11, 7, 13, c, 2.5) + b(10, 9, 12, 15, c, 1.5) + b(12, 5, 8, 4, c, 1) + p('M17.5 11.5 L12.5 18 H16 L14.5 23 L19.5 16 H16Z', W) + b(4, 14, 3, 2, K, 0.6) + b(25, 14, 3, 2, K, 0.6),   // Usina de Energia: reator + tanques + raio
     };
   })(),
 

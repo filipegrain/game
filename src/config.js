@@ -172,7 +172,7 @@ const CONFIG = {
     // pose() (Boss, Enemy, Ally), so a cast's wind-up fills its telegraph and the blow lands with the damage. The values up here are the
     // bosses'; `common` replaces some for every other body, and `sheets` for one. The lane mechs (render-defense.mjs) play the same way.
     kaijuSprite: {
-      scale: 2 / 3,        // one sheet pixel per screen pixel at the default zoom and resolution (as heroSprite)
+      scale: 4 / 3,        // bosses drawn at 2× the base 2/3 sheet-to-screen scale (common keeps 2/3 for regular units)
       strike: { clip: 'attack', to: 0.5 },   // the pose of a basic attack, as in `poses` below: it lands at `to`
       restrikeFrom: 0.65,  // a hit restarts the attack clip only once the last one played to here (share of the clip)
       strikeLead: 0.45,    // s before a basic attack lands that its wind-up starts
@@ -189,6 +189,7 @@ const CONFIG = {
       fadeTime: 0.8,       // s to fade it out
       dropTime: 0.35,      // s an airborne boss takes to hit the ground as it dies
       common: {
+        scale: 2 / 3,      // regular Kaijus, lieutenants and lane mechs stay at 1× (one sheet pixel per screen pixel)
         strikeLead: 0.4,   // s of wind-up before a basic attack...
         strikeShare: 0.45, // ...but at most this share of the attack interval
         healLead: 0.5,     // s of wind-up before a shaman's heal (its 'cast' pose)
@@ -203,13 +204,13 @@ const CONFIG = {
       // { clip, from, to } (from there to `to` as the pose fills),
       // { clip, to, hold, hz, intro } (gets to `to` in `intro` s, then goes back and forth between `to` and `hold`, hz times a second) or { clip, loop } (cycles per second).
       sheets: {
-        warlord: { stride: 24, shadow: 118, poses: { cast: { clip: 'special', to: 2 / 3 } } },
-        necromancer: { stride: 35, shadow: 96, poses: { cast: { clip: 'special', to: 0.66 } } },
-        stormcaller: { shadow: 78, lift: 24, poses: { cast: { clip: 'special', to: 0.42 }, channel: { clip: 'special', to: 0.42, hold: 0.76, hz: 1.4, intro: 0 } } },
-        ravager: { stride: 31, shadow: 112, poses: { ready: { clip: 'attack', to: 0.32 }, charge: { clip: 'special', loop: 2 } } },
-        siegebreaker: { stride: 23, shadow: 128, poses: { channel: { clip: 'special', to: 0.62, hold: 0.76, hz: 1.1, intro: 0.5 } } },
+        warlord: { stride: 48, shadow: 236, poses: { cast: { clip: 'special', to: 2 / 3 } } },
+        necromancer: { stride: 70, shadow: 192, poses: { cast: { clip: 'special', to: 0.66 } } },
+        stormcaller: { shadow: 156, lift: 48, poses: { cast: { clip: 'special', to: 0.42 }, channel: { clip: 'special', to: 0.42, hold: 0.76, hz: 1.4, intro: 0 } } },
+        ravager: { stride: 62, shadow: 224, poses: { ready: { clip: 'attack', to: 0.32 }, charge: { clip: 'special', loop: 2 } } },
+        siegebreaker: { stride: 46, shadow: 256, poses: { channel: { clip: 'special', to: 0.62, hold: 0.76, hz: 1.1, intro: 0.5 } } },
         // 0.6563: the moment the breath leaves the mouth, SPECIAL.breath / SPECIAL.length in tools/models/tyrant-rig.mjs (len.special is its length): change them together.
-        tyrant: { stride: 30, shadow: 150, len: { idle: 2, attack: 0.9, special: 2.4 }, deathLen: 3.2, corpseTime: 6,
+        tyrant: { stride: 60, shadow: 300, len: { idle: 2, attack: 0.9, special: 2.4 }, deathLen: 3.2, corpseTime: 6,
           poses: { cast: { clip: 'special', to: 0.6563 }, channel: { clip: 'special', from: 0.6563, to: 0.86 }, rift: { clip: 'attack', to: 0.5 } } },
         grunt: { stride: 10.5, shadow: 44, len: { idle: 2, attack: 0.8 } },
         runner: { stride: 45.5, shadow: 42, len: { idle: 2, attack: 0.6 } },
@@ -293,6 +294,7 @@ const CONFIG = {
     ...MAPS[0],
     sandCost: 3,                    // flow-field cost of a sand tile (road = 1): waves keep to the lanes
     spawnClear: 4,                  // no building within this many tiles of an enemy spawn
+    maxCollisionRadius: 34,         // caps terrain collision radius so doubled bosses don't wedge in lanes (full radius stays for combat hitboxes)
   },
 
   startGold: 200,
@@ -448,7 +450,7 @@ const CONFIG = {
   bosses: {
     warlord: {
       desc: 'Colosso sísmico capaz de varrer a avenida inteira com ondas de maremoto e rasgar o solo com fissuras.',
-      name: 'Enchente', shape: 'hexagon', color: 0xc81e1e, radius: 32, hp: 2700, speed: 78, damage: 68, range: 34, rate: 0.7,
+      name: 'Enchente', shape: 'hexagon', color: 0xc81e1e, radius: 64, hp: 2700, speed: 78, damage: 68, range: 34, rate: 0.7,
       armor: 5, aggro: 240, gold: 240, boss: true, structureMul: 1.2,
       hint: 'procure a brecha na maré e observe o brilho dorsal após o impacto',
       mechanics: ['slam', 'tsunami', 'enrage'],
@@ -461,19 +463,19 @@ const CONFIG = {
     },
     necromancer: {
       desc: 'Invocador abissal que abre vórtices gravitacionais e espalha marés corrosivas para fortalecer suas crias.',
-      name: 'Sereia do Capiroto', shape: 'circle', color: 0x7c3aed, radius: 26, hp: 2300, speed: 95, damage: 38, range: 280, rate: 0.8,
+      name: 'Sereia do Capiroto', shape: 'circle', color: 0x7c3aed, radius: 52, hp: 2300, speed: 95, damage: 38, range: 280, rate: 0.8,
       armor: 3, aggro: 320, gold: 225, boss: true, structureMul: 1,
       hint: 'sua couraça pulsa em sintonia com o enxame e o vórtice',
       mechanics: ['vortexSummon'],
       ranged: true, projSpeed: 480, projKind: 'ball', keepRange: 220, kiteMul: 0.85,
-      summonEvery: 10.5, summonFirst: 4, summonWindup: 1.25, summonRadius: 85, summonCount: 4, summonCap: 7, summonColor: 0xcbb6f0, summonHpMul: 0.45,
+      summonEvery: 10.5, summonFirst: 4, summonWindup: 1.25, summonRadius: 110, summonCount: 4, summonCap: 7, summonColor: 0xcbb6f0, summonHpMul: 0.45,
       vortexAcquireRange: 480, vortexRadius: 230, vortexTime: 5.5, vortexPull: 78, vortexDps: 18,
       puddleCount: 3, puddleRadius: 82, puddleTime: 5.5, puddleDps: 24, puddleSlow: 0.68, puddleEnemyHaste: 1.35,
       shellMul: 0.6, shellMinSummons: 2, breakExpose: 4.0, breakExposeMul: 1.75, breakSlow: 0.6,
     },
     stormcaller: {
       desc: 'Kaiju bioelétrico aéreo que varre a arena com feixes giratórios e tempestades atmosféricas.',
-      name: 'Pombo Raio', shape: 'diamond', color: 0x38bdf8, radius: 26, hp: 2600, speed: 90, damage: 42, range: 300, rate: 0.8,
+      name: 'Pombo Raio', shape: 'diamond', color: 0x38bdf8, radius: 52, hp: 2600, speed: 90, damage: 42, range: 300, rate: 0.8,
       armor: 4, aggro: 320, gold: 210, boss: true, structureMul: 1,
       hint: 'acompanhe o ritmo da descarga — toda sobrecarga exige pouso',
       mechanics: ['spinBeams', 'safeStorm'],
@@ -488,19 +490,19 @@ const CONFIG = {
     },
     ravager: {
       desc: 'Predador de couraça frontal reforçada que rasga a avenida em investidas encadeadas.',
-      name: 'Tubatouro', shape: 'triangle', color: 0xe0552b, radius: 28, hp: 2450, speed: 112, damage: 76, range: 32, rate: 0.8,
+      name: 'Tubatouro', shape: 'triangle', color: 0xe0552b, radius: 56, hp: 2450, speed: 112, damage: 76, range: 32, rate: 0.8,
       armor: 4, aggro: 260, gold: 225, boss: true, structureMul: 1.2,
       hint: 'sua frente absorve golpes — use o ímpeto dele contra ele mesmo',
       mechanics: ['chainCharge'],
       frontArmorMul: 0.55, frontArmorArc: 2.2,
       chargeEvery: 8.5, chargeCount: 2, chargeRange: 490, chargeSpeed: 980, chargeWindup: 0.8, chargeReaimWindup: 0.55,
       chargeDamage: 130, chargeKnock: 360, chargeExposed: 2.8, chargeExposeMul: 1.85,
-      chargeHeroRange: 380, chargeWidth: 46, chargeSubstep: 16, chargeHitPad: 16,
+      chargeHeroRange: 380, chargeWidth: 92, chargeSubstep: 16, chargeHitPad: 16,
       trailStep: 95, trailRadius: 44, trailTime: 4.5, trailDps: 26, trailSlow: 0.68,
     },
     siegebreaker: {
       desc: 'Fortaleza ambulante que se finca no solo para cobrir a rota com crateras incandescentes e feixes frontais.',
-      name: 'Sinistro', shape: 'square', color: 0x6b7280, radius: 32, hp: 2650, speed: 65, damage: 90, range: 34, rate: 0.6,
+      name: 'Sinistro', shape: 'square', color: 0x6b7280, radius: 64, hp: 2650, speed: 65, damage: 90, range: 34, rate: 0.6,
       armor: 7, aggro: 300, gold: 270, boss: true, structureMul: 1.65,
       hint: 'quando as patas cravam no chão, o calor precisa escapar por algum lado',
       mechanics: ['siegeMode'],
@@ -513,7 +515,7 @@ const CONFIG = {
     },
     tyrant: {
       desc: 'O Kaiju Categoria V final. Varre o litoral com Sopro Atômico, rompe o solo em fissuras tectônicas e libera o Pulso de Extinção.',
-      name: 'Agora F*deu', shape: 'hexagon', color: 0x3a1010, radius: 46, hp: 3300, speed: 72, damage: 125, range: 44, rate: 0.5,
+      name: 'Agora F*deu', shape: 'hexagon', color: 0x3a1010, radius: 92, hp: 3300, speed: 72, damage: 125, range: 44, rate: 0.5,
       armor: 5, aggro: 340, gold: 600, boss: true, final: true, structureMul: 1,
       hint: 'suas escamas resistem a tudo — vigie o instante em que o reator ventila calor',
       mechanics: ['atomicBreath', 'tectonicRift', 'extinctionPulse', 'enrage'],

@@ -309,4 +309,12 @@
     A.pendingAmbient = null;
     if (A.curAmbient) { stopFade(A.curAmbient, fade); A.curAmbient = null; }
   };
+
+  // Unlock WebAudio and flush pending menu/ambient music on the first user gesture anywhere on the page.
+  const unlock = () => {
+    if (!Sfx.ctx || Sfx.ctx.state === 'suspended' || A.pendingMusic || A.pendingAmbient) Sfx.resume();
+  };
+  for (const ev of ['pointerdown', 'keydown', 'touchstart']) {
+    window.addEventListener(ev, unlock, { passive: true });
+  }
 })();

@@ -873,10 +873,10 @@ class GameScene extends Phaser.Scene {
       g.fillStyle(color, 1); g.fillRect(x - w / 2, y, w * Phaser.Math.Clamp(frac, 0, 1), h);
     };
     const v = this.view();
-    const vis = (x, y) => x > v.x - 60 && x < v.x + v.w + 60 && y > v.y - 60 && y < v.y + v.h + 60;
+    const vis = (x, y, pad = 60) => x > v.x - pad && x < v.x + v.w + pad && y > v.y - pad && y < v.y + v.h + pad;
     const sq = CONFIG.view.squash;
     for (const e of this.enemies) {
-      if (!e.alive || !vis(e.x, e.y)) continue;
+      if (!e.alive || !vis(e.x, e.y, e.isBoss ? 220 : 60)) continue;
       if (sg && e.body && !(e.status.polyT > 0)) {
         const w = e.body.shadow || e.radius * CONFIG.view.shadowMul;
         sg.fillEllipse(e.x, e.y, w, w * (e.body.shadow ? CONFIG.view.kaijuSprite.shadowSquash : sq));

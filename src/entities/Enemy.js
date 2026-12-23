@@ -88,7 +88,7 @@ class Enemy extends Unit {
     return a;
   }
 
-  get barWidth() { return this.isBoss ? 84 : Math.max(20, this.radius * 2.2); }   // its health bar's (GameScene.drawOverlays)
+  get barWidth() { return this.isBoss ? Math.max(120, Math.round(this.radius * 1.8)) : Math.max(20, this.radius * 2.2); }   // its health bar's (GameScene.drawOverlays)
 
   syncGfx() {
     super.syncGfx();

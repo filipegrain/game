@@ -196,11 +196,16 @@ class Pathing {
     return false;
   }
 
+  // Caps terrain collision radius so doubled bosses don't wedge in lanes.
+  collisionRadius(r) {
+    return Math.min(r * 0.75, CONFIG.map.maxCollisionRadius || 34);
+  }
+
   // Moves a unit with axis-separated sliding. Returns true if it bumped into something.
   // Player-team units (`u.ghost`) pass through buildings; `ghost` overrides the unit's own flag for this move (a
   // Ravager charge smashes through buildings).
   moveUnit(u, dx, dy, ghost = u.ghost) {
-    const r = u.radius * 0.75, g = !!ghost;
+    const r = this.collisionRadius(u.radius), g = !!ghost;
     if (dx === 0 && dy === 0) return false;
     if (this.circleBlocked(u.x, u.y, r, g)) {
       // Stuck inside something: walk out toward the nearest open ground at the requested speed, whatever the
@@ -242,7 +247,7 @@ class Pathing {
     const len = Math.hypot(dx, dy);
     if (len < 1) return true;
     const ux = dx / len, uy = dy / len;
-    const rr = r * 0.75, T = this.T, W = this.W, H = this.H, open = this.layer(ghost).open;
+    const rr = this.collisionRadius(r), T = this.T, W = this.W, H = this.H, open = this.layer(ghost).open;
     const canFast = rr > 0 && rr < T;
     let dist = 8;
     while (dist < len) {

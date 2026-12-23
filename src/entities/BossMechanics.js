@@ -174,7 +174,7 @@ Object.assign(Boss.prototype, {
     const n = Math.min(d.summonCount, Math.max(0, d.summonCap - alive));
     for (let i = 0; i < n; i++) {
       const kind = i % 2 ? 'runner' : 'grunt';
-      const a = Math.random() * Math.PI * 2, dist = 42 + Math.random() * 28;
+      const a = Math.random() * Math.PI * 2, dist = this.radius + 16 + Math.random() * 28;
       const p = sc.pathing.nearestWalkable(this.x + Math.cos(a) * dist, this.y + Math.sin(a) * dist, 12);
       const mods = Object.assign({}, sc.waves.regMods, { hp: sc.waves.regMods.hp * d.summonHpMul, gold: 0 });
       const s = sc.spawnEnemy(kind, p.x, p.y, mods);

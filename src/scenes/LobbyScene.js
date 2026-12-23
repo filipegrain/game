@@ -11,8 +11,9 @@
 // before a reload.
 // MAP (left of START, both bottom right): the map the game is played on, a MAPS id saved in localStorage under MAP_KEY. In a room the host
 // picks it for everyone (sent with { t: 'lobby', map }); the others see the host's pick.
-// DIFFICULTY (left of MAP): a CONFIG.difficulty key, cycled by a click and saved under DIFF_KEY; in a room the host's
+// DIFFICULTY (left of MAP): a CONFIG.difficulty key, cycled by a click and saved (CONFIG.matchSettings); in a room the host's
 // pick (sent with { t: 'lobby', difficulty }).
+// MODE (left of DIFFICULTY): a CONFIG.modes key, picked, saved and sent ({ t: 'lobby', mode }) the same way.
 //
 // data: { hero, heroChanged } (the menu's pick; its skills are the saved picks; heroChanged reassigns conflicting bots), botResult (MenuScene bot mode's DONE: { index,
 // hero, skills } for that bot), error (why the last online game ended).
@@ -20,7 +21,6 @@
 const LOBBY = { left: 60, right: 520, top: 110, width: 700, actionW: 240, actionGap: 12, actionH: 48, actionY: 640, rowH: 44, rowGap: 4, fieldH: 44, nameMax: 16, codeLen: 4, codeChars: /^[A-HJKMNP-Z2-9]$/ };
 const NAME_KEY = 'cd_name';
 const PARTY_KEY = 'cd_party';   // localStorage: the local game's bots, [{ hero, skills, strategy }]
-const DIFF_KEY = 'cd_difficulty';   // localStorage: the picked CONFIG.difficulty key
 
 // A lobby seat's dot: the seat's colour ring with the hero's colour inside.
 function seatDot(g, x, y, seat, heroColor) {
@@ -41,7 +41,7 @@ class LobbyScene extends Phaser.Scene {
     this.code = '';
     this.bots = LobbyScene.loadBots(this.hero);
     this.styleOpen = null;   // the bot whose STYLE select is open
-    this.local = { map: CONFIG.defaultMatch().map, difficulty: LobbyScene.loadDifficulty() };   // the local game's match
+    this.local = LobbyScene.loadMatch();   // the local game's match
     const r = data.botResult, edited = r && this.bots[r.index];
     if (edited) { edited.hero = r.hero; edited.skills = Hero.loadout(r.hero, r.skills); LobbyScene.saveBots(this.bots); }
     else if (data.heroChanged) this.reassignBots();
@@ -114,13 +114,18 @@ class LobbyScene extends Phaser.Scene {
     }
     return changed;
   }
-  // The saved difficulty pick (DIFF_KEY) if CONFIG.difficulty still has it, else the default.
-  static loadDifficulty() {
-    let id = null;
-    try { id = localStorage.getItem(DIFF_KEY); } catch (e) { /* ignore */ }
-    return CONFIG.isDifficulty(id) ? id : CONFIG.defaultDifficulty;
+  // The default match with the saved picks (CONFIG.matchSettings saveKey) that CONFIG still has.
+  static loadMatch() {
+    const match = CONFIG.defaultMatch();
+    for (const field in match) {
+      const key = CONFIG.matchSettings[field].saveKey;
+      let id = null;
+      try { id = key && localStorage.getItem(key); } catch (e) { /* ignore */ }
+      if (CONFIG.isMatchPick(field, id)) match[field] = id;
+    }
+    return match;
   }
-  // The { map, difficulty } on show: the room's (the host's pick) while seated, else the local game's.
+  // The { map, difficulty, mode } on show: the room's (the host's pick) while seated, else the local game's.
   get match() { return this.room ? this.room.match : this.local; }
 
   say(msg, bad = false) { this.status = msg; this.statusBad = bad; this.render(); }
@@ -162,11 +167,11 @@ class LobbyScene extends Phaser.Scene {
     this.render();
   }
 
-  // DIFFICULTY: the next CONFIG.difficulty level (in a room, only the host's pick counts).
-  cycleDifficulty() {
-    const ids = Object.keys(CONFIG.difficulty), id = ids[(ids.indexOf(this.match.difficulty) + 1) % ids.length];
-    if (this.room) this.net.send({ t: 'lobby', difficulty: id });
-    else { this.local.difficulty = id; try { localStorage.setItem(DIFF_KEY, id); } catch (e) { /* ignore */ } }
+  // DIFFICULTY and MODE: the setting's next pick (in a room, only the host's counts).
+  cyclePick(field) {
+    const S = CONFIG.matchSettings[field], ids = S.ids(), id = ids[(ids.indexOf(this.match[field]) + 1) % ids.length];
+    if (this.room) this.net.send({ t: 'lobby', [field]: id });
+    else { this.local[field] = id; try { localStorage.setItem(S.saveKey, id); } catch (e) { /* ignore */ } }
     this.render();
   }
 
@@ -311,14 +316,18 @@ class LobbyScene extends Phaser.Scene {
     if (!this.room && this.styleOpen != null && this.bots[this.styleOpen]) this.renderStyleSelect(L, text);
   }
 
-  // The bottom-right action row: DIFFICULTY + main action button (START / READY). → the main button.
+  // The bottom-right action row: MODE + DIFFICULTY + main action button (START / READY). → the main button.
   actionRow(L, text, label, fn, fill, stroke, editable) {
     const A = LOBBY, x = A.right + A.width - A.actionW;
     const b = menuButton(this, L, x, A.actionY, A.actionW, A.actionH, label, fn, fill, stroke, 18);
-    const dx = A.right, dw = x - A.actionGap - dx, d = CONFIG.difficulty[this.match.difficulty] || CONFIG.diff;
-    const db = menuButton(this, L, dx, A.actionY, dw, A.actionH, 'DIFICULDADE: ' + d.name.toUpperCase() + (editable ? '  ⟳' : ''), () => this.cycleDifficulty(), 0x3a1a2a, 0xff7ab0, 14);
-    if (!editable) db.r.disableInteractive();
-    text(dx, A.actionY - 22, d.desc, 11, '#9ca3af', false);
+    const w = (A.width - A.actionW - 2 * A.actionGap) / 2, m = CONFIG.modes[this.match.mode] || CONFIG.mode, d = CONFIG.difficulty[this.match.difficulty] || CONFIG.diff;
+    const pick = (i, label, cycle, color, line) => {
+      const p = menuButton(this, L, A.right + i * (w + A.actionGap), A.actionY, w, A.actionH, label + (editable ? '  ⟳' : ''), cycle, color, line, 13);
+      if (!editable) p.r.disableInteractive();
+    };
+    pick(0, 'MODO: ' + m.name.toUpperCase(), () => this.cyclePick('mode'), 0x1e3a5f, 0x38bdf8);
+    pick(1, 'DIFICULDADE: ' + d.name.toUpperCase(), () => this.cyclePick('difficulty'), 0x3a1a2a, 0xff7ab0);
+    text(A.right, A.actionY - 22, m.desc || d.desc, 11, '#9ca3af', false);
     return b;
   }
 
@@ -447,7 +456,7 @@ class LobbyScene extends Phaser.Scene {
     } else {
       this.actionRow(L, text, me.ready ? 'NÃO PRONTO' : 'PRONTO', () => this.net.send({ t: 'lobby', ready: !me.ready }),
         me.ready ? 0x102033 : 0x24563a, me.ready ? 0x1e3a5f : 0x7cf29a, false);
-      text(X, sy, 'o anfitrião escolhe a dificuldade e inicia a partida', 13, '#9ca3af', false);
+      text(X, sy, 'o anfitrião escolhe o modo e a dificuldade e inicia a partida', 13, '#9ca3af', false);
     }
   }
 }

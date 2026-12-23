@@ -14,7 +14,7 @@ const LOADING_TIPS = [
 class LoadingScene extends Phaser.Scene {
   constructor() { super('LoadingScene'); }
 
-  // data: the lobby's local { party, match } (you first, then the bots; match: { map, difficulty }), { hero, skills } for a party of
+  // data: the lobby's local { party, match } (you first, then the bots; match: { map, difficulty, mode }), { hero, skills } for a party of
   // one, or { online } from the lobby (GameScene.init); shown for this browser's player. A party of one gets the ?players=N dev teammates.
   init(data) {
     const rawParty = data.party || (data.online ? null : [{ hero: data.hero, skills: Hero.loadout(data.hero, data.skills) }]);

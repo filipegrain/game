@@ -15,6 +15,7 @@ python -m http.server   # depois abra http://localhost:8000
 No menu (**LITORAL DEFENSE**), escolha um Mech para ver suas 3 habilidades, 1 suprema, a passiva única e a **Mochila a Jato** nativa (fixa em **D**), e pressione **Enter** ou **JOGAR** para abrir o lobby:
 
 - **INICIAR** (ou **Enter**) começa a partida (co-op em tempo real de 3 a 6 Mechs; bots completam o esquadrão automaticamente até no mínimo 3 Mechs).
+- **MODO** alterna entre **Normal** e **Só Chefes** (só as ondas de chefe; veja Mecânicas).
 - **DIFICULDADE** alterna entre **Normal** e **Difícil**.
 - **+ ADICIONAR BOT** adiciona bots aliados na equipe (de 2 a 5 bots no lobby local), permitindo configurar o Mech (**TROCAR MECH**) e estilo de jogo (**ESTILO**).
 - **Co-op Online**: digite seu nome e clique em **CRIAR SALA** ou digite um código e clique em **ENTRAR**.
@@ -44,6 +45,7 @@ As teclas (exceto Q/W/E/R e D) podem ser reconfiguradas em **CONTROLES** no menu
 ## Mecânicas
 
 - **Ondas:** a primeira onda começa após 30 s e cada nova onda 20 s após a anterior ser eliminada. A cada 5 ondas surge um Kaiju Chefe (Enchente, Sereia do Capiroto, Pombo Raio, Tubatouro ou Sinistro), e na onda 30 chega o **Agora F*deu**.
+- **Modo Só Chefes:** para testar as lutas de chefe mais rápido. A partida pula direto para as ondas 5, 10, 15, 20, 25 e 30, cada uma com o chefe e os kaijus que ela teria no modo normal. Antes de cada chefe, as ondas puladas são creditadas uma por segundo, como se vencidas: nível, módulo, aprimoramentos, níveis da Base liberados, recompensa da onda, abates, renda pelo tempo de luta estimado e a recompensa do evento de mapa. Depois há 40 s para escolher e construir, e os bots gastam os pontos e os créditos deles sozinhos. A dificuldade escolhida continua valendo, e a partida não conta para o recorde nem para o histórico.
 - **Elites e Sub-Alfas:** a partir da onda 5, kaijus podem surgir como elites (**Acelerado**, **Blindado**, **Parasita**, **Volátil**). A partir da onda 8, ondas sem chefe trazem um kaiju **Sub-Alfa** liderando uma rota, com corpo próprio (o Tenente) e os atributos de um Couraçado ou Rastejante reforçado.
 - **Modificadores de Onda:** a partir da onda 4, ondas periódicas (a cada 2 ondas sem chefe) ganham modificadores (**Frenesi**, **Carapaça**, **Enxame**).
 - **Dificuldades (Normal / Difícil):** o modo **Difícil** traz kaijus mais rápidos, resistentes e letais, mais elites, menos créditos, menor regeneração das baterias costeiras, ressurgimento mais longo e ondas com dois chefes já a partir da onda 20 (vs onda 25 no Normal).
@@ -86,12 +88,13 @@ node tools/check.mjs                        # rode antes de cada commit: valida 
 node tools/balance.mjs --save               # depois de uma mudança intencional de balanceamento: salva a nova referência em tools/balance-baseline.json
 node tools/sim.mjs --quick                  # simulação headless de balanceamento (.verify/artifacts/)
 node tools/sim.mjs --hero mage --players 3 --difficulty hard --map orla --seeds 4 --waves 20
+node tools/sim.mjs --mode bossFight --party warrior,mage,archer --difficulty normal --quick   # só as ondas de chefe
 node tools/sim.mjs --party warrior,mage,archer --quick   # party mista (um assento por herói)
 node tools/sim.mjs --hero warrior --quick --compare .verify/artifacts/balance-report-ANTERIOR.json
 node server/test-clients.mjs                # testes do servidor co-op
 ```
 
-Flags da simulação: `--hero`, `--loadout`, `--party`, `--strategy`, `--seeds`, `--waves`, `--players`, `--difficulty`, `--map`, `--workers`, `--profile`, `--set path=valor`, `--full-json` (mantém o log bruto de cada run no JSON) e `--compare relatorio.json` (imprime deltas de ondas, mortes, DPS e flags). Sem `--strategy`, o sweep roda as estratégias padrão (`carry`, `turtle`, `economy`, `idle`; `keepRush` e `balanced` só com `--strategy`); `--players 5` ou `6` usa os cenários extras de `CONFIG.sim.extraScenarios`. O relatório sinaliza lutas de chefe com mediana abaixo de 20 s e taxa de vitórias fora da faixa de cada dificuldade. O JSON traz `config` na raiz e, por cenário, só os agregados; `--full-json` adiciona `runs`.
+Flags da simulação: `--hero`, `--loadout`, `--party`, `--strategy`, `--seeds`, `--waves`, `--players`, `--difficulty`, `--mode`, `--map`, `--workers`, `--profile`, `--set path=valor`, `--full-json` (mantém o log bruto de cada run no JSON) e `--compare relatorio.json` (imprime deltas de ondas, mortes, DPS e flags). Sem `--strategy`, o sweep roda as estratégias padrão (`carry`, `turtle`, `economy`, `idle`; `keepRush` e `balanced` só com `--strategy`); `--players 5` ou `6` usa os cenários extras de `CONFIG.sim.extraScenarios`. O relatório sinaliza lutas de chefe com mediana abaixo de 20 s e taxa de vitórias fora da faixa de cada dificuldade (faixas só do modo Normal), e o `--compare` só compara cenários do mesmo modo. O JSON traz `config` na raiz e, por cenário, só os agregados; `--full-json` adiciona `runs`.
 
 ```
 assets/         modelos 3D dos 3 mechs, dos 6 chefes, dos 7 kaijus comuns, do Sub-Alfa e das 8 defesas aliadas com visualizador e as folhas de sprites renderizadas deles (assets/models/); o jogo não carrega nada daqui, só a página models.html abre os visualizadores

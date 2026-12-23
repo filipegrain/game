@@ -406,6 +406,20 @@ const CONFIG = {
     },
   },
 
+  // ---------------------------------------------------------------- GAME MODES
+  // Picked in the lobby (saved under `cd_mode`; in a room the host's pick), sim --mode. `bossesOnly` plays only the boss
+  // waves: before each one WaveManager.creditWave pays the waves in between as if they had been cleared, one every
+  // `creditEvery` s, then the wave comes `prep` s later (instead of waves.firstDelay / clearDelay). `fightSecs` is how long
+  // a skipped wave n would have been fought (base + perWaveSq × n², fitted to the sim's medians), for the gold that ticks
+  // by the second. `unranked` runs leave the best score and the run history alone.
+  modes: {
+    normal: { name: 'Normal' },
+    bossFight: {
+      name: 'Só Chefes', desc: 'Só as ondas de chefe. As ondas puladas pagam níveis, módulos e créditos como se vencidas.',
+      bossesOnly: true, unranked: true, prep: 40, creditEvery: 1, fightSecs: { base: 8, perWaveSq: 0.15 },
+    },
+  },
+
   // ---------------------------------------------------------------- BOSSES
   // Five boss types drawn from a bag (see WaveManager): one per boss wave until the bag is empty, then reshuffled.
   // A `final` boss never enters the bag: it comes alone on CONFIG.waves.finalWave.
@@ -1223,25 +1237,26 @@ CONFIG.useMap = (id) => {
   CONFIG.WORLD_H = CONFIG.MAP_H * CONFIG.TILE;
   return m.id;
 };
-CONFIG.useMap(MAPS[0].id);
-// The difficulty being played (a CONFIG.difficulty key; an unknown one picks the default, the first): CONFIG.diff is
-// its def, which WaveManager reads.
-CONFIG.defaultDifficulty = Object.keys(CONFIG.difficulty)[0];
-CONFIG.isDifficulty = (id) => Object.prototype.hasOwnProperty.call(CONFIG.difficulty, id);
-CONFIG.useDifficulty = (id) => {
-  CONFIG.difficultyId = CONFIG.isDifficulty(id) ? id : CONFIG.defaultDifficulty;
-  CONFIG.diff = CONFIG.difficulty[CONFIG.difficultyId];
-  return CONFIG.difficultyId;
+// A match's settings, `{ map, difficulty, mode }`: what the lobby picks, a room plays and the sim runs. One entry each:
+// `ids` lists the valid picks (the first is the default), `use` makes one the current pick, `saveKey` is where the
+// lobby saves it in localStorage. A new setting needs only an entry here and its button in LobbyScene.actionRow.
+CONFIG.matchSettings = {
+  map: { ids: () => MAPS.map(m => m.id), use: (id) => CONFIG.useMap(id) },
+  // CONFIG.diff is the difficulty's def, which WaveManager reads.
+  difficulty: { ids: () => Object.keys(CONFIG.difficulty), use: (id) => { CONFIG.difficultyId = id; CONFIG.diff = CONFIG.difficulty[id]; }, saveKey: 'cd_difficulty' },
+  // CONFIG.mode is the game mode's def.
+  mode: { ids: () => Object.keys(CONFIG.modes), use: (id) => { CONFIG.mode = CONFIG.modes[id]; }, saveKey: 'cd_mode' },
 };
-CONFIG.useDifficulty(CONFIG.defaultDifficulty);
-// A match's settings, `{ map, difficulty }`: what the lobby picks, a room plays and the sim runs. GameScene.init
-// applies it; a missing field keeps the current one, so RESTART and Retry replay it.
+CONFIG.isMatchPick = (field, id) => CONFIG.matchSettings[field].ids().includes(id);
+CONFIG.defaultMatch = () => Object.fromEntries(Object.entries(CONFIG.matchSettings).map(([field, s]) => [field, s.ids()[0]]));
+// GameScene.init applies the match; a missing field keeps the current pick, so RESTART and Retry replay it, and an
+// unknown one picks the default.
 CONFIG.useMatch = (match) => {
   if (!match) return;
-  if (match.map) CONFIG.useMap(match.map);
-  if (match.difficulty) CONFIG.useDifficulty(match.difficulty);
+  const first = CONFIG.defaultMatch();
+  for (const field in first) if (match[field]) CONFIG.matchSettings[field].use(CONFIG.isMatchPick(field, match[field]) ? match[field] : first[field]);
 };
-CONFIG.defaultMatch = () => ({ map: MAPS[0].id, difficulty: CONFIG.defaultDifficulty });
+CONFIG.useMatch(CONFIG.defaultMatch());
 // Display depth of something standing at ground y: inside the 20..21 sort band, above ground effects (< 20) and
 // below overlays (particles, rings, indicators, hp bars, numbers: 29+).
 CONFIG.depthY = (y) => 20 + y / CONFIG.WORLD_H;

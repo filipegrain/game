@@ -59,7 +59,7 @@ class Player {
   // The party entry that rebuilds this player (GameOverScene's retry).
   get entry() { return { name: this.name, hero: this.heroKey, skills: this.loadout, bot: !!this.bot, strategy: this.strategy }; }
 
-  // One level per cleared wave (WaveManager.clearWave), no max: a full heal, an ascension point every
+  // One level per cleared or skipped wave (WaveManager.rewardWave), no max: a full heal, an ascension point every
   // ascensionEvery levels, then an item pick.
   levelUp() {
     const h = this.hero, sc = this.scene;

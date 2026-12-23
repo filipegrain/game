@@ -15,17 +15,19 @@ function mulberry32(seed) {
 
 const SimRunner = {
   // settings: { heroes: [], loadouts?: { hero: [names] }, party?: [{ hero, loadout? }], strategies: [], seeds, waveCap,
-  //             players, match?: { map?, difficulty? } }
-  // (match: a MAPS id and a CONFIG.difficulty key; missing fields get CONFIG.defaultMatch's).
+  //             players, match?: { map?, difficulty?, mode? } }
+  // (match: a MAPS id, a CONFIG.difficulty key and a CONFIG.modes key; missing fields get CONFIG.defaultMatch's).
   // Loadouts default to every one in CONFIG.sim.loadouts[hero]; a `party` plays a mixed composition (one seat per entry,
   // its default loadout unless given) and sets players to the party size.
   // Throws on an unknown hero, loadout or strategy: a bad name would crash GameScene.create.
   jobsFor(settings) {
     const unknown = (kind, name) => { throw new Error(`SimRunner: unknown ${kind} '${name}'`); };
     for (const s of settings.strategies) if (!CONFIG.sim.strategies[s]) unknown('strategy', s);
-    const D = CONFIG.defaultMatch(), m = settings.match || {}, match = { map: m.map || D.map, difficulty: m.difficulty || D.difficulty };
-    if (!CONFIG.isMap(match.map)) unknown('map', match.map);
-    if (!CONFIG.isDifficulty(match.difficulty)) unknown('difficulty', match.difficulty);
+    const match = CONFIG.defaultMatch();
+    for (const field in match) {
+      if (settings.match && settings.match[field]) match[field] = settings.match[field];
+      if (!CONFIG.isMatchPick(field, match[field])) unknown(field, match[field]);
+    }
     const party = settings.party && settings.party.length ? settings.party.map(p => {
       if (!CONFIG.sim.loadouts[p.hero]) unknown('hero', p.hero);
       const loadout = p.loadout || Object.keys(CONFIG.sim.loadouts[p.hero])[0];

@@ -13,6 +13,7 @@
 //                     clearing CONFIG.waves.finalWave ends it as "won"
 //   --players N       only the scenarios with N mechs (5 and 6 come from CONFIG.sim.extraScenarios)
 //   --difficulty d    only the scenarios on difficulty d
+//   --mode m          play a CONFIG.modes mode (bossFight: only the boss waves; default normal)
 //   --map id          run the scenarios on this map (default: CONFIG.defaultMatch().map)
 //   --quick           the CONFIG.sim.quick preset, for a fast check after a change
 //   --workers N       worker threads (default: one per logical core)
@@ -35,7 +36,7 @@ const { values: a } = parseArgs({
   options: {
     hero: { type: 'string' }, loadout: { type: 'string' }, party: { type: 'string' }, strategy: { type: 'string' },
     seeds: { type: 'string' }, waves: { type: 'string' }, quick: { type: 'boolean' }, workers: { type: 'string' },
-    profile: { type: 'boolean' }, players: { type: 'string' }, map: { type: 'string' }, difficulty: { type: 'string' },
+    profile: { type: 'boolean' }, players: { type: 'string' }, map: { type: 'string' }, difficulty: { type: 'string' }, mode: { type: 'string' },
     set: { type: 'string', multiple: true }, 'full-json': { type: 'boolean' }, compare: { type: 'string' },
   },
 });
@@ -84,7 +85,7 @@ if (!CONFIG.isMap(mapId)) throw new Error(`unknown map '${mapId}' (have: ${MAPS.
 
 const slices = [], entries = [];
 for (const sc of scenarios) {
-  const scSettings = { ...baseSettings, players: party ? party.length : sc.players, match: { map: mapId, difficulty: sc.difficulty } };
+  const scSettings = { ...baseSettings, players: party ? party.length : sc.players, match: { map: mapId, difficulty: sc.difficulty, mode: a.mode } };
   const scJobs = SimRunner.jobsFor(scSettings);
   const slot = slices.length;
   slices.push({ sc, settings: scSettings });
@@ -112,8 +113,8 @@ const reports = slices.map(({ sc, settings }, i) => ({
   rep: SimReport.build(bySlice[i], settings, { realTime, planned: bySlice[i].length, workers }),
 }));
 const generated = reports[0].rep.generated;
-const md = reports.map(({ sc, rep }) => `<!-- ${sc.players}p ${sc.difficulty} -->\n## Scenario: ${sc.players} Mechs · ${sc.difficulty}\n\n` + SimReport.markdown(rep)).join('\n\n---\n\n');
-const summaryText = reports.map(({ sc, rep }) => `\n=== ${sc.players} Mechs · ${sc.difficulty.toUpperCase()} ===\n` + SimReport.summary(rep)).join('\n');
+const md = reports.map(({ sc, rep }) => `<!-- ${sc.players}p ${sc.difficulty} -->\n## Scenario: ${SimReport.scenarioName(sc, rep.settings)}\n\n` + SimReport.markdown(rep)).join('\n\n---\n\n');
+const summaryText = reports.map(({ sc, rep }) => `\n=== ${SimReport.scenarioName(sc, rep.settings).toUpperCase()} ===\n` + SimReport.summary(rep)).join('\n');
 const rootConfig = reports[0].rep.config;
 const scenarioOut = reports.map(({ rep }) => {
   const { config, runs: rawRuns, ...rest } = rep;

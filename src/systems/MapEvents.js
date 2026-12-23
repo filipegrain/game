@@ -11,19 +11,29 @@ class MapEvents {
 
   current() { return this.scene.online ? this.netState : this.active; }
 
+  // Wave n brings an event.
+  static due(n) { return n >= CONFIG.events.from && n % CONFIG.events.every === 0 && n !== CONFIG.waves.finalWave; }
+
+  // A random event type that can happen now.
+  pickType() {
+    const kinds = ['supply', 'carrier'];
+    if (this.scene.towers.some(t => t.alive)) kinds.push('battery');
+    return kinds[Phaser.Math.Between(0, kinds.length - 1)];
+  }
+
+  // A skipped wave (WaveManager.creditWave): pays the reward of its event, if it had one. Nobody played it, so it is
+  // neither a completed event nor an attempt in the stats.
+  creditWave(n) { if (MapEvents.due(n)) this.scene.events.emit('notice', this.reward(this.pickType())); }
+
   onWaveStart(n) {
-    const E = CONFIG.events;
-    if (this.active || n < E.from || n % E.every !== 0 || n === CONFIG.waves.finalWave) return;
-    this.scene.later(E.delay, () => {
+    if (this.active || !MapEvents.due(n)) return;
+    this.scene.later(CONFIG.events.delay, () => {
       if (!this.scene.ended && !this.active && !this.scene.waves.betweenWaves) this.spawn();
     });
   }
 
   spawn() {
-    const sc = this.scene, E = CONFIG.events;
-    const kinds = ['supply', 'carrier'];
-    if (sc.towers.some(t => t.alive)) kinds.push('battery');
-    const type = kinds[Phaser.Math.Between(0, kinds.length - 1)];
+    const sc = this.scene, E = CONFIG.events, type = this.pickType();
 
     if (type === 'supply') {
       const lane = Phaser.Math.Between(0, CONFIG.map.spawns.length - 1);
@@ -68,12 +78,7 @@ class MapEvents {
       const inside = sc.heroes.some(h => h.alive && Math.hypot(h.x - a.x, h.y - a.y) <= a.r);
       if (inside) a.prog = Math.min(1, a.prog + dt / def.holdTime);
       if (a.prog >= 1) {
-        this.complete('Cápsula resgatada! +' + def.gold + ' CR e 1 Módulo extra para escolher no fim da onda!', () => {
-          for (const p of sc.players) {
-            p.economy.addShare(def.gold, a.x, a.y - 20, 'wave');
-            p.picks.grant();
-          }
-        });
+        this.complete('supply', a.x, a.y);
         return;
       }
       if (a.left <= 0) this.fail('Cápsula de Suprimentos perdida!');
@@ -94,37 +99,44 @@ class MapEvents {
   }
 
   onEnemyKilled(e) {
-    const a = this.active, sc = this.scene;
-    if (!a || a.type !== 'carrier' || a.unit !== e) return;
-    const C = CONFIG.events.carrier;
-    this.complete(`Portador Dourado abatido! +${C.freeRerolls} Sorteios Grátis e +${C.gold} CR!`, () => {
-      for (const p of sc.players) {
-        p.economy.addShare(C.gold, e.x, e.y - 20, 'bounty');
-        p.picks.freeRerolls = (p.picks.freeRerolls || 0) + C.freeRerolls;
-      }
-    });
+    const a = this.active;
+    if (a && a.type === 'carrier' && a.unit === e) this.complete('carrier', e.x, e.y);
   }
 
   onWaveCleared() {
-    const a = this.active, sc = this.scene;
+    const a = this.active;
     if (!a) return;
-    if (a.type === 'battery' && a.tower && a.tower.alive) {
-      const B = CONFIG.events.battery;
-      this.complete('Bateria protegida! Estruturas +15% dano permanente e reparadas!', () => {
-        sc.structureDmgMul = (sc.structureDmgMul || 1) + B.rewardMul;
-        for (const t of sc.towers) if (t.alive) t.hp = t.maxHp;
-        for (const b of sc.buildings) if (b.alive) b.hp = b.maxHp;
-      });
-    } else if (a.type === 'supply') {
+    if (a.type === 'battery' && a.tower && a.tower.alive) this.complete('battery');
+    else if (a.type === 'supply') {
       this.fail('Cápsula de Suprimentos encerrada.');
     }
   }
 
-  complete(msg, fn) {
-    const sc = this.scene, a = this.active, type = a && a.type;
+  // Pays an event's reward to the team and returns its message. (x, y): where the gold pops up, none for a skipped wave.
+  reward(type, x, y) {
+    const sc = this.scene, def = CONFIG.events[type];
+    if (type === 'supply') {
+      for (const p of sc.players) { p.economy.addShare(def.gold, x, y - 20, 'wave'); p.picks.grant(); }
+      return 'Cápsula resgatada! +' + def.gold + ' CR e 1 Módulo extra para escolher no fim da onda!';
+    }
+    if (type === 'carrier') {
+      for (const p of sc.players) {
+        p.economy.addShare(def.gold, x, y - 20, 'bounty');
+        p.picks.freeRerolls = (p.picks.freeRerolls || 0) + def.freeRerolls;
+      }
+      return `Portador Dourado abatido! +${def.freeRerolls} Sorteios Grátis e +${def.gold} CR!`;
+    }
+    sc.structureDmgMul = (sc.structureDmgMul || 1) + def.rewardMul;
+    for (const t of sc.towers) if (t.alive) t.hp = t.maxHp;
+    for (const b of sc.buildings) if (b.alive) b.hp = b.maxHp;
+    return `Bateria protegida! Estruturas +${Math.round(def.rewardMul * 100)}% dano permanente e reparadas!`;
+  }
+
+  complete(type, x, y) {
+    const sc = this.scene, a = this.active;
     this.active = null;
     sc.stats.eventsCompleted = (sc.stats.eventsCompleted || 0) + 1;
-    fn();
+    const msg = this.reward(type, x, y);
     if (a) {
       Feel.blast(a.x, a.y, a.r + 30, Area.ally);
     }

@@ -1,6 +1,6 @@
 # Start a game
 
-The player picks one of three heroes on the menu (warrior Cangaceiro de Ferro, mage Chumbo Grosso, archer Onça Atômica), each with a fixed kit, then starts from the lobby, which also has the bots and the difficulty (DIFICULDADE). The game opens with the hero next to the Keep, two or more bot teammates, `CONFIG.startGold` gold, and a countdown to wave 1 (`CONFIG.waves.firstDelay` s).
+The player picks one of three heroes on the menu (warrior Cangaceiro de Ferro, mage Chumbo Grosso, archer Onça Atômica), each with a fixed kit, then starts from the lobby, which also has the bots, the game mode (MODO: Normal, or Só Chefes, which plays only the boss waves) and the difficulty (DIFICULDADE). The game opens with the hero next to the Keep, two or more bot teammates, `CONFIG.startGold` gold, and a countdown to wave 1 (`CONFIG.waves.firstDelay` s).
 
 ## Sub-features
 

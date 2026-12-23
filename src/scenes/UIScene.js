@@ -142,7 +142,7 @@ class UIScene extends Phaser.Scene {
     });
     on('waveCleared', (n, paid) => n >= CONFIG.waves.finalWave
       ? this.banner('VITÓRIA', 'a onda final foi vencida', '#ffd23f')
-      : this.banner('ONDA ' + n + ' VENCIDA', '+1 NÍVEL   ·   +' + paid[this.me.id] + ' CR   ·   próxima onda em ' + CONFIG.waves.clearDelay + 's', '#7cf29a'));
+      : this.banner('ONDA ' + n + ' VENCIDA', '+1 NÍVEL   ·   +' + paid[this.me.id] + ' CR   ·   próxima onda em ' + this.gs.waves.waitAfter(n) + 's', '#7cf29a'));
     on('levelUp', (lv, p) => {
       if (p !== this.me) return;
       Feel.popScale(this.portraitLevel, 1.6, 150);
@@ -953,6 +953,7 @@ class UIScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ overlays
   createOverlays() {
+    this.noticeLines = [];   // this frame's notices
     this.noticeText = this.text(640, 64, '', 16, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 4, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window + 5).setAlpha(0);
     this.eventBg = this.add.graphics().setDepth(UI_DEPTH.content).setVisible(false);
     this.eventText = this.text(640, TOP_BAR + 18, '', 11, '#facc15', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.content + 1).setVisible(false);
@@ -1038,8 +1039,10 @@ class UIScene extends Phaser.Scene {
 
   wikiOpen() { return this.scene.isActive('WikiScene'); }
 
+  // One message at a time, but those of the same frame (a skipped wave's credits, its event, the passive) stack as lines.
   notice(msg, dur = 2200) {
-    this.noticeText.setText(msg).setAlpha(1);
+    if (!this.noticeLines.includes(msg)) this.noticeLines.push(msg);
+    this.noticeText.setText(this.noticeLines.join('\n')).setAlpha(1);
     this.tweens.killTweensOf(this.noticeText);
     this.tweens.add({ targets: this.noticeText, alpha: 0, delay: dur, duration: 500 });
   }
@@ -1090,6 +1093,7 @@ class UIScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ per-frame
   update(time, delta) {
+    this.noticeLines = [];   // the next frame's notices replace these
     const dt = Math.min(delta / 1000, 0.05);
     const gs = this.gs, h = this.hero, wv = gs.waves;
     if (!gs.sys.isActive() && !gs.ended) return;

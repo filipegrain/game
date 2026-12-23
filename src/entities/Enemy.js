@@ -17,7 +17,7 @@ class Enemy extends Unit {
     this.speed = d.speed * mods.speed;
     this.range = d.range;
     this.rate = d.rate * (mods.rate || 1);
-    this.gold = d.gold * mods.gold;   // fractional: GameScene.onEnemyKilled carries the remainder between kills
+    this.gold = Enemy.bounty(d, mods);   // fractional: GameScene.onEnemyKilled carries the remainder between kills
     this.atkCd = Math.random() * 0.5;
     this.retargetT = 0;
     this.target = null;
@@ -42,10 +42,16 @@ class Enemy extends Unit {
     this.marks = null;       // browser, elites: the affix (and lieutenant) icons beside the health bar
   }
 
+  // The kill bounty of an enemy with this def, before an elite's multiplier.
+  static bounty(d, mods) { return d.gold * mods.gold; }
+
+  // The stat multipliers of a plain elite or of the lieutenant.
+  static eliteMods(lt) { return lt ? CONFIG.elites.lieutenant : CONFIG.elites; }
+
   // Elite or lieutenant (`lt`) with these affixes: CONFIG.elites multipliers, a bigger body, a label with the affix
   // names (browser only). Online puppets get the same look from the room's static row (NetWorld).
   makeElite(affixes, lt) {
-    const E = CONFIG.elites, m = lt ? E.lieutenant : E;
+    const E = CONFIG.elites, m = Enemy.eliteMods(lt);
     this.elite = { affixes, lt: !!lt };
     Combat.setMaxHp(this, Math.round(this.maxHp * m.hp));
     this.hp = this.maxHp;

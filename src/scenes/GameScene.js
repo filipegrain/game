@@ -12,7 +12,7 @@ class GameScene extends Phaser.Scene {
 
   // data.party: [{ name, hero, skills, bot, strategy }] (Player; the lobby's local game), at most CONFIG.coop.maxPlayers; the first entry is the local player.
   // Without one, the menu's data.hero / data.skills make a party of one. data.match (online: data.online.match): the
-  // { map, difficulty } to play (CONFIG.useMatch); without one the current ones stay, so RESTART and Retry replay them.
+  // { map, difficulty, mode } to play (CONFIG.useMatch); without one the current ones stay, so RESTART and Retry replay them.
   // data.server: an online room (server/room.mjs) runs it with no screen and no input; its players act through
   // the same Commands the browser input sends (act).
   // data.online: { net (NetClient), you (this browser's player id), players: [{ name, hero, skills }], match } from the
@@ -629,9 +629,13 @@ class GameScene extends Phaser.Scene {
   onEnemyKilled(e, killer) {
     this.stats.kills++;
     if (killer && killer.isHero) killer.kills++;
-    const mul = this.hasTeamRelic('kaijuHarvest') ? 1 + CONFIG.relics.kaijuHarvest.bountyMul : 1;
-    for (const p of this.players) p.economy.addShare(e.gold * mul, e.x, headY(e) - 4, 'bounty');
+    this.payBounty(e.gold, e.x, headY(e) - 4);
     if (this.mapEvents) this.mapEvents.onEnemyKilled(e, killer);
+  }
+
+  payBounty(gold, x, y) {
+    const mul = this.hasTeamRelic('kaijuHarvest') ? 1 + CONFIG.relics.kaijuHarvest.bountyMul : 1;
+    for (const p of this.players) p.economy.addShare(gold * mul, x, y, 'bounty');
   }
 
   ping(x, y, color) { this.pings.push({ x, y, color, t: 2.5 }); }
@@ -658,10 +662,10 @@ class GameScene extends Phaser.Scene {
     if (!this.victoryPending) return;
     this.victoryPending = false;
     this.waves.endless = true;
-    this.waves.nextIn = CONFIG.waves.clearDelay;
-    this.waves.next = this.waves.planWave(this.waves.wave + 1);
+    this.waves.nextIn = this.waves.interval;
+    this.waves.next = this.waves.planWave(this.waves.after(this.waves.wave));
     for (const p of this.players) p.levelUp();
-    this.events.emit('notice', 'MODO INFINITO ATIVADO! Ondas 31+ iniciando...');
+    this.events.emit('notice', 'MODO INFINITO ATIVADO! Próxima: onda ' + this.waves.next.n);
     Sfx.play('wave');
   }
 
@@ -680,7 +684,7 @@ class GameScene extends Phaser.Scene {
     const key = CONFIG.score.bestKey, won = data.won;
     let best = 0;
     try { best = parseInt(localStorage.getItem(key) || '0', 10) || 0; } catch (e) { /* ignore */ }
-    const newBest = data.score > best;
+    const newBest = !CONFIG.mode.unranked && data.score > best;
     if (newBest) { try { localStorage.setItem(key, String(data.score)); } catch (e) { /* ignore */ } best = data.score; }
     Object.assign(data, { best, newBest });
     if (won) this.cameras.main.flash(400, 255, 220, 120);

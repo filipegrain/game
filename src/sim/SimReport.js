@@ -61,6 +61,20 @@ const SimReport = {
     return (CONFIG.enemies[type] && CONFIG.enemies[type].name) || (CONFIG.bosses[type] && CONFIG.bosses[type].name) || type;
   },
 
+  // The CONFIG.modes key a report's settings played (reports older than the modes: the default).
+  modeOf(settings) { return (settings.match && settings.match.mode) || CONFIG.defaultMatch().mode; },
+
+  // Its name, '' for the default mode.
+  modeLabel(settings) {
+    const id = this.modeOf(settings);
+    return id === CONFIG.defaultMatch().mode ? '' : (CONFIG.modes[id] || { name: id }).name;
+  },
+
+  // A scenario's heading: '3 Mechs · normal', plus the mode when it is not the default.
+  scenarioName(sc, settings) {
+    return [sc.players + ' Mechs', sc.difficulty, this.modeLabel(settings)].filter(Boolean).join(' · ');
+  },
+
   // ------------------------------------------------------------------ aggregate
   build(runs, settings, meta) {
     const combos = {};
@@ -287,8 +301,8 @@ const SimReport = {
     for (const c of C) this.sumInto(kd, c.keepDamage);
     const kdTot = Object.values(kd).reduce((a, b) => a + b, 0);
     for (const t in kd) if (kdTot > 0 && kd[t] / kdTot > F.keepDamageShare) add('medium', 'Enemies', `${this.enemyName(t)} deals ${this.pct(kd[t], kdTot)}% of all Keep damage.`);
-    // win rate of the building strategies vs the difficulty's target range
-    const diffId = rep.settings.match && rep.settings.match.difficulty, range = F.winRange[diffId];
+    // win rate of the building strategies vs the difficulty's target range (set for the default mode only)
+    const diffId = rep.settings.match && rep.settings.match.difficulty, range = this.modeOf(rep.settings) === CONFIG.defaultMatch().mode && F.winRange[diffId];
     if (range) {
       const runs = rep.runs.filter(r => builders.includes(r.strategy));
       if (runs.length) {
@@ -341,8 +355,8 @@ const SimReport = {
       for (const r of rep.runs) if (r.hero + '/' + r.loadout === c.build && r.strategy === c.strategy) n[r.end] = (n[r.end] || 0) + 1;
       return Object.entries(n).map(([k, v]) => (k === 'keep' ? 'Keep lost' : k) + ' ' + v).join(', ');
     };
-    const diffLabel = rep.settings.match && rep.settings.match.difficulty ? `, ${rep.settings.match.difficulty}` : '';
-    const L = [`Waves cleared (cap ${rep.settings.waveCap}, ${rep.settings.players || CONFIG.coop.minPlayers} player(s)${diffLabel}): mean [min-max] · run ends · hero deaths per run · AI behaviour (wasted skill casts, idle hero, boss telegraph damage taken, enemy retargets, creeps off lane) · Keep damage by enemy · damage dealt by source`];
+    const diffLabel = rep.settings.match && rep.settings.match.difficulty ? `, ${rep.settings.match.difficulty}` : '', modeLabel = this.modeLabel(rep.settings);
+    const L = [`Waves cleared (cap ${rep.settings.waveCap}, ${rep.settings.players || CONFIG.coop.minPlayers} player(s)${diffLabel}${modeLabel && ', ' + modeLabel}): mean [min-max] · run ends · hero deaths per run · AI behaviour (wasted skill casts, idle hero, boss telegraph damage taken, enemy retargets, creeps off lane) · Keep damage by enemy · damage dealt by source`];
     for (const c of rep.combos) {
       const w = c.waves;
       L.push(`${pad(this.heroName(c.build), 18)} ${pad(this.stratName(c.strategy), 10)} ${pad(`${w.mean} [${w.min}-${w.max}]`, 13)} ${pad(ends(c), 20)} `
@@ -356,17 +370,17 @@ const SimReport = {
   // Text comparing `current` ([{ sc, rep }]) against the scenarios of a previous report JSON (`prev`); `label` names it.
   compare(prev, current, label) {
     const oldScenarios = prev.scenarios || [];
-    const oldScenario = (sc) => oldScenarios.find(o => {
+    const oldScenario = (sc, mode) => oldScenarios.find(o => {
       const s = o.settings || {};
-      const diff = (s.match && s.match.difficulty) || s.difficulty || CONFIG.defaultDifficulty;
-      return (s.players || 1) === sc.players && diff === sc.difficulty;
+      const diff = (s.match && s.match.difficulty) || s.difficulty || CONFIG.defaultMatch().difficulty;
+      return (s.players || 1) === sc.players && diff === sc.difficulty && this.modeOf(s) === mode;
     });
     const dps = (c) => { const dmg = Object.values(c.damage || {}).reduce((s, v) => s + v, 0); return c.time ? dmg / c.time : 0; };
     const signed = (v, d = 1) => (v >= 0 ? '+' : '') + v.toFixed(d);
     const L = [`=== Compare vs ${label} ===`];
     for (const { sc, rep } of current) {
-      const old = oldScenario(sc);
-      L.push('', `[${sc.players} Mechs · ${sc.difficulty.toUpperCase()}]${old ? '' : ' (no matching scenario in previous report)'}`);
+      const old = oldScenario(sc, this.modeOf(rep.settings));
+      L.push('', `[${this.scenarioName(sc, rep.settings).toUpperCase()}]${old ? '' : ' (no matching scenario in previous report)'}`);
       if (!old) continue;
       const oldMap = new Map((old.combos || []).map(c => [c.build + '|' + c.strategy, c]));
       const newMap = new Map(rep.combos.map(c => [c.build + '|' + c.strategy, c]));

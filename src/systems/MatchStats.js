@@ -149,13 +149,14 @@ class MatchStats {
   }
 
   // Run history in localStorage (CONFIG.score.historyKey): newest last, capped. Returns the previous run and the
-  // best earlier run with the same hero, both before this one is added.
+  // best earlier run with the same hero, both before this one is added (an `unranked` mode's run is not).
   static record(s) {
     const key = CONFIG.score.historyKey, t = MatchStats.totals(s);
     let runs = [];
     try { runs = JSON.parse(localStorage.getItem(key) || '[]'); if (!Array.isArray(runs)) runs = []; } catch (e) { runs = []; }
     const prev = runs[runs.length - 1] || null;
     const best = runs.filter(x => x.hero === s.heroKey).reduce((a, x) => (!a || x.score > a.score ? x : a), null);
+    if (CONFIG.mode.unranked) return { prev, best };
     runs.push({ hero: s.heroKey, score: s.score, wave: s.wave, time: s.time, kills: s.kills, level: s.level,
       heroDmg: Math.round(t.hero), dps: Math.round(t.dps), gold: t.goldIn, deaths: s.deaths, at: Date.now() });
     try { localStorage.setItem(key, JSON.stringify(runs.slice(-CONFIG.score.historyMax))); } catch (e) { /* ignore */ }

@@ -22,13 +22,15 @@
 // the enemy count. Elites (CONFIG.elites): each regular enemy may roll elite affixes, and late waves without a boss
 // bring a lieutenant leading a random lane; both are rolled in planWave, so the sim stays deterministic. The
 // difficulty (CONFIG.diff) scales the late-game ramp and the elite chance.
+// A `bossesOnly` mode (CONFIG.mode) plays only the boss waves: `next` is then more than one wave ahead, and between
+// waves update credits the ones in between (creditWave) before the countdown runs.
 
 class WaveManager {
   constructor(scene) {
     this.scene = scene;
-    this.wave = 0;                               // last wave started
+    this.wave = 0;                               // last wave started, or credited (creditWave)
     this.holdCache = [];                         // per lane: { tower, pt } of holdPoint
-    this.nextIn = CONFIG.waves.firstDelay;       // s until the next wave, or null while a wave is on
+    this.nextIn = CONFIG.mode.prep ?? CONFIG.waves.firstDelay;   // s until the next wave, or null while a wave is on
     this.waveT = 0;                              // s the current wave has been running (enrage)
     this.enraged = false;                        // the running wave is past enrage.after (online: set from the snapshot)
     this.queues = CONFIG.map.spawns.map(() => ({ items: [], t: 0 }));   // per spawn: pending { type, at }
@@ -40,8 +42,21 @@ class WaveManager {
     this.modifier = null;                        // the running wave's CONFIG.waves.modifiers key (the HUD shows it)
     this.endless = false;
     this.curHadBoss = false;
-    this.next = this.planWave(1);
+    this.creditT = 0;                            // s until the next skipped wave is credited (bossesOnly modes)
+    this.next = this.planWave(this.after(0));
   }
+
+  // The wave played after wave n: the next one, or the next boss wave in a `bossesOnly` mode.
+  after(n) {
+    do n++; while (CONFIG.mode.bossesOnly && !this.bossCount(n) && !WaveManager.bringsTyrant(n));
+    return n;
+  }
+
+  // s between a cleared wave and the next one.
+  get interval() { return CONFIG.mode.prep ?? CONFIG.waves.clearDelay; }
+
+  // s from clearing wave n to the start of the next one played: the skipped waves' credits, then the interval.
+  waitAfter(n) { return this.interval + (this.after(n) - n - 1) * (CONFIG.mode.creditEvery ?? 0); }
 
   // The countdown to the next wave is running (also before wave 1); false during a wave and once the final one is won.
   get betweenWaves() { return this.nextIn != null; }
@@ -66,6 +81,12 @@ class WaveManager {
 
   // The boss that comes alone on the final wave.
   static finalBoss() { return Object.keys(CONFIG.bosses).find(t => CONFIG.bosses[t].final); }
+
+  // The final boss comes on wave n: the final wave and, in endless mode, every `tyrantEvery`th.
+  static bringsTyrant(n) {
+    const last = CONFIG.waves.finalWave;
+    return n === last || (n > last && n % CONFIG.endless.tyrantEvery === 0);
+  }
 
   // Bag bosses on this wave: 0 on regular waves and the final one, else the last bossTiers entry whose `from` wave
   // has been reached.
@@ -116,7 +137,7 @@ class WaveManager {
       const lanes = Phaser.Utils.Array.Shuffle(CONFIG.map.spawns.map((_, i) => i));
       for (let i = 0; i < count; i++) bossList.push({ type: types[i], lane: lanes[i] });
     }
-    if (n === W.finalWave || (n > W.finalWave && n % CONFIG.endless.tyrantEvery === 0)) {
+    if (WaveManager.bringsTyrant(n)) {
       bossList.push({ type: WaveManager.finalBoss(), lane: Phaser.Math.Between(0, CONFIG.map.spawns.length - 1) });
     }
     const M = W.modifiers, EL = CONFIG.elites;
@@ -159,7 +180,10 @@ class WaveManager {
 
   update(dt) {
     if (this.scene.victoryPending) return;   // the final wave is won: nothing runs (or pays again) until the players choose
-    if (this.betweenWaves) {
+    if (this.betweenWaves && this.next.n > this.wave + 1) {   // skipped waves to credit: the countdown waits
+      this.creditT -= dt;
+      if (this.creditT <= 0) { this.creditT = CONFIG.mode.creditEvery; this.creditWave(this.wave + 1); }
+    } else if (this.betweenWaves) {
       this.nextIn -= dt;
       if (this.nextIn <= 0) { this.nextIn = null; this.startWave(); }
     } else if (this.wave > 0) {
@@ -191,8 +215,7 @@ class WaveManager {
 
   startWave() {
     const W = CONFIG.waves, sc = this.scene, plan = this.next;
-    const keepCap = sc.keep.maxLevel;   // before the wave counter moves
-    this.wave = plan.n;
+    this.reach(plan.n);
     this.waveT = 0;
     this.enraged = false;
     this.curMods = plan.mods;
@@ -221,10 +244,6 @@ class WaveManager {
 
     // creeps land together with the wave's first enemies (the wave's gold is paid when it is cleared)
     this.spawnCreeps(plan.n);
-    if (sc.keep.maxLevel > keepCap) {   // this wave unlocked a new Keep level
-      sc.events.emit('notice', 'Base nível ' + sc.keep.maxLevel + ' disponível');
-      Sfx.play('levelup');
-    }
 
     Sfx.play('wave');
     if (plan.bossList.length) Sfx.play('boss');
@@ -237,33 +256,63 @@ class WaveManager {
     if (sc.mapEvents) sc.mapEvents.onWaveStart(this.wave);
     for (let l = 0; l < this.queues.length; l++) sc.ping(this.spawnPoint(l).x, this.spawnPoint(l).y, 0xff4040);
     for (const b of plan.bossList) sc.ping(this.spawnPoint(b.lane).x, this.spawnPoint(b.lane).y, 0xff2020);
-    this.next = (this.endless || this.wave < W.finalWave) ? this.planWave(this.wave + 1) : null;
+    this.next = (this.endless || this.wave < W.finalWave) ? this.planWave(this.after(this.wave)) : null;
+  }
+
+  // Moves the wave counter to wave n, announcing the Keep level it unlocks.
+  reach(n) {
+    const sc = this.scene, keepCap = sc.keep.maxLevel;
+    this.wave = n;
+    if (sc.keep.maxLevel <= keepCap) return;
+    sc.events.emit('notice', 'Base nível ' + sc.keep.maxLevel + ' disponível');
+    Sfx.play('levelup');
+  }
+
+  // Pays a skipped wave as if it had been fought and cleared: the gold of the seconds it would have taken, the bounties
+  // of the enemies it would have brought and its map event's reward, on top of rewardWave.
+  creditWave(n) {
+    const sc = this.scene, plan = this.planWave(n), F = CONFIG.mode.fightSecs, before = sc.me.economy.gold;
+    const bounty = (it) => Enemy.bounty(CONFIG.enemies[it.type], plan.regMods) * (it.elite ? Enemy.eliteMods(it.lt).gold : 1);
+    const enemies = plan.lieutenant ? [...plan.list, plan.lieutenant] : plan.list;
+    for (const p of sc.players) p.economy.update(CONFIG.waves.clearDelay + F.base + F.perWaveSq * n * n);
+    sc.payBounty(enemies.reduce((s, it) => s + bounty(it), 0));
+    this.rewardWave(n, () => {
+      sc.events.emit('notice', 'Onda ' + n + ' pulada: +1 nível e +' + (sc.me.economy.gold - before) + ' CR');   // every wallet gets the same share
+      this.reach(n);
+      if (sc.mapEvents) sc.mapEvents.creditWave(n);
+    });
+  }
+
+  // What the team gets for wave n, fought (clearWave) or skipped (creditWave): the payout, then `announce(paid)`, then for
+  // each player a protocol after a boss (`boss`) and the level-up (`level`). A new reward for clearing a wave goes here.
+  rewardWave(n, announce, { boss = false, level = true } = {}) {
+    const sc = this.scene;
+    sc.stats.wavesCleared = n;
+    announce(this.payout(n));   // by player id: each HUD shows its own
+    for (const p of sc.players) {
+      Feel.as(p.hero.id, () => {
+        if (boss && p.relics) p.relics.grant();
+        if (level) p.levelUp();
+      });
+    }
   }
 
   clearWave() {
     const sc = this.scene, isFinal30 = this.wave === CONFIG.waves.finalWave && !this.endless;
-    sc.stats.wavesCleared = this.wave;
     this.gatherLeft = null;
     this.modifier = null;
     this.enraged = false;
     this.recallLanes();   // survivors hold in front of their lane's outermost tower to meet the next wave's creeps
     if (sc.mapEvents) sc.mapEvents.onWaveCleared();
-    const paid = this.payout(this.wave);   // by player id: each HUD shows its own
-    sc.events.emit('waveCleared', this.wave, paid);
+    // the final wave's level-up waits for the choice to go on (GameScene.continueEndless)
+    this.rewardWave(this.wave, (paid) => sc.events.emit('waveCleared', this.wave, paid), { boss: this.curHadBoss, level: !isFinal30 });
     if (isFinal30) {
       if (sc.simJob) { sc.victory(); return; }
-      if (this.curHadBoss) for (const p of sc.players) if (p.relics) p.relics.grant();
       sc.victoryPending = true;
       sc.events.emit('victoryChoice');
       return;
     }
-    this.nextIn = CONFIG.waves.clearDelay;
-    for (const p of sc.players) {
-      Feel.as(p.hero.id, () => {
-        if (this.curHadBoss && p.relics) p.relics.grant();
-        p.levelUp();
-      });
-    }
+    this.nextIn = this.interval;
   }
 
   // Start the next wave now, paying skipGoldMul × the seconds left on the interval. Returns false when no interval
@@ -282,8 +331,7 @@ class WaveManager {
   skipGold() { return this.betweenWaves ? Math.floor(Math.max(0, this.nextIn) * CONFIG.waves.skipGoldMul) : 0; }
 
   // The reward for clearing a wave: the wave gold plus every living Gold Mine's per-wave income (whoever built it),
-  // split evenly between the players (Economy.addShare: solo gets it all). Only ever runs from clearWave, never on a
-  // timer. Returns what each player was paid, by player id.
+  // split evenly between the players (Economy.addShare: solo gets it all). Runs once per wave, from rewardWave. Returns what each player was paid, by player id.
   payout(wave) {
     const W = CONFIG.waves, sc = this.scene, n = sc.players.length;
     let mines = 0;

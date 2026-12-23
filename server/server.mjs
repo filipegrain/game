@@ -8,15 +8,15 @@
 //   { t: 'create', name, hero, skills }          open a room; the creator is its host
 //   { t: 'join', code, name, hero, skills }      take a seat in a lobby by its code
 //   { t: 'rejoin', code, token }                 take your seat back after a disconnect (lobby or running game)
-//   { t: 'lobby', name?, hero?, skills?, ready?, map?, difficulty? }   change your own seat while in the lobby (map, difficulty: host only; a MAPS id, a CONFIG.difficulty key)
+//   { t: 'lobby', name?, hero?, skills?, ready?, map?, difficulty?, mode? }   change your own seat while in the lobby (map, difficulty, mode: host only; a MAPS id, a CONFIG.difficulty key, a CONFIG.modes key)
 //   { t: 'start', setup? }                       host only, once every other seat is ready
 //   { t: 'cmd', c, ... }                         a game command (src/systems/Commands.js)
 //   { t: 'ping', n }                             answered at once with { t: 'pong', n } (the client measures its round trip)
 //   { t: 'leave' }                               give your seat up now (lobby: freed at once; running: as a disconnect)
 // Server → client:
 //   { t: 'joined', code, you, token }            you: your seat (= player id once started); keep the token to rejoin
-//   { t: 'lobby', code, state, you, host, max, match: { map, difficulty }, players: [{ name, hero, skills, ready, online }] }   on every change
-//   { t: 'start', you, match: { map, difficulty }, players: [{ name, hero, skills }] }   the game runs that match (CONFIG.useMatch); snapshots follow
+//   { t: 'lobby', code, state, you, host, max, match: { map, difficulty, mode }, players: [{ name, hero, skills, ready, online }] }   on every change
+//   { t: 'start', you, match: { map, difficulty, mode }, players: [{ name, hero, skills }] }   the game runs that match (CONFIG.useMatch); snapshots follow
 //   { t: 'snap', you, me, tick, ... }            CONFIG.net.snapHz per second (shape: server/room.mjs `world` and `privateState`)
 //   { t: 'end', you, won, results: [GameScene.endData per player] }
 //   { t: 'error', msg }
@@ -107,7 +107,7 @@ function saveMap(req, res, fail) {
 }
 
 // ------------------------------------------------------------------ rooms
-// Room: { code, state: 'lobby' | 'running', match: { map, difficulty }, seats: [Seat], worker, emptyTimer }; seats[0] is the host, who picks the match.
+// Room: { code, state: 'lobby' | 'running', match: { map, difficulty, mode }, seats: [Seat], worker, emptyTimer }; seats[0] is the host, who picks the match.
 // Seat: { name, hero, skills, ready, token, conn, dropTimer }. Once running, a seat's index is its player id.
 const rooms = new Map();
 
@@ -170,7 +170,7 @@ function start(room, setup) {
   room.worker.on('error', (err) => { console.error(`[${room.code}] room crashed:`, err); closeRoom(room, 'The game crashed'); });
   room.seats.forEach((s, you) => send(s.conn, { t: 'start', you, match: room.match, players: party }));
   broadcastLobby(room);
-  console.log(`[${room.code}] started on ${room.match.map} (${room.match.difficulty}): ${party.map(p => p.hero).join(', ')}${setup ? ' setup ' + JSON.stringify(setup) : ''}`);
+  console.log(`[${room.code}] started on ${room.match.map} (${room.match.mode}, ${room.match.difficulty}): ${party.map(p => p.hero).join(', ')}${setup ? ' setup ' + JSON.stringify(setup) : ''}`);
 }
 
 function onRoomMessage(room, m) {
@@ -280,15 +280,11 @@ function onMessage(conn, text) {
     if (room.state !== 'lobby') return;
     const f = seatFields(m, seat);
     if (!f) return send(conn, { t: 'error', msg: 'Unknown hero' });
-    if (m.map !== undefined) {   // the host's map pick
-      if (room.seats[0] !== seat) return send(conn, { t: 'error', msg: 'Only the host picks the map' });
-      if (!CONFIG.isMap(m.map)) return send(conn, { t: 'error', msg: 'Unknown map' });
-      room.match.map = m.map;
-    }
-    if (m.difficulty !== undefined) {   // the host's difficulty pick
-      if (room.seats[0] !== seat) return send(conn, { t: 'error', msg: 'Only the host picks the difficulty' });
-      if (!CONFIG.isDifficulty(m.difficulty)) return send(conn, { t: 'error', msg: 'Unknown difficulty' });
-      room.match.difficulty = m.difficulty;
+    for (const field in CONFIG.matchSettings) {   // the host's picks
+      if (m[field] === undefined) continue;
+      if (room.seats[0] !== seat) return send(conn, { t: 'error', msg: 'Only the host picks the ' + field });
+      if (!CONFIG.isMatchPick(field, m[field])) return send(conn, { t: 'error', msg: 'Unknown ' + field });
+      room.match[field] = m[field];
     }
     Object.assign(seat, f);
     return broadcastLobby(room);

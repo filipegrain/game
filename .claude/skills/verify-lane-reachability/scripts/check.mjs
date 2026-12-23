@@ -106,25 +106,30 @@ function run(mutant, mapId, only) {
   // outer waypoint would go unnoticed (the outer-waypoint-wrong-lane mutant).
   const PASS_R = 3 * T;
   const walk = (x, y, lane, field) => {
-    const u = { x, y, lane, viaOuter: true }, near = new Set();
+    const u = { x, y, lane, viaOuter: true }, near = new Set(), otherOuter = new Set();
     for (let steps = 0; steps < W * H; steps++) {
       for (const t of scene.towers) if (t.lane === lane && Math.hypot(t.x - u.x, t.y - u.y) <= PASS_R) near.add(t.order);
+      for (let ol = 0; ol < p.outerDist.length; ol++) {
+        if (ol !== lane && p.flowDistAt(u.x, u.y, p.outerDist[ol]) <= 3) otherOuter.add(m.spawns[ol].name);
+      }
       const n = p.laneNext(u, field);
-      if (!n) return { done: field[p.idx(p.tileOf(u.x), p.tileOf(u.y))] <= 3 || field[p.idx(p.tileOf(u.x), p.tileOf(u.y))] === 0, near };
+      if (!n) return { done: field[p.idx(p.tileOf(u.x), p.tileOf(u.y))] <= 3 || field[p.idx(p.tileOf(u.x), p.tileOf(u.y))] === 0, near, otherOuter };
       u.x = n.tx * T + 16; u.y = n.ty * T + 16;
-      if (field === p.spawnDist[lane] && field[p.idx(n.tx, n.ty)] <= 3) return { done: true, near };
+      if (field === p.spawnDist[lane] && field[p.idx(n.tx, n.ty)] <= 3) return { done: true, near, otherOuter };
     }
-    return { done: false, near };
+    return { done: false, near, otherOuter };
   };
   m.spawns.forEach((s, lane) => {
     const n = m.towers[lane].length;
     const e = walk(s.x * T, s.y * T, lane, p.dist);
     if (!e.done) fail('P2', `enemies from ${s.name} never reach the Keep`);
     else if (e.near.size !== n) fail('P2', `enemies from ${s.name} pass only ${e.near.size}/${n} of their lane's towers`);
+    else if (e.otherOuter.size) fail('P2', `enemies from ${s.name} detour via outer tower of ${[...e.otherOuter].join(', ')}`);
     const t0 = scene.towers.find(t => t.lane === lane && t.order === 0);
     const c = walk(t0.x, t0.y, lane, p.spawnDist[lane]);
     if (!c.done) fail('P2', `creeps of lane ${s.name} never reach their spawn`);
     else if (c.near.size !== n) fail('P2', `creeps of lane ${s.name} pass only ${c.near.size}/${n} of their lane's towers`);
+    else if (c.otherOuter.size) fail('P2', `creeps of lane ${s.name} detour via outer tower of ${[...c.otherOuter].join(', ')}`);
   });
 
   // P5: a hero walking out from the Keep along lane i's route, or up to 2 tiles beside it, is never taken for being in

@@ -402,6 +402,8 @@ class GameScene extends Phaser.Scene {
   onKeyDown(e) {
     Sfx.resume();
     if (this.ended) return;
+    // Block accidental Ctrl+R / Cmd+R reload (and its beforeunload warning) during a match; Ctrl+Shift+R still works.
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyR') { e.preventDefault(); return; }
     // Paused, or the co-op menu open: the overlay owns the keyboard (rebinds, Esc/pause closes it, mute).
     if (this.paused || this.ui.menuOpen) { if (this.ui.pauseKey) this.ui.pauseKey(e); return; }
     const code = e.code;

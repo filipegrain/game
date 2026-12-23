@@ -1,0 +1,529 @@
+#!/usr/bin/env node
+// Fast deterministic unit & regression tests for gameplay, AI, pathing, combat, kits, structures and commands.
+// Run: node tools/tests.mjs (also invoked by tools/check.mjs). Exit 0 = all passed.
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadGame } from './sim/realm.mjs';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+loadGame(REPO, [
+  'GameScene', 'Feel', 'Sfx', 'Hero', 'Unit', 'Ally', 'Summon', 'Enemy', 'Boss',
+  'Building', 'Tower', 'Keep', 'Projectile', 'Pathing', 'Combat', 'BuildSystem',
+  'WaveManager', 'Economy', 'ItemPicks', 'Ascension', 'Relics', 'MapEvents',
+  'Commands', 'SimBot', 'SKILL_KEYS', 'REGULAR_KEYS', 'ULT_KEY', 'separateUnits',
+]);
+
+let passed = 0, failed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    passed++;
+    console.log(`  ok  ${name}`);
+  } catch (err) {
+    failed++;
+    console.error(`  FAIL ${name}\n    ${err.stack || err}`);
+  }
+}
+
+function makeScene(heroKey = 'warrior', party = null) {
+  const sc = new GameScene();
+  sc.init({
+    server: true,
+    match: CONFIG.defaultMatch(),
+    party: party || [
+      { name: 'P1', hero: heroKey, bot: false },
+      { name: 'P2', hero: heroKey === 'mage' ? 'warrior' : 'mage', bot: true, strategy: 'balanced' },
+      { name: 'P3', hero: heroKey === 'archer' ? 'warrior' : 'archer', bot: true, strategy: 'economy' },
+    ],
+  });
+  sc.create();
+  Combat.rebuildEnemies(); Combat.rebuildPlayers();
+  return sc;
+}
+
+// ------------------------------------------------------------------ 1. Config & requested features
+test('config: Cangaceiro de Ferro banner has selfCast: true', () => {
+  assert.equal(CONFIG.skills.warrior.banner.selfCast, true);
+});
+
+test('config: boss AoEs are enlarged (2x regular, 3x final tyrant)', () => {
+  assert.equal(CONFIG.bosses.warlord.slamRadius, 290);
+  assert.equal(CONFIG.bosses.warlord.tsunamiRange, 1120);
+  assert.equal(CONFIG.bosses.warlord.tsunamiHalfWidth, 460);
+  assert.equal(CONFIG.bosses.necromancer.vortexRadius, 460);
+  assert.equal(CONFIG.bosses.necromancer.puddleRadius, 164);
+  assert.equal(CONFIG.bosses.stormcaller.spinLen, 640);
+  assert.equal(CONFIG.bosses.stormcaller.stormRadius, 720);
+  assert.equal(CONFIG.bosses.ravager.chargeRange, 980);
+  assert.equal(CONFIG.bosses.ravager.chargeWidth, 184);
+  assert.equal(CONFIG.bosses.ravager.chargeHitPad, 36);
+  assert.equal(CONFIG.bosses.siegebreaker.mortarRadius, 240);
+  assert.equal(CONFIG.bosses.siegebreaker.sweepLen, 430);
+  assert.equal(CONFIG.bosses.tyrant.breathLen, 1440);
+  assert.equal(CONFIG.bosses.tyrant.breathWidth, 114);
+  assert.equal(CONFIG.bosses.tyrant.riftLen, 1560);
+  assert.equal(CONFIG.bosses.tyrant.pulseRadius, 1560);
+});
+
+test('pressSkill: double-press E on Cangaceiro self-casts banner at hero position', () => {
+  const sc = makeScene('warrior');
+  const h = sc.me.hero;
+  const eKey = SKILL_KEYS.find(k => h.skillIds[k] === 'banner');
+  assert.ok(eKey, 'warrior should have banner skill');
+  h.aiming = null;
+  h.cooldowns[eKey] = 0;
+  // First press enters aiming mode
+  sc.pressSkill(eKey, h.x + 250, h.y);
+  assert.equal(h.aiming, eKey);
+  assert.equal(h.kit.effects.length, 0);
+  // Second press casts at hero feet
+  sc.pressSkill(eKey, h.x + 250, h.y);
+  assert.equal(h.aiming, null);
+  assert.equal(h.kit.effects.length, 1);
+  assert.equal(h.kit.effects[0].x, h.x);
+  assert.equal(h.kit.effects[0].y, h.y);
+});
+
+// ------------------------------------------------------------------ 2. Pathing & movement
+test('Pathing.nearestWalkable: large radius (r > 16) never breaks tile clamp', () => {
+  const sc = makeScene();
+  const p = sc.pathing;
+  // Find a blocked tile adjacent to walkable sand so rad=1..12 finds a candidate
+  let bx = null, by = null;
+  outer: for (let ty = 1; ty < CONFIG.MAP_H - 1; ty++) {
+    for (let tx = 1; tx < CONFIG.MAP_W - 1; tx++) {
+      if (!p.isWalkable(tx, ty, true) && p.isWalkable(tx + 1, ty, true)) { bx = CONFIG.px(tx + 0.5); by = CONFIG.px(ty + 0.5); break outer; }
+    }
+  }
+  assert.ok(bx != null, 'expected a blocked tile next to walkable ground');
+  // Tyrant has radius 92; snap must land on a walkable tile inside the map
+  const pt = p.nearestWalkable(bx, by, 92, true);
+  assert.ok(p.isWalkable(p.tileOf(pt.x), p.tileOf(pt.y), true), `expected walkable tile, got (${pt.x}, ${pt.y})`);
+  assert.ok(pt.x >= 0 && pt.x <= CONFIG.WORLD_W && pt.y >= 0 && pt.y <= CONFIG.WORLD_H);
+});
+
+test('Pathing.moveUnit: stuck large unit does not walk through wall when nearestWalkable returns same point', () => {
+  const sc = makeScene();
+  const p = sc.pathing;
+  const b = new Boss(sc, 'warlord', 16, 16, { wave: 5, hp: 1, dmg: 1, gold: 1 });
+  b.x = 16; b.y = 16; // blocked tile corner
+  const orig = p.nearestWalkable;
+  p.nearestWalkable = (x, y) => ({ x, y });
+  const bumped = p.moveUnit(b, 20, 0, true);
+  p.nearestWalkable = orig;
+  assert.equal(bumped, true);
+  assert.equal(b.x, 16);
+  assert.equal(b.y, 16);
+});
+
+test('separateUnits: exact-overlap units (d = 0) are pushed apart deterministically', () => {
+  const sc = makeScene();
+  const { x, y } = sc.keep.front;
+  const a = new Ally(sc, 'soldier', x, y, 1, 1);
+  const b = new Ally(sc, 'soldier', x, y, 1, 1);
+  sc.allies.push(a, b);
+  Combat.rebuildEnemies(); Combat.rebuildPlayers();
+  separateUnits(sc.allies, Combat.ugrid, 200, 0.9, 0.05, true);
+  assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 0, 'exact-overlap units should separate');
+});
+
+test('Hero.followPath: stuckT survives stuck-triggered planPath so timeout can fire', () => {
+  const sc = makeScene('warrior');
+  const h = sc.me.hero;
+  h.path = [{ x: h.x + 200, y: h.y }];
+  h.pathIdx = 0;
+  h.stuckT = 0.24;
+  // Force steer to not move hero
+  h.steer = () => false;
+  h.followPath(0.05);
+  assert.ok(h.stuckT >= 0.25, 'stuckT should not be wiped by stuck-triggered planPath');
+});
+
+// ------------------------------------------------------------------ 3. Enemy, Boss & Polymorph
+test('Enemy.trackProgress: viaOuter transition resets lastFd (no false stuck)', () => {
+  const sc = makeScene();
+  const e = sc.spawnEnemy('grunt', sc.keep.front.x, sc.keep.front.y, { hp: 1, dmg: 1, speed: 1, gold: 1 });
+  e.lane = 1;
+  e.viaOuter = true;
+  e._lastViaOuter = true;
+  e.lastFd = 1.0; // small outerDist
+  e.progT = 0;
+  e.viaOuter = false; // crossed outer tower; p.dist is larger than 1.0
+  e.trackProgress(0.05);
+  assert.equal(e.stuck, false);
+});
+
+test('Enemy.trackProgress: holding shaman never flags stuck', () => {
+  const sc = makeScene();
+  const e = sc.spawnEnemy('shaman', sc.keep.front.x, sc.keep.front.y, { hp: 1, dmg: 1, speed: 1, gold: 1 });
+  e.lane = 1;
+  e.holding = true;
+  e.lastFd = 1.0;
+  e.progT = 0;
+  e.trackProgress(0.05);
+  assert.equal(e.stuck, false);
+});
+
+test('Boss: Polymorph interrupts active casts and prevents attacks', () => {
+  const sc = makeScene();
+  const b = new Boss(sc, 'warlord', sc.keep.front.x, sc.keep.front.y, { wave: 5, hp: 1, dmg: 1, gold: 1 });
+  sc.enemies.push(b);
+  b.addCast(2, () => {}, () => {}, true);
+  assert.equal(b.casts.length, 1);
+  b.applyPoly(1.5);
+  assert.equal(b.polymorphed, true);
+  assert.equal(b.casts.length, 0, 'Polymorph should clear active boss casts');
+});
+
+test('Boss (Sereia): tickVortexSummon uses shown only (no c.danger) so bots can interrupt', () => {
+  const sc = makeScene();
+  const b = new Boss(sc, 'necromancer', sc.keep.front.x, sc.keep.front.y, { wave: 5, hp: 1, dmg: 1, gold: 1 });
+  sc.enemies.push(b);
+  b.summonT = 0;
+  b.tickVortexSummon(0.05);
+  assert.equal(b.casts.length, 1);
+  assert.equal(b.casts[0].danger, null);
+  assert.ok(b.casts[0].shown && b.casts[0].shown.length === 1);
+});
+
+test('Boss (Sinistro): breakSiege clears old 2.0x exposure and applies siegeBreakMul/siegeBreakStun', () => {
+  const sc = makeScene();
+  const b = new Boss(sc, 'siegebreaker', sc.keep.front.x, sc.keep.front.y, { wave: 10, hp: 1, dmg: 1, gold: 1 });
+  sc.enemies.push(b);
+  b.siege = { active: true, t: 5, rearDmg: 0, sweepPhase: 0, sweepAngle: 0, sweepTick: 0.2 };
+  b.exposedT = 5.0; b.exposedMul = 2.0; b.exposedDir = 0; b.exposedArc = 2;
+  b.breakSiege(sc.me.hero);
+  assert.equal(b.exposedMul, CONFIG.bosses.siegebreaker.siegeBreakMul);
+  assert.equal(b.exposedT, CONFIG.bosses.siegebreaker.siegeBreakStun);
+  assert.equal(b.exposedDir, null);
+});
+
+test('Boss (Sinistro): stun pauses siege without closing rear weak point', () => {
+  const sc = makeScene();
+  const b = new Boss(sc, 'siegebreaker', sc.keep.front.x, sc.keep.front.y, { wave: 10, hp: 1, dmg: 1, gold: 1 });
+  sc.enemies.push(b);
+  b.siege = { active: true, t: 5, rearDmg: 0, sweepPhase: 0, sweepAngle: 0, sweepTick: 0.2 };
+  b.exposedT = 5.0; b.exposedMul = 2.0; b.exposedDir = Math.PI; b.exposedArc = 2;
+  b.status.stunT = 1.0;
+  b.update(0.05);
+  assert.ok(b.siege && b.siege.active, 'siege should stay active while stunned');
+  assert.ok(b.exposedT > 0, 'rear weak point should remain open while stunned');
+});
+
+test('Boss (Agora F*deu): tectonicRift blocks simultaneous extinctionPulse', () => {
+  const sc = makeScene();
+  const b = new Boss(sc, 'tyrant', sc.keep.front.x, sc.keep.front.y, { wave: 30, hp: 1, dmg: 1, gold: 1 });
+  sc.enemies.push(b);
+  b.enraged = true;
+  b.riftT = 0;
+  b.pulseT = 0;
+  b.tickTectonicRift(0.05);
+  assert.ok(b.casts.some(c => c.rift), 'rift cast should be queued');
+  b.tickExtinctionPulse(0.05);
+  assert.ok(!b.casts.some(c => c.tyrantMajor), 'extinctionPulse must not overlap tectonicRift');
+});
+
+test('Boss.dangerTimeAt: returns 0 inside an active beam', () => {
+  const sc = makeScene();
+  const b = new Boss(sc, 'stormcaller', 500, 500, { wave: 10, hp: 1, dmg: 1, gold: 1 });
+  b.spin = { t: 2, angle: 0, dir: 1, count: 1, len: 300, w: 40, speed: 0, tickT: 0.1, zoneT: 1 };
+  assert.equal(b.dangerTimeAt(600, 500, 0), 0);
+});
+
+// ------------------------------------------------------------------ 4. Ally, Summon & SimBot
+test('Ally: stun zeroes velocity', () => {
+  const sc = makeScene();
+  const a = new Ally(sc, 'soldier', sc.keep.front.x, sc.keep.front.y, 1, 1);
+  a.vx = 100; a.vy = 50;
+  a.status.stunT = 1;
+  a.update(0.05);
+  assert.equal(a.vx, 0);
+  assert.equal(a.vy, 0);
+});
+
+test('Summon: atkSpeedMul affects rate and attack cooldown', () => {
+  const sc = makeScene('archer');
+  const h = sc.me.hero;
+  const s = new Summon(sc, h.kit, {
+    def: CONFIG.skills.archer.turret, x: h.x, y: h.y, radius: 12, hp: 200,
+    damage: () => 20, interval: () => 1.0, range: 300, aggro: 300, speed: 0, life: 10, color: 0x22c55e,
+  });
+  s.applyAtkSpeed(1.0, 5, 'rapid'); // 2x attack speed
+  assert.equal(s.rate, 2);
+  const e = sc.spawnEnemy('grunt', h.x + 50, h.y, { hp: 10, dmg: 1, speed: 1, gold: 1 });
+  s.attack(e);
+  assert.equal(s.atkCd, 0.5);
+});
+
+test('SimBot: Keep.onDamaged notifies bot leak tracker directly without SimRecorder', () => {
+  const sc = makeScene();
+  sc.recorder = null;
+  const bot = sc.players[1].bot;
+  assert.equal(bot.leak[2], 0);
+  sc.keep.invulnerable = false;
+  const e = sc.spawnEnemy('grunt', sc.keep.x, sc.keep.y, { hp: 1, dmg: 1, speed: 1, gold: 1 });
+  e.lane = 2;
+  Combat.dealDamage(sc.keep, 50, { source: e });
+  assert.ok(bot.leak[2] > 0, 'bot should record keep damage on lane 2');
+});
+
+test('SimBot: keepOwed is capped at 1 while Keep is wave-locked', () => {
+  const sc = makeScene();
+  const bot = sc.players[1].bot;
+  bot.strat = { opening: ['keep', 'keep', 'keep'], loop: ['keep'] };
+  bot.inOpening = true;
+  bot.stepIdx = 0;
+  bot.keepOwed = 0;
+  bot.spend();
+  assert.equal(bot.keepOwed, 1);
+});
+
+// ------------------------------------------------------------------ 5. Combat, Kits, Structures & Items
+test('Combat: lifesteal does not heal on overkill damage', () => {
+  const sc = makeScene('warrior');
+  const h = sc.me.hero;
+  h.hp = 100;
+  h.stats.lifesteal = 0.5;
+  const e = sc.spawnEnemy('grunt', h.x + 30, h.y, { hp: 1, dmg: 1, speed: 1, gold: 1 });
+  e.hp = 10; e.armor = 0;
+  Combat.dealDamage(e, 1000, { source: h, isAttack: true });
+  assert.ok(h.hp <= 106, `expected heal capped near 5 HP (10*0.5), got hp=${h.hp}`);
+});
+
+test('Combat: Overload triggers in reverse order (shock then applyVuln)', () => {
+  const sc = makeScene('warrior');
+  const h = sc.me.hero;
+  const e = sc.spawnEnemy('grunt', h.x + 40, h.y, { hp: 5, dmg: 1, speed: 1, gold: 1 });
+  e.armor = 0;
+  e.status.shockT = 2.0;
+  e._lastHitBy = h;
+  Combat.rebuildEnemies(); Combat.rebuildPlayers();
+  const hpBefore = e.hp;
+  e.applyVuln(0.2, 3.0);
+  assert.ok(e.hp < hpBefore, 'Overload should deal damage when vuln is applied to a shocked enemy');
+  assert.ok(e.status.comboCd > 0, 'combo cooldown should be triggered');
+});
+
+test('ArcherKit.onAttack: Rapid Fire Tier III multishot does not double-crit', () => {
+  const sc = makeScene('archer');
+  const h = sc.me.hero;
+  h.skillTiers.Q = 2; // tier III rapid
+  h.kit.rapidDef = h.skillDef('Q');
+  h.kit.rapidT = 3;
+  const t = sc.spawnEnemy('grunt', h.x + 100, h.y, { hp: 100, dmg: 1, speed: 1, gold: 1 });
+  const extra = sc.spawnEnemy('grunt', h.x + 120, h.y + 40, { hp: 100, dmg: 1, speed: 1, gold: 1 });
+  extra.armor = 0;
+  Combat.rebuildEnemies(); Combat.rebuildPlayers();
+  // Force Math.random to always crit if rollCrit were called
+  const origRand = Math.random;
+  Math.random = () => 0;
+  const hpBefore = extra.hp;
+  h.kit.onAttack(t, 100, true);
+  // Step projectiles until hit
+  for (let i = 0; i < 30; i++) for (const pr of sc.projectiles) if (pr.alive) pr.update(0.05);
+  Math.random = origRand;
+  const dealt = hpBefore - extra.hp;
+  const expected = Math.round(100 * h.kit.rapidDef.multiMul);
+  assert.ok(Math.abs(dealt - expected) <= 2, `expected ~${expected} (no double-crit), got ${dealt}`);
+});
+
+test('MageKit.update: missileTick does not accumulate negative debt while stunned', () => {
+  const sc = makeScene('mage');
+  const h = sc.me.hero;
+  h.kit.missileDef = h.skillDef('Q');
+  h.kit.missileT = 5;
+  h.kit.missileTick = 0.2;
+  h.status.stunT = 2.0;
+  h.kit.update(1.0);
+  assert.equal(h.kit.missileTick, 0.2, 'missileTick should not decrease while stunned');
+});
+
+test('Hero.respawn: clears frozen/vuln/poly debuffs and temp shields', () => {
+  const sc = makeScene('warrior');
+  const h = sc.me.hero;
+  h.status.frozen = true;
+  h.status.vulnT = 5;
+  h.status.polyT = 3;
+  h.tempShieldHp = 100;
+  h.tempShieldT = 5;
+  h.die();
+  h.respawn();
+  assert.equal(h.status.frozen, false);
+  assert.equal(h.status.vulnT, 0);
+  assert.equal(h.status.polyT, 0);
+  assert.equal(h.tempShieldHp, 0);
+});
+
+test('Relics.pick: warEng does not apply Keep level HP scaling to Gold Mines', () => {
+  const sc = makeScene();
+  sc.keep.level = 5;
+  sc.me.economy.gold = 99999;
+  const p = sc.build.place('mine', 60, 42, sc.me, 1, false);
+  assert.ok(p, 'mine should be placed');
+  const mineHpBefore = p.maxHp;
+  sc.me.relics.choices = ['warEng'];
+  sc.me.relics.pick('warEng');
+  assert.equal(p.maxHp, mineHpBefore, 'Gold Mine HP must not rescale on warEng relic pick');
+});
+
+test('ItemPicks.synergyHint: returns null if item already >= Lv 2', () => {
+  const sc = makeScene('warrior');
+  const p = sc.me.picks;
+  const syn = Object.values(CONFIG.synergies)[0];
+  const key = syn.req[0];
+  sc.me.hero.itemLevels[key] = 2;
+  assert.equal(p.synergyHint(key), null);
+});
+
+test('MapEvents: carrier timer ticks down and fails event at 0', () => {
+  const sc = makeScene();
+  sc.waves.regMods = { hp: 1, dmg: 1, speed: 1, gold: 1 };
+  sc.mapEvents.pickType = () => 'carrier';
+  sc.mapEvents.spawn();
+  const a = sc.mapEvents.active;
+  assert.ok(a && a.type === 'carrier');
+  const before = a.left;
+  sc.mapEvents.update(1.0);
+  assert.equal(a.left, before - 1.0);
+});
+
+test('BuildSystem.specialize: refuses dead buildings', () => {
+  const sc = makeScene();
+  sc.me.economy.gold = 99999;
+  const b = sc.build.place('arrow', 60, 42, sc.me, 3, false);
+  assert.ok(b && b.needsSpec);
+  b.alive = false;
+  assert.equal(sc.build.specialize(b, 'a'), false);
+});
+
+test('Commands.continueEndless: only host (id 0) can decide on server or online', () => {
+  const sc = makeScene();
+  sc.server = true;
+  sc.online = null;
+  sc.victoryPending = true;
+  let called = false;
+  sc.continueEndless = () => { called = true; };
+  Commands.run(sc, sc.players[1], { c: 'continueEndless', go: true });
+  assert.equal(called, false, 'non-host must not trigger continueEndless on server');
+  Commands.run(sc, sc.players[0], { c: 'continueEndless', go: true });
+  assert.equal(called, true, 'host should trigger continueEndless on server');
+  sc.server = false;
+  sc.online = {};
+  called = false;
+  Commands.run(sc, sc.players[1], { c: 'continueEndless', go: true });
+  assert.equal(called, false, 'non-host must not trigger continueEndless online');
+  Commands.run(sc, sc.players[0], { c: 'continueEndless', go: true });
+  assert.equal(called, true, 'host should trigger continueEndless online');
+});
+
+test('Hero.recalcStats: preserves partial shield and adds only max-shield delta', () => {
+  const sc = makeScene('warrior');
+  const h = sc.me.hero;
+  h.itemLevels.aegis = 1;
+  h.recalcStats();
+  const oldMax = Math.round(h.maxHp * h.stats.shield);
+  assert.ok(oldMax > 0, 'aegis should grant shield');
+  const half = Math.floor(oldMax / 2);
+  h.shieldHp = half;
+  h.level += 5;
+  h.recalcStats();
+  const newMax = Math.round(h.maxHp * h.stats.shield);
+  assert.ok(newMax > oldMax, 'leveling should increase max shield');
+  assert.equal(h.shieldHp, half + (newMax - oldMax), 'shield should increase only by delta, not refill to full');
+  h.itemLevels.aegis = 0;
+  h.recalcStats();
+  assert.equal(h.shieldHp, 0, 'removing shield stat should clear shieldHp');
+});
+
+test('Hero.update: skill and jetpack cooldowns keep ticking while dead', () => {
+  const sc = makeScene('warrior');
+  const h = sc.me.hero;
+  h.cooldowns.Q = 5;
+  h.cooldowns.R = 10;
+  h.jetCd = 4;
+  h.die();
+  h.respawnT = 20;
+  h.update(2);
+  assert.equal(h.alive, false, 'hero should still be dead');
+  assert.equal(h.cooldowns.Q, 3, 'Q cooldown should tick while dead');
+  assert.equal(h.cooldowns.R, 8, 'R cooldown should tick while dead');
+  assert.equal(h.jetCd, 2, 'jetpack cooldown should tick while dead');
+});
+
+test('Hero.commandJetpack: flies forward in hero.facing direction without steering', () => {
+  const sc = makeScene('warrior');
+  const h = sc.me.hero;
+  const startX = h.x, startY = h.y;
+  h.facing = 0; // facing east
+  assert.equal(h.commandJetpack(), true, 'jetpack should activate');
+  assert.equal(h.jetA, 0, 'jetpack heading should match hero.facing');
+  h.updateJetpack(0.2);
+  assert.ok(h.x > startX + 20, 'jetpack should move forward along +x');
+  assert.ok(Math.abs(h.y - startY) < 0.01, 'jetpack should not drift in y');
+  assert.equal(h.setJetTarget, undefined, 'setJetTarget should be removed');
+});
+
+test('ItemPicks: preserves previous hotkey slot for recurring items on offer and reroll', () => {
+  const sc = makeScene('warrior');
+  const p = sc.me.picks;
+  p.lastChoices = ['hourglass', 'sigil', 'fang', 'aegis'];
+  const ordered = p.orderLikeLast(['aegis', 'sword', 'hourglass', 'edge']);
+  assert.deepEqual(ordered, ['hourglass', 'sword', 'edge', 'aegis'], 'recurring items should keep their previous slot');
+  const short = p.orderLikeLast(['sword', 'aegis']);
+  assert.deepEqual(short, ['sword', 'aegis'], 'out-of-range previous slot should fall back cleanly without holes');
+  assert.equal(short.length, 2);
+});
+
+test('BuildSystem.drawGhost: draws additive levelMul.range bonus instead of multiplying', () => {
+  const sc = makeScene('warrior');
+  sc.me.economy.gold = 99999;
+  const b = sc.build;
+  b.placing = 'arrow';
+  let lastRadius = null;
+  const g = {
+    clear() {},
+    setVisible() {},
+    fillStyle() {},
+    fillRect() {},
+    lineStyle() {},
+    strokeRect() {},
+    lineBetween() {},
+    strokeCircle(_x, _y, r) { lastRadius = r; },
+  };
+  const prevMax = Settings.data.maxBuild;
+  Settings.data.maxBuild = true;
+  try {
+    b.drawGhost(g, CONFIG.px(60), CONFIG.px(42));
+  } finally {
+    Settings.data.maxBuild = prevMax;
+  }
+  const expected = CONFIG.buildings.arrow.range + CONFIG.buildings.levelMul.range[2];
+  assert.equal(lastRadius, expected, `expected range preview ${expected}, got ${lastRadius}`);
+});
+
+test('SimBot.SKILL_AI.trap: uses def.trigger instead of undefined triggerRadius', () => {
+  const sc = makeScene('archer');
+  const bot = sc.players[0].bot || new SimBot(sc, sc.players[0], 'balanced', 1);
+  const h = sc.players[0].hero;
+  const def = CONFIG.skills.archer.trap;
+  const e = sc.spawnEnemy('grunt', h.x + 120, h.y, { hp: 100, dmg: 1, speed: 1, gold: 1 });
+  e.vx = 0; e.vy = 0;
+  // Armed traps at max count: dist = def.trigger * 2 - 1 (67) blocks; dist = def.trigger * 2 + 5 (73) allows (fallback 40*2=80 would wrongly block).
+  h.kit.traps = new Array(def.max).fill(null).map(() => ({ x: e.x + (def.trigger * 2 - 1), y: e.y, armT: 0 }));
+  assert.equal(SimBot.SKILL_AI.trap.call(bot, def, [e]), null, 'trap within 2x trigger should suppress re-trap');
+  h.kit.traps = new Array(def.max).fill(null).map(() => ({ x: e.x + (def.trigger * 2 + 5), y: e.y, armT: 0 }));
+  assert.ok(SimBot.SKILL_AI.trap.call(bot, def, [e]) != null, 'trap outside 2x trigger should allow re-trap');
+});
+
+test('Hero.itemStatSum: sums item-only stats across itemLevels', () => {
+  const sc = makeScene('warrior');
+  const h = sc.me.hero;
+  h.itemLevels = { sword: 2, edge: 3 };
+  assert.equal(h.itemStatSum('itemDamage'), CONFIG.items.sword.stats.itemDamage * 2);
+  assert.equal(h.itemStatSum('critDamage'), CONFIG.items.edge.stats.critDamage * 3);
+  assert.equal(h.itemStatSum('nonexistent'), 0);
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

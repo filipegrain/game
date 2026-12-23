@@ -171,9 +171,14 @@ class Enemy extends Unit {
 
   // Flow progress check: an enemy that made no progress toward the Keep for a while counts as stuck.
   trackProgress(dt) {
+    if (this.holding) { this.stuck = false; return; }
     this.progT -= dt;
     if (this.progT > 0) return;
     this.progT = 1.5;
+    if (this._lastViaOuter !== this.viaOuter) {
+      this._lastViaOuter = this.viaOuter;
+      this.lastFd = Infinity;
+    }
     const p = this.scene.pathing;
     const fd = p.flowDistAt(this.x, this.y, this.viaOuter ? p.outerDist[this.lane] : p.dist);
     this.stuck = !this.target && fd >= this.lastFd - 0.5;
@@ -190,6 +195,7 @@ class Enemy extends Unit {
     this.atkCd -= dt;
 
     if (this.stunned) { this.vx = 0; this.vy = 0; this.syncGfx(); return; }
+    if (this.polymorphed) { this.followFlow(this.speed * this.speedMul, dt); this.syncGfx(); return; }
     this.updateSpecial(dt);
     this.trackProgress(dt);
     this.moveAndAttack(dt);
@@ -213,9 +219,13 @@ class Enemy extends Unit {
     if (!t) { if (!this.holdBack(dt)) this.followFlow(sp, dt); return; }
     const dist = t.edgeDist(this.x, this.y) - this.radius;
     if (d.keepRange && !t.isStructure && dist < d.keepRange) {
-      // kite: back off from the unit, still firing when the cooldown is up
-      const dx = this.x - t.x, dy = this.y - t.y, l = Math.hypot(dx, dy) || 1;
-      this.steer(dx / l, dy / l, sp * d.kiteMul, dt, 1500);
+      // kite: back off from the unit (probing angled fallbacks on walls), still firing when the cooldown is up
+      const dx = this.x - t.x, dy = this.y - t.y, baseA = Math.atan2(dy, dx), ksp = sp * d.kiteMul;
+      const dirs = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2];
+      for (let i = 0; i < dirs.length; i++) {
+        const a = baseA + dirs[i];
+        if (!this.steer(Math.cos(a), Math.sin(a), ksp, dt, 1500)) break;
+      }
       this.facing = Math.atan2(t.y - this.y, t.x - this.x);
       if (this.atkCd <= 0) this.attack(t);
     } else if (dist <= this.range) {
@@ -320,7 +330,7 @@ class Enemy extends Unit {
           any = true;
           e.healT = d.healEvery;
           e.heal(this.maxHp * d.healPct);   // share of the shaman's own HP: not the target's, so bosses can't be kept immortal
-          e.status.hasteMul = d.hasteMul; e.status.hasteT = d.hasteTime;
+          e.applyHaste(d.hasteMul, d.hasteTime);
         }
         if (any) Feel.ring(this.x, this.y, d.healRadius, Area.enemy, { duration: 450, width: 2 });
       }

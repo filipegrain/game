@@ -170,9 +170,11 @@ function report(label, clients) {
 }
 
 // ------------------------------------------------------------------ scenarios
+const TEST_GOLD = Math.max(CONFIG.startGold, Building.costFor('mine', 1), Building.costFor('cannon', 1));
+
 async function main(url) {
   console.log(`\n== main: 3 players, ${SECONDS} s`);
-  const { code, clients, starts } = await openRoom(url, [{ name: 'P1', hero: 'mage' }, { name: 'P2', hero: 'mage' }, { name: 'P3', hero: 'archer' }]);
+  const { code, clients, starts } = await openRoom(url, [{ name: 'P1', hero: 'mage' }, { name: 'P2', hero: 'mage' }, { name: 'P3', hero: 'archer' }], { gold: TEST_GOLD });
   const [p1, p2, p3] = clients;
   check(/^[A-Z2-9]{4,6}$/.test(code), `room code ${code}`);
   check(starts.map(s => s.you).join() === '0,1,2' && starts[0].players.map(p => p.hero).join() === 'mage,mage,archer', 'everyone started with their seat and hero (two mages)');
@@ -240,8 +242,8 @@ async function rooms(url) {
   const secs = Math.max(10, SECONDS / 2);
   console.log(`\n== rooms: two rooms at once, ${secs} s`);
   const [A, B] = await Promise.all([
-    openRoom(url, [{ name: 'A1', hero: 'mage' }, { name: 'A2', hero: 'mage' }, { name: 'A3', hero: 'archer' }]),
-    openRoom(url, [{ name: 'B1', hero: 'warrior' }, { name: 'B2', hero: 'archer' }]),
+    openRoom(url, [{ name: 'A1', hero: 'mage' }, { name: 'A2', hero: 'mage' }, { name: 'A3', hero: 'archer' }], { gold: TEST_GOLD }),
+    openRoom(url, [{ name: 'B1', hero: 'warrior' }, { name: 'B2', hero: 'archer' }], { gold: TEST_GOLD }),
   ]);
   check(A.code !== B.code, `two codes: ${A.code}, ${B.code}`);
   const all = [...A.clients, ...B.clients];

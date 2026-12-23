@@ -116,12 +116,14 @@ Object.assign(Boss.prototype, {
     return segs;
   },
 
+  beamQueryRadius(len, width, pad = 24) { return len + width * 0.5 + pad; },
+
   updateTsunami(dt) {
     const d = this.def, tw = this.tsunami;
     tw.traveled += tw.speed * dt;
     const segs = this.tsunamiSegments(tw);
     const pad = tw.thick * 0.5;
-    for (const u of Combat.playerUnitsInRadius(tw.ox + Math.cos(tw.a) * tw.traveled, tw.oy + Math.sin(tw.a) * tw.traveled, d.tsunamiHalfWidth + 60)) {
+    for (const u of Combat.playerUnitsInRadius(tw.ox + Math.cos(tw.a) * tw.traveled, tw.oy + Math.sin(tw.a) * tw.traveled, this.beamQueryRadius(d.tsunamiHalfWidth, tw.thick, 30))) {
       if (tw.hit.has(u)) continue;
       if (segs.some(s => segDist(u.x, u.y, s.x1, s.y1, s.x2, s.y2) <= pad + u.radius)) {
         tw.hit.add(u);
@@ -165,7 +167,7 @@ Object.assign(Boss.prototype, {
       this.channelingSummon = false;
       this.spawnAbyssalWave();
     }, true);
-    c.danger = { kind: 'circle', x: cx, y: cy, r: d.summonRadius };
+    c.shown = [{ kind: 'circle', x: cx, y: cy, r: d.summonRadius }];
   },
 
   spawnAbyssalWave() {
@@ -195,7 +197,7 @@ Object.assign(Boss.prototype, {
     // Corrosive puddles that slow/damage players and haste abyssal minions
     for (let i = 0; i < d.puddleCount; i++) {
       const a = (Math.PI * 2 * i) / d.puddleCount + Math.random() * 0.7;
-      const dist = 80 + Math.random() * 90;
+      const dist = d.puddleDistMin + Math.random() * d.puddleDistSpan;
       const p = sc.pathing.nearestWalkable(ref.x + Math.cos(a) * dist, ref.y + Math.sin(a) * dist, 14, true);
       this.addZone({
         x: p.x, y: p.y, r: d.puddleRadius, look: 'puddle', textColor: '#d8b4fe',
@@ -219,14 +221,14 @@ Object.assign(Boss.prototype, {
     if (this.spinT > 0) return;
     if (!Combat.playerUnitsInRadius(this.x, this.y, this.def.spinLen + 120).length) { this.spinT = 0.8; return; }
     this.spinT = this.def.spinEvery;
-    const d = this.def, baseA = Math.random() * Math.PI * 2, dir = Math.random() < 0.5 ? 1 : -1;
+    const d = this.def, ox = this.x, oy = this.y, baseA = Math.random() * Math.PI * 2, dir = Math.random() < 0.5 ? 1 : -1;
     Sfx.play('lightning');
     const beams = [];
     for (let i = 0; i < d.spinCount; i++) {
-      beams.push({ kind: 'line', x: this.x, y: this.y, a: baseA + (Math.PI * 2 * i) / d.spinCount, len: d.spinLen, w: d.spinWidth * 0.5 });
+      beams.push({ kind: 'line', x: ox, y: oy, a: baseA + (Math.PI * 2 * i) / d.spinCount, len: d.spinLen, w: d.spinWidth * 0.5 });
     }
     const c = this.addCast(d.spinWindup, (g, prog) => {
-      for (const z of beams) Area.beam(g, true, this.x, this.y, z.a, z.len, z.w * 2, { prog });
+      for (const z of beams) Area.beam(g, true, ox, oy, z.a, z.len, z.w * 2, { prog });
     }, () => {
       this.spin = {
         t: d.spinDuration, angle: baseA, dir, count: d.spinCount, len: d.spinLen, w: d.spinWidth,
@@ -248,7 +250,7 @@ Object.assign(Boss.prototype, {
     sp.zoneT -= dt;
     if (sp.tickT <= 0) {
       sp.tickT += d.spinTick;
-      for (const u of Combat.playerUnitsInRadius(this.x, this.y, sp.len + 24)) {
+      for (const u of Combat.playerUnitsInRadius(this.x, this.y, this.beamQueryRadius(sp.len, sp.w))) {
         for (let i = 0; i < sp.count; i++) {
           const a = sp.angle + (Math.PI * 2 * i) / sp.count;
           if (segDist(u.x, u.y, this.x, this.y, this.x + Math.cos(a) * sp.len, this.y + Math.sin(a) * sp.len) <= sp.w * 0.5 + u.radius) {
@@ -473,7 +475,7 @@ Object.assign(Boss.prototype, {
     // Frontal sweeping plasma beam pushes back frontal attackers
     if (sg.sweepTick <= 0) {
       sg.sweepTick += d.sweepTick;
-      for (const u of Combat.playerUnitsInRadius(this.x, this.y, d.sweepLen + 20)) {
+      for (const u of Combat.playerUnitsInRadius(this.x, this.y, this.beamQueryRadius(d.sweepLen, d.sweepWidth))) {
         if (segDist(u.x, u.y, this.x, this.y, this.x + Math.cos(sg.sweepAngle) * d.sweepLen, this.y + Math.sin(sg.sweepAngle) * d.sweepLen) <= d.sweepWidth * 0.5 + u.radius) {
           Combat.dealDamage(u, d.sweepDps * d.sweepTick * this.dmgMul, {
             source: this, telegraph: true, dot: true, color: '#7ee8ff',
@@ -537,27 +539,27 @@ Object.assign(Boss.prototype, {
 
   endSiege(broken) {
     this.siege = null;
-    if (!broken) { this.exposedT = 0; this.exposedDir = null; this.exposedArc = 0; this.exposedMul = 1; }
+    this.exposedT = 0; this.exposedDir = null; this.exposedArc = 0; this.exposedMul = 1;
   },
 
   // ================================================================ 6. AGORA F*DEU (Tyrant — 100% Exclusive Kit)
   tickAtomicBreath(dt) {
-    if (this.breath || this.casts.some(c => c.tyrantMajor)) return;
+    if (this.breath || this.casts.some(c => c.tyrantMajor || c.rift)) return;
     this.breathT -= dt;
     if (this.breathT > 0) return;
     const aim = this.nearestHero(this.def.breathLen + 140) || (this.validTarget(this.target) ? this.target : null);
     if (!aim) { this.breathT = 0.6; return; }
     this.breathT = this.breathEvery;
-    const d = this.def, centerA = Math.atan2(aim.y - this.y, aim.x - this.x);
+    const d = this.def, ox = this.x, oy = this.y, centerA = Math.atan2(aim.y - oy, aim.x - ox);
     const sweepDir = Math.random() < 0.5 ? 1 : -1;
     const startA = centerA - sweepDir * d.breathArc * 0.5;
     this.facing = startA;
     Sfx.play('boss');
 
-    const sweep = { kind: 'wedge', x: this.x, y: this.y, a: centerA, arc: d.breathArc, len: d.breathLen, w: d.breathWidth * 0.5, rIn: this.radius + 10 };
+    const sweep = { kind: 'wedge', x: ox, y: oy, a: centerA, arc: d.breathArc, len: d.breathLen, w: d.breathWidth * 0.5, rIn: this.radius + 10 };
     const c = this.addCast(d.breathWindup, (g, prog) => {
-      Area.beam(g, true, this.x, this.y, startA, d.breathLen, d.breathWidth, { prog });
-      Area.sweep(g, true, this.x, this.y, centerA, d.breathArc, sweep.rIn, d.breathLen, prog);
+      Area.beam(g, true, ox, oy, startA, d.breathLen, d.breathWidth, { prog });
+      Area.sweep(g, true, ox, oy, centerA, d.breathArc, sweep.rIn, d.breathLen, prog);
     }, () => {
       this.breath = {
         t: d.breathDuration, dur: d.breathDuration, startA, arc: d.breathArc, dir: sweepDir,
@@ -567,7 +569,7 @@ Object.assign(Boss.prototype, {
       Sfx.play('atomicBreath');
     }, true);
     c.tyrantMajor = true;
-    c.danger = { kind: 'line', x: this.x, y: this.y, a: startA, len: d.breathLen, w: d.breathWidth * 0.5 };
+    c.danger = { kind: 'line', x: ox, y: oy, a: startA, len: d.breathLen, w: d.breathWidth * 0.5 };
     c.shown = [c.danger, sweep];   // where the beam starts and the arc it will cross
     c.botDanger = [{ ...sweep, arc: d.breathArc * 0.85 }];
   },
@@ -582,12 +584,12 @@ Object.assign(Boss.prototype, {
     br.trailT -= dt;
     if (br.tickT <= 0) {
       br.tickT += d.breathTick;
-      for (const u of Combat.playerUnitsInRadius(this.x, this.y, br.len + 24)) {
+      for (const u of Combat.playerUnitsInRadius(this.x, this.y, this.beamQueryRadius(br.len, br.w))) {
         if (segDist(u.x, u.y, this.x, this.y, this.x + Math.cos(br.angle) * br.len, this.y + Math.sin(br.angle) * br.len) <= br.w * 0.5 + u.radius) {
           Combat.dealDamage(u, d.breathDps * d.breathTick * this.dmgMul, { source: this, telegraph: true, dot: true, color: '#f0abfc' });
         }
       }
-      for (const s of Combat.structuresInRadius(this.x, this.y, br.len)) {
+      for (const s of Combat.structuresInRadius(this.x, this.y, this.beamQueryRadius(br.len, br.w))) {
         if (segDist(s.x, s.y, this.x, this.y, this.x + Math.cos(br.angle) * br.len, this.y + Math.sin(br.angle) * br.len) <= br.w * 0.5 + 16) {
           Combat.dealDamage(s, d.breathDps * d.breathTick * d.breathStructMul * this.dmgMul, { source: this, structureMul: d.structureMul });
         }
@@ -627,7 +629,7 @@ Object.assign(Boss.prototype, {
         Area.beam(g, true, ox, oy, a, d.riftLen, d.riftWidth, { prog });
       }, () => {
         const ex = ox + Math.cos(a) * d.riftLen, ey = oy + Math.sin(a) * d.riftLen;
-        for (const u of Combat.playerUnitsInRadius(cx, cy, d.riftLen * 0.55)) {
+        for (const u of Combat.playerUnitsInRadius(cx, cy, this.beamQueryRadius(d.riftLen * 0.5, d.riftWidth))) {
           if (segDist(u.x, u.y, ox, oy, ex, ey) <= d.riftWidth * 0.5 + u.radius) {
             Combat.dealDamage(u, d.riftDamage * this.dmgMul, { source: this, telegraph: true, color: '#ef4444' });
             if (u.alive) u.applyStun(d.riftStun);
@@ -644,12 +646,13 @@ Object.assign(Boss.prototype, {
         Sfx.play('thump');
       });
       if (i === 0) c.pose = 'rift';
+      c.rift = true;
       c.danger = { kind: 'line', x: ox, y: oy, a, len: d.riftLen, w: d.riftWidth * 0.5 };
     }
   },
 
   tickExtinctionPulse(dt) {
-    if (!this.enraged || this.breath || this.casts.some(c => c.tyrantMajor)) return;
+    if (!this.enraged || this.breath || this.casts.some(c => c.tyrantMajor || c.rift)) return;
     this.pulseT -= dt;
     if (this.pulseT > 0) return;
     this.pulseT = this.def.pulseEvery;

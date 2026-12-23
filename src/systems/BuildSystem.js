@@ -134,7 +134,7 @@ class BuildSystem {
   // The free, permanent choice a level-3 building waits for: the `specialize` command. Any player may make it
   // for any building and nobody pays, so it takes no player.
   specialize(b, spec) {
-    if (!b || !b.needsSpec) return false;
+    if (!b || !b.alive || !b.needsSpec) return false;
     b.spec = spec;
     b.redraw();
     Sfx.play('spec');
@@ -171,7 +171,9 @@ class BuildSystem {
     }
     if (def.range) {
       g.lineStyle(1.5, col, 0.5);
-      g.strokeCircle(x0 + s / 2, y0 + s / 2, def.range);
+      const lvl = this.plan(this.placing).level;
+      const bonus = (CONFIG.buildings.levelMul && CONFIG.buildings.levelMul.range && CONFIG.buildings.levelMul.range[lvl - 1]) || 0;
+      g.strokeCircle(x0 + s / 2, y0 + s / 2, def.range + bonus);
     }
     this.ghostReason = c.ok ? null : c.reason;
   }

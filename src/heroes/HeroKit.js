@@ -41,7 +41,7 @@ class HeroKit {
   // skill damage: level-scaled base plus a share of the hero's attack damage (both raised by skillDamage)
   dmg(def) {
     const h = this.hero;
-    return h.skillDamage(def.damage || 0) + (def.adMul || 0) * h.stats.damage * (1 + h.stats.skillDamage);
+    return h.skillDamage(def.damage || 0) + (def.adMul || 0) * h.stats.damage * (1 + h.stats.skillDamage) * Relics.heroDamageMul(h);
   }
 
   // damage per tick of a zone skill (def.dps every def.tick s)

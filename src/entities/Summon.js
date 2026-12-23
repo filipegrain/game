@@ -43,7 +43,7 @@ class Summon extends Unit {
     this.redraw();
   }
 
-  get rate() { return 1 / this.spec.interval(); }
+  get rate() { return this.atkSpeedMul / this.spec.interval(); }
   get damage() { return this.spec.damage(); }
   get height() { return this.sprite ? this.sprite.view.height : super.height; }
   get vulnMul() { return super.vulnMul * this.takenMul; }
@@ -109,8 +109,9 @@ class Summon extends Unit {
       this.retargetT = C.retarget;
       const t = this.target;
       // nearest in aggro, else hunt the nearest anywhere on the map (like the lane creeps)
-      if (!(t && t.alive && t.edgeDist(this.x, this.y) <= this.spec.aggro * C.leash)) {
-        this.target = Combat.nearestEnemy(this.x, this.y, this.spec.aggro) || Combat.nearestEnemy(this.x, this.y, Infinity);
+      if (!(t && t.alive && !t.invulnerable && t.edgeDist(this.x, this.y) <= this.spec.aggro * C.leash)) {
+        this.target = Combat.nearestEnemyMatch(this.x, this.y, e => !e.invulnerable && e.edgeDist(this.x, this.y) <= this.spec.aggro)
+          || Combat.nearestEnemyMatch(this.x, this.y, e => !e.invulnerable);
       }
     }
     const sp = this.speed * this.speedMul, t = this.target;
@@ -155,7 +156,7 @@ class Summon extends Unit {
     } else { this.vx = 0; this.vy = 0; }
 
     const okTarget = (e) => this.inAttackRange(e);
-    this.target = h.focusTarget(okTarget) || Combat.nearestEnemy(this.x, this.y, this.range);
+    this.target = h.focusTarget(okTarget) || Combat.nearestEnemyMatch(this.x, this.y, okTarget);
     if (this.target && okTarget(this.target)) {
       this.facing = Math.atan2(this.target.y - this.y, this.target.x - this.x);
       if (this.atkCd <= 0) this.attack(this.target);
@@ -170,7 +171,7 @@ class Summon extends Unit {
 
   attack(t) {
     const s = this.spec, def = this.def, kit = this.owner;
-    this.atkCd = s.interval();
+    this.atkCd = s.interval() / this.atkSpeedMul;
     this.playAttack();
     if (s.ranged) {
       const targets = [t];

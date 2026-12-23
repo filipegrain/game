@@ -11,6 +11,7 @@ class ItemPicks {
     this.hero = player.hero;
     this.pending = 0;      // level-ups not yet picked
     this.choices = null;   // item keys on offer, or null
+    this.lastChoices = null; // previous offer order, so recurring items keep the same hotkey
     this.rerolls = 0;      // re-rolls bought this run
     this.freeRerolls = 0;  // free re-rolls granted by events
   }
@@ -24,10 +25,11 @@ class ItemPicks {
   // The heroes whose offers include the item (CONFIG.items[key].heroes, else every hero).
   static heroes(key) { return CONFIG.items[key].heroes || Object.keys(CONFIG.heroes); }
 
-  // Every capped stat of the item is at its cap for the hero (an item without capped stats never is).
+  // Every capped stat of the item is at its cap from items alone (relic bonuses don't prematurely lock out items).
   maxed(key) {
     const caps = CONFIG.itemCaps, capped = Object.keys(CONFIG.items[key].stats).filter(k => k in caps);
-    return capped.length > 0 && capped.every(k => this.hero.stats[k] >= caps[k] - 1e-9);
+    if (!capped.length) return false;
+    return capped.every(k => this.hero.itemStatSum(k) >= caps[k] - 1e-9);
   }
 
   rerollCost() {
@@ -46,8 +48,11 @@ class ItemPicks {
       this.rerolls++;
     }
     this.choices = this.roll();
-    Sfx.play('buy');
-    this.scene.events.emit('itemChoices', this.choices, this.player);
+    this.lastChoices = this.choices.slice();
+    if (!this.player.bot) {
+      Sfx.play('buy');
+      this.scene.events.emit('itemChoices', this.choices, this.player);
+    }
     return true;
   }
 
@@ -60,7 +65,21 @@ class ItemPicks {
       while (i < pool.length - 1 && (r -= w[i]) > 0) i++;
       out.push(pool.splice(i, 1)[0]);
     }
-    return out;
+    return this.orderLikeLast(out);
+  }
+
+  // Keep any item that also appeared in the previous offer on the same hotkey slot (when that slot exists).
+  orderLikeLast(out) {
+    const prev = this.lastChoices;
+    if (!prev || !prev.length) return out;
+    const res = new Array(out.length).fill(null), rest = [];
+    for (const k of out) {
+      const idx = prev.indexOf(k);
+      if (idx >= 0 && idx < out.length && res[idx] === null) res[idx] = k;
+      else rest.push(k);
+    }
+    for (let i = 0; i < res.length; i++) if (res[i] === null) res[i] = rest.shift();
+    return res;
   }
 
   grant() {
@@ -70,6 +89,7 @@ class ItemPicks {
 
   // Synergy badge hint for an item card: returns { name, ready } if picking `key` activates or advances a synergy.
   synergyHint(key) {
+    if (this.level(key) >= 2) return null;
     const lv = this.level(key) + 1;
     for (const id in CONFIG.synergies) {
       const syn = CONFIG.synergies[id];
@@ -86,6 +106,7 @@ class ItemPicks {
     const out = this.roll();
     if (!out.length) { this.pending = 0; return; }   // every item is maxed: nothing left to offer
     this.choices = out;
+    this.lastChoices = out.slice();
     if (this.player.bot) { this.pick(this.player.bot.chooseItem(out)); return; }
     Sfx.play('ready');
     this.scene.events.emit('itemChoices', out, this.player);

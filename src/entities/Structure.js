@@ -2,6 +2,10 @@
 // the height its shots are drawn from, and how the body leaves the screen.
 
 class Structure {
+  static damageMul(scene) {
+    return (typeof Relics !== 'undefined' ? Relics.structMul(scene) : 1) * (scene.structureDmgMul || 1);
+  }
+
   // The body `name` (a key of CONFIG.view.structureSprite.sheets) with `depth`; bars sit `sink` px below its top (default: barSink of the radius).
   makeBody(name, depth, sink = this.radius * CONFIG.view.structureSprite.barSink) {
     this.muzzle = CONFIG.view.structureSprite.sheets[name].muzzle;   // rooms send it with each shot, so it is set without a body too

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHECKS = [
+  ['tools/tests.mjs'],
   ['.claude/skills/verify-lane-reachability/scripts/check.mjs', '--self-test'],
   ...(process.argv.includes('--fast') ? [] : [['tools/balance.mjs']]),
 ];

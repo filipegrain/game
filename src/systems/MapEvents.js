@@ -85,8 +85,9 @@ class MapEvents {
     } else if (a.type === 'carrier') {
       const u = a.unit;
       if (!u || !u.alive) return;
+      a.left -= dt;
       a.x = u.x; a.y = u.y;
-      if (sc.keep.edgeDist(u.x, u.y) <= CONFIG.events.carrier.escapeDist) {
+      if (a.left <= 0 || sc.keep.edgeDist(u.x, u.y) <= CONFIG.events.carrier.escapeDist) {
         u.alive = false;
         u.destroy();
         this.fail('Portador Dourado escapou!');

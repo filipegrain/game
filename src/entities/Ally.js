@@ -30,7 +30,16 @@ class Ally extends Unit {
   // Walk back to `slot` ({ x, y }) and hold there until march().
   holdAt(slot) { this.holdSlot = slot; this.homing = false; this.target = null; this.clearNav(); }
 
-  march() { this.holdSlot = null; this.viaOuter = true; this.clearNav(); }
+  march() {
+    this.holdSlot = null;
+    this.clearNav();
+    const p = this.scene.pathing, free = p.layer(this.ghost);
+    let out = null;
+    for (const t of this.scene.towers) if (t.alive && t.lane === this.lane && (!out || t.order > out.order)) out = t;
+    if (!out) { this.viaOuter = false; return; }
+    const f = free.spawnDist[this.lane];
+    this.viaOuter = p.flowDistAt(this.x, this.y, f) > p.flowDistAt(out.x, out.y, f) + 1;
+  }
 
   // Keep level → HP and damage. Gained max HP is also healed.
   applyKeepLevel(level) {
@@ -51,7 +60,7 @@ class Ally extends Unit {
     this.animate(dt);
     this.integrateKnock(dt);
     this.atkCd -= dt;
-    if (this.stunned) { this.syncGfx(); return; }
+    if (this.stunned) { this.vx = 0; this.vy = 0; this.syncGfx(); return; }
 
     this.retargetT -= dt;
     // a lost target re-picks at once; with none, wait for the timer (same as Enemy.moveAndAttack)

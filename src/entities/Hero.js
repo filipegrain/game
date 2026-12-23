@@ -44,8 +44,8 @@ class Hero extends Unit {
     this.skillTiers = {};    // key -> ascension tier (0 base, 1, 2)
     this.cooldowns = {};
     this.cdMax = {};
-    // Native jetpack (CONFIG.jetpack): its own fixed cooldown, flight time and steering target
-    this.jetCd = 0; this.jetT = 0; this.jetX = 0; this.jetY = 0; this.jetA = Math.PI; this.jetTrailT = 0;
+    // Native jetpack (CONFIG.jetpack): its own fixed cooldown, flight time and heading
+    this.jetCd = 0; this.jetT = 0; this.jetA = Math.PI; this.jetTrailT = 0;
     SKILL_KEYS.forEach((k, i) => {
       this.skillIds[k] = loadout[i];
       this.skillDefs[k] = CONFIG.skills[heroKey][loadout[i]];
@@ -173,12 +173,25 @@ class Hero extends Unit {
     Relics.applyStats(this, s);
     Synergies.sync(this);
     const oldMax = this.maxHp;
+    const oldShieldMax = this.stats && this.stats.shield ? Math.round(oldMax * this.stats.shield) : 0;
     this.stats = s;
     this.maxHp = Math.round(s.maxHp);
     this.armor = s.armor;
     if (this.maxHp > oldMax) this.hp += this.maxHp - oldMax;
     this.hp = Math.min(this.hp, this.maxHp);
-    if (this.shieldHp > 0) this.shieldHp = Math.round(this.maxHp * s.shield);   // keep an active shield in step with max HP
+    if (s.shield > 0) {
+      const newShieldMax = Math.round(this.maxHp * s.shield);
+      if (this.shieldHp > 0) this.shieldHp = Math.min(newShieldMax, this.shieldHp + Math.max(0, newShieldMax - oldShieldMax));
+    } else this.shieldHp = 0;
+  }
+
+  itemStatSum(stat) {
+    let sum = 0;
+    for (const ik in this.itemLevels) {
+      const it = CONFIG.items[ik];
+      if (it && it.stats[stat]) sum += it.stats[stat] * this.itemLevels[ik];
+    }
+    return sum;
   }
 
   get moveSpeed() {
@@ -255,13 +268,13 @@ class Hero extends Unit {
   get jetSpeed() { return this.moveSpeed * CONFIG.jetpack.speedMul; }
 
   // ------------------------------------------------------------ orders
-  planPath(x, y) {
+  planPath(x, y, keepStuck = false) {
     const p = this.scene.pathing;
     const dest = p.nearestWalkable(x, y, this.radius, this.ghost);
     if (p.los(this.x, this.y, dest.x, dest.y, this.radius, this.ghost)) this.path = [dest];
     else this.path = p.findPath(this.x, this.y, dest.x, dest.y, this.radius, this.ghost) || [dest];
     this.pathIdx = 0;
-    this.stuckT = 0;
+    if (!keepStuck) this.stuckT = 0;
     return dest;
   }
 
@@ -323,9 +336,9 @@ class Hero extends Unit {
   }
 
   // ------------------------------------------------------------ native skill: jetpack (CONFIG.jetpack)
-  // Fixed-key flight: ignores terrain, steered toward (x, y) every frame. It is not a kit cast, so items, relics,
-  // synergies and ascension never apply to it; while airborne `flying` blocks attacks and other skills (casts buffer).
-  commandJetpack(x, y) {
+  // Fixed-key flight: ignores terrain, flies straight forward in the direction the mech is facing. It is not a kit cast,
+  // so items, relics, synergies and ascension never apply to it; while airborne `flying` blocks other skills (casts buffer).
+  commandJetpack() {
     const ui = this.scene.events;
     if (!this.alive) return false;
     if (this.jetCd > 0) { ui.emit('skillDenied', NATIVE_KEY, this); return false; }
@@ -336,9 +349,7 @@ class Hero extends Unit {
     this.order = null; this.path = null; this.autoTarget = null;
     this.vx = 0; this.vy = 0; this.kvx = 0; this.kvy = 0;
     this.jetT = J.duration; this.jetCd = J.cd;
-    this.jetX = x; this.jetY = y;
-    const dx = x - this.x, dy = y - this.y, d = Math.hypot(dx, dy);
-    this.jetA = d > J.hover ? Math.atan2(dy, dx) : this.facing;
+    this.jetA = this.facing;
     this.facing = this.jetA;
     this.jetTrailT = 0;
     this.setAir(J.lift, 1);
@@ -348,27 +359,11 @@ class Hero extends Unit {
     return true;
   }
 
-  // Steering target while airborne (the local player's cursor, a bot's escape point, or the online `jetSteer` command).
-  setJetTarget(x, y) {
-    if (this.jetT <= 0) return;
-    this.jetX = x; this.jetY = y;
-  }
-
   updateJetpack(dt) {
     const J = CONFIG.jetpack, r = this.radius, spd = this.jetSpeed;
     this.jetT -= dt;
-    let ux = 0, uy = 0, moving = false, step = spd * dt;
-    if (this.stunned) {   // a stun neither cancels nor stops the flight: it keeps its last heading
-      ux = Math.cos(this.jetA); uy = Math.sin(this.jetA); moving = true;
-    } else {
-      const dx = this.jetX - this.x, dy = this.jetY - this.y, d = Math.hypot(dx, dy);
-      if (d > J.hover) {
-        this.jetA = Math.atan2(dy, dx);
-        ux = dx / d; uy = dy / d; moving = true;
-        step = Math.min(step, d - J.hover);
-      }
-    }
-    if (moving && step > 0) {
+    const ux = Math.cos(this.jetA), uy = Math.sin(this.jetA), step = spd * dt;
+    if (step > 0) {
       this.x = Phaser.Math.Clamp(this.x + ux * step, r, CONFIG.WORLD_W - r);
       this.y = Phaser.Math.Clamp(this.y + uy * step, r, CONFIG.WORLD_H - r);
       this.facing = this.jetA;
@@ -524,7 +519,21 @@ class Hero extends Unit {
   }
 
   // ------------------------------------------------------------ update
+  tickCooldowns(dt) {
+    for (const k in this.cooldowns) {
+      if (this.cooldowns[k] > 0) {
+        this.cooldowns[k] -= dt;
+        if (this.cooldowns[k] <= 0) this.resetCooldown(k);
+      }
+    }
+    if (this.jetCd > 0) {
+      this.jetCd -= dt;
+      if (this.jetCd <= 0) { this.jetCd = 0; this.scene.events.emit('skillReady', NATIVE_KEY, this); }
+    }
+  }
+
   update(dt) {
+    this.tickCooldowns(dt);
     if (!this.alive) {
       if (this.sprite) { this.sprite.update(dt); this.sprite.sync(); }
       this.respawnT -= dt;
@@ -538,16 +547,6 @@ class Hero extends Unit {
 
     const s = this.stats;
     this.hp = Math.min(this.maxHp, this.hp + s.hpRegen * dt);
-    for (const k in this.cooldowns) {
-      if (this.cooldowns[k] > 0) {
-        this.cooldowns[k] -= dt;
-        if (this.cooldowns[k] <= 0) this.resetCooldown(k);
-      }
-    }
-    if (this.jetCd > 0) {
-      this.jetCd -= dt;
-      if (this.jetCd <= 0) { this.jetCd = 0; this.scene.events.emit('skillReady', NATIVE_KEY, this); }
-    }
     if (this.spellbladeT > 0) this.spellbladeT -= dt;
     if (this.tempoT > 0) this.tempoT -= dt;
     if (this.aegisMoveT > 0) this.aegisMoveT -= dt;
@@ -672,7 +671,7 @@ class Hero extends Unit {
       this.stuckT += dt;
       if (this.stuckT > 0.25) {
         const last = this.path[this.path.length - 1];
-        this.planPath(last.x, last.y);
+        this.planPath(last.x, last.y, true);
         if (this.stuckT > 1.2) { this.path = null; this.vx = 0; this.vy = 0; return true; }
       }
     } else this.stuckT = 0;
@@ -748,7 +747,7 @@ class Hero extends Unit {
       Sfx.play('arrow');
     }
     this.attackCount++;
-    this.kit.onAttack(t, dmg);
+    this.kit.onAttack(t, dmg, crit);
     Synergies.onAttack(this, crit);
     if (this.stats.attackCdr > 0) {   // Swift Gloves: every basic attack winds the regular skills' cooldowns forward
       for (const k of REGULAR_KEYS) if (this.cooldowns[k] > 0) this.cooldowns[k] = Math.max(1e-3, this.cooldowns[k] - this.stats.attackCdr);
@@ -802,7 +801,7 @@ class Hero extends Unit {
   }
 
   die() {
-    this.shieldHp = 0; this.shieldCd = CONFIG.items.aegis.effect.recharge;   // the shield recharges after respawn
+    this.shieldHp = 0; this.shieldCd = this.shieldRechargeTime();   // the shield recharges after respawn
     this.wardHp = 0; this.wardT = 0;
     this.spellbladeT = 0; this.attackCount = 0;
     this.alive = false;
@@ -823,11 +822,13 @@ class Hero extends Unit {
     this.x = this.spot.x; this.y = this.spot.y;
     this.alive = true;
     this.hp = this.maxHp;
-    this.status.stunT = 0; this.status.slowT = 0;
+    this.clearStatus();
+    this.tempoT = 0; this.aegisMoveT = 0;
     this.kvx = 0; this.kvy = 0;
     this.jetT = 0; this.setAir();
     if (this.gfx) this.gfx.setVisible(true);
     if (this.sprite) this.sprite.reset();
+    this.redraw();
     this.syncGfx();
     Feel.ring(this.x, this.y, 80, 0xffffff, { duration: 400 });
     this.scene.events.emit('heroRespawn', this);

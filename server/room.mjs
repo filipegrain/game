@@ -45,6 +45,7 @@ const MAX_BEHIND_MS = CONFIG.server.maxBehind * 1000;   // further behind (a sta
 // ------------------------------------------------------------------ effects
 const fx = { all: [], to: workerData.party.map(() => []), actor: null, owner: null };
 const round1 = (v) => Math.round(v * 10) / 10, round2 = (v) => Math.round(v * 100) / 100;
+const ceil1 = (v) => v > 0 ? Math.ceil(v * 10) / 10 : 0;
 // Args to JSON: units and structures become their id, other points [x, y], big numbers (positions, amounts,
 // colours) whole and small ones (angles, alphas) 2 decimals; options lose their false and empty fields.
 function wire(v) {
@@ -221,8 +222,9 @@ function privateState(p) {
   const h = p.hero;
   return {
     g: p.economy.gold, gr: round1(p.economy.rate), k: h.kills,
-    cd: SKILL_KEYS.map(k => round1(h.cooldowns[k])), cm: SKILL_KEYS.map(k => round1(h.cdMax[k])), tr: SKILL_KEYS.map(k => h.skillTiers[k]),
-    jc: round1(h.jetCd),
+    cd: SKILL_KEYS.map(k => ceil1(h.cooldowns[k])), cm: SKILL_KEYS.map(k => round1(h.cdMax[k])), tr: SKILL_KEYS.map(k => h.skillTiers[k]),
+    jc: ceil1(h.jetCd),
+    sl: SKILL_KEYS.map(k => h.kit.skillLabel(k)),
     it: h.itemLevels, ic: p.picks.choices, ip: p.picks.pending, rr: p.picks.rerolls, fr: p.picks.freeRerolls || 0,
     ac: p.ascension.choices, ap: p.ascension.pending,
     rl: p.relics ? p.relics.owned : [], rlc: p.relics ? p.relics.choices : null, rlp: p.relics ? p.relics.pending : 0,

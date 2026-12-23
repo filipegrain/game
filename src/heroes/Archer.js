@@ -21,14 +21,18 @@ class ArcherKit extends HeroKit {
     if (this.rapidT > 0 && this.rapidDef && this.rapidDef.suppress && e.alive) e.applySlow(this.rapidDef.suppress, this.rapidDef.suppressTime);
   }
 
-  onAttack(t, dmg) {
+  onAttack(t, dmg, crit = false) {
     const d = this.rapidDef;
     if (this.rapidT <= 0 || !d || !d.multi) return;
     const h = this.hero;
     const extras = Combat.enemiesInRadius(t.x, t.y, d.multiRange).filter(e => e !== t).slice(0, d.multi);
     for (const e of extras) {
       const dir = { x: e.x - h.x, y: e.y - h.y }, l = Math.hypot(dir.x, dir.y) || 1;
-      this.arrow(d, { x: dir.x / l, y: dir.y / l }, d.multiSpeed, d.multiDist, dmg * d.multiMul, { pierce: d.multiPierce || 0 });
+      // dmg already includes basic-attack crit/Spellblade, so bypass HeroKit.hit to avoid double-crit.
+      this.arrow(d, { x: dir.x / l, y: dir.y / l }, d.multiSpeed, d.multiDist, dmg * d.multiMul, {
+        pierce: d.multiPierce || 0,
+        onHit: (p, tgt) => { if (tgt) Combat.dealDamage(tgt, dmg * d.multiMul, { source: h, skill: d.id, crit: !!crit }); },
+      });
     }
   }
 

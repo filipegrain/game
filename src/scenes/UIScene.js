@@ -383,10 +383,9 @@ class UIScene extends Phaser.Scene {
     if (slot.native) {
       const J = slot.def;
       return J.name + '  [' + NATIVE_KEY + ']  ·  NATIVA' +
-        '\nAperte ' + NATIVE_KEY + ': voa até o cursor a ' + J.speedMul + '× a velocidade normal por ' + J.duration + 's, ignorando o terreno.' +
-        '\nPerto do cursor (' + J.hover + 'px) fica suspenso. Não ataca nem usa habilidades no ar.' +
-        '\nAo pousar, ordens guardadas executam; habilidades só disparam se pressionadas nos últimos ' +
-        CONFIG.heroCommon.skillBufferTime + 's do voo. Recarga fixa de ' + J.cd + 's.' +
+        '\nAperte ' + NATIVE_KEY + ': voa para frente na direção que o mech está olhando a ' + J.speedMul + '× a velocidade normal por ' + J.duration + 's, ignorando o terreno.' +
+        '\nPode atacar no ar; habilidades só disparam se pressionadas nos últimos ' + String(CONFIG.heroCommon.skillBufferTime).replace('.', ',') + 's do voo.' +
+        '\nAo pousar, ordens guardadas executam. Recarga fixa de ' + J.cd + 's.' +
         '\nSem aprimoramentos nem efeitos de conjuração de itens/protocolos.';
     }
     const h = this.hero, base = h.skillDefs[k], def = h.skillDef(k), tier = h.skillTiers[k] || 0;
@@ -673,6 +672,11 @@ class UIScene extends Phaser.Scene {
     if (this.selVisible) this.refreshSelection();
   }
 
+  setSelUpColor(canAfford) {
+    const col = canAfford ? 0x24563a : 0x2a3140;
+    if (this._selUpColor !== col) { this._selUpColor = col; this.selUp.bg.setFillStyle(col); }
+  }
+
   updateStructure(s) {
     if (s === this.gs.keep) {
       const d = s.def, n = s.next;
@@ -680,7 +684,7 @@ class UIScene extends Phaser.Scene {
       this.setText(this.selInfo, 'selI', 'Vida ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '   Unidades ' + this.gs.creepCount() +
         '\nUnidades +' + Math.round((d.creepMul - 1) * 100) + '%  Baterias +' + Math.round((d.towerMul - 1) * 100) + '%' + (d.attack ? '  Disparos ' + d.attack.damage : ''));
       this.setText(this.selUp.txt, 'selU', s.canUpgrade ? 'Evoluir ' + n.cost + ' CR' : 'Onda ' + s.unlockWave);
-      this.selUp.bg.setFillStyle(s.canUpgrade && this.me.economy.canAfford(n.cost) ? 0x24563a : 0x2a3140);
+      this.setSelUpColor(s.canUpgrade && this.me.economy.canAfford(n.cost));
       return;
     }
     const d = s.def, sp = s.specDef;
@@ -700,6 +704,7 @@ class UIScene extends Phaser.Scene {
       this.setText(this.selSell.txt, 'selS', 'Vend +' + s.sellValue());
     } else {
       this.setText(this.selUp.txt, 'selU', uc == null ? 'Máx.' : 'Evoluir ' + uc + ' CR');
+      this.setSelUpColor(uc != null && this.me.economy.canAfford(uc));
       this.setText(this.selSell.txt, 'selS', 'Vender +' + s.sellValue());
     }
   }
@@ -802,11 +807,10 @@ class UIScene extends Phaser.Scene {
     return card;
   }
 
-  // Phaser gives a click on an interactive object to this scene alone, so a right-click on a card is handed to the game.
+  // Right-clicks pass through to GameScene when isOverUI(x, y, true) returns false for the offer region.
   onOfferClick(r, fn) {
     r.on('pointerdown', (p) => {
       if (p.leftButtonDown()) { Sfx.resume(); fn(); }
-      else if (p.rightButtonDown()) { const w = this.gs.pointerWorld(); this.gs.rightDown(w.x, w.y); }
     });
   }
 
@@ -1202,7 +1206,8 @@ class UIScene extends Phaser.Scene {
     if (chip) return chip;
     const up = this.chipPart(74, 18, 0xffd23f, () => this.chipTip(b), () => this.upgradeStructure(b));
     const [a, z] = ['a', 'b'].map(k => {
-      const part = this.chipPart(30, 22, b.def.specs[k].color, () => this.specTip(b, k), () => this.chooseSpec(b, k));
+      const stroke = b.def.specs && b.def.specs[k] ? b.def.specs[k].color : 0xffd23f;
+      const part = this.chipPart(30, 22, stroke, () => this.specTip(b, k), () => this.chooseSpec(b, k));
       part.txt.setText(k.toUpperCase()).setFontSize(14).setColor('#ffffff');
       return part;
     });
@@ -1311,7 +1316,7 @@ class UIScene extends Phaser.Scene {
       const k = HUD_KEYS[i], slot = slots[i], u = this.skillUI[k];
       const native = slot.native, def = slot.def, tier = slot.tier, cd = slot.cd;
       this.setText(u.cdT, 'cd' + k, cd > 0 ? (cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd))) : '');
-      this.setText(u.autoT, 'auto' + k, native ? (h.flying ? 'VOO' : '') : h.kit.skillLabel(k));
+      this.setText(u.autoT, 'auto' + k, native ? (h.flying ? 'VOO' : '') : (h.netSkillLabels ? (h.netSkillLabels[SKILL_KEYS.indexOf(k)] || '') : h.kit.skillLabel(k)));
       u.autoT.setColor('#fde68a');
       this.setText(u.nameT, 'nm' + k, native ? def.name.split(' ')[0] : (tier >= CONFIG.heroCommon.ascensionMax ? def.tierName : def.name).split(' ')[0]);
     }

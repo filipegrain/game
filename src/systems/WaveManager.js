@@ -176,6 +176,8 @@ class WaveManager {
         const p = this.scene.pathing.nearestWalkable(sp.x + (Math.random() - 0.5) * 60, sp.y + (Math.random() - 0.5) * 60, 14);
         const e = this.scene.spawnEnemy(it.type, p.x, p.y, CONFIG.bosses[it.type] ? this.curMods : this.regMods);
         if (it.elite) e.makeElite(it.elite, it.lt);
+        const snap = this.scene.pathing.nearestWalkable(e.x, e.y, e.radius, e.ghost);
+        e.x = snap.x; e.y = snap.y;
         e.lane = lane;
         e.viaOuter = true;
       }
@@ -391,6 +393,7 @@ class WaveManager {
   // After a wave starts, each lane marches once all its creeps are near its hold point or regroupWait runs out.
   updateGather(dt) {
     if (!this.gatherLeft) return;
+    if (!this.gatherHold) this.gatherHold = [];
     const A = CONFIG.allies, allies = this.scene.allies;
     for (let l = 0; l < this.gatherLeft.length; l++) {
       const t = this.gatherLeft[l];
@@ -398,14 +401,18 @@ class WaveManager {
       const left = t - dt;
       this.gatherLeft[l] = left;
       const r = this.holdPoint(l);
-      let ready = true;
+      const prev = this.gatherHold[l];
+      if (prev && (prev.x !== r.x || prev.y !== r.y)) this.recallLanes(l);
+      this.gatherHold[l] = r;
+      let ready = true, fighting = false;
       for (let i = 0; i < allies.length; i++) {
         const a = allies[i];
         if (!a.alive || a.lane !== l) continue;
+        if (a.target && a.target.alive) { fighting = true; break; }
         const dx = a.x - r.x, dy = a.y - r.y;
-        if (dx * dx + dy * dy > A.regroupRadius * A.regroupRadius) { ready = false; break; }
+        if (dx * dx + dy * dy > A.regroupRadius * A.regroupRadius) { ready = false; }
       }
-      if (ready || left <= 0) {
+      if (fighting || ready || left <= 0) {
         this.gatherLeft[l] = 0;
         for (let i = 0; i < allies.length; i++) { const a = allies[i]; if (a.alive && a.lane === l) a.march(); }
       }

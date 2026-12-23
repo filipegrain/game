@@ -40,7 +40,7 @@ class Relics {
     if (!this.owned.includes(key)) this.owned.push(key);
     h.recalcStats();
     if (key === 'warEng' || key === 'vanguardLink') {
-      for (const b of this.scene.buildings) if (b.alive && b.applyKeepLevel) b.applyKeepLevel(this.scene.keep.level);
+      for (const b of this.scene.buildings) if (b.alive && b.type !== 'mine' && b.applyKeepLevel) b.applyKeepLevel(this.scene.keep.level);
       for (const tw of this.scene.towers) if (tw.alive && tw.applyKeepLevel) tw.applyKeepLevel(this.scene.keep.level);
       for (const a of this.scene.allies) if (a.alive && a.isCreep && a.applyKeepLevel) a.applyKeepLevel(this.scene.keep.level);
     }

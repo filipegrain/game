@@ -131,7 +131,7 @@ class NetWorld {
     if (this.clock == null || target > this.clock + N.clockJump || target < this.clock - N.clockBehind) this.clock = target;   // first, or far off
     else this.clock += (target - this.clock) * N.clockEase;
     this.hzN++;
-    if (m.full) this.resetTables(m);
+    if (m.full && this.delayed) this.delayed = this.delayed.filter(d => d.t >= T);
     if (!this.towers) this.towers = new Map(m.tw.map(r => r[0]).sort((a, b) => a - b).map((id, i) => [id, sc.towers[i]]));
 
     // Batch all snapshot mutations into one delayed callback at T (avoids thousands of closures/s on heavy waves).
@@ -170,6 +170,7 @@ class NetWorld {
       if (a && b && b[0] > a[0]) { const k = (T - b[0]) / (b[0] - a[0]); s.push([T, b[1] + (b[1] - a[1]) * k, b[2] + (b[2] - a[2]) * k, b[3]]); }
     }
     this.later(T, () => {
+      if (m.full) this.resetTables(m);
       for (let i = 0; i < spawnUnits.length; i++) this.spawnUnit(spawnUnits[i]);
       for (let i = 0; i < updateUnits.length; i++) {
         const st = updateUnits[i], u = this.units.get(st[0]);
@@ -212,6 +213,7 @@ class NetWorld {
     h.kills = me.k;
     SKILL_KEYS.forEach((k, i) => { h.cooldowns[k] = me.cd[i]; h.cdMax[k] = me.cm[i] || 1; });
     if (me.jc != null) h.jetCd = me.jc;
+    h.netSkillLabels = me.sl || null;
     h.syncBuild(h.level, me.tr, me.it, me.rl);
     p.picks.choices = me.ic; p.picks.pending = me.ip; p.picks.rerolls = me.rr; p.picks.freeRerolls = me.fr || 0;
     p.ascension.choices = me.ac; p.ascension.pending = me.ap;
@@ -552,6 +554,7 @@ class NetWorld {
       h.order = t ? { type: 'attack', target: t } : null;
     } else if (cmd.c === 'stop' || cmd.c === 'cast') h.order = null;
     else if (cmd.c === 'jetpack') {
+      if (!h.alive || h.jetCd > 0 || h.jetT > 0 || h.kit.motion || h.stunned) return;
       h.jetCd = CONFIG.jetpack.cd; h.jetT = 1; h.order = null; h.path = null;
       if (!h.netJet) {
         h.netJet = true;

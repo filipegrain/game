@@ -192,7 +192,6 @@ class SimRecorder {
     const type = opts.source && opts.source.type || 'unknown';
     if (target === this.scene.keep) {
       this.keepDamage[type] = (this.keepDamage[type] || 0) + dmg;
-      if (opts.source) for (const p of this.scene.players) p.bot.onKeepDamage(opts.source.lane, dmg);
     }
     else if (target.isHero) {
       this.heroDamage[type] = (this.heroDamage[type] || 0) + dmg;

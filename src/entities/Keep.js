@@ -135,11 +135,11 @@ class Keep extends Structure {
     return true;
   }
 
-  onDamaged() {
+  onDamaged(dmg, opts) {
     this.flashT = 0.1;
     this.redraw(true);
     Sfx.play('keepHit');
-    this.scene.events.emit('keepHit');
+    this.scene.events.emit('keepHit', opts && opts.source ? opts.source.lane : null, dmg);
   }
 
   update(dt) {
@@ -162,7 +162,7 @@ class Keep extends Structure {
           for (const t of targets) {
             this.scene.spawnProjectile({
               x: this.x, y: this.y - 20, launchHeight: this.muzzle, target: t, speed: 800, kind: 'bolt',
-              onHit: (p, tgt) => { if (tgt) Combat.dealDamage(tgt, td.attack.damage, { source: this }); },
+              onHit: (p, tgt) => { if (tgt) Combat.dealDamage(tgt, td.attack.damage * Structure.damageMul(this.scene), { source: this }); },
             });
           }
           Sfx.play('arrow');

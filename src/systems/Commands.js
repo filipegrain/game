@@ -20,9 +20,8 @@ const Commands = {
       attack: { args: { id: isInt }, run: (sc, p, m) => { const e = byId(sc.enemies, m.id); if (e) p.hero.commandAttack(e); } },
       attackMove: { args: { x: isNum, y: isNum }, run: (sc, p, m) => p.hero.commandAttackMove(m.x, m.y) },
       stop: { args: {}, run: (sc, p) => p.hero.commandStop() },
-      // native jetpack (fixed key D, all mechs): start the flight toward (x, y) and steer its cursor target
-      jetpack: { args: { x: isNum, y: isNum }, run: (sc, p, m) => p.hero.commandJetpack(m.x, m.y) },
-      jetSteer: { args: { x: isNum, y: isNum }, run: (sc, p, m) => p.hero.setJetTarget(m.x, m.y) },
+      // native jetpack (fixed key D, all mechs): fly forward in the direction the mech is facing
+      jetpack: { args: {}, run: (sc, p) => p.hero.commandJetpack() },
       // an aimed skill's confirm or an instant skill's press; `id`: the enemy a target skill was aimed at (its
       // position on the sender's screen lags the room's)
       cast: {
@@ -43,7 +42,7 @@ const Commands = {
       reroll: { args: {}, run: (sc, p) => p.picks.reroll() },
       ascend: { args: { key: isKey }, run: (sc, p, m) => p.ascension.pick(m.key) },
       pickRelic: { args: { i: isInt }, run: (sc, p, m) => !!p.relics && !!p.relics.choices && p.relics.pick(p.relics.choices[m.i]) },
-      continueEndless: { args: { go: isBool }, run: (sc, p, m) => { if (sc.victoryPending) m.go ? sc.continueEndless() : sc.finishVictory(); } },
+      continueEndless: { args: { go: isBool }, run: (sc, p, m) => { if (sc.victoryPending && (!(sc.server || sc.online) || p.id === 0)) m.go ? sc.continueEndless() : sc.finishVictory(); } },
     };
   })(),
 

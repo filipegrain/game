@@ -145,9 +145,10 @@ class MageKit extends HeroKit {
     super.update(dt);
     if (this.missileT <= 0) { this.missileDef = null; return; }
     this.missileT -= dt;
-    this.missileTick -= dt;
     const h = this.hero, def = this.missileDef;
-    if (h.alive && !h.stunned && def && this.missileTick <= 0) {
+    if (!h.alive || h.stunned || !def) return;
+    this.missileTick -= dt;
+    if (this.missileTick <= 0) {
       this.missileTick += def.interval;
       const targets = Combat.closestEnemiesCenter(h.x, h.y, def.range, def.salvo);
       if (targets.length) {

@@ -210,10 +210,11 @@ class Pathing {
     if (this.circleBlocked(u.x, u.y, r, g)) {
       // Stuck inside something: walk out toward the nearest open ground at the requested speed, whatever the
       // requested direction (a kiting boss once backed itself deep into the map-edge rock, out of every reach).
-      const p = this.nearestWalkable(u.x, u.y, 10, g), ox = p.x - u.x, oy = p.y - u.y, d = Math.hypot(ox, oy);
-      if (d >= 1) { const s = Math.min(d, Math.hypot(dx, dy)) / d; dx = ox * s; dy = oy * s; }
-      u.x = Phaser.Math.Clamp(u.x + dx, r, CONFIG.WORLD_W - r);
-      u.y = Phaser.Math.Clamp(u.y + dy, r, CONFIG.WORLD_H - r);
+      const p = this.nearestWalkable(u.x, u.y, u.radius, g), ox = p.x - u.x, oy = p.y - u.y, d = Math.hypot(ox, oy);
+      if (d < 1) return true;
+      const s = Math.min(d, Math.hypot(dx, dy)) / d;
+      u.x = Phaser.Math.Clamp(u.x + ox * s, r, CONFIG.WORLD_W - r);
+      u.y = Phaser.Math.Clamp(u.y + oy * s, r, CONFIG.WORLD_H - r);
       return false;
     }
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 8));
@@ -248,7 +249,7 @@ class Pathing {
     if (len < 1) return true;
     const ux = dx / len, uy = dy / len;
     const rr = this.collisionRadius(r), T = this.T, W = this.W, H = this.H, open = this.layer(ghost).open;
-    const canFast = rr > 0 && rr < T;
+    const canFast = rr > 0 && rr <= T * 0.5;
     let dist = 8;
     while (dist < len) {
       const x = x0 + ux * dist, y = y0 + uy * dist;
@@ -265,23 +266,25 @@ class Pathing {
   }
 
   nearestWalkable(px, py, r = 10, ghost = false) {
+    const cr = this.collisionRadius(r), pad = Math.min(cr, this.T / 2 - 1);
     let tx = this.tileOf(px), ty = this.tileOf(py);
-    if (this.isWalkable(tx, ty, ghost) && !this.circleBlocked(px, py, r * 0.75, ghost)) return { x: px, y: py };
-    let best = null, bestD = Infinity;
-    for (let rad = 1; rad <= 12 && !best; rad++) {
+    if (this.isWalkable(tx, ty, ghost) && !this.circleBlocked(px, py, cr, ghost)) return { x: px, y: py };
+    let bestClear = null, bestClearD = Infinity, bestAny = null, bestAnyD = Infinity;
+    for (let rad = 1; rad <= 12 && !bestClear; rad++) {
       for (let y = ty - rad; y <= ty + rad; y++) {
         for (let x = tx - rad; x <= tx + rad; x++) {
           if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== rad) continue;
           if (!this.isWalkable(x, y, ghost)) continue;
-          // closest point of that tile, pushed in by r
-          const cx = Phaser.Math.Clamp(px, x * this.T + r, x * this.T + this.T - r);
-          const cy = Phaser.Math.Clamp(py, y * this.T + r, y * this.T + this.T - r);
+          // closest point of that tile, inset by pad (capped below T/2 so min <= max always holds)
+          const cx = Phaser.Math.Clamp(px, x * this.T + pad, x * this.T + this.T - pad);
+          const cy = Phaser.Math.Clamp(py, y * this.T + pad, y * this.T + this.T - pad);
           const d = (cx - px) ** 2 + (cy - py) ** 2;
-          if (d < bestD) { bestD = d; best = { x: cx, y: cy }; }
+          if (d < bestAnyD) { bestAnyD = d; bestAny = { x: cx, y: cy }; }
+          if (!this.circleBlocked(cx, cy, cr, ghost) && d < bestClearD) { bestClearD = d; bestClear = { x: cx, y: cy }; }
         }
       }
     }
-    return best || { x: px, y: py };
+    return bestClear || bestAny || { x: px, y: py };
   }
 
   // ---------------------------------------------------------- flow fields

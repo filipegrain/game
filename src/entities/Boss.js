@@ -97,7 +97,10 @@ class Boss extends Enemy {
     this.integrateKnock(dt);
     this.atkCd -= dt;
 
-    // Stun interrupts active channels, charges, beams and siege mode
+    // Already-launched wave keeps rolling even if the boss is stunned.
+    if (this.tsunami) this.updateTsunami(dt);
+
+    // Stun interrupts active channels, charges and beams (Siege pauses so rear weak point stays open).
     if (this.stunned) {
       if (this.charge) this.finishCharge(true);
       if (this.channelingSummon) {
@@ -107,15 +110,20 @@ class Boss extends Enemy {
       }
       if (this.spin) { this.spin = null; }
       if (this.breath) { this.breath = null; }
-      if (this.siege && this.siege.active) { this.endSiege(false); }
       this.vx = 0; this.vy = 0;
       this.drawStateGfx();
       this.syncGfx();
       return;
     }
 
+    if (this.polymorphed) {
+      this.followFlow(this.speed * this.speedMul, dt);
+      this.drawStateGfx();
+      this.syncGfx();
+      return;
+    }
+
     // Active dynamic mechanics (update even while casts run)
-    if (this.tsunami) this.updateTsunami(dt);
     if (this.spin) this.updateSpin(dt);
     if (this.breath) this.updateBreath(dt);
     if (this.siege && this.siege.active) this.updateSiege(dt);
@@ -465,8 +473,9 @@ class Boss extends Enemy {
     return this.activeBeams().some(b => Boss.shapeHit({ kind: 'line', x: b.x, y: b.y, a: b.a, len: b.len, w: b.w * 0.5 }, x, y, pad));
   }
 
-  // Shortest remaining time (s) among pending telegraphs threatening (x, y); Infinity if none.
+  // Shortest remaining time (s) among pending telegraphs (or 0 inside an active beam/wave) threatening (x, y); Infinity if none.
   dangerTimeAt(x, y, pad = 0) {
+    if (this.beamAt(x, y, pad)) return 0;
     let best = Infinity;
     for (const c of this.casts) {
       const shapes = c.botDanger || (c.danger ? [c.danger] : []);
@@ -484,10 +493,12 @@ class Boss extends Enemy {
       const z = c.danger;
       if (!z) continue;
       if (z.kind === 'circle' || z.kind === 'safeZone') out.push({ x: z.x, y: z.y, r: z.r });
-      else if (z.kind === 'line') out.push({ x: z.x + Math.cos(z.a) * z.len / 2, y: z.y + Math.sin(z.a) * z.len / 2, r: z.len / 2 });
+      else if (z.kind === 'line' || z.kind === 'wedge') out.push({ x: z.x + Math.cos(z.a) * z.len / 2, y: z.y + Math.sin(z.a) * z.len / 2, r: z.len / 2 });
     }
+    if (this.tsunami) out.push({ x: this.tsunami.ox + Math.cos(this.tsunami.a) * this.tsunami.traveled, y: this.tsunami.oy + Math.sin(this.tsunami.a) * this.tsunami.traveled, r: this.def.tsunamiHalfWidth });
     if (this.spin) out.push({ x: this.x, y: this.y, r: this.spin.len });
     if (this.breath) out.push({ x: this.x, y: this.y, r: this.breath.len });
+    if (this.siege && this.siege.active) out.push({ x: this.x, y: this.y, r: this.def.sweepLen });
     return out;
   }
 
@@ -530,6 +541,8 @@ class Boss extends Enemy {
   }
 
   // ---------------------------------------------------------------- teardown
+  onPoly() { this.clearState(); }
+
   clearState() {
     this.clearCasts();
     if (this.stateG) { this.stateG.destroy(); this.stateG = null; }

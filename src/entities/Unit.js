@@ -17,16 +17,7 @@ class Unit {
     this.shape = o.shape || 'circle';
     this.alive = true;
     this.facing = Math.PI;
-    this.status = {
-      slowMul: 1, slowT: 0, stunT: 0, tauntT: 0, tauntBy: null,
-      hasteMul: 1, hasteT: 0,
-      atkBuffs: {}, armorBonus: 0, armorT: 0, frozen: false,
-      vuln: 0, vulnT: 0, markVuln: 0, markT: 0, polyT: 0,   // extra damage taken (War Banner, Hunter's Mark); Polymorph
-      weakenMul: 0, weakenT: 0, weakenSource: null,         // reduced damage dealt to targets other than weakenSource
-      burnT: 0, toxicT: 0, shockT: 0, comboCd: 0,          // elemental combo tags
-    };
-    this.tempShieldHp = 0;
-    this.tempShieldT = 0;
+    this.clearStatus();
     this.flashT = 0;
     const headless = scene.headless;
     this.nav = { goal: null, path: null, idx: 0, repath: 0 };
@@ -37,6 +28,23 @@ class Unit {
     this.gfx = (headless || this.body) ? null : scene.add.graphics();
     this.redraw();
     this.syncGfx();
+  }
+
+  static freshStatus() {
+    return {
+      slowMul: 1, slowT: 0, stunT: 0, tauntT: 0, tauntBy: null,
+      hasteMul: 1, hasteT: 0,
+      atkBuffs: {}, armorBonus: 0, armorT: 0, frozen: false,
+      vuln: 0, vulnT: 0, markVuln: 0, markT: 0, polyT: 0,   // extra damage taken (War Banner, Hunter's Mark); Polymorph
+      weakenMul: 0, weakenT: 0, weakenSource: null,         // reduced damage dealt to targets other than weakenSource
+      burnT: 0, toxicT: 0, shockT: 0, comboCd: 0,          // elemental combo tags
+    };
+  }
+
+  clearStatus() {
+    this.status = Unit.freshStatus();
+    this.tempShieldHp = 0;
+    this.tempShieldT = 0;
   }
 
   // Height of the body above the feet (hp bars, damage numbers and picking sit on it): the sprite body's drawn height,
@@ -136,9 +144,25 @@ class Unit {
     if (this.tempShieldHp <= 0) { this.tempShieldHp = 0; this.tempShieldT = 0; }
     return absorbed;
   }
-  applyVuln(v, t) { const s = this.status; s.vuln = Math.max(s.vulnT > 0 ? s.vuln : 0, v); s.vulnT = Math.max(s.vulnT, t); }
-  applyMark(v, t) { this.status.markVuln = v; this.status.markT = t; }
-  applyPoly(t) { const s = this.status, was = s.polyT > 0; s.polyT = Math.max(s.polyT, t); if (!was) this.redraw(); }
+  applyVuln(v, t) {
+    const s = this.status;
+    s.vuln = Math.max(s.vulnT > 0 ? s.vuln : 0, v);
+    s.vulnT = Math.max(s.vulnT, t);
+    if (typeof Combat !== 'undefined') Combat.onStatusApplied(this, 'vuln');
+  }
+  applyMark(v, t) {
+    this.status.markVuln = v;
+    this.status.markT = t;
+    if (typeof Combat !== 'undefined') Combat.onStatusApplied(this, 'mark');
+  }
+  applyPoly(t) {
+    const s = this.status, was = s.polyT > 0;
+    s.polyT = Math.max(s.polyT, t);
+    if (!was) {
+      if (this.onPoly) this.onPoly();
+      this.redraw();
+    }
+  }
   // damage taken multiplier from vulnerability effects (capped to prevent runaway co-op stacking)
   get vulnMul() {
     const s = this.status;
@@ -147,6 +171,7 @@ class Unit {
   }
 
   get stunned() { return this.status.stunT > 0; }
+  get polymorphed() { return this.status.polyT > 0; }
   get speedMul() { return (this.status.slowT > 0 ? this.status.slowMul : 1) * (this.status.hasteT > 0 ? this.status.hasteMul : 1); }
   get atkSpeedMul() {
     let best = 0;
@@ -290,10 +315,14 @@ function separateUnits(list, grid, strength, minMul, dt, skipHeroes = false) {
 
   const pushPair = (a, b) => {
     if (a._sc >= maxOverlaps && b._sc >= maxOverlaps) return;
-    const dx = b.x - a.x, dy = b.y - a.y;
+    let dx = b.x - a.x, dy = b.y - a.y;
     const min = (a.radius + b.radius) * minMul;
-    const d2 = dx * dx + dy * dy;
-    if (d2 >= min * min || d2 < 0.0001) return;
+    let d2 = dx * dx + dy * dy;
+    if (d2 >= min * min) return;
+    if (d2 < 0.0001) {
+      const ang = ((((a.id || 1) * 2654435761) ^ (b.id || 2)) & 255) / 256 * Math.PI * 2;
+      dx = Math.cos(ang) * 0.01; dy = Math.sin(ang) * 0.01; d2 = 0.0001;
+    }
     const d = Math.sqrt(d2);
     const push = (min - d) / min * sDt / d;
     if (a._sc < maxOverlaps) {

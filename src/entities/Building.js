@@ -46,9 +46,9 @@ class Building extends Structure {
     return (this.def.range || 0) + CONFIG.buildings.levelMul.range[this.level - 1] + (sp && sp.rangeBonus || 0);
   }
   get damage() {
-    const sp = this.specDef, sc = this.scene, rel = typeof Relics !== 'undefined' ? Relics.structMul(sc) : 1;
+    const sp = this.specDef, sc = this.scene;
     return (this.def.damage || 0) * CONFIG.buildings.levelMul.damage[this.level - 1] * this.keepMul *
-      (sp && sp.dmgMul || 1) * rel * (sc.structureDmgMul || 1) * (this.boostT > 0 ? this.dmgBoostMul : 1);
+      (sp && sp.dmgMul || 1) * Structure.damageMul(sc) * (this.boostT > 0 ? this.dmgBoostMul : 1);
   }
   get rate() {
     const sp = this.specDef;
@@ -179,7 +179,7 @@ class Building extends Structure {
       const tx = target.x + target.vx * lead * 0.8, ty = target.y + target.vy * lead * 0.8;
       const aoe = d.aoe + (sp && sp.aoeBonus || 0);
       sc.spawnProjectile({
-        x: this.x, y: this.y, launchHeight: this.muzzle, tx, ty, speed: d.projSpeed, kind: 'ball', radius: 6,
+        x: this.x, y: this.y, launchHeight: this.muzzle, tx, ty, hitTeam: 'enemy', speed: d.projSpeed, kind: 'ball', radius: 6,
         onHit: (p, t, x, y) => {
           for (const e of Combat.enemiesInRadius(x, y, aoe)) {
             const mul = sp && sp.shieldMul && e.shieldHp > 0 ? sp.shieldMul : 1;
@@ -190,7 +190,7 @@ class Building extends Structure {
             if (e.alive && sp && sp.stun) e.applyStun(sp.stun);
           }
           if (sp && sp.burnDps && sc.zoneEffects) {
-            const zDmg = sp.burnDps * this.keepMul * 0.5, zr = aoe * 0.8;
+            const zDmg = sp.burnDps * this.keepMul * Structure.damageMul(sc) * (this.boostT > 0 ? this.dmgBoostMul : 1) * 0.5, zr = aoe * 0.8;
             const g = sc.headless ? null : sc.add.graphics();
             const ze = {
               x, y, r: zr, look: 'embers', left: sp.burnTime, tickT: 0, g,

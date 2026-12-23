@@ -30,6 +30,9 @@ class SimBot {
     this.ranged = this.hero.def.range > this.B.meleeRange;
     this.rng = mulberry32((seed ^ 0x5bd1e995) >>> 0);
     this._lastHpFrac = 1;
+    const onKeepHit = (lane, dmg) => this.onKeepDamage(lane, dmg);
+    scene.events.on('keepHit', onKeepHit);
+    scene.events.once('shutdown', () => scene.events.off('keepHit', onKeepHit));
   }
 
   onKeepDamage(lane, dmg) { if (lane != null) this.leak[lane] += dmg; }
@@ -59,17 +62,22 @@ class SimBot {
 
   // The native jetpack is escape-only for bots: ready, grounded, not stunned or mid kit motion.
   canJetpack() { const h = this.hero; return h.alive && h.jetT <= 0 && h.jetCd <= 0 && !h.kit.motion && !h.stunned; }
+  jetToward(x, y) {
+    const h = this.hero;
+    h.facing = Math.atan2(y - h.y, x - h.x);
+    return h.commandJetpack();
+  }
 
   dodgeTelegraph() {
     const h = this.hero, B = this.B, o = h.order;
-    if (h.flying) return;   // already escaping by jetpack (the flight cannot be cancelled)
+    if (h.flying) return;
     const dodging = o && o.type === 'move' && o === this.dodgeTo;
     if (dodging && !this.inDanger(o.x, o.y)) return;   // already walking to a safe spot
     const spot = this.escapeSpot(), d = SimBot.dist(h, spot);
     const tLeft = this.minTelegraphTime(h.x, h.y);
     const walkTime = d / Math.max(B.jetMinWalkSpeed, h.moveSpeed);
     const tooSlow = walkTime > tLeft * B.jetTooSlowFrac;
-    if (this.canJetpack() && (d > B.jetDodgeDist || tooSlow)) { h.commandJetpack(spot.x, spot.y); this.dodgeTo = null; return; }
+    if (this.canJetpack() && (d > B.jetDodgeDist || tooSlow)) { this.jetToward(spot.x, spot.y); this.dodgeTo = null; return; }
     if (!(dodging && SimBot.dist(o, spot) < B.telegraphReorder)) { h.commandMove(spot.x, spot.y); this.dodgeTo = h.order; }
   }
 
@@ -96,7 +104,7 @@ class SimBot {
     if (this.retreating) {
       const d = dist(h, home);
       if (!h.flying && d > B.homeRadius) {
-        if (this.canJetpack() && d > B.jetRetreatDist) h.commandJetpack(home.x, home.y);
+        if (this.canJetpack() && d > B.jetRetreatDist) this.jetToward(home.x, home.y);
         else if (!h.order || h.order.type !== 'move') h.commandMove(home.x, home.y);
       }
       return;
@@ -149,7 +157,7 @@ class SimBot {
       const skillsDown = SKILL_KEYS.every(k => h.cooldowns[k] > B.meleeWeaveSkillCd);
       if (skillsDown && dBoss <= effectiveFocus.radius + B.meleeWeaveRange) {
         const back = this.awayFrom([effectiveFocus], B.meleeWeaveBack);
-        if (this.canJetpack() && frac < B.meleeWeaveJetHp) h.commandJetpack(back.x, back.y);
+        if (this.canJetpack() && frac < B.meleeWeaveJetHp) this.jetToward(back.x, back.y);
         else h.commandMove(back.x, back.y);
         return;
       }
@@ -275,9 +283,10 @@ class SimBot {
       if (!e.alive) continue;
       const d = p.flowDistAt(e.x, e.y);
       if (e.isBoss) {
-        if (!boss) {
+        const u = !!(e.def.final || (e.target && e.target.isStructure) || d <= B.bossKeepFd + B.laneBossUrgentNear);
+        if (!boss || (u && !bossUrgent) || (u === bossUrgent && d < p.flowDistAt(boss.x, boss.y))) {
           boss = e;
-          bossUrgent = !!(e.def.final || (e.target && e.target.isStructure) || d <= B.bossKeepFd + B.laneBossUrgentNear);
+          bossUrgent = u;
         }
         continue;
       }
@@ -361,7 +370,7 @@ class SimBot {
     if (!threats.length) return false;
     if (this.canJetpack() && threats.some(e => !e.def.ranged && e.edgeDist(h.x, h.y) - h.radius <= B.jetKiteGap)) {
       const far = this.awayFrom(threats, B.jetKiteDist);   // a melee threat is too close to walk away from
-      h.commandJetpack(far.x, far.y);
+      this.jetToward(far.x, far.y);
       return true;
     }
     const spot = this.awayFrom(threats, B.kiteStep);
@@ -602,8 +611,10 @@ class SimBot {
 
   spend() {
     if (!this.strat.loop.length && !this.inOpening) return;
+    const sc = this.scene, specChoice = this.strat.spec === 'b' ? 'b' : 'a';
+    for (const b of sc.buildings) if (b.alive && b.needsSpec) sc.build.specialize(b, specChoice);
     // A 'keep' step hit while the next Keep level is wave-locked is owed: bought first once it unlocks.
-    const k = this.scene.keep;
+    const k = sc.keep;
     if (this.keepOwed && k.canUpgrade) {
       const act = this.resolve('keep');
       if (this.player.economy.gold < act.cost) return;
@@ -612,7 +623,7 @@ class SimBot {
     }
     for (let guard = 0; guard < 20; guard++) {
       const step = this.currentStep();
-      if (step === 'keep' && !k.canUpgrade) { this.keepOwed++; this.advance(); continue; }
+      if (step === 'keep' && !k.canUpgrade) { this.keepOwed = Math.min(this.keepOwed + 1, 1); this.advance(); continue; }
       const act = this.resolve(step);
       if (!act) { this.advance(); continue; }           // impossible: skip
       if (this.player.economy.gold < act.cost) return;   // save up
@@ -801,7 +812,10 @@ SimBot.SKILL_AI = {
     const h = this.hero, r = h.skillRadius(def.radius);
     return this.selfCount(r) >= this.B.clusterMin + 1 || this.near(r).some(e => e.isBoss) ? h : null;
   },
-  banner(def, near) { return this.areaAt(def, near, this.B.clusterMin + 1); },
+  banner(def, near) {
+    if (def.aura) return this.selfCount(this.hero.skillRadius(def.radius)) >= this.B.clusterMin + 1 ? this.hero : null;
+    return this.areaAt(def, near, this.B.clusterMin + 1);
+  },
   // mage
   wall(def, near) {
     return this.leadCluster({ range: def.range, radius: def.length * 0.45 }, near, this.B.clusterMin, this.B.zoneLead);
@@ -829,7 +843,13 @@ SimBot.SKILL_AI = {
     }
     if (!f) return null;
     const lead = this.B.trapLead;
-    return { x: f.x + (f.vx || 0) * lead, y: f.y + (f.vy || 0) * lead };   // in the path of the lead enemy
+    const pt = { x: f.x + (f.vx || 0) * lead, y: f.y + (f.vy || 0) * lead };
+    const traps = h.kit && h.kit.traps;
+    if (traps && traps.length >= def.max) {
+      const armedNear = traps.some(tr => (!tr.armT || tr.armT <= 0) && Math.hypot(tr.x - pt.x, tr.y - pt.y) <= (def.trigger || 40) * 2);
+      if (armedNear) return null;
+    }
+    return pt;   // in the path of the lead enemy
   },
   turret(def) {
     const h = this.hero;

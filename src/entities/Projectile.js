@@ -96,8 +96,8 @@ class Projectile {
     if (!this.onHit) return;
     const prev = Combat._activeProj;
     Combat._activeProj = this.amped ? this : null;
-    this.onHit(this, tgt, x, y);
-    Combat._activeProj = prev;
+    try { this.onHit(this, tgt, x, y); }
+    finally { Combat._activeProj = prev; }
   }
 
   update(dt) {

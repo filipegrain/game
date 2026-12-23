@@ -140,7 +140,8 @@ const Combat = {
     // those carry the hero as source and the skill id.
     if (src && src.isHero && src.alive && target.team === 'enemy' && !opts.thorns && !opts.summon) {
       const ls = opts.isAttack ? src.stats.lifesteal : opts.skill ? src.stats.skillLifesteal : 0;
-      if (ls > 0) src.heal(hpDmg * ls);
+      const dealt = Math.min(hpDmg, Math.max(0, hpBefore));
+      if (ls > 0 && dealt > 0) src.heal(dealt * ls);
     }
     // thorns (hero hit by melee)
     if (target.isHero && opts.melee && hpDmg > 0 && src && src.alive && target.stats.thorns > 0) {
@@ -151,6 +152,7 @@ const Combat = {
 
     // elemental combos & tags (enemies only, non-recursive)
     if (target.team === 'enemy' && !opts.combo && !opts.thorns && hpDmg > 0) {
+      target._lastHitBy = src || target._lastHitBy;
       this.handleCombos(target, opts, dmg);
     }
 
@@ -336,6 +338,12 @@ const Combat = {
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
     return d;
+  },
+
+  onStatusApplied(unit, kind) {
+    if (unit.team === 'enemy' && unit.status.shockT > 0 && unit.status.comboCd <= 0) {
+      this.handleCombos(unit, { [kind]: true, source: unit._lastHitBy || null }, 0);
+    }
   },
 
   handleCombos(target, opts, dmg) {

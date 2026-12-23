@@ -277,8 +277,8 @@ class NetWorld {
   spawnProjectile(id) {
     const t = this.tracks.get(id), sc = this.sc;
     if (!t || !t.first || this.projs.has(id)) return;
-    const [, kind, sprite, color, radius, crit, owner] = t.st, d = t.first;
-    const p = new Projectile(sc, { x: d[1], y: d[2], kind, sprite: sprite || undefined, color, radius, crit: !!crit, owner, launchHeight: d[3] });
+    const [, kind, color, radius, owner] = t.st, d = t.first;
+    const p = new Projectile(sc, { x: d[1], y: d[2], kind, color, radius, owner, launchHeight: d[3] });
     p.id = id;
     sc.projectiles.push(p);
     this.projs.set(id, p);
@@ -449,7 +449,6 @@ class NetWorld {
     p.x = o.x; p.y = o.y; p.height = o.a;
     if (o.vx || o.vy) p.gfx.setRotation(Math.atan2(o.vy, o.vx));
     p.gfx.setVisible(seen);
-    p.animate(dt);
     p.place();
   }
 
@@ -460,7 +459,7 @@ class NetWorld {
     for (const [look, owner, a, b, c, d, thick] of this.zones) {
       const foe = owner < 0;
       const z = thick ? { look, foe, x1: a, y1: b, x2: c, y2: d, thick } : { look, foe, x: a, y: b, r: c, off: d };
-      ZoneFx.draw(ZoneFx.looks[look].stand ? sg : g, z, t, foe ? 1 : ZoneFx.opacity(owner));
+      ZoneFx.draw(ZoneFx.looks[look].stand ? sg : g, z, t, foe ? 1 : ZoneFx.opacity(owner), foe ? null : owner);
     }
     for (const [, kind, x, y, ...v] of this.casts) {
       if (kind === 'c') Area.circle(cg, true, x, y, v[0], { prog: v[1] });
@@ -500,6 +499,7 @@ class NetWorld {
       case 'k': Feel.shake(...a); break;
       case 'r': Feel.ring(...a); break;
       case 'l': Feel.bolt(this.point(a[0]), this.point(a[1]), a[2], a[3]); break;
+      case 'z': Feel.laser(this.heroIds.get(a[0]) || this.units.get(a[0]), this.units.get(a[1]), a[2], a[3], a[4]); break;
       case 'a': Feel.arc(...a); break;
       case 'o': Feel.blast(...a); break;
       case 'm': Feel.meteor(...a); break;

@@ -1,9 +1,14 @@
 // How areas and skills look on the ground, shared by the local game and the online puppets (NetWorld).
-// One rule everywhere: what hurts the players is red, what the players' side does is blue (CONFIG.view.area), and an
-// area is a faint fill with a thin edge, so the units standing in it stay readable.
+// What hurts the players is red. What a hero does wears that hero's colour (CONFIG.view.area.heroes) and the rest of the
+// players' side is blue. An area is a faint fill with a thin edge, so the units standing in it stay readable.
 
 const Area = {
-  get ally() { return CONFIG.view.area.ally; },
+  // The shades { ally, allyMid, allyCore, num } of whoever's doing an effect is (`owner`: Feel.owner's ids).
+  tones(owner = Feel.owner) {
+    const V = CONFIG.view.area, h = owner && Feel.scene ? Feel.scene.heroes.find(h => h.id === owner) : null;
+    return (h && V.heroes[h.heroKey]) || V;
+  },
+  get ally() { return this.tones().ally; },
   get enemy() { return CONFIG.view.area.enemy; },
   color(foe) { return foe ? this.enemy : this.ally; },
 
@@ -49,7 +54,7 @@ const Area = {
     strip(width * 0.1, 0.35, 0xffffff, V.rayCore);
   },
 
-  // A blow over the whole disc except the blue pockets (`safes`: [{ x, y, r }]).
+  // A blow over the whole disc except the sheltered pockets, blue (`safes`: [{ x, y, r }]).
   safeZones(g, x, y, r, prog, safes) {
     this.circle(g, true, x, y, r, { prog });
     for (const s of safes) this.shelter(g, s.x, s.y, s.r, prog);
@@ -85,7 +90,8 @@ const ZoneFx = {
   opacity(owner) { return Feel.low(owner) ? CONFIG.feel.allyFx : 1; },
 
   depth(z) { return this.looks[z.look].stand ? CONFIG.depthY(z.y == null ? Math.max(z.y1, z.y2) : z.y) : CONFIG.view.area.depth; },
-  draw(g, z, t, fade = 1) { this.looks[z.look].draw(g, z, t, fade, !!z.foe, CONFIG.view.zones[z.look]); },
+  // `owner` (as in Feel.owner) picks its colour.
+  draw(g, z, t, fade = 1, owner = null) { Feel.as(owner, () => this.looks[z.look].draw(g, z, t, fade, !!z.foe, CONFIG.view.zones[z.look])); },
 
   // One frame of a local zone on its own Graphics (`z.g`, null without a screen), made by `owner` (as in Feel.owner). It fades
   // over its last moments when it has a time left (`z.left`).
@@ -93,7 +99,7 @@ const ZoneFx = {
     if (!z.g) return;
     const fade = z.left == null ? 1 : Math.max(0, Math.min(1, z.left / CONFIG.view.area.fadeTime));
     z.g.clear().setDepth(this.depth(z));
-    this.draw(z.g, z, t, fade * this.opacity(owner));
+    this.draw(z.g, z, t, fade * this.opacity(owner), owner);
   },
 
   // draw(g, zone, clock, fade, foe, S): S is the look's CONFIG.view.zones entry.
@@ -101,7 +107,7 @@ const ZoneFx = {
     // Burning ground (Bombardeio Orbital, Mina Terrestre, napalm; boss craters and trails).
     embers: { draw(g, z, t, fade, foe, S) {
       Area.circle(g, foe, z.x, z.y, z.r, { fade });
-      const V = CONFIG.view.area, c = Area.color(foe), hot = foe ? V.enemyCore : V.allyCore, w = S.half;
+      const V = CONFIG.view.area, c = Area.color(foe), hot = foe ? V.enemyCore : Area.tones().allyCore, w = S.half;
       for (let i = 0, n = ZoneFx.count(z, S); i < n; i++) {
         const m = ZoneFx.mote(z, i, t, S.rate), k = Math.sin(m.p * Math.PI), h = S.height * k, lean = Math.sin(t * S.sway + i) * S.lean;
         g.fillStyle(c, S.alpha * k * fade); g.fillTriangle(m.x - w, m.y, m.x + w, m.y, m.x + lean, m.y - h);

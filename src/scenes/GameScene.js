@@ -191,7 +191,7 @@ class GameScene extends Phaser.Scene {
       if (pointer.leftButtonDown()) {
         if (h.aiming) { const key = h.aiming; h.aiming = null; this.castSkill(key, wx, wy); return; }
         const type = this.build.placing;
-        if (type) { this.act({ c: 'place', type, x: wx, y: wy, level: this.build.plan(type).level }); return; }
+        if (type) { this.act({ c: 'place', type, x: wx, y: wy, level: this.build.plan(type).level, auto: BuildSystem.maxBuild(this.me) }); return; }
         if (this.cursorMode === 'attack') {
           if (h.alive) {
             this.act({ c: 'attackMove', x: wx, y: wy });
@@ -599,12 +599,19 @@ class GameScene extends Phaser.Scene {
     return a;
   }
 
-  // A shot wears its side's colour: red at the players' side, blue from it.
+  // A shot at the players' side is red; one from it wears its hero's colour, or blue.
   spawnProjectile(o) {
     const foe = o.hitTeam ? o.hitTeam === 'player' : !!o.target && o.target.team === 'player';
     const p = new Projectile(this, { ...o, color: Area.color(foe), owner: foe ? null : Feel.owner });
     this.projectiles.push(p);
     return p;
+  }
+
+  // A laser bolt from `h` (a hero, or a summon that shoots like one) at `target`, `width` px thick; `def`: the hero's def.
+  fireLaser(h, def, target, width, onHit) {
+    const a = Math.atan2(target.y - h.y, target.x - h.x);
+    this.spawnProjectile({ x: h.x + Math.cos(a) * 14, y: h.y + Math.sin(a) * 14, target, speed: def.projSpeed, kind: 'laser', onHit });
+    Feel.laser(h, target, Area.ally, width, def.projSpeed);
   }
 
   // A building, lane tower or the Keep fired at `target`: its body shows it (the room sends it to its players instead).
@@ -886,7 +893,7 @@ class GameScene extends Phaser.Scene {
       bar(h.x, headY(h) - 12, 44, 5, h.hp / h.maxHp, h.player ? h.player.color : 0x38bdf8);   // seat colour
       // Protection is one bubble, thicker with a shield up; Runic Ward fades over its last second.
       const ward = h.wardHp > 0 ? Math.min(1, h.wardT) : 0, guard = h.shieldHp > 0 ? 1 : Math.max(ward, h.status.armorT > 0 ? 0.6 : 0);
-      if (guard > 0) { g.lineStyle(h.shieldHp > 0 || ward ? 2.5 : 1.5, Area.ally, 0.55 * guard); g.strokeEllipse(h.x, h.y, (h.radius + 9) * 2, (h.radius + 9) * 2 * sq); }
+      if (guard > 0) { g.lineStyle(h.shieldHp > 0 || ward ? 2.5 : 1.5, Area.tones(h.id).ally, 0.55 * guard); g.strokeEllipse(h.x, h.y, (h.radius + 9) * 2, (h.radius + 9) * 2 * sq); }
       if (h.stunned) { g.fillStyle(0xffd23f, 1); g.fillCircle(h.x - 6, headY(h) - 20, 3); g.fillCircle(h.x + 6, headY(h) - 20, 3); }
     }
     this.drawThreat(g);
@@ -898,7 +905,7 @@ class GameScene extends Phaser.Scene {
     ig.clear();
     const w = this.pointerWorld(), h = this.me.hero;
     if (h.alive) {
-      if (h.aiming) h.kit.drawIndicator(ig, h.aiming, w.x, w.y);
+      if (h.aiming) Feel.as(h.id, () => h.kit.drawIndicator(ig, h.aiming, w.x, w.y));   // in its colour
       // move destination
       if (h.order && (h.order.type === 'move' || h.order.type === 'amove')) {
         ig.lineStyle(1.5, h.order.type === 'amove' ? 0xff4040 : 0x44ff66, 0.5);

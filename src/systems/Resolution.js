@@ -23,7 +23,7 @@ const Resolution = {
   },
 };
 
-// The always-visible icon-only fullscreen toggle (menu header, lobby, HUD right column, game over): corner brackets
+// The always-visible icon-only fullscreen toggle (menu header, lobby, HUD top bar, game over): corner brackets
 // pointing outward to enter fullscreen, inward to leave it.
 // Uses the DOM Fullscreen API on the page; Phaser's Scale.FIT then fills the screen at the chosen render resolution.
 // Returns null where there is no DOM (the headless sim). Style/geometry constants live in CONFIG.ui.fullscreen.

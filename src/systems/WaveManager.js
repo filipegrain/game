@@ -13,11 +13,11 @@
 // and regular enemies get CONFIG.coop.enemyHp[N - 1] × HP on top (regMods, boss summons included; bosses keep `mods`
 // and scale in Boss), both times the late-game HP ramp (mods.ramp, CONFIG.waves.ramp; its damage half is in mods.dmg).
 //
-// Boss waves every `bossEvery` waves: a boss spawns first in a random lane and replaces `bossReplaces` regular
-// enemies each. With several bosses, each after the first spawns `bossStagger` s after the one before. In co-op a wave
-// spawns entirely within CONFIG.coop.spawnWindow s: lane spacing and the boss stagger shrink to fit. Boss types are
-// drawn from a bag without replacement; when it empties it is reshuffled, putting the previous boss wave's types last so the next wave avoids repeating them where possible.
-// The final wave brings the `final` boss alone instead; it never enters the bag.
+// Boss waves every `bossEvery` waves: one boss spawns first in a random lane and replaces `bossReplaces` regular
+// enemies. A late one is worth two or three (bossWorth): it replaces as many more and is that much stronger
+// (CONFIG.waves.bossPower). In co-op a wave spawns entirely within CONFIG.coop.spawnWindow s: lane spacing shrinks to fit.
+// Boss types are drawn from a bag without replacement; when it empties it is reshuffled with the last one drawn at the end.
+// The final wave brings the `final` boss instead; it never enters the bag.
 // Wave modifiers (CONFIG.waves.modifiers): some waves without a boss get one (plan.modifier), folded into regMods and
 // the enemy count. Elites (CONFIG.elites): each regular enemy may roll elite affixes, and late waves without a boss
 // bring a lieutenant leading a random lane; both are rolled in planWave, so the sim stays deterministic. The
@@ -35,7 +35,7 @@ class WaveManager {
     this.enraged = false;                        // the running wave is past enrage.after (online: set from the snapshot)
     this.queues = CONFIG.map.spawns.map(() => ({ items: [], t: 0 }));   // per spawn: pending { type, at }
     this.bossBag = [];                           // undrawn boss types (fresh per run)
-    this.lastBossTypes = [];                     // types of the most recently planned boss wave
+    this.lastBoss = null;                        // type of the most recently planned boss
     this.gatherLeft = null;                      // per lane: s until it marches anyway, 0 once it has; null between waves
     this.curMods = this.mods(1);                 // the current wave's mods (bosses)
     this.regMods = this.curMods;                 // the same with co-op difficulty (regular enemies and boss summons)
@@ -48,7 +48,7 @@ class WaveManager {
 
   // The wave played after wave n: the next one, or the next boss wave in a `bossesOnly` mode.
   after(n) {
-    do n++; while (CONFIG.mode.bossesOnly && !this.bossCount(n) && !WaveManager.bringsTyrant(n));
+    do n++; while (CONFIG.mode.bossesOnly && !this.bossWorth(n) && !WaveManager.bringsTyrant(n));
     return n;
   }
 
@@ -88,64 +88,36 @@ class WaveManager {
     return n === last || (n > last && n % CONFIG.endless.tyrantEvery === 0);
   }
 
-  // Bag bosses on this wave: 0 on regular waves and the final one, else the last bossTiers entry whose `from` wave
-  // has been reached.
-  bossCount(n) {
-    if (n === CONFIG.waves.finalWave) return 0;
-    if (n > CONFIG.waves.finalWave) {
-      if (n % CONFIG.endless.bossEvery !== 0 || n % CONFIG.endless.tyrantEvery === 0) return 0;
-      return Math.min(n >= CONFIG.endless.tripleBossFrom ? 3 : 2, CONFIG.map.spawns.length, WaveManager.bagTypes().length);
-    }
-    if (n % CONFIG.waves.bossEvery !== 0) return 0;
-    let count = 0;
-    for (const tier of CONFIG.waves.bossTiers) {
-      const from = tier.count === 2 ? (CONFIG.diff.doubleBossFrom ?? tier.from) : tier.from;
-      if (n >= from) count = tier.count;
-    }
-    return Math.min(count, CONFIG.map.spawns.length, WaveManager.bagTypes().length);
+  // How many ordinary bosses this wave's one is worth: 0 on regular waves and the Tyrant's, which bring none from the bag.
+  bossWorth(n) {
+    const W = CONFIG.waves, E = CONFIG.endless;
+    if (WaveManager.bringsTyrant(n)) return 0;
+    if (n > W.finalWave) return n % E.bossEvery ? 0 : n >= E.strongestBossFrom ? 3 : 2;
+    if (n % W.bossEvery) return 0;
+    let worth = 0;
+    for (const tier of W.bossTiers) if (n >= (tier.worth === 2 ? CONFIG.diff.strongBossFrom ?? tier.from : tier.from)) worth = tier.worth;
+    return worth;
   }
 
-  // Refill the bag: allowed types first (shuffled), then the avoided ones, so the first draws skip the previous
-  // boss wave's types where possible.
-  refillBossBag(exclude = []) {
-    const order = WaveManager.bagTypes();
-    const avoid = new Set([...exclude, ...this.lastBossTypes]);
-    const pool = order.filter(t => !avoid.has(t));
-    const rest = order.filter(t => avoid.has(t));
-    this.bossBag = Phaser.Utils.Array.Shuffle(pool).concat(Phaser.Utils.Array.Shuffle(rest));
-  }
-
-  // Draw `count` distinct types without replacement, reshuffling as needed.
-  drawBosses(count) {
-    const types = [];
-    for (let i = 0; i < count; i++) {
-      if (!this.bossBag.length) this.refillBossBag(types);
-      let idx = this.bossBag.findIndex(t => !types.includes(t));
-      if (idx < 0) { this.refillBossBag(types); idx = this.bossBag.findIndex(t => !types.includes(t)); }
-      types.push(this.bossBag.splice(idx, 1)[0]);
+  // The next boss type from the bag.
+  drawBoss() {
+    if (!this.bossBag.length) {
+      const types = Phaser.Utils.Array.Shuffle(WaveManager.bagTypes().filter(t => t !== this.lastBoss));
+      this.bossBag = this.lastBoss ? [...types, this.lastBoss] : types;
     }
-    return types;
+    return this.lastBoss = this.bossBag.shift();
   }
 
   planWave(n) {
     const W = CONFIG.waves;
-    const count = this.bossCount(n);
-    const bossList = [];
-    if (count) {
-      const types = this.drawBosses(count);
-      this.lastBossTypes = types.slice();
-      const lanes = Phaser.Utils.Array.Shuffle(CONFIG.map.spawns.map((_, i) => i));
-      for (let i = 0; i < count; i++) bossList.push({ type: types[i], lane: lanes[i] });
-    }
-    if (WaveManager.bringsTyrant(n)) {
-      bossList.push({ type: WaveManager.finalBoss(), lane: Phaser.Math.Between(0, CONFIG.map.spawns.length - 1) });
-    }
+    const worth = this.bossWorth(n), boss = worth ? this.drawBoss() : WaveManager.bringsTyrant(n) ? WaveManager.finalBoss() : null;
+    const bossList = boss ? [{ type: boss, lane: Phaser.Math.Between(0, CONFIG.map.spawns.length - 1) }] : [];   // one at most
     const M = W.modifiers, EL = CONFIG.elites;
     const modEvery = n > W.finalWave ? CONFIG.endless.modEvery : M.every;
     const modifier = !bossList.length && n >= M.from && n % modEvery === 0 ? WaveManager.pick(Object.keys(M.types)) : null;
     const mod = modifier ? M.types[modifier] : {};
     const countMul = CONFIG.coop.enemyCount ? CONFIG.coop.enemyCount[this.scene.players.length - 1] : this.scene.players.length;
-    const regular = Math.round(Math.max(0, W.baseCount + W.countPerWave * (n - 1) - bossList.length * W.bossReplaces) * countMul * (mod.count || 1));
+    const regular = Math.round(Math.max(0, W.baseCount + W.countPerWave * (n - 1) - (boss ? worth || 1 : 0) * W.bossReplaces) * countMul * (mod.count || 1));
     const pool = Object.keys(W.weights).filter(t => n >= W.unlocks[t]);
     const totalW = pool.reduce((s, t) => s + W.weights[t], 0);
     const elFrom = EL.from, elMax = n > W.finalWave ? CONFIG.endless.maxEliteChance : EL.max;
@@ -159,7 +131,7 @@ class WaveManager {
     const L = EL.lieutenant, lieutenant = !bossList.length && n >= L.from
       ? { type: WaveManager.pick(L.types), lane: Phaser.Math.Between(0, CONFIG.map.spawns.length - 1), elite: this.rollAffixes(L.affixes), lt: true }
       : null;
-    const mods = this.mods(n);
+    const mods = Object.assign(this.mods(n), { bossWorth: worth || 1 });
     const regMods = Object.assign({}, mods, {
       hp: mods.hp * W.regular.hp * CONFIG.coop.enemyHp[this.scene.players.length - 1] * mods.ramp * (mod.hp || 1),
       dmg: mods.dmg * W.regular.dmg, gold: mods.gold * W.regular.gold * (mod.gold || 1), speed: mods.speed * (mod.speed || 1), rate: mod.rate || 1, armor: mod.armor || 0,
@@ -203,7 +175,6 @@ class WaveManager {
         const p = this.scene.pathing.nearestWalkable(sp.x + (Math.random() - 0.5) * 60, sp.y + (Math.random() - 0.5) * 60, 14);
         const e = this.scene.spawnEnemy(it.type, p.x, p.y, CONFIG.bosses[it.type] ? this.curMods : this.regMods);
         if (it.elite) e.makeElite(it.elite, it.lt);
-        if (it.boss) { this.scene.ping(sp.x, sp.y, 0xff2020); Sfx.play('boss'); }   // a staggered boss arrives
         e.lane = lane;
         e.viaOuter = true;
       }
@@ -223,7 +194,7 @@ class WaveManager {
     this.curHadBoss = plan.bossList.length > 0;
     this.modifier = plan.modifier;
 
-    // enemies: round-robin over the spawns, each boss first in its own lane's queue
+    // enemies: round-robin over the spawns, the boss first in its lane's queue
     const lists = this.queues.map(() => []);
     Phaser.Utils.Array.Shuffle(plan.list.slice()).forEach((t, i) => lists[i % lists.length].push(t));
     // co-op: the whole wave lands within coop.spawnWindow s (each lane's spacing shrinks to fit), bosses included
@@ -233,12 +204,7 @@ class WaveManager {
       q.t = 0;
       q.items = lists[lane].map((it, i) => ({ ...it, at: i * every }));
     });
-    // each boss leads its lane; the second and third come bossStagger s apart so one hero can meet them in turn
-    const stagger = W.bossStagger;   // real stagger even in co-op: bosses are not squeezed into spawnWindow
-    plan.bossList.forEach((b, i) => {
-      const q = this.queues[b.lane], at = i * stagger;
-      q.items.splice(q.items.filter(it => it.at <= at).length, 0, { type: b.type, at, boss: i > 0 });
-    });
+    for (const b of plan.bossList) this.queues[b.lane].items.unshift({ type: b.type, at: 0 });   // leads its lane
     const lt = plan.lieutenant;   // leads its lane
     if (lt) this.queues[lt.lane].items.unshift({ type: lt.type, at: 0, elite: lt.elite, lt: true });
 

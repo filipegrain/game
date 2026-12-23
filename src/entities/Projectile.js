@@ -1,7 +1,8 @@
-// Projectiles: homing (arrows/bolts), point-target (cannon) and skillshots (fire bolt).
+// Projectiles: homing (arrows/bolts, heroes' lasers), point-target (cannon) and skillshots (fire bolt).
 //
 // opts: {
-//   x, y, speed, color (GameScene.spawnProjectile gives it its side's), radius, kind: 'arrow' | 'ball' | 'bolt',
+//   x, y, speed, color (GameScene.spawnProjectile gives it its side's or hero's), radius, kind: 'arrow' | 'ball' | 'bolt'
+//                       | 'laser' (no body here: Feel.laser draws it, see GameScene.fireLaser),
 //   launchHeight      - drawn height at launch (a structure's top); homing/point shots descend to view.projLift
 //   target            - homing target (unit or structure)
 //   tx, ty            - point target (non homing)
@@ -20,18 +21,10 @@ class Projectile {
     this.hitSet = new Set();
     this.amped = false;
     this.ampMul = 1;
-    // hero basic attacks: a sprite from src/sprites.js (o.sprite), tinted gold on a crit; others are shapes
-    const headless = scene.headless;
-    this.sheet = null;
-    if (headless) this.gfx = null;
+    if (scene.headless || this.kind === 'laser') this.gfx = null;
     else {
-      const sheet = o.sprite && Feel.enabled && typeof SPRITES !== 'undefined' && SPRITES.projectiles[o.sprite];
-      if (sheet && scene.textures.exists(SpriteBank.projKey(o.sprite))) {
-        this.sheet = sheet; this.animT = 0;
-        this.gfx = scene.add.sprite(0, 0, SpriteBank.projKey(o.sprite), 0).setScale(CONFIG.view.projSprite.scale);
-        if (o.crit) this.gfx.setTint(0xffd23f);
-      } else this.gfx = scene.add.graphics();
-      if (!this.sheet) this.drawShape(this.gfx);
+      this.gfx = scene.add.graphics();
+      this.drawShape(this.gfx);
       if (Feel.low(this.owner)) this.gfx.setAlpha(CONFIG.feel.allyShot);
       if (this.dir) this.gfx.setRotation(Math.atan2(this.dir.y, this.dir.x));
     }
@@ -43,7 +36,6 @@ class Projectile {
     this.place();
   }
 
-  // The non-sprite look: arrow, bolt or ball.
   drawShape(g) {
     if (this.kind === 'arrow') {
       this.drawTail(g, 34, 3);
@@ -69,13 +61,6 @@ class Projectile {
   // Drawn `height` px above its ground point, sorted by the ground y.
   place() { if (this.gfx) this.gfx.setPosition(this.x, bodyY(this)).setDepth(CONFIG.depthY(this.y)); }
 
-  // Sprite projectiles loop their frames (the fireball); stepped here so pause and hitstop hold them.
-  animate(dt) {
-    if (!this.gfx || !this.sheet || this.sheet.frames < 2) return;
-    this.animT += dt;
-    this.gfx.setFrame(Math.floor(this.animT * 1000 / this.sheet.ms) % this.sheet.frames);
-  }
-
   // Check if a player-side projectile crossed any active Mage Plasma Wall between (ox, oy) and (this.x, this.y).
   checkPlasmaWalls(ox, oy) {
     if (this.amped) return;
@@ -89,12 +74,9 @@ class Projectile {
       if (Projectile.segsCross(stepSeg, w)) {
         this.amped = true;
         this.ampMul = 1 + w.ampMul;
-        this.color = CONFIG.view.area.amped;
-        if (this.gfx) {
-          if (this.sheet) this.gfx.setTint(CONFIG.view.area.amped);
-          else { this.gfx.clear(); this.drawShape(this.gfx); }
-        }
-        Feel.burst(this.x, bodyY(this), CONFIG.view.area.amped, 4);
+        this.color = Area.tones(this.owner).allyCore;
+        if (this.gfx) { this.gfx.clear(); this.drawShape(this.gfx); }
+        Feel.burst(this.x, bodyY(this), this.color, 4);
         break;
       }
     }
@@ -120,7 +102,6 @@ class Projectile {
 
   update(dt) {
     if (!this.alive) return;
-    this.animate(dt);
     if (this.dir) return this.updateSkillshot(dt);
     // homing / point target
     if (this.target && this.target.alive) { this.lastTx = this.target.x; this.lastTy = this.target.y; }

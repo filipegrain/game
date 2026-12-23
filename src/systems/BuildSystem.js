@@ -81,8 +81,8 @@ class BuildSystem {
   }
 
   // The player buys a `type` building with its top-left footprint tile at (tx, ty), at `level` (default: what
-  // plan() buys). Returns the Building, or null with a notice.
-  place(type, tx, ty, player, level = this.plan(type, player).level) {
+  // plan() buys); `auto`: with MAX on, a level-3 one is specialized too. Returns the Building, or null with a notice.
+  place(type, tx, ty, player, level = this.plan(type, player).level, auto = false) {
     const cost = Building.costFor(type, level);
     const c = this.checkPlace(type, tx, ty, player, cost);
     if (!c.ok) {
@@ -90,7 +90,7 @@ class BuildSystem {
       return null;
     }
     if (!player.economy.spend(cost, 'build')) return null;
-    const b = this.construct(type, tx, ty, player, level);
+    const b = this.construct(type, tx, ty, player, level, auto ? this.autoSpec(type) : null);
     Sfx.play('build');
     Feel.burst(b.x, b.y, 0xbbbbbb, 8);
     return b;
@@ -106,19 +106,26 @@ class BuildSystem {
     return b;
   }
 
+  // The specialization MAX picks: the one fewer standing buildings of this type have ('a' on a tie), so the defence mixes both.
+  autoSpec(type) {
+    const n = { a: 0, b: 0 };
+    for (const b of this.scene.buildings) if (b.alive && b.type === type && b.spec) n[b.spec]++;
+    return n.b < n.a ? 'b' : 'a';
+  }
+
   select(obj) {
     this.scene.setBuildSelection(obj);
   }
 
   // Upgrade one building (or the Keep): the `upgrade` command (selection panel, upgrade chips). Notices on refusal.
-  // Any player's building: the player pays, the owner keeps it.
-  upgradeBuilding(b, player) {
+  // Any player's building: the player pays, the owner keeps it. `auto`: with MAX on, level 3 comes specialized.
+  upgradeBuilding(b, player, auto = false) {
     if (!b || !b.alive) return false;
     if (b === this.keep) return this.scene.upgradeKeep(player);
     const cost = b.upgradeCost();
     if (cost == null) { Sfx.play('error'); this.scene.events.emit('notice', 'Nível máximo'); return false; }
     if (!player.economy.spend(cost, 'upgrade')) return false;
-    b.upgrade();
+    b.upgrade(auto ? this.autoSpec(b.type) : null);
     Sfx.play('build');
     this.scene.events.emit('selectionChanged');
     return true;

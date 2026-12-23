@@ -16,6 +16,7 @@
 //   ['k', intensity, ms] / ['h', s]                Feel.shake / Feel.hitstop (the server itself never stops)
 //   ['r', x, y, radius, color, opts]               Feel.ring
 //   ['l', a, b, color, ms]                         Feel.bolt (a, b: unit ids, or [x, y, height])
+//   ['z', shooterId, targetId, color, width, speed] Feel.laser
 //   ['a', x, y, radius, angle, arcRad, color, ms]  Feel.arc
 //   ['o', x, y, radius, color, ms]                 Feel.blast
 //   ['m', x, y, radius, s]                         Feel.meteor
@@ -70,7 +71,7 @@ function sound(name) {
   (actor ? fx.to[actor.id] : fx.all).push(['s', name]);
 }
 
-const FEEL = { burst: 'b', damageNumber: 'n', floatText: 'f', shake: 'k', slash: 'w', hitstop: 'h', ring: 'r', bolt: 'l', arc: 'a', blast: 'o', meteor: 'm', whirl: 'v', afterimage: 'i', flashRect: 'x' };
+const FEEL = { burst: 'b', damageNumber: 'n', floatText: 'f', shake: 'k', slash: 'w', hitstop: 'h', ring: 'r', bolt: 'l', laser: 'z', arc: 'a', blast: 'o', meteor: 'm', whirl: 'v', afterimage: 'i', flashRect: 'x' };
 for (const [name, code] of Object.entries(FEEL)) Feel[name] = (...a) => record(code, a);
 Feel.shake = (k, ms) => { record(FEEL.shake, []); fx.all[fx.all.length - 1].push(Math.round(k * 1e4) / 1e4, ms); };   // shares of the view's width: wire() would round 0.004 to 0
 // A damage number goes only to the player whose hero dealt or took it (opts.by).
@@ -203,11 +204,12 @@ function world(sc, perf) {
       : [z.look, z.foe ? -1 : owner, Math.round(z.x), Math.round(z.y), Math.round(z.r), z.off ? 1 : 0]);
   }
   if (perf) s.pf = perf;
+  const shots = sc.projectiles.filter(p => p.kind !== 'laser');   // a laser is the 'z' effect
   const lists = {
     us: [...sc.enemies.map(e => [e.id, unitStaticJson(e, 0, e.type)]), ...sc.allies.map(a => [a.id, unitStaticJson(a, 1, a.isCreep ? a.kind : a.def.id)])],
     u: rows(units, unitDynamic),
-    ps: rows(sc.projectiles, p => [p.id, p.kind, p.sprite || 0, p.color, p.radius, p.crit ? 1 : 0, p.owner]),
-    p: rows(sc.projectiles, p => [p.id, Math.round(p.x), Math.round(p.y), Math.round(p.height)]),
+    ps: rows(shots, p => [p.id, p.kind, p.color, p.radius, p.owner]),
+    p: rows(shots, p => [p.id, Math.round(p.x), Math.round(p.y), Math.round(p.height)]),
     b: rows(sc.buildings, b => [b.id, b.type, b.tx, b.ty, b.level, Math.ceil(b.hp), Math.round(b.maxHp), b.owner.id, b.spec || 0]),
     tw: rows(sc.towers, t => [t.id, t.alive ? Math.ceil(t.hp) : 0, Math.round(t.maxHp)]),
   };

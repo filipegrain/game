@@ -191,7 +191,7 @@ class HeroKit {
 
   // ---------------------------------------------------------------- aim indicator (from def.aim)
   drawIndicator(g, key, mx, my) {
-    const h = this.hero, def = h.skillDef(key), V = CONFIG.view.area, col = V.ally, line = V.edge + V.edgeGrow, faint = V.fill + V.fillGrow;
+    const h = this.hero, def = h.skillDef(key), V = CONFIG.view.area, col = Area.ally, line = V.edge + V.edgeGrow, faint = V.fill + V.fillGrow;
     if (def.aim === 'dash' || def.aim === 'circle' || def.aim === 'target' || def.aim === 'wall') {
       g.lineStyle(1.5, 0xffffff, 0.2); g.strokeCircle(h.x, h.y, def.range);
     }

@@ -17,7 +17,6 @@ const SpriteBank = {
     for (const k in SPRITES.heroes) add(SpriteBank.heroKey(k), SPRITES.heroes[k]);
     for (const k in SPRITES.kaijus) add(SpriteBank.kaijuKey(k), SPRITES.kaijus[k]);
     for (const k in SPRITES.structures) add(SpriteBank.structureKey(k), SPRITES.structures[k]);
-    for (const k in SPRITES.projectiles) add(SpriteBank.projKey(k), SPRITES.projectiles[k]);
     for (const k in SPRITES.fx) add(SpriteBank.fxKey(k), SPRITES.fx[k]);
     for (const k in WORLD_SPRITES.units) add(SpriteBank.unitKey(k), WORLD_SPRITES.units[k]);
     for (const k in WORLD_SPRITES.props) add(SpriteBank.propKey(k), WORLD_SPRITES.props[k]);
@@ -29,7 +28,6 @@ const SpriteBank = {
   structureKey(name) { return 'structure_' + name; },
   unitKey(name) { return 'unit_' + name; },
   propKey(name) { return 'prop_' + name; },
-  projKey(name) { return 'proj_' + name; },
   fxKey(name) { return 'fx_' + name; },
 
   // CONFIG.view.heroSprite with the hero's own overrides (heroSprite.sheets[hero]) applied.
@@ -108,7 +106,6 @@ const SpriteBank = {
     };
     for (const k in SPRITES.kaijus) atlas(this.kaijuKey(k), SPRITES.kaijus[k]);
     for (const k in SPRITES.structures) atlas(this.structureKey(k), SPRITES.structures[k]);
-    for (const k in SPRITES.projectiles) sheet(this.projKey(k), SPRITES.projectiles[k]);
     for (const k in SPRITES.fx) sheet(this.fxKey(k), SPRITES.fx[k]);
     for (const k in WORLD_SPRITES.units) sheet(this.unitKey(k), WORLD_SPRITES.units[k]);
   },

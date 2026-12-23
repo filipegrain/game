@@ -92,7 +92,7 @@ class WarriorKit extends HeroKit {
     this.tauntPulseT = def.pulseEvery || 0;
 
     for (const e of Combat.enemiesInRadius(h.x, h.y, r)) {
-      if (dmg > 0) this.hit(e, dmg, def, { elem: 'impact', color: '#ffb347' });
+      if (dmg > 0) this.hit(e, dmg, def, { elem: 'impact', color: Area.tones().num });
       if (!e.alive) continue;
       e.applyTaunt(h, dur);
       if (def.vuln) e.applyVuln(def.vuln, dur);
@@ -118,7 +118,7 @@ class WarriorKit extends HeroKit {
     this.tauntPulseT += def.pulseEvery;
     const r = h.skillRadius(def.pulseRadius || def.radius * 0.75);
     const dmg = this.dmg({ damage: def.pulseDamage, adMul: def.pulseAdMul });
-    this.areaHit(h.x, h.y, r, dmg, def, { knock: def.pulseKnock, hit: { elem: 'impact', color: '#ffb347' } });
+    this.areaHit(h.x, h.y, r, dmg, def, { knock: def.pulseKnock, hit: { elem: 'impact', color: Area.tones().num } });
     if (def.pulseHeal) {
       for (const u of Combat.playerUnitsInRadius(h.x, h.y, r)) u.heal(u.maxHp * def.pulseHeal);
     }

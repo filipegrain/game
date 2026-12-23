@@ -148,7 +148,7 @@ class ArcherKit extends HeroKit {
   detonateTrap(def, trap, allowNetwork = true) {
     const h = this.hero, r = h.skillRadius(def.radius), dmg = this.dmg(def), root = h.skillDuration(def.root);
     for (const e of Combat.enemiesInRadius(trap.x, trap.y, r)) {
-      this.hit(e, dmg, def, { color: '#fdba74' });
+      this.hit(e, dmg, def, { color: Area.tones().num });
       if (e.alive) {
         e.applyStun(root);
         if (def.markVuln) e.applyMark(def.markVuln, h.skillDuration(def.markTime || 4));
@@ -178,7 +178,7 @@ class ArcherKit extends HeroKit {
     if (def.scorchTime) {   // tier III: scorched ground remains
       const burn = h.skillDamage(def.scorchDps) * 0.5;
       this.zone(trap.x, trap.y, r * 0.9, h.skillDuration(def.scorchTime), 0.5, (z) => {
-        for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) z.hit(e, burn, def, { color: '#fdba74', elem: 'burn' });
+        for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) z.hit(e, burn, def, { color: Area.tones().num, elem: 'burn' });
       }, 'embers');
     }
   }

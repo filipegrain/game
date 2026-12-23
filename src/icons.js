@@ -1,5 +1,5 @@
-// The simple symbols of skills, modules, boss protocols and Kaiju wave effects: one bold shape in the entry's own CONFIG
-// colour plus a white accent, drawn as SVG on a 32×32 grid (nothing is loaded from disk). Icons.info lists every id with
+// The simple symbols of skills, modules, boss protocols and Kaiju wave effects: one bold shape in the entry's CONFIG
+// colour (a skill's or passive's is its hero's) plus a white accent, drawn as SVG on a 32×32 grid (nothing is loaded from disk). Icons.info lists every id with
 // its colour and category; a new CONFIG entry needs a drawing in Icons.draw and nothing else. Browser only.
 
 const Icons = {
@@ -49,7 +49,7 @@ const Icons = {
       rapid: c => [6, 16, 26].map(x => shell(x, c)).join(''),   // Três balas
       jetpack: c => b(12, 7, 8, 8, c) + [4, 18].map(x => p('M' + x + ' 20 V9 Q' + x + ' 2 ' + (x + 5) + ' 2 Q' + (x + 10) + ' 2 ' + (x + 10) + ' 9 V20Z', c) + p('M' + (x + 1) + ' 20 H' + (x + 9) + ' Q' + (x + 9) + ' 26 ' + (x + 5) + ' 31 Q' + (x + 1) + ' 26 ' + (x + 1) + ' 20Z', W)).join(''),   // Mochila com dois jatos
       kineticWave: c => s('M8 5 Q0 16 8 27 M24 5 Q32 16 24 27', c, 4) + o(16, 16, 5.5, W),   // Onda de choque
-      frostfire: c => p('M15 3 C10 10 6 14 6 20 A9.5 9.5 0 0 0 15 29Z', '#ff8a1f') + p('M17 3 L26 13 V22 L17 29Z', c),   // Metade fogo, metade gelo
+      frostfire: c => p('M15 3 C10 10 6 14 6 20 A9.5 9.5 0 0 0 15 29Z', W) + p('M17 3 L26 13 V22 L17 29Z', c),   // Metade fogo, metade gelo
       tesla: c => b(13, 10, 6, 15, c) + b(7, 24, 18, 5, c, 1) + o(16, 8, 6, W) + s('M7 6 L3 11 L8 14 L4 19 M25 6 L29 11 L24 14 L28 19', c, 3),   // Bobina soltando raios
 
       sword: c => p('M29 3 L27 11 L14 24 L8 18 L21 5Z', c) + s('M5 17 L15 27 M9 23 L4 28', W, 3.6),   // Lâmina

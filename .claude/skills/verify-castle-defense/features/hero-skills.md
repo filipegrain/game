@@ -38,4 +38,4 @@ Preconditions:
 - `wclick` fails when the point is off screen. Keep targets within about 600 px horizontally of the hero, and clamp near the world edges.
 - Skills cast while a dash or leap is in progress (`kit.busy`) are buffered, not dropped. Wait for it to end before asserting a second cast.
 - Press Escape only while `aiming` is set. With nothing to cancel it opens the pause menu, which takes every key until a second Escape closes it.
-- The skill-bar icons are at x = 602|640|678|720|758 (Q/W/E/R/D), y = 687 (`UIScene.skillUI[key]`: `sx`, `sy`, size `S`).
+- The skill-bar icons are at x = 662|700|738|780|818 (Q/W/E/R/D), y = 687 (`UIScene.skillUI[key]`: `sx`, `sy`, size `S`).

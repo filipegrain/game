@@ -24,12 +24,14 @@ function drawArcWedge(g, x, y, a, arc, rIn, rOut, color, alpha) {
 
 class Boss extends Enemy {
   constructor(scene, type, x, y, mods) {
-    const d = CONFIG.bosses[type], C = CONFIG.coop, i = scene.players.length - 1;
+    const d = CONFIG.bosses[type], C = CONFIG.coop, i = scene.players.length - 1, worth = mods.bossWorth || 1, P = CONFIG.waves.bossPower[worth];
     // Boss HP scales flatter than regular enemy HP (CONFIG.waves.bossHpExp), so late waves stay killable.
     // N players: CONFIG.coop.bossHp / bossDmg, and the late-game HP ramp (mods.ramp) on HP.
+    // A late boss stands for two or three (CONFIG.waves.bossPower).
     const bossMods = Object.assign({}, mods, {
-      hp: Math.pow(mods.hp, CONFIG.waves.bossHpExp) * C.bossHp[i] * (mods.ramp || 1) * (CONFIG.waves.bossHpWaveMul[mods.wave] || 1),
-      dmg: mods.dmg * C.bossDmg[i],
+      hp: Math.pow(mods.hp, CONFIG.waves.bossHpExp) * C.bossHp[i] * (mods.ramp || 1) * (CONFIG.waves.bossHpWaveMul[mods.wave] || 1) * P.hp,
+      dmg: mods.dmg * C.bossDmg[i] * P.dmg,
+      gold: mods.gold * worth,
     });
     super(scene, type, x, y, bossMods, d);
 

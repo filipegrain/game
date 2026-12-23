@@ -16,7 +16,7 @@ class Building extends Structure {
     this.radius = CONFIG.px(fp / 2);
     this.height = CONFIG.view.building;
     this.level = 1;
-    this.spec = null;        // 'a' | 'b', chosen once at level 3 (specialize)
+    this.spec = null;        // 'a' | 'b', chosen once at level 3 (upgrade, specialize)
     this.boostT = 0;
     this.boostMul = 1;
     this.dmgBoostMul = 1;
@@ -247,7 +247,7 @@ class Building extends Structure {
     if (this.level >= Building.maxLevel()) return null;
     return Building.upgradePrice(this.type, this.level);
   }
-  // `spec`: a bot's choice for level 3; a human makes it afterwards (needsSpec, BuildSystem.specialize).
+  // `spec`: the choice for level 3 of a bot or of the MAX toggle; without it, it is made afterwards (needsSpec, BuildSystem.specialize).
   upgrade(spec = null) {
     const cost = this.upgradeCost();
     this.invested += cost;

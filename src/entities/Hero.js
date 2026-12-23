@@ -366,7 +366,7 @@ class Hero extends Unit {
     this.jetTrailT -= dt;
     if (this.jetTrailT <= 0) {
       this.jetTrailT = J.trail;
-      this.afterimage(J.color, J.trailAlpha, this.x, this.y - this.airLift);
+      this.afterimage(Area.ally, J.trailAlpha, this.x, this.y - this.airLift);
     }
     if (this.jetT <= 0) { this.jetT = 0; this.land(); }
   }
@@ -382,7 +382,7 @@ class Hero extends Unit {
       o.x = d.x; o.y = d.y;
     }
     Feel.ring(this.x, this.y, J.landRing, Area.ally, { from: 6, duration: 260, width: 3 });
-    Feel.burst(this.x, this.y, J.color, 8);
+    Feel.burst(this.x, this.y, Area.ally, 8);
     Sfx.play('swoosh');
     this.syncGfx();
   }
@@ -688,9 +688,7 @@ class Hero extends Unit {
       this.kit.onBasicHit(tgt);
       if (crit) Feel.burst(tgt.x, tgt.y, 0xffd23f, 6);
     };
-    const shoot = (o) => this.scene.spawnProjectile(Object.assign({
-      x: this.x + Math.cos(this.facing) * 14, y: this.y + Math.sin(this.facing) * 14, target: t, speed: d.projSpeed,
-    }, o));
+    const shoot = (target, onHit) => this.scene.fireLaser(this, d, target, d.beam * (crit ? CONFIG.feel.laser.crit : 1), onHit);
     if (d.attack === 'cleave') {
       // every enemy in the cleaveArc cone toward the target
       const reach = this.radius + d.cleaveReach, arc = d.cleaveArc * Math.PI / 180, struckAt = [];
@@ -705,30 +703,18 @@ class Hero extends Unit {
       if (this === this.scene.me.hero) Feel.hitstop(crit ? stop.cleaveCrit : stop.cleave);
       else if (crit) Feel.hitstop(stop.small);
     } else if (d.attack === 'splash') {
-      shoot({
-        kind: 'bolt', radius: crit ? 7 : 6, sprite: 'fireball', crit,
-        onHit: (p, tgt, px, py) => {
-          for (const e of Combat.enemiesInRadius(px, py, d.splashRadius)) if (e === tgt || struck(e)) hit(e);
-          Feel.ring(px, py, d.splashRadius, Area.ally, { from: 6, duration: 200, width: 2 });
-          Feel.burst(px, py, Area.ally, 5);
-          Sfx.play('explode');
-        },
+      shoot(t, (p, tgt, px, py) => {
+        for (const e of Combat.enemiesInRadius(px, py, d.splashRadius)) if (e === tgt || struck(e)) hit(e);
+        Feel.ring(px, py, d.splashRadius, Area.ally, { from: 6, duration: 200, width: 2 });
+        Feel.burst(px, py, Area.ally, 5);
+        Sfx.play('explode');
       });
       Sfx.play('shoot');
     } else {
-      const opts = {
-        kind: 'arrow', sprite: 'arrow', crit,
-        onHit: (p, tgt) => { if (tgt) { hit(tgt); Hero.PASSIVES[this.heroKey].onHit?.(this, tgt, dmg); } },
-      };
-      shoot(opts);
-      if (d.split) {   // split shot: a weaker arrow at each of the nearest other enemies around the target
-        const near = Combat.closestEnemiesCenter(t.x, t.y, d.splitRange, d.split, new Set([t]));
-        for (const e of near) {
-          const dx = e.x - this.x, dy = e.y - this.y, l = Math.hypot(dx, dy) || 1;
-          shoot(Object.assign({}, opts, {
-            x: this.x + dx / l * 14, y: this.y + dy / l * 14, target: e,
-            onHit: (p, tgt) => { if (tgt) { Combat.dealDamage(tgt, dmg * d.splitMul, { source: this, crit, isAttack: true }); this.kit.onBasicHit(tgt); } },
-          }));
+      shoot(t, (p, tgt) => { if (tgt) { hit(tgt); Hero.PASSIVES[this.heroKey].onHit?.(this, tgt, dmg); } });
+      if (d.split) {   // split shot: a weaker laser at each of the nearest other enemies around the target
+        for (const e of Combat.closestEnemiesCenter(t.x, t.y, d.splitRange, d.split, new Set([t]))) {
+          shoot(e, (p, tgt) => { if (tgt) { Combat.dealDamage(tgt, dmg * d.splitMul, { source: this, crit, isAttack: true }); this.kit.onBasicHit(tgt); } });
         }
       }
       Sfx.play('arrow');
@@ -746,7 +732,7 @@ class Hero extends Unit {
     const waveDmg = p.dmgMul * this.stats.damage * Relics.heroDamageMul(this);
     for (const e of Combat.enemiesInRadius(this.x, this.y, p.radius)) {
       Combat.dealDamage(e, waveDmg, {
-        source: this, isAttack: true, color: '#fb923c', elem: 'impact',
+        source: this, isAttack: true, color: Area.tones().num, elem: 'impact',
         knock: { x: e.x - this.x, y: e.y - this.y, force: p.knock },
       });
     }
@@ -758,7 +744,7 @@ class Hero extends Unit {
     const p = this.passiveStats();
     const novaDmg = p.dmgMul * this.stats.damage * Relics.heroDamageMul(this);
     for (const e of Combat.enemiesInRadius(x, y, p.radius)) {
-      Combat.dealDamage(e, novaDmg, { source: this, isAttack: true, color: '#67e8f9' });
+      Combat.dealDamage(e, novaDmg, { source: this, isAttack: true, color: Area.tones().num });
       if (e.alive) e.applySlow(p.slow, p.slowTime);
     }
     Feel.blast(x, y, p.radius, Area.ally, 300);
@@ -774,7 +760,7 @@ class Hero extends Unit {
       if (!next) break;
       hitSet.add(next);
       Feel.bolt(from.id ? from : { x: from.x, y: from.y, height: 0 }, next, Area.ally);
-      Combat.dealDamage(next, dmg * p.chainMul, { source: this, color: '#7ee8ff', elem: 'shock' });
+      Combat.dealDamage(next, dmg * p.chainMul, { source: this, color: Area.tones().num, elem: 'shock' });
       from = next;
     }
   }

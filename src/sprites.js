@@ -3,22 +3,6 @@ const SPRITES = {
  "heroes": {},
  "kaijus": {},
  "structures": {},
- "projectiles": {
-  "arrow": {
-   "frameW": 16,
-   "frameH": 16,
-   "frames": 1,
-   "ms": 100,
-   "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAARUlEQVR42mNgGDSAm0/kPwjT3wCYxr8P3MEYxieEqW+A0uV3ePG/D11gDANwg6hmANu2K3gxzAAYpr4BAxcLA58SBxwAAIZr/g0Tj5JwAAAAAElFTkSuQmCC"
-  },
-  "fireball": {
-   "frameW": 16,
-   "frameH": 16,
-   "frames": 1,
-   "ms": 100,
-   "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAO0lEQVR42mNgGHSAm0/kPz5MOwNgCmqs3oKx0uV3KBgmjtMgqhkA0/Dm338UDBMfCQYMXCwMfEocMAAAyEkP8INIpVkAAAAASUVORK5CYII="
-  }
- },
  "fx": {
   "explosion": {
    "frameW": 96,

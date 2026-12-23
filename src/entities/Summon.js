@@ -11,7 +11,7 @@
 // spec: { def (the merged skill def), x, y, radius, hp, armor, damage() (read on every hit),
 //         interval() (s between attacks), range, aggro,
 //         speed, life, color, shape, knock, sprite (WORLD_SPRITES unit) drawn at `scale`, heroSprite (hero key: a translucent
-//         HeroSprite), tint, arrows (shoots the hero's arrow attack), takenMul (damage taken ×), follow (px),
+//         HeroSprite), tint, arrows (shoots the hero's laser attack), takenMul (damage taken ×), follow (px),
 //         every + onEvery(summon) (a periodic action), onEnd(summon) (on death or expiry) }
 
 class Summon extends Unit {
@@ -161,14 +161,10 @@ class Summon extends Unit {
       Sfx.play('thump');
       return;
     }
-    // the hero's arrow attack: the shot plus `split` weaker ones at enemies near the target
+    // the hero's laser attack: the shot plus `split` weaker ones at enemies near the target
     if (this.sprite) this.sprite.attack(SpriteBank.attackTiming(this.heroKey, this.atkCd, 0), true);
     const d = kit.hero.def, shoot = (tgt, dmg) => {
-      const dx = tgt.x - this.x, dy = tgt.y - this.y, l = Math.hypot(dx, dy) || 1;
-      this.scene.spawnProjectile({
-        x: this.x + dx / l * 14, y: this.y + dy / l * 14, target: tgt, speed: d.projSpeed, kind: 'arrow', sprite: 'arrow',
-        onHit: (p, e) => { if (e) kit.hit(e, dmg, def, this.hitOpts); },
-      });
+      this.scene.fireLaser(this, d, tgt, d.beam, (p, e) => { if (e) kit.hit(e, dmg, def, this.hitOpts); });
     };
     shoot(t, this.damage);
     if (d.split) for (const e of Combat.closestEnemiesCenter(t.x, t.y, d.splitRange, d.split, new Set([t]))) shoot(e, this.damage * d.splitMul);

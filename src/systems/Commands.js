@@ -29,12 +29,13 @@ const Commands = {
         args: { key: isKey, x: isNum, y: isNum, id: opt(isInt) },
         run: (sc, p, m) => { const t = m.id != null && byId(sc.enemies, m.id); return p.hero.tryCast(m.key, t ? t.x : m.x, t ? t.y : m.y); },
       },
-      // x, y: the world point clicked (the footprint's top-left tile); level: what the sender's MAX toggle buys
+      // x, y: the world point clicked (the footprint's top-left tile); level: what the sender's MAX toggle buys;
+      // auto (here and in upgrade): that toggle is on, so level 3 comes specialized
       place: {
-        args: { type: isType, x: isNum, y: isNum, level: opt(isLevel) },
-        run: (sc, p, m) => sc.build.place(m.type, sc.pathing.tileOf(m.x), sc.pathing.tileOf(m.y), p, m.level),
+        args: { type: isType, x: isNum, y: isNum, level: opt(isLevel), auto: opt(isBool) },
+        run: (sc, p, m) => sc.build.place(m.type, sc.pathing.tileOf(m.x), sc.pathing.tileOf(m.y), p, m.level, m.auto),
       },
-      upgrade: { args: { id: isInt }, run: (sc, p, m) => sc.build.upgradeBuilding(m.id === sc.keep.id ? sc.keep : byId(sc.buildings, m.id), p) },
+      upgrade: { args: { id: isInt, auto: opt(isBool) }, run: (sc, p, m) => sc.build.upgradeBuilding(m.id === sc.keep.id ? sc.keep : byId(sc.buildings, m.id), p, m.auto) },
       specialize: { args: { id: isInt, spec: isSpec }, run: (sc, p, m) => sc.build.specialize(byId(sc.buildings, m.id), m.spec) },
       sell: { args: { id: isInt }, run: (sc, p, m) => sc.build.sellBuilding(byId(sc.buildings, m.id), p) },
       keepUpgrade: { args: {}, run: (sc, p) => sc.upgradeKeep(p) },

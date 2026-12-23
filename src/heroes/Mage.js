@@ -17,7 +17,7 @@ class MageKit extends HeroKit {
     this.segmentZone(seg, thick, dur, def.tick, (z) => {
       for (const e of Combat.enemiesInRadius(z.cx, z.cy, z.scanR)) {
         if (this.pointToSegDist(e.x, e.y, z) <= thick / 2 + e.radius) {
-          z.hit(e, dot, def, { color: '#e879f9', elem: 'burn' });
+          z.hit(e, dot, def, { color: Area.tones().num, elem: 'burn' });
           if (!e.alive) continue;
           if (def.root && !rootedSet.has(e)) {
             rootedSet.add(e);
@@ -51,7 +51,7 @@ class MageKit extends HeroKit {
           const bDmg = h.skillDamage(def.dps) * def.eruptMul;
           for (const e of Combat.enemiesInRadius(z.cx, z.cy, z.scanR + def.eruptPad)) {
             if (this.pointToSegDist(e.x, e.y, z) <= thick + def.eruptPad + e.radius) {
-              this.hit(e, bDmg, def, { color: '#e879f9', elem: 'burn' });
+              this.hit(e, bDmg, def, { color: Area.tones().num, elem: 'burn' });
               if (e.alive && def.eruptStun) e.applyStun(h.skillDuration(def.eruptStun));
             }
           }
@@ -88,21 +88,21 @@ class MageKit extends HeroKit {
 
   meteorImpact(def, x, y, r, mul = 1) {
     const h = this.hero, dmg = this.dmg(def) * mul;
-    for (const e of Combat.enemiesInRadius(x, y, r)) this.hit(e, dmg, def, { color: '#ffb36b', knock: { x: e.x - x, y: e.y - y, force: def.knock } });
+    for (const e of Combat.enemiesInRadius(x, y, r)) this.hit(e, dmg, def, { color: Area.tones().num, knock: { x: e.x - x, y: e.y - y, force: def.knock } });
     Feel.blast(x, y, r, Area.ally, 460);
     Feel.shake(0.012, 220);
     Feel.hitstop(CONFIG.feel.hitstop.ult);
     Sfx.play('meteor');
     const burn = this.tickDmg(def, def.burnDps);
     this.zone(x, y, r * 0.8, h.skillDuration(def.burnTime), def.tick, (z) => {
-      for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) z.hit(e, burn, def, { color: '#ff9a4a', elem: 'burn' });
+      for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) z.hit(e, burn, def, { color: Area.tones().num, elem: 'burn' });
     }, 'embers');
     if (def.eruptions) {   // tier III: the crater erupts again and scorches
       for (let i = 1; i <= def.eruptions; i++) {
         this.scene.later(def.eruptionDelay * i, () => {
           if (!h.alive) return;
           for (const e of Combat.enemiesInRadius(x, y, r * 0.9)) {
-            this.hit(e, dmg * 0.7, def, { color: '#ffb36b', knock: { x: e.x - x, y: e.y - y, force: def.knock } });
+            this.hit(e, dmg * 0.7, def, { color: Area.tones().num, knock: { x: e.x - x, y: e.y - y, force: def.knock } });
             if (e.alive) e.applyVuln(def.scorch, h.skillDuration(def.scorchTime));
           }
           Feel.blast(x, y, r * 0.9, Area.ally);
@@ -126,7 +126,7 @@ class MageKit extends HeroKit {
     };
     for (let i = 0; i <= def.jumps && to; i++) {
       Feel.bolt(from, to, Area.ally);
-      this.hit(to, dmg, def, { color: '#bff4ff', elem: 'shock' });
+      this.hit(to, dmg, def, { color: Area.tones().num, elem: 'shock' });
       if (to.alive && def.slow) to.applySlow(def.slow, def.slowTime);   // tier II: forked storm slows
       Feel.burst(to.x, to.y, Area.ally, 5);
       // Energize nearby allies fighting around the struck enemy
@@ -168,7 +168,7 @@ class MageKit extends HeroKit {
         const targets = Combat.closestEnemiesCenter(c.x, c.y, def.cloudRange, def.cloudTargets || 1);
         for (const t of targets) {
           Feel.bolt({ x: c.x, y: c.y, height: 66 }, t, Area.ally);
-          this.hit(t, this.dmg(def) * def.cloudMul, def, { color: '#bff4ff', elem: 'shock' });
+          this.hit(t, this.dmg(def) * def.cloudMul, def, { color: Area.tones().num, elem: 'shock' });
           Feel.burst(t.x, t.y, Area.ally, 4);
         }
       }
@@ -198,7 +198,7 @@ class MageKit extends HeroKit {
     };
     const z = this.zone(c.x, c.y, r, h.skillDuration(def.duration), def.tick, (z) => {
       for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) {
-        z.hit(e, dmg, def, { color: '#9be86a', elem: 'toxic' });
+        z.hit(e, dmg, def, { color: Area.tones().num, elem: 'toxic' });
         if (!e.alive) { if (def.bloom) this.poolBloom(def, e.x, e.y, z.r); continue; }   // tier III: toxic bloom
         e.applySlow(def.slow, def.tick + (def.linger || 0.15));
       }
@@ -211,7 +211,7 @@ class MageKit extends HeroKit {
     const bloomDmg = this.hero.skillDamage(def.dps) * def.tick * 0.7;
     this.zone(x, y, r * (def.bloomRadius || 0.5), this.hero.skillDuration(def.bloomTime), def.tick, (z) => {
       for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) {
-        z.hit(e, bloomDmg, def, { color: '#9be86a', elem: 'toxic' });
+        z.hit(e, bloomDmg, def, { color: Area.tones().num, elem: 'toxic' });
         if (e.alive) e.applySlow(def.slow, def.tick + 0.1);
       }
     }, 'puddle');

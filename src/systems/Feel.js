@@ -332,6 +332,36 @@ const Feel = {
     this.scene.tweens.add({ targets: g, alpha: 0, duration: dur, ease: 'Quad.easeIn', onComplete: () => g.destroy() });
   },
 
+  // A laser bolt: a short streak of light flying from `h`'s gun to `target`'s body at `speed` px/s, with a flash at both ends.
+  // Drawing only: the hit is the 'laser' Projectile's, which takes as long.
+  laser(h, target, color, width, speed) {
+    if (!this.enabled || !this.scene || !h || !target) return;
+    const L = CONFIG.feel.laser, a = h.sprite ? h.sprite.muzzle() : { x: h.x, y: bodyY(h) };
+    const alpha = this.low(this.owner) ? CONFIG.feel.allyShot : 1, state = { k: 0 };
+    const g = this.scene.add.graphics().setDepth(36).setAlpha(alpha);
+    L.layers.forEach(([w, al, len], i) => {
+      g.fillStyle(i === L.layers.length - 1 ? 0xffffff : color, al);
+      g.fillRoundedRect(-(L.len + len) / 2 - L.len / 2, -w * width / 2, L.len + len, w * width, w * width / 2);
+    });
+    const draw = () => {
+      const dx = target.x - a.x, dy = bodyY(target) - a.y;
+      g.setPosition(a.x + dx * state.k, a.y + dy * state.k).setRotation(Math.atan2(dy, dx));
+      g.setScale(Math.min(1, Math.hypot(dx, dy) * state.k / L.len), 1);   // it comes out of the gun
+    };
+    draw();
+    this.laserFlash(a.x, a.y, color, width, alpha);
+    this.scene.tweens.add({
+      targets: state, k: 1, duration: Math.hypot(target.x - h.x, target.y - h.y) / speed * 1000, onUpdate: draw,
+      onComplete: () => { g.destroy(); this.laserFlash(target.x, bodyY(target), color, width, alpha); },
+    });
+  },
+  laserFlash(x, y, color, width, alpha) {
+    const F = CONFIG.feel.laser.flash, r = F.px + F.mul * width, g = this.scene.add.graphics({ x, y }).setDepth(36).setAlpha(alpha);
+    g.fillStyle(color, F.alpha); g.fillCircle(0, 0, r);
+    g.fillStyle(0xffffff, 1); g.fillCircle(0, 0, r * F.core);
+    this.scene.tweens.add({ targets: g, alpha: 0, scale: F.grow, duration: F.ms, onComplete: () => g.destroy() });
+  },
+
   // A crescent of outer radius r from angle `from` to `to`, thickest in the middle.
   crescent(g, x, y, r, from, to, thick, color, alpha) {
     const C = CONFIG.feel.crescent, N = C.steps, out = [], inn = [];
@@ -404,23 +434,23 @@ const Feel = {
   // An orbital round falling on (x, y), landing in `time` s: the marked area, its shadow and the burning slug.
   meteor(x, y, r, time) {
     if (!this.enabled) return;
-    const M = CONFIG.feel.meteor, V = CONFIG.view.area, low = this.seen(), state = { p: 0 };
+    const M = CONFIG.feel.meteor, V = CONFIG.view.area, owner = this.owner, tones = Area.tones(), low = this.seen(), state = { p: 0 };
     const ground = this.scene.add.graphics().setDepth(V.depth).setAlpha(low), g = this.scene.add.graphics().setDepth(38).setAlpha(low);
     const [fx, fy] = M.from, far = Math.hypot(fx, fy), ux = fx / far, uy = -fy / far;   // back along its fall
     const draw = () => {
       const p = state.p, up = 1 - p * p, bx = x + fx * up, by = y - fy * up;
-      ground.clear(); Area.circle(ground, false, x, y, r, { prog: p });
+      ground.clear(); this.as(owner, () => Area.circle(ground, false, x, y, r, { prog: p }));   // drawn on after the cast
       ground.fillStyle(0x000000, M.shadowAlpha * p); ground.fillEllipse(x, y, M.shadow[0] * p, M.shadow[1] * p);
       g.clear();
-      for (const [col, w, share, a] of M.layers) {
+      for (const [tone, w, share, a] of M.layers) {
         const f = M.tail * share * (1 - M.flicker + M.flicker * Math.sin(p * 60));
-        g.fillStyle(col == null ? V.ally : col, a); g.fillTriangle(bx + uy * w, by - ux * w, bx - uy * w, by + ux * w, bx + ux * f, by + uy * f);
+        g.fillStyle(tone ? tones[tone] : 0xffffff, a); g.fillTriangle(bx + uy * w, by - ux * w, bx - uy * w, by + ux * w, bx + ux * f, by + uy * f);
       }
-      g.fillStyle(V.ally, M.glowAlpha); g.fillCircle(bx, by, M.glow);
+      g.fillStyle(tones.ally, M.glowAlpha); g.fillCircle(bx, by, M.glow);
       const rock = [];
       for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + p * M.tumble, q = M.rock + i % 3 * 3; rock.push({ x: bx + Math.cos(a) * q, y: by + Math.sin(a) * q }); }
       g.fillStyle(V.casing, 1); g.fillPoints(rock, true);
-      g.fillStyle(V.allyCore, 1); g.fillCircle(bx - 3, by + 6, M.core);
+      g.fillStyle(tones.allyCore, 1); g.fillCircle(bx - 3, by + 6, M.core);
     };
     draw();
     this.scene.tweens.add({ targets: state, p: 1, duration: time * 1000, onUpdate: draw, onComplete: () => { g.destroy(); ground.destroy(); } });

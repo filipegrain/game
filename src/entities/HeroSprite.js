@@ -39,6 +39,12 @@ class HeroSprite {
   // Which way the last swing went over the ground, seen from above: -1 counter-clockwise on screen (the forehand), 1 clockwise.
   swingDir() { return (this.backhand && this.sheet.anims.attack2 ? 1 : -1) * (this.flip ? -1 : 1); }
 
+  // Where its gun's mouth is on screen right now (view.muzzle).
+  muzzle() {
+    const V = this.view, h = this.hero, [x, y] = V.muzzle[SpriteBank.cardinalFacing(this, h.facing, V.cardinalBias)];
+    return { x: h.x + (this.flip ? -x : x) * V.scale, y: h.y + y * V.scale };
+  }
+
   cancelAttack() {
     if (this.playing('attack') && this.oneShot.t < this.oneShot.pre) this.oneShot = null;
   }

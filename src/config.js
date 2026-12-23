@@ -26,7 +26,7 @@ const CONFIG = {
   ui: {
     topBar: 24,         // top bar height: the playfield starts below it
     panelBottom: 716,   // every bottom panel ends on this line
-    heroW: 620,         // hero panel width...
+    heroW: 408,         // hero panel width...
     heroH: 56,          // ...and height (the playfield ends at its top edge)
     chipLift: 22,       // world px a building's upgrade chip floats above its head (headY)
     loadingTime: 1.0,   // s the loading screen's bar takes to fill before GameScene starts
@@ -56,17 +56,22 @@ const CONFIG = {
     building: 26,
     keep: 40,
     keepLevelGap: 14,     // the Keep's "LV n" label sits this far below its footprint
-    // Areas on the ground (src/systems/AreaFx.js): red hurts the players, blue is their side's. Nearly transparent; the edge
-    // of a pending blow firms up as it gets near.
+    // Areas on the ground (src/systems/AreaFx.js): red hurts the players; their side's are blue, or the colour of the hero
+    // who made them (`heroes`). Nearly transparent; the edge of a pending blow firms up as it gets near.
     area: {
       ally: 0x3b9dff, enemy: 0xff3b30,
       fill: 0.05, fillGrow: 0.05,     // fill alpha, and what a pending blow adds by the time it lands
       edge: 0.3, edgeGrow: 0.45,      // edge alpha, the same way
       line: 2,                        // px, edge width
       allyMid: 0x9fd4ff, allyCore: 0xbfe3ff, enemyCore: 0xffb0a0,   // lighter shades inside an effect of each side
+      num: '#9fd4ff',                 // the damage numbers of a blue hero's skills
+      // Heroes with an effect colour of their own (Area.tones; one missing here is blue).
+      heroes: {
+        mage: { ally: 0xa855f7, allyMid: 0xd8b4fe, allyCore: 0xeedcff, num: '#d8b4fe' },
+        archer: { ally: 0x2fd65f, allyMid: 0x9cf5b0, allyCore: 0xd0ffdb, num: '#86efac' },
+      },
       casing: 0x1e293b,               // dark metal of what the players' side drops on the field (mines, emitters, slugs)
       weak: 0xffe066,                 // a boss's open weak point: neither side's blow, a chance to hit
-      amped: 0xbfe3ff,                // a friendly shot that crossed a Parede de Plasma
       fadeTime: 0.5,                  // s a lingering zone takes to fade at its end
       safeFill: 0.12, safeEdge: 0.85, // the pockets that shelter from a boss's blow
       rayGlow: 0.16, rayBody: 0.5, rayCore: 0.85, rayStep: 26,   // a burning beam's layers (alpha) and px between its wobbles
@@ -84,7 +89,7 @@ const CONFIG = {
       trail: { gap: 34, speed: 90, width: 0.32, line: 3, alpha: 0.45 },
       banner: { height: 62, wave: 3, waveSpeed: 6 },
       mine: { blink: 8, glow: 0.25 },
-      cloud: { height: 74, bob: 3, flashSpeed: 23, flashAt: 0.75, alpha: 0.8, dark: 0x243652, lit: 0x5b7fb0, glow: 0.35, flashGlow: 0.7 },
+      cloud: { height: 74, bob: 3, flashSpeed: 23, flashAt: 0.75, alpha: 0.8, dark: 0x36234f, lit: 0x8259b5, glow: 0.35, flashGlow: 0.7 },
     },
     threat: { size: 3.4, fill: 0.12, line: 0.45, pulse: 7, ease: 0.15 },   // the local hero in danger: ring width × radius, alphas, pulse (rad/s), s to fade
     projLift: 14,         // projectiles fly this high (from a structure: start at its top, descend to this)
@@ -122,11 +127,12 @@ const CONFIG = {
       // Per hero (SpriteBank.view merges them over the shared values above). The mechs' sizes are drawn into
       // their sheets (SIZE in tools/models/render-skin.mjs); `height` and `ground` follow them. skillAnim: the cast tag (a skill def's
       // `anim` overrides it). hitFrame: the sheet frame of the attack where the blow lands, shown the moment damage is dealt
-      // (without it the frames are spread evenly over the attack).
+      // (without it the frames are spread evenly over the attack). muzzle: where the gun's mouth is as it fires, in sheet pixels
+      // from the feet, per drawn direction (west is east flipped): its lasers start there (HeroSprite.muzzle).
       sheets: {
         warrior: { skillAnim: 'attack', hitFrame: 7, attackFollow: 0.26 },
-        mage: { skillAnim: 'spell', height: 68, ground: 1.4 },
-        archer: { skillAnim: 'spell', ground: 1.15 },
+        mage: { skillAnim: 'spell', height: 68, ground: 1.4, muzzle: { south: [-20, -33], east: [60, -45], north: [21, -83] } },
+        archer: { skillAnim: 'spell', ground: 1.15, muzzle: { south: [-14, -39], east: [32, -45], north: [13, -72] } },
       },
     },
     // Icons (src/icons.js): the frame of each category, drawn on the level-up cards and in the wiki, and the size of
@@ -235,7 +241,6 @@ const CONFIG = {
         keep: { drop: 45, muzzle: 33, len: { idle: 4, attack: 0.6, death: 1.7 } },   // its fall ends before the game-over screen comes
       },
     },
-    projSprite: { scale: 1.5 },   // hero basic-attack projectile sprites (16px cells)
   },
 
   // The painted ground (src/systems/Terrain.js): 1:1 world pixels rendered in 2×2 pixel-art texel blocks, baked
@@ -329,10 +334,12 @@ const CONFIG = {
     speedPerWave: 0.012,
     speedCap: 1.35,
     bossEvery: 5,              // every Nth wave is a boss wave
-    bossReplaces: 12,          // regular enemies removed from the wave per boss
-    bossTiers: [{ from: 5, count: 1 }, { from: 25, count: 2 }],   // bosses per boss wave
+    bossReplaces: 12,          // regular enemies removed from the wave × the boss's worth
+    // A boss wave brings one boss. `worth`: how many ordinary bosses it stands for (WaveManager.bossWorth); bossPower: what
+    // that multiplies its HP and damage by (its bounty: × the worth).
+    bossTiers: [{ from: 5, worth: 1 }, { from: 25, worth: 2 }],
+    bossPower: { 1: { hp: 1, dmg: 1 }, 2: { hp: 1.6, dmg: 1.2 }, 3: { hp: 2.2, dmg: 1.4 } },
     finalWave: 30,             // clearing this wave wins the run; it brings the final boss (a `final` def in CONFIG.bosses) instead of the bag's
-    bossStagger: 35,           // s between the bosses of one wave (each in its own lane)
     bossHpExp: 0.72,           // boss HP uses mods.hp^this instead of mods.hp: flatter than regular enemies
     bossHpWaveMul: { 5: 2.9, 10: 2.0, 15: 1.25, 20: 1.05 },   // multiplies boss HP on these boss waves (others 1): keeps early boss fights >= 20 s (median)
     unlocks: { grunt: 1, runner: 2, brute: 3, archer: 4, sapper: 6, shaman: 8 },
@@ -390,7 +397,7 @@ const CONFIG = {
   // Picked in the lobby (saved under `cd_difficulty`; in a room the host's pick), sim --difficulty. `ramp` scales
   // CONFIG.waves.ramp's hp and dmg coefficients, `elite` the elite chance, `hpMul` / `dmgMul` / `speedMul` scale enemy
   // stats, `goldMul` scales team gold income, `respawnMul` scales hero respawn timers, `towerRegenMul` scales coastal
-  // battery regen, and optional `doubleBossFrom` overrides the wave where double-boss waves begin.
+  // battery regen, and optional `strongBossFrom` overrides the wave from which a boss is worth two.
   difficulty: {
     normal: {
       name: 'Normal',
@@ -402,7 +409,7 @@ const CONFIG = {
       name: 'Difícil',
       desc: 'Kaijus mais rápidos, resistentes e letais, economia apertada e chefes duplos mais cedo. Exige domínio para vencer.',
       ramp: 1.38, elite: 2.20, hpMul: 1.42, dmgMul: 1.90,
-      speedMul: 1.08, goldMul: 0.80, respawnMul: 1.25, towerRegenMul: 0.5, doubleBossFrom: 20,
+      speedMul: 1.08, goldMul: 0.80, respawnMul: 1.25, towerRegenMul: 0.5, strongBossFrom: 20,
     },
   },
 
@@ -526,7 +533,7 @@ const CONFIG = {
   // playerColors[N-1] is each seat's identity colour (name tags, HP bars, edge arrows, minimap, lobby seats).
   // Tables below are indexed by N - 1 (1 = solo): regular enemies (boss summons too) get enemyHp × HP, bosses
   // bossHp × HP and bossDmg × damage. The late-game ramp is CONFIG.waves.ramp.
-  // spawnWindow: regular enemies of a co-op wave spawn within this many s (bosses still stagger by CONFIG.waves.bossStagger).
+  // spawnWindow: regular enemies of a co-op wave spawn within this many s.
   // botStrategy: a new lobby bot's playstyle and the ?players=N dev teammates' (a CONFIG.sim.strategies key).
   coop: {
     minPlayers: 3, maxPlayers: 6, botStrategy: 'economy',
@@ -543,8 +550,9 @@ const CONFIG = {
   // perLevel: flat hp / hpRegen / damage per level; attackSpeed and speed are fractions of the base per level
   // (speed growth capped at heroCommon.speedGrowthCap). Armor does not grow.
   // attack: 'cleave' = every enemy in a cleaveArc-degree cone toward the target, out to cleaveReach px from the hero's edge;
-  //         'splash' = a fireball that explodes in splashRadius; 'arrow' = a fast arrow, plus `split` weaker ones
-  //         (splitMul × damage) at the nearest other enemies within splitRange of the target.
+  //         'splash' = a laser bolt that explodes in splashRadius where it hits; 'laser' = a thin one, plus `split` weaker
+  //         ones (splitMul × damage) at the nearest other enemies within splitRange of the target. beam: the bolt's
+  //         width (px), projSpeed: its px/s (GameScene.fireLaser).
   // windup: the most s (÷ attack speed) from starting an attack to the hit; SpriteBank.attackTiming shortens it for fast
   //         attacks (view.heroSprite.windupShare).
   heroes: {
@@ -558,13 +566,13 @@ const CONFIG = {
       desc: 'Jaeger de combate corpo a corpo com Lâmina de Plasma e blindagem pesada. A maior vida e armadura permitem segurar a linha de frente com provocações, propulsões em área, o sinalizador tático e o ciclone de plasma.',
     },
     mage: {
-      name: 'Chumbo Grosso', tagline: 'Artilharia · frágil · ágil · esferas explosivas', color: 0xa855f7, radius: 13,
+      name: 'Chumbo Grosso', tagline: 'Artilharia · frágil · ágil · laser explosivo', color: 0xa855f7, radius: 13,
       hp: 600, hpRegen: 2.5,
       damage: 41, attackRate: 1.05, windup: 0.2, range: 230, armor: 3,
       speed: 290, accel: 9000, acquireRange: 300,
       perLevel: { hp: 75, hpRegen: 0.35, damage: 7.0, attackSpeed: 0.04, speed: 0.015 },
-      attack: 'splash', splashRadius: 68, projSpeed: 820, attackDesc: 'Ataque: esfera de plasma que explode em pequena área',
-      desc: 'Jaeger de artilharia de plasma, esferas explosivas, paredes de plasma e arcos elétricos. Com a menor vida do trio, controla zonas e amplifica o poder de fogo do time mantendo distância.',
+      attack: 'splash', splashRadius: 68, beam: 5, projSpeed: 820, attackDesc: 'Ataque: tiro de laser que explode em pequena área',
+      desc: 'Jaeger de artilharia de plasma, tiros de laser explosivos, paredes de plasma e arcos elétricos. Com a menor vida do trio, controla zonas e amplifica o poder de fogo do time mantendo distância.',
     },
     archer: {
       name: 'Onça Atômica', tagline: 'Longo alcance · canhão duplo · disparos divididos', color: 0x22c55e, radius: 13,
@@ -572,9 +580,9 @@ const CONFIG = {
       damage: 36, attackRate: 1.7, windup: 0.16, range: 260, armor: 3,
       speed: 270, accel: 9000, acquireRange: 400,
       perLevel: { hp: 68, hpRegen: 0.45, damage: 6.8, attackSpeed: 0.045, speed: 0.011 },
-      attack: 'arrow', projSpeed: 1800, split: 2, splitMul: 0.75, splitRange: 260,
-      attackDesc: 'Ataque: disparo eletromagnético veloz; dois projéteis extras acertam kaijus próximos com 75% do dano',
-      desc: 'Jaeger tático de longo alcance com canhão eletromagnético duplo e poder de fogo pesado. O disparo mais rápido e de maior alcance derrete enxames e chefes de longe enquanto salvas, chuvas de fragmentação e minas varrem as rotas.',
+      attack: 'laser', beam: 1.8, projSpeed: 1300, split: 2, splitMul: 0.75, splitRange: 260,
+      attackDesc: 'Ataque: tiro de laser fino e veloz; dois tiros extras acertam kaijus próximos com 75% do dano',
+      desc: 'Jaeger tático de longo alcance com canhão laser duplo e poder de fogo pesado. O disparo mais rápido e de maior alcance derrete enxames e chefes de longe enquanto salvas, chuvas de fragmentação e minas varrem as rotas.',
     },
   },
   heroCommon: {
@@ -614,20 +622,20 @@ const CONFIG = {
   // Unique passive ability per mech (active from level 1; improves automatically every heroCommon.passiveEvery levels).
   passives: {
     warrior: {
-      id: 'kineticWave', name: 'Onda Cinética', color: 0xf97316,
+      id: 'kineticWave', name: 'Onda Cinética',
       chance: 0.22, chancePerRank: 0.04, maxChance: 0.46,
       dmgMul: 1.35, dmgMulPerRank: 0.30, maxDmgMul: 3.15,
       radius: 130, radiusPerRank: 10, maxRadius: 190, knock: 110,
       desc: 'Cada ataque básico tem chance de liberar uma onda de choque ao redor do mech, causando dano em área e empurrando todos os kaijus próximos. Melhora automaticamente a cada 5 níveis.',
     },
     mage: {
-      id: 'frostfire', name: 'Módulo Termo-Crio', color: 0x67e8f9,
+      id: 'frostfire', name: 'Módulo Termo-Crio',
       every: 4, dmgMul: 1.2, dmgMulPerRank: 0.55, maxDmgMul: 4.5,
       radius: 130, radiusPerRank: 10, maxRadius: 190, slow: 0.6, slowTime: 2,
       desc: 'A cada 4 ataques básicos, dispara uma explosão termo-crio no alvo que causa dano em área e desacelera os kaijus atingidos. Melhora automaticamente a cada 5 níveis.',
     },
     archer: {
-      id: 'tesla', name: 'Bobina Tesla', color: 0x7ee8ff,
+      id: 'tesla', name: 'Bobina Tesla',
       chains: 1, chainsPerRank: 1, maxChains: 6,
       chainMul: 0.50, chainMulPerRank: 0.05, maxChainMul: 0.80, chainRange: 200,
       desc: 'Seus ataques básicos encadeiam raios elétricos para kaijus próximos causando dano elétrico. Melhora automaticamente a cada 5 níveis.',
@@ -640,7 +648,7 @@ const CONFIG = {
   // aim: indicator while aiming: 'circle' (range + radius), 'line' (range + width), 'cone' (range + arc),
   //      'target' (an enemy near the cursor within range), 'dash' (range).
   // Damage = skillDamage(damage) + adMul × attack damage. radius scales with skillScaling.radius, durations with .duration.
-  // color: its icon's (the drawing is Icons.draw[id] in src/icons.js). move: a movement skill.
+  // color (filled in below, a passive's too): its hero's effect colour, for its icon (Icons.draw[id] in src/icons.js). move: a movement skill.
   // utility: deals little or no damage of its own (the sim report doesn't flag its low damage share).
   // knock values are knockback forces.
   skills: {
@@ -648,20 +656,20 @@ const CONFIG = {
       charge: {
         name: 'Propulsão Bruta', cast: 'aim', aim: 'dash', cd: 8, range: 320, speed: 1200, radius: 105, minDist: 80, damage: 95, adMul: 1.5, stun: 0.7, knock: 220, move: true,
         trailTime: 3, trailWidth: 75, trailHaste: 1.3, trailHasteTime: 1.5, trailMinDist: 20, trailTick: 0.25,
-        color: 0x9cc8ff, desc: 'Avança na direção do cursor atacando em área todos os kaijus ao redor durante o trajeto. Deixa um rastro de vanguarda por 3s que acelera aliados em +30%.',
+        desc: 'Avança na direção do cursor atacando em área todos os kaijus ao redor durante o trajeto. Deixa um rastro de vanguarda por 3s que acelera aliados em +30%.',
         up: [{ name: 'Aríete de Vanguarda', desc: 'Aumenta o raio do ataque em área durante o avanço para 135px, +25% de dano e o rastro também concede +20% de velocidade de ataque a aliados.', radius: 135, damage: 120, adMul: 1.85, trailAtkSpeed: 0.2 },
         { name: 'Onda de Impacto', desc: 'A propulsão termina com uma onda de choque de 160px que atordoa; cada kaiju atingido reduz 0,5s da recarga, até metade dela.', shockRadius: 160, shockStun: 0.7, shockKnock: 260, shockMul: 0.7, cdRefund: 0.5, refundCap: 0.5 }]
       },
       taunt: {
         name: 'Grito de Desafio', anim: 'block', cast: 'instant', cd: 13, radius: 220, duration: 3.5, armor: 10, atkSpeed: 0.25, vuln: 0.15, allyArmor: 6, allyShield: 0.10, damage: 45, adMul: 0.6, utility: true,
-        color: 0xffb347, desc: 'Provoca kaijus próximos a atacarem você por 3,5s (+15% de vulnerabilidade). Ganha +10 de armadura e +25% de velocidade de ataque; aliados próximos ganham +6 de armadura e escudo de 10% da vida.',
+        desc: 'Provoca kaijus próximos a atacarem você por 3,5s (+15% de vulnerabilidade). Ganha +10 de armadura e +25% de velocidade de ataque; aliados próximos ganham +6 de armadura e escudo de 10% da vida.',
         up: [{ name: 'Blindagem de Esquadrão', desc: 'Raio 300px, duração 4,5s, +15 de armadura, +20% vulnerabilidade nos inimigos; aliados ganham +10 de armadura e escudo de 14%.', radius: 300, duration: 4.5, armor: 15, vuln: 0.2, allyArmor: 10, allyShield: 0.14 },
         { name: 'Retaliação Sísmica', desc: 'Enquanto ativo, pulsa a cada 1,2s causando dano de impacto em área e curando aliados próximos em 1,5% da vida máxima.', pulseEvery: 1.2, pulseRadius: 210, pulseDamage: 55, pulseAdMul: 0.8, pulseKnock: 120, pulseHeal: 0.015 }]
       },
       banner: {
         name: 'Sinalizador Tático', anim: 'block', cast: 'aim', aim: 'circle', cd: 18, range: 400, radius: 190, duration: 8, atkSpeed: 0.5, vuln: 0.3,
         stompEvery: 2, stompRadius: 160, stompDamage: 50, stompAdMul: 0.8, stompStun: 0, stompKnock: 120,
-        color: 0xffd23f, desc: 'Planta um sinalizador por 8s: você e os mechs aliados dentro atacam 50% mais rápido, kaijus recebem 30% mais dano e o pulso sísmico acerta o chão a cada 2s.',
+        desc: 'Planta um sinalizador por 8s: você e os mechs aliados dentro atacam 50% mais rápido, kaijus recebem 30% mais dano e o pulso sísmico acerta o chão a cada 2s.',
         up: [{ name: 'Campo de Batalha', desc: 'Kaijus dentro ficam 35% mais lentos, aliados curam 2% da vida máxima por segundo e +25% de raio.', radius: 240, slow: 0.65, allyHeal: 0.02 },
         { name: 'Protocolo Comando', desc: 'O sinalizador acompanha você como aura e pulsa a cada 1,5s, mais forte e mais longe, atordoando por 0,3s.', aura: true, stompEvery: 1.5, stompRadius: 200, stompDamage: 80, stompAdMul: 1.1, stompStun: 0.3, stompKnock: 220 }]
       },
@@ -669,7 +677,7 @@ const CONFIG = {
       // attacks keep going while it spins; `pull` (tier III) drags enemies inside toward the warrior, px/s.
       whirlwind: {
         name: 'Ciclone de Plasma', ult: true, cast: 'instant', cd: 25, radius: 120, duration: 4, tick: 0.25, adMul: 0.85, moveMul: 0.8, knock: 25, weaken: 0.2, weakenTime: 0.8,
-        color: 0x7ee8ff, desc: 'Gira por 4s, atingindo kaijus ao redor quatro vezes por segundo e reduzindo em 20% o dano que eles causam a outros aliados. Seus ataques básicos continuam.',
+        desc: 'Gira por 4s, atingindo kaijus ao redor quatro vezes por segundo e reduzindo em 20% o dano que eles causam a outros aliados. Seus ataques básicos continuam.',
         up: [{ name: 'Turbina Extrema', desc: 'O giro alcança 30% mais longe e dura 6s.', radius: 145, duration: 6 },
         { name: 'Vórtice de Aço', desc: 'O ciclone puxa os kaijus para dentro e você se move em velocidade máxima.', pull: 170, moveMul: 1 }]
       },
@@ -677,25 +685,25 @@ const CONFIG = {
     mage: {
       lightning: {
         name: 'Arco Tesla', cast: 'aim', aim: 'target', cd: 5.5, range: 560, damage: 440, adMul: 1.6, jumps: 10, jumpRange: 240, falloff: 0.9, allyAtkSpeed: 0.15, allyBuffTime: 2.5, allyBuffRadius: 120, allyRelays: 3,
-        color: 0x7ee8ff, desc: 'Dispara um arco elétrico que salta entre até 11 kaijus. Pode saltar através de aliados para estender o alcance e energiza aliados próximos (+15% vel. de ataque por 2,5s).',
+        desc: 'Dispara um arco elétrico que salta entre até 11 kaijus. Pode saltar através de aliados para estender o alcance e energiza aliados próximos (+15% vel. de ataque por 2,5s).',
         up: [{ name: 'Tempestade de Íons', desc: 'Mais quatro saltos com maior alcance; kaijus atingidos ficam lentos.', jumps: 14, jumpRange: 320, slow: 0.7, slowTime: 1 },
         { name: 'Nuvem Ionizada', desc: 'Uma nuvem elétrica permanece sobre o último alvo, atingindo até 3 kaijus próximos por 3,5s.', cloudTime: 3.5, cloudRange: 230, cloudEvery: 0.4, cloudMul: 0.45, cloudTargets: 3 }]
       },
       wall: {
         name: 'Parede de Plasma', anim: 'spell2', cast: 'aim', aim: 'wall', cd: 11, range: 500, length: 220, thick: 36, duration: 5, dps: 82, tick: 0.4, slow: 0.45, slowLinger: 0.35, root: 0.55, ampMul: 0.15, allyHaste: 1.3, allyHasteTime: 2, allyShield: 0.1, allyShieldTime: 2.5, allyShieldCd: 2.0,
-        color: 0xe879f9, desc: 'Ergue uma parede de plasma por 5s: kaijus sofrem breve enraizamento (0,55s) ao primeiro contato, dano por segundo e 55% de lentidão. Projéteis aliados que a cruzam ganham +15% de dano e queimadura; aliados ganham velocidade e escudo.',
+        desc: 'Ergue uma parede de plasma por 5s: kaijus sofrem breve enraizamento (0,55s) ao primeiro contato, dano por segundo e 55% de lentidão. Projéteis aliados que a cruzam ganham +15% de dano e queimadura; aliados ganham velocidade e escudo.',
         up: [{ name: 'Barreira Hipercarregada', desc: 'Parede maior (300px), dura 7s, enraíza por 0,75s, desacelera em 65% e amplifica projéteis aliados em +25%.', length: 300, duration: 7, root: 0.75, slow: 0.35, ampMul: 0.25 },
         { name: 'Ruptura de Plasma', desc: 'Kaijus na parede recebem +20% de vulnerabilidade; ao expirar, a parede explode causando dano em área e 0,5s de atordoamento.', vuln: 0.2, eruptMul: 2.2, eruptStun: 0.5, eruptPad: 50 }]
       },
       pool: {
         name: 'Vazamento Tóxico', cast: 'aim', aim: 'circle', cd: 10, range: 450, radius: 115, duration: 5, dps: 48, tick: 0.5, slow: 0.7,
-        color: 0x7cd63c, desc: 'Contamina o solo por 5s: dano contínuo e desaceleração de 30%.',
+        desc: 'Contamina o solo por 5s: dano contínuo e desaceleração de 30%.',
         up: [{ name: 'Mancha Corrosiva', desc: 'A poça desliza em direção ao kaiju mais próximo e a lentidão persiste após sair.', creep: 45, linger: 2 },
         { name: 'Ruptura Química', desc: 'Kaijus abatidos dentro da área geram poças menores; a poça explode ao expirar.', bloom: true, bloomRadius: 0.5, bloomTime: 2, erupt: 1.4, eruptSlowTime: 2 }]
       },
       meteor: {
         name: 'Bombardeio Orbital', ult: true, anim: 'spell2', cast: 'aim', aim: 'circle', cd: 22, range: 620, radius: 150, warn: 0.55, damage: 400, adMul: 1.5, knock: 220, burnDps: 65, burnTime: 3, tick: 0.5,
-        color: 0xff5030, desc: 'Um projétil orbital telegrafado por 0,55s. Dano em área massivo e o solo arde em plasma por 3s.',
+        desc: 'Um projétil orbital telegrafado por 0,55s. Dano em área massivo e o solo arde em plasma por 3s.',
         up: [{ name: 'Chuva Orbital', desc: 'Três bombardeios caem em sequência ao redor do alvo.', shower: 3, showerDelay: 0.3, showerMul: 0.7, showerRadius: 0.75 },
         { name: 'Extinção', desc: 'A cratera entra em erupção mais duas vezes, marcando sobreviventes para receber +25% de dano.', eruptions: 2, eruptionDelay: 0.9, scorch: 0.25, scorchTime: 3 }]
       },
@@ -703,25 +711,25 @@ const CONFIG = {
     archer: {
       volley: {
         name: 'Salva de Mísseis', cast: 'aim', aim: 'cone', cd: 5.5, range: 520, arc: 0.9, arrows: 13, speed: 1300, damage: 70, adMul: 1.15, pierce: 2,
-        color: 0xfacc15, desc: 'Dispara um leque de 13 micromísseis em cone; cada um atravessa até dois kaijus.',
+        desc: 'Dispara um leque de 13 micromísseis em cone; cada um atravessa até dois kaijus.',
         up: [{ name: 'Salva Tripla', desc: 'Dispara três salvas em sequência rápida, cada uma mais aberta.', bursts: 3, burstDelay: 0.3, burstArc: 0.22 },
         { name: 'Anel Balístico', desc: 'Os disparos saem em círculo completo e atravessam quatro kaijus.', ring: true, ringStagger: 0.13, arrows: 20, pierce: 4 }]
       },
       rain: {
         name: 'Chuva de Fragmentação', cast: 'aim', aim: 'circle', cd: 12, range: 560, radius: 140, duration: 3, dps: 40, tick: 0.25, slow: 0.6,
-        color: 0xa3e635, desc: 'Satura uma área com projéteis de fragmentação por 3s, ferindo e desacelerando tudo dentro.',
+        desc: 'Satura uma área com projéteis de fragmentação por 3s, ferindo e desacelerando tudo dentro.',
         up: [{ name: 'Bombardeio Duplo', desc: 'Uma segunda barragem menor persegue o kaiju mais próximo.', twin: true, twinRadius: 0.6, twinChase: 420, twinSpeed: 130, twinMul: 0.7 },
         { name: 'Chuva de Aço', desc: 'A zona cresce 50% e termina com uma salva massiva que empurra todos os kaijus.', grow: 0.5, finale: true, finaleKnock: 260, finaleRadius: 1.15, finaleMul: 4 }]
       },
       trap: {
         name: 'Mina Terrestre', cast: 'aim', aim: 'circle', cd: 5, range: 420, radius: 110, trigger: 34, arm: 0.3, life: 60, max: 3, damage: 155, root: 1.5, markVuln: 0.2, markTime: 4,
-        color: 0xf97316, desc: 'Instala uma mina (até 3). Ao detonar, prende kaijus próximos e aplica Marca de Alvo (+20% de dano recebido de qualquer aliado por 4s).',
+        desc: 'Instala uma mina (até 3). Ao detonar, prende kaijus próximos e aplica Marca de Alvo (+20% de dano recebido de qualquer aliado por 4s).',
         up: [{ name: 'Submunições', desc: 'A mina espalha três cargas secundárias que detonam 0,25s depois.', cluster: 3, clusterRadius: 90, clusterDelay: 0.25, clusterOffset: 55, clusterMul: 0.45 },
         { name: 'Rede de Demolição', desc: 'Uma mina detona todas as minas armadas e as explosões deixam o solo incendiado.', network: true, scorchTime: 3, scorchDps: 40 }]
       },
       rapid: {
         name: 'Sobrecarga Balística', ult: true, cast: 'instant', cd: 26, duration: 7, atkSpeed: 1.2, dmgBonus: 0.35, moveMul: 0.5, auraRadius: 240, auraTick: 0.35, auraLinger: 0.5, allyAtkSpeed: 0.2, utility: true,
-        color: 0xfde047, desc: 'Aumenta em 120% a cadência e em 35% o dano por 7s, permitindo atirar em movimento, mas reduz sua velocidade pela metade. Aliados próximos ganham +20% de velocidade de ataque.',
+        desc: 'Aumenta em 120% a cadência e em 35% o dano por 7s, permitindo atirar em movimento, mas reduz sua velocidade pela metade. Aliados próximos ganham +20% de velocidade de ataque.',
         up: [{ name: 'Fogo Supressor', desc: 'Seus disparos desaceleram, a Sobrecarga dura 2s a mais e o alcance da aura aliada aumenta para 300px.', duration: 9, suppress: 0.7, suppressTime: 1, auraRadius: 300 },
         { name: 'Tempestade de Chumbo', desc: 'Cada ataque dispara projéteis perfurantes em mais três kaijus próximos; a aura concede +30% vel. de ataque e +6 armadura a aliados.', multi: 3, allyAtkSpeed: 0.3, allyArmor: 6, multiRange: 340, multiSpeed: 1300, multiDist: 520, multiMul: 0.85, multiPierce: 2 }]
       },
@@ -894,7 +902,7 @@ const CONFIG = {
   },
 
   // ---------------------------------------------------------------- ENDLESS
-  endless: { bossEvery: 5, tyrantEvery: 10, tripleBossFrom: 45, modEvery: 2, maxEliteChance: 0.28, bestWaveKey: 'cd_best_endless_wave' },
+  endless: { bossEvery: 5, tyrantEvery: 10, strongestBossFrom: 45, modEvery: 2, maxEliteChance: 0.28, bestWaveKey: 'cd_best_endless_wave' },
 
   // Spatial hash grid used by Combat queries and unit separation; navigation repath thresholds.
   grid: {
@@ -945,6 +953,9 @@ const CONFIG = {
     crescent: { steps: 14, taper: 0.7 },   // Feel.crescent: steps along its curve, how it thins at the ends (exponent)
     // Lightning (Feel.bolt): px between kinks, px a kink strays, the fork's reach, layers [px, alpha] (the last is white).
     bolt: { ms: 200, step: 28, jag: 22, forkX: 60, forkY: [14, 22], layers: [[7, 0.25], [3, 0.85], [1.5, 1]] },
+    // A hero's laser bolt (Feel.laser): px long, × its width on a crit, layers [× the width, alpha, px longer] (the last is
+    // white), and the flash at the gun and at the hit (radius = px + × the width; it swells to × grow as it fades).
+    laser: { len: 24, crit: 1.5, layers: [[3.6, 0.28, 10], [1.8, 0.95, 4], [0.8, 1, 0]], flash: { px: 3, mul: 1.1, alpha: 0.5, core: 0.5, grow: 1.6, ms: 110 } },
     // The dash's shock front (Feel.arc): start radius, then thickness and alpha of the front and of its white core.
     arc: { ms: 220, from: 0.7, thick: 0.22, alpha: 0.45, core: 0.07, coreAlpha: 0.8 },
     // Ciclone de Plasma (Feel.whirl): rad/s, s to fade in and out, blade layers [colour (null: the side's), radius, rad long,
@@ -961,10 +972,10 @@ const CONFIG = {
       chunks: { per: 6, min: 10, max: 36, size: 3, hop: 4, alpha: 0.75 },
       edge: 0.4,
     },
-    // Bombardeio Orbital's falling slug (Feel.meteor): px it comes from, tail length and its layers [colour (null: the side's),
-    // half-width, share of the length, alpha], glow and rock radius, tumble (rad), shadow size (px).
+    // Bombardeio Orbital's falling slug (Feel.meteor): px it comes from, tail length and its layers [tone (a key of
+    // Area.tones; null: white), half-width, share of the length, alpha], glow and rock radius, tumble (rad), shadow size (px).
     meteor: {
-      from: [170, 460], tail: 130, layers: [[null, 24, 1, 0.3], [0x9fd4ff, 16, 0.75, 0.5], [0xffffff, 8, 0.5, 0.8]],
+      from: [170, 460], tail: 130, layers: [['ally', 24, 1, 0.3], ['allyMid', 16, 0.75, 0.5], [null, 8, 0.5, 0.8]],
       flicker: 0.1, glow: 28, glowAlpha: 0.35, rock: 17, tumble: 5, core: 7, shadow: [90, 54], shadowAlpha: 0.3,
     },
     allyFx: 0.35,       // × the opacity of every effect that is neither the local hero's nor an enemy's (Feel.seen); no shake or hitstop
@@ -1192,7 +1203,11 @@ const CONFIG = {
 };
 
 // Each skill def knows its own id (damage tags, the sim report)
-for (const hero in CONFIG.skills) for (const id in CONFIG.skills[hero]) CONFIG.skills[hero][id].id = id;
+for (const hero in CONFIG.skills) {
+  const color = (CONFIG.view.area.heroes[hero] || CONFIG.view.area).ally;
+  CONFIG.passives[hero].color = color;
+  for (const id in CONFIG.skills[hero]) Object.assign(CONFIG.skills[hero][id], { id, color });
+}
 
 // Apply the global walking pace (CONFIG.moveSpeedScale) to every walking speed: each unit def in the unit tables
 // and each item's flat speed stat, so a new enemy, creep or speed item is covered without being listed here.

@@ -11,31 +11,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const PREVIEW = process.argv.includes('--preview');
 
 // ---------------------------------------------------------------------------
-// 2 Hero Projectiles (8x8 -> 16x16)
-// ---------------------------------------------------------------------------
-function drawProjArrow() {
-  const g = new PixelCanvas(8, 8);
-  g.hline(1, 5, 3, '#22d3ee');
-  g.hline(1, 5, 4, '#06b6d4');
-  g.px(1, 2, '#fde047'); g.px(1, 5, '#fde047');
-  g.rect(5, 3, 2, 2, '#fef08a');
-  g.px(6, 3, '#ffffff');
-  g.outline(OUTLINE);
-  const { W, H, buf } = g.upscale(2);
-  return { frameW: 16, frameH: 16, frames: 1, ms: 100, src: toDataUri(W, H, buf) };
-}
-
-function drawProjFireball() {
-  const g = new PixelCanvas(8, 8);
-  g.ellipse(3.5, 3.5, 2.4, 2.4, '#7c3aed');
-  g.ellipse(3.5, 3.5, 1.6, 1.6, '#22d3ee');
-  g.rect(3, 3, 2, 2, '#ecfeff');
-  g.outline(OUTLINE);
-  const { W, H, buf } = g.upscale(2);
-  return { frameW: 16, frameH: 16, frames: 1, ms: 100, src: toDataUri(W, H, buf) };
-}
-
-// ---------------------------------------------------------------------------
 // Mech Death Explosion FX (10 frames, 48x48 -> 96x96)
 // ---------------------------------------------------------------------------
 function drawExplosionFrame(g, f) {
@@ -247,10 +222,6 @@ const SPRITES = {
   heroes: {},   // filled by src/<hero>-skin.js (tools/models/render-skin.mjs)
   kaijus: {},   // filled by src/<kaiju>-skin.js (tools/models/render-kaiju.mjs), and by the lane mechs' (render-defense.mjs)
   structures: {},   // filled by src/<defence>-skin.js (tools/models/render-defense.mjs)
-  projectiles: {
-    arrow: drawProjArrow(),
-    fireball: drawProjFireball(),
-  },
   fx: stripRaw(fxRaw),
 };
 

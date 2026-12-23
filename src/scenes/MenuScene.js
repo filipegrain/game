@@ -100,6 +100,7 @@ class MenuScene extends Phaser.Scene {
 
     this.buildMenu();
     addFullscreenButtonTopRight(this, 2, 24, MENU.side);   // always-visible fullscreen toggle, in the header bar
+    if (window.BootLoader) window.BootLoader.done();   // the page's boot overlay (index.html) fades out once the menu is up
   }
 
   layer() { return this.add.container(0, 0); }
@@ -155,7 +156,7 @@ class MenuScene extends Phaser.Scene {
       this.btn(L, x0 + (bw + gap), y, bw, bh, 'WIKI', () => this.scene.start('WikiScene', { from: 'menu' }), 0x102033, 0x1e3a5f, 12);
       this.btn(L, x0 + (bw + gap) * 2, y, bw, bh, 'MODELOS 3D', () => { location.href = 'models.html' + location.search; }, 0x102033, 0x1e3a5f, 12);
       // Subtle map editor shortcut in the header bar, keeping the main footer focused.
-      this.btn(L, CONFIG.VIEW_W - MENU.side - CONFIG.ui.fullscreen.w - 8 - 94, 3, 94, 22, 'EDITOR', () => this.scene.start('MapEditorScene'), 0x0b1622, 0x1e3a5f, 10);
+      this.btn(L, CONFIG.VIEW_W - MENU.side - CONFIG.ui.fullscreen.w - 8 - 94, 3, 94, 22, 'EDITOR', () => this.scene.start('LoadingScene', { target: 'MapEditorScene', title: 'EDITOR DE MAPAS', status: 'CARREGANDO MAPAS E ROTAS...' }), 0x0b1622, 0x1e3a5f, 10);
       this.confirmBtn = this.btn(L, CONFIG.VIEW_W - MENU.side - 190, y - 3, 190, 44, 'JOGAR  ▸', () => this.confirm(), 0x7a2a2a, 0xff6060, 16);
     }
 

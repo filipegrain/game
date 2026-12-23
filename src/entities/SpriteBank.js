@@ -5,22 +5,24 @@
 const SpriteBank = {
   images: {},   // texture key -> HTMLImageElement
 
-  // Decodes every embedded sheet; main.js boots the game when this resolves.
-  preload() {
-    const all = [];
-    const add = (key, s) => {
+  // Decodes every embedded sheet; main.js boots the game when this resolves. onProgress(done, total) after each one.
+  preload(onProgress) {
+    const entries = [];
+    for (const k in SPRITES.heroes) entries.push([SpriteBank.heroKey(k), SPRITES.heroes[k]]);
+    for (const k in SPRITES.kaijus) entries.push([SpriteBank.kaijuKey(k), SPRITES.kaijus[k]]);
+    for (const k in SPRITES.structures) entries.push([SpriteBank.structureKey(k), SPRITES.structures[k]]);
+    for (const k in SPRITES.fx) entries.push([SpriteBank.fxKey(k), SPRITES.fx[k]]);
+    for (const k in WORLD_SPRITES.units) entries.push([SpriteBank.unitKey(k), WORLD_SPRITES.units[k]]);
+    for (const k in WORLD_SPRITES.props) entries.push([SpriteBank.propKey(k), WORLD_SPRITES.props[k]]);
+    let done = 0;
+    return Promise.all(entries.map(([key, s]) => {
       const img = new Image();
       img.src = s.src;
       this.images[key] = img;
-      all.push(img.decode().catch(err => console.error('[sprites] could not decode', key, err)));
-    };
-    for (const k in SPRITES.heroes) add(SpriteBank.heroKey(k), SPRITES.heroes[k]);
-    for (const k in SPRITES.kaijus) add(SpriteBank.kaijuKey(k), SPRITES.kaijus[k]);
-    for (const k in SPRITES.structures) add(SpriteBank.structureKey(k), SPRITES.structures[k]);
-    for (const k in SPRITES.fx) add(SpriteBank.fxKey(k), SPRITES.fx[k]);
-    for (const k in WORLD_SPRITES.units) add(SpriteBank.unitKey(k), WORLD_SPRITES.units[k]);
-    for (const k in WORLD_SPRITES.props) add(SpriteBank.propKey(k), WORLD_SPRITES.props[k]);
-    return Promise.all(all);
+      return img.decode()
+        .catch(err => console.error('[sprites] could not decode', key, err))
+        .finally(() => { if (onProgress) onProgress(++done, entries.length); });
+    }));
   },
 
   heroKey(hero) { return 'hero_' + hero; },

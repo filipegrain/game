@@ -954,7 +954,7 @@ class UIScene extends Phaser.Scene {
       { label: 'FECHAR', fn: () => this.togglePauseMenu(false), opts: { size: 12, depth, color: 0x24563a, hover: 0x2e6f4b, stroke: 0x7cf29a } },
       ...(!this.gs.online ? [{ label: 'REINICIAR', fn: () => leave('LoadingScene', { party: this.gs.players.map(p => p.entry), match: this.gs.match }), opts: { size: 12, depth, tip: () => 'Recomeçar esta partida com os mesmos mechs e bots' } }] : []),
       { label: 'WIKI', fn: () => this.openWiki(), opts: { size: 12, depth, tip: () => 'Mechs, habilidades, módulos, Kaijus, chefes e defesas' } },
-      { label: 'SAIR', fn: () => leave('MenuScene'), opts: { size: 12, depth, color: 0x5a2a2a, hover: 0x7a3a3a, stroke: 0xff6060 } },
+      { label: 'SAIR', fn: () => leave('LoadingScene', { target: 'MenuScene', title: 'MENU PRINCIPAL', status: 'ENCERRANDO PARTIDA...' }), opts: { size: 12, depth, color: 0x5a2a2a, hover: 0x7a3a3a, stroke: 0xff6060 } },
     ];
     const aw = 148, ah = 36, agap = 12, ax0 = 640 - (aw * actions.length + agap * (actions.length - 1)) / 2;
     actions.forEach((a, i) => {

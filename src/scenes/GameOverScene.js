@@ -55,9 +55,11 @@ class GameOverScene extends Phaser.Scene {
       r.on('pointerdown', () => { Sfx.play('click'); fn(); });
     };
     // an online room is over for everyone: Retry goes back to the lobby with this hero
-    const retry = () => d.online ? this.scene.start('LobbyScene', { hero: d.hero, skills: d.skills }) : this.scene.start('GameScene', { party: d.party, match: d.match });
+    const retry = () => d.online
+      ? this.scene.start('LoadingScene', { target: 'LobbyScene', targetData: { hero: d.hero, skills: d.skills }, title: 'SALA DE OPERAÇÕES', status: 'RETORNANDO AO LOBBY...' })
+      : this.scene.start('LoadingScene', { party: d.party, match: d.match });
     mk(420, 'Jogar Novamente', 0x7a2a2a, retry);
-    mk(660, 'Menu', 0x1f2937, () => this.scene.start('MenuScene', { hero: d.hero }));
+    mk(660, 'Menu', 0x1f2937, () => this.scene.start('LoadingScene', { target: 'MenuScene', targetData: { hero: d.hero }, title: 'MENU PRINCIPAL', status: 'RETORNANDO AO MENU...' }));
     addFullscreenButtonTopRight(this, 8, 28);
     this.input.keyboard.on('keydown-ENTER', retry);
   }

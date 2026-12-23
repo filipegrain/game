@@ -7,104 +7,179 @@
     html, body { margin: 0; padding: 0; background: #0b0d12; height: 100%; overflow: hidden; }
     body { display: flex; align-items: center; justify-content: center; }
     #game canvas { display: block; }
+    #boot-loader { position: fixed; inset: 0; z-index: 9999; background: #0b1622; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: 'Segoe UI', Arial, sans-serif; color: #fff; transition: opacity .3s ease; }
+    #boot-loader.is-done { opacity: 0; pointer-events: none; }
+    #boot-loader .band { width: 100%; box-sizing: border-box; background: rgba(16,32,51,.85); border-top: 2px solid #38bdf8; border-bottom: 2px solid #38bdf8; padding: 56px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+    #boot-loader h1 { margin: 0; font-size: 44px; letter-spacing: 3px; color: #38bdf8; }
+    #boot-loader .sub { margin-top: 8px; font-size: 13px; letter-spacing: 2px; color: #93c5fd; font-weight: bold; }
+    #boot-loader .status { margin-top: 36px; font-size: 12px; letter-spacing: 1px; color: #9ca3af; font-weight: bold; }
+    #boot-loader .track { width: min(600px, 80vw); height: 12px; margin: 10px auto 0; background: #1f2937; border: 2px solid #4b5563; box-sizing: border-box; padding: 2px; }
+    #boot-bar { height: 100%; width: 0; background: #ffd23f; transition: width .15s linear; }
+    #boot-pct { margin-top: 8px; font-size: 12px; color: #ffd23f; font-weight: bold; }
+    #boot-tip { margin: 28px auto 0; font-size: 13px; color: #ffd23f; max-width: 80vw; text-align: center; }
+    #boot-error { display: none; margin-top: 24px; padding: 12px 16px; max-width: 80vw; text-align: center; color: #ff8a8a; border: 2px solid #ff5050; background: #180b0e; font-size: 14px; }
+    #boot-error button { display: block; margin: 12px auto 0; padding: 8px 20px; font-weight: bold; font-size: 13px; color: #fff; background: #7a2a2a; border: 2px solid #fff; cursor: pointer; }
+    #boot-loader.has-error #boot-error { display: block; }
   </style>
-  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js"></script>
 </head>
 <body>
+  <div id="boot-loader">
+    <div class="band">
+      <h1>LITORAL DEFENSE</h1>
+      <div class="sub">MECHS VS KAIJUS · COSTA BRASILEIRA</div>
+      <div class="status" id="boot-status">CARREGANDO MOTOR GRÁFICO...</div>
+      <div class="track"><div id="boot-bar"></div></div>
+      <div id="boot-pct">0%</div>
+      <div id="boot-tip"></div>
+    </div>
+    <div id="boot-error"><span id="boot-error-msg"></span><button onclick="location.reload()">RECARREGAR</button></div>
+  </div>
+  <script>
+    // Boot overlay: shows the script and sprite loading progress until MenuScene is ready (BootLoader.done).
+    window.BootLoader = {
+      pct: 0, finished: false, scripts: 0, total: 0,
+      tips: [
+        'Enquanto alguma Bateria Costeira estiver de pé, a Base de Defesa fica protegida.',
+        'Usinas de Energia geram créditos por segundo e um bônus a cada onda.',
+        'Kaijus chefes telegrafam seus golpes pesados: saia da área marcada.',
+        'Tropas aliadas marcham pelas avenidas a cada onda. Lute ao lado delas.',
+        'Cada partida conta com no mínimo 3 Mechs: bots completam a equipe automaticamente.',
+      ],
+      el(id) { return document.getElementById(id); },
+      init() {
+        this.total = document.querySelectorAll('script[src]').length;
+        this.el('boot-tip').textContent = 'DICA  ·  ' + this.tips[Math.floor(Math.random() * this.tips.length)];
+      },
+      set(pct, label) {
+        this.pct = Math.max(this.pct, Math.min(100, pct));
+        const bar = this.el('boot-bar'), n = this.el('boot-pct'), s = this.el('boot-status');
+        if (bar) bar.style.width = this.pct + '%';
+        if (n) n.textContent = Math.round(this.pct) + '%';
+        if (label && s) s.textContent = label;
+      },
+      scriptLoaded(el) {
+        this.scripts++;
+        if (/phaser/.test(el.src)) return this.set(15, 'CARREGANDO MECHS, KAIJUS E SISTEMAS...');
+        this.set(15 + this.scripts / Math.max(1, this.total) * 47);
+      },
+      fail(msg) {
+        const l = this.el('boot-loader'), m = this.el('boot-error-msg');
+        if (m) m.textContent = msg;
+        if (l) { l.classList.add('has-error'); l.classList.remove('is-done'); }
+      },
+      done() {
+        if (this.finished) return;
+        this.finished = true;
+        this.set(100, 'PRONTO');
+        const l = this.el('boot-loader');
+        if (!l) return;
+        l.classList.add('is-done');
+        setTimeout(() => l.remove(), 320);
+      },
+    };
+    BootLoader.init();
+  </script>
   <div id="game"></div>
 
-  <script src="src/map.js"></script>
-  <script src="src/config.js"></script>
-  <script src="src/icons.js"></script>
-  <script src="src/sprites.js"></script>
-  <script src="src/warrior-skin.js"></script>
-  <script src="src/mage-skin.js"></script>
-  <script src="src/archer-skin.js"></script>
-  <script src="src/warlord-skin.js"></script>
-  <script src="src/necromancer-skin.js"></script>
-  <script src="src/stormcaller-skin.js"></script>
-  <script src="src/ravager-skin.js"></script>
-  <script src="src/siegebreaker-skin.js"></script>
-  <script src="src/agora-fudeo-skin.js"></script>
-  <script src="src/rastejante-skin.js"></script>
-  <script src="src/celeris-skin.js"></script>
-  <script src="src/couracado-skin.js"></script>
-  <script src="src/acido-spitter-skin.js"></script>
-  <script src="src/demolidor-skin.js"></script>
-  <script src="src/simbionte-skin.js"></script>
-  <script src="src/portador-dourado-skin.js"></script>
-  <script src="src/tenente-skin.js"></script>
-  <script src="src/torre-balistica-skin.js"></script>
-  <script src="src/bateria-misseis-skin.js"></script>
-  <script src="src/torre-criogenica-skin.js"></script>
-  <script src="src/usina-energia-skin.js"></script>
-  <script src="src/bateria-costeira-skin.js"></script>
-  <script src="src/base-defesa-skin.js"></script>
-  <script src="src/mech-patrulha-skin.js"></script>
-  <script src="src/mech-artilheiro-skin.js"></script>
-  <script src="src/mini-torreta-skin.js"></script>
-  <script src="src/world-sprites.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" defer></script>
+  <script src="src/map.js" defer></script>
+  <script src="src/config.js" defer></script>
+  <script src="src/icons.js" defer></script>
+  <script src="src/sprites.js" defer></script>
+  <script src="src/warrior-skin.js" defer></script>
+  <script src="src/mage-skin.js" defer></script>
+  <script src="src/archer-skin.js" defer></script>
+  <script src="src/warlord-skin.js" defer></script>
+  <script src="src/necromancer-skin.js" defer></script>
+  <script src="src/stormcaller-skin.js" defer></script>
+  <script src="src/ravager-skin.js" defer></script>
+  <script src="src/siegebreaker-skin.js" defer></script>
+  <script src="src/agora-fudeo-skin.js" defer></script>
+  <script src="src/rastejante-skin.js" defer></script>
+  <script src="src/celeris-skin.js" defer></script>
+  <script src="src/couracado-skin.js" defer></script>
+  <script src="src/acido-spitter-skin.js" defer></script>
+  <script src="src/demolidor-skin.js" defer></script>
+  <script src="src/simbionte-skin.js" defer></script>
+  <script src="src/portador-dourado-skin.js" defer></script>
+  <script src="src/tenente-skin.js" defer></script>
+  <script src="src/torre-balistica-skin.js" defer></script>
+  <script src="src/bateria-misseis-skin.js" defer></script>
+  <script src="src/torre-criogenica-skin.js" defer></script>
+  <script src="src/usina-energia-skin.js" defer></script>
+  <script src="src/bateria-costeira-skin.js" defer></script>
+  <script src="src/base-defesa-skin.js" defer></script>
+  <script src="src/mech-patrulha-skin.js" defer></script>
+  <script src="src/mech-artilheiro-skin.js" defer></script>
+  <script src="src/mini-torreta-skin.js" defer></script>
+  <script src="src/world-sprites.js" defer></script>
 
-  <script src="src/systems/Feel.js"></script>
-  <script src="src/systems/AreaFx.js"></script>
-  <script src="src/systems/Resolution.js"></script>
-  <script src="src/systems/Keybinds.js"></script>
-  <script src="src/systems/ControlsUI.js"></script>
-  <script src="src/systems/Pathing.js"></script>
-  <script src="src/systems/Combat.js"></script>
-  <script src="src/systems/Terrain.js"></script>
+  <script src="src/systems/Feel.js" defer></script>
+  <script src="src/systems/AreaFx.js" defer></script>
+  <script src="src/systems/Resolution.js" defer></script>
+  <script src="src/systems/Keybinds.js" defer></script>
+  <script src="src/systems/ControlsUI.js" defer></script>
+  <script src="src/systems/Pathing.js" defer></script>
+  <script src="src/systems/Combat.js" defer></script>
+  <script src="src/systems/Terrain.js" defer></script>
 
-  <script src="src/entities/SpriteBank.js"></script>
-  <script src="src/entities/Unit.js"></script>
-  <script src="src/entities/UnitSprite.js"></script>
-  <script src="src/entities/KaijuSprite.js"></script>
-  <script src="src/entities/StructureSprite.js"></script>
-  <script src="src/entities/Projectile.js"></script>
-  <script src="src/entities/Enemy.js"></script>
-  <script src="src/entities/Boss.js"></script>
-  <script src="src/entities/BossMechanics.js"></script>
-  <script src="src/entities/Ally.js"></script>
-  <script src="src/entities/Summon.js"></script>
-  <script src="src/entities/Structure.js"></script>
-  <script src="src/entities/Building.js"></script>
-  <script src="src/entities/Tower.js"></script>
-  <script src="src/entities/Keep.js"></script>
-  <script src="src/entities/HeroSprite.js"></script>
-  <script src="src/entities/Hero.js"></script>
+  <script src="src/entities/SpriteBank.js" defer></script>
+  <script src="src/entities/Unit.js" defer></script>
+  <script src="src/entities/UnitSprite.js" defer></script>
+  <script src="src/entities/KaijuSprite.js" defer></script>
+  <script src="src/entities/StructureSprite.js" defer></script>
+  <script src="src/entities/Projectile.js" defer></script>
+  <script src="src/entities/Enemy.js" defer></script>
+  <script src="src/entities/Boss.js" defer></script>
+  <script src="src/entities/BossMechanics.js" defer></script>
+  <script src="src/entities/Ally.js" defer></script>
+  <script src="src/entities/Summon.js" defer></script>
+  <script src="src/entities/Structure.js" defer></script>
+  <script src="src/entities/Building.js" defer></script>
+  <script src="src/entities/Tower.js" defer></script>
+  <script src="src/entities/Keep.js" defer></script>
+  <script src="src/entities/HeroSprite.js" defer></script>
+  <script src="src/entities/Hero.js" defer></script>
 
-  <script src="src/heroes/HeroKit.js"></script>
-  <script src="src/heroes/Warrior.js"></script>
-  <script src="src/heroes/Mage.js"></script>
-  <script src="src/heroes/Archer.js"></script>
+  <script src="src/heroes/HeroKit.js" defer></script>
+  <script src="src/heroes/Warrior.js" defer></script>
+  <script src="src/heroes/Mage.js" defer></script>
+  <script src="src/heroes/Archer.js" defer></script>
 
-  <script src="src/systems/MatchStats.js"></script>
-  <script src="src/systems/Economy.js"></script>
-  <script src="src/systems/ItemPicks.js"></script>
-  <script src="src/systems/Ascension.js"></script>
-  <script src="src/systems/Relics.js"></script>
-  <script src="src/systems/Player.js"></script>
-  <script src="src/systems/BuildSystem.js"></script>
-  <script src="src/systems/WaveManager.js"></script>
-  <script src="src/systems/MapEvents.js"></script>
-  <script src="src/systems/Commands.js"></script>
-  <script src="src/systems/NetProtocol.js"></script>
-  <script src="src/systems/NetClient.js"></script>
-  <script src="src/systems/NetWorld.js"></script>
+  <script src="src/systems/MatchStats.js" defer></script>
+  <script src="src/systems/Economy.js" defer></script>
+  <script src="src/systems/ItemPicks.js" defer></script>
+  <script src="src/systems/Ascension.js" defer></script>
+  <script src="src/systems/Relics.js" defer></script>
+  <script src="src/systems/Player.js" defer></script>
+  <script src="src/systems/BuildSystem.js" defer></script>
+  <script src="src/systems/WaveManager.js" defer></script>
+  <script src="src/systems/MapEvents.js" defer></script>
+  <script src="src/systems/Commands.js" defer></script>
+  <script src="src/systems/NetProtocol.js" defer></script>
+  <script src="src/systems/NetClient.js" defer></script>
+  <script src="src/systems/NetWorld.js" defer></script>
 
-  <script src="src/scenes/MenuScene.js"></script>
-  <script src="src/scenes/LoadingScene.js"></script>
-  <script src="src/scenes/GameScene.js"></script>
-  <script src="src/scenes/UIScene.js"></script>
-  <script src="src/scenes/GameOverScene.js"></script>
-  <script src="src/scenes/WikiScene.js"></script>
-  <script src="src/scenes/LobbyScene.js"></script>
+  <script src="src/scenes/MenuScene.js" defer></script>
+  <script src="src/scenes/LoadingScene.js" defer></script>
+  <script src="src/scenes/GameScene.js" defer></script>
+  <script src="src/scenes/UIScene.js" defer></script>
+  <script src="src/scenes/GameOverScene.js" defer></script>
+  <script src="src/scenes/WikiScene.js" defer></script>
+  <script src="src/scenes/LobbyScene.js" defer></script>
 
-  <script src="src/sim/SimRecorder.js"></script>
-  <script src="src/sim/SimBot.js"></script>
-  <script src="src/sim/SimReport.js"></script>
-  <script src="src/sim/SimRunner.js"></script>
-  <script src="src/scenes/MapEditorScene.js"></script>
+  <script src="src/sim/SimRecorder.js" defer></script>
+  <script src="src/sim/SimBot.js" defer></script>
+  <script src="src/sim/SimReport.js" defer></script>
+  <script src="src/sim/SimRunner.js" defer></script>
+  <script src="src/scenes/MapEditorScene.js" defer></script>
 
-  <script src="src/main.js"></script>
+  <script src="src/main.js" defer></script>
+  <script>
+    document.querySelectorAll('script[src]').forEach(s => {
+      s.addEventListener('load', () => BootLoader.scriptLoaded(s));
+      s.addEventListener('error', () => BootLoader.fail('Falha ao carregar ' + s.getAttribute('src') + '. Verifique sua conexão.'));
+    });
+  </script>
 </body>
 </html>

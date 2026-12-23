@@ -30,6 +30,7 @@ const CONFIG = {
     heroH: 56,          // ...and height (the playfield ends at its top edge)
     chipLift: 22,       // world px a building's upgrade chip floats above its head (headY)
     loadingTime: 1.0,   // s the loading screen's bar takes to fill before GameScene starts
+    transitionTime: 0.35, // s the loading screen takes for the other transitions (to the menu, lobby or map editor)
     minimapInterval: 0.07, // s between minimap Graphics redraws (~14 Hz)
     pickGuard: 0.35,    // s the level-up cards ignore keys and clicks after they appear or one is used; same for a tower's A / B after an upgrade click
     pickRadius: 200,    // world px search radius around cursor when picking an enemy

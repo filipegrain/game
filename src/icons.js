@@ -93,14 +93,17 @@ const Icons = {
   },
 
   // Decodes every icon; main.js boots the game when this resolves.
-  preload() {
-    return Promise.all(Object.keys(this.info).map(async id => {
+  preload(onProgress) {   // onProgress(done, total) after each one
+    const ids = Object.keys(this.info);
+    let done = 0;
+    return Promise.all(ids.map(async id => {
       try {
         const img = new Image();
         img.src = 'data:image/svg+xml,' + encodeURIComponent(this.svg(id));
         await img.decode();
         this.images[id] = img;
       } catch (err) { console.error('[icons] could not draw', id, err); }
+      finally { if (onProgress) onProgress(++done, ids.length); }
     }));
   },
 

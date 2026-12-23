@@ -354,11 +354,13 @@ class NetWorld {
     if (k[3] !== keep.level) { keep.level = k[3]; keep.redraw(); }
   }
 
-  // [wave, next in (-1: on), enemies, enraged, next wave (0: none), its bosses, spawning lanes (bits)]
+  // [wave, next in (-1: on), enemies, enraged, next wave (0: none), its bosses, spawning lanes (bits), modifier (0: none)]
   applyWaves(w) {
     const wv = this.sc.waves;
     wv.wave = w[0];
     wv.nextIn = w[1] < 0 ? null : w[1];
+    wv.enraged = !!w[3];
+    wv.modifier = w[7] || null;
     wv.next = w[4] ? { n: w[4], bossList: new Array(w[5]).fill(null) } : null;
     wv.queues.forEach((q, i) => { q.items = (w[6] >> i) & 1 ? [null] : []; });
   }

@@ -49,7 +49,7 @@ class LoadingScene extends Phaser.Scene {
       g.fillStyle(0x111827, 1); g.fillRect(tx, y, 520, 70);
       g.lineStyle(2, def.ult ? ULT_STYLE.accent : 0x374151, 1); g.strokeRect(tx, y, 520, 70);
       g.fillStyle(0x1a2030, 1); g.fillRoundedRect(tx + 13, y + 11, 48, 48, 6);
-      drawSkillIcon(g, def, tx + 37, y + 35, 16);
+      Icons.add(this, tx + 37, y + 35, id, 38);
       this.add.text(tx + 504, y + 10, SKILL_KEYS[i], { fontFamily: FONT, fontSize: '20px', color: '#0f131a', fontStyle: 'bold', backgroundColor: def.ult ? ULT_STYLE.css : '#ffd23f', padding: { x: 8, y: 2 } }).setOrigin(1, 0);
       this.add.text(tx + 76, y + 9, def.name + (def.ult ? '  ·  SUPREMA' : ''), { fontFamily: FONT, fontSize: '18px', color: def.ult ? ULT_STYLE.css : '#ffffff', fontStyle: 'bold' });
       this.add.text(tx + 76, y + 34, def.desc, { fontFamily: FONT, fontSize: '11px', color: '#b9c3d1', wordWrap: { width: 380 }, maxLines: 2 });

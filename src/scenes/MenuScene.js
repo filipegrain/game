@@ -288,13 +288,12 @@ class MenuScene extends Phaser.Scene {
 
   // Shared card frame for all 6 abilities in the grid: icon, name and subtitle on top, base description in the middle,
   // and two footer rows anchored to the bottom so taller cards give the description the extra room.
-  makeAbilityCard(L, { def, badge, badgeColor, stroke, sub, subColor, rows }, x, y, W, H) {
+  makeAbilityCard(L, { def, icon, badge, badgeColor, stroke, sub, subColor, rows }, x, y, W, H) {
     const r = this.add.rectangle(x, y, W, H, CARD_BG).setOrigin(0).setStrokeStyle(3, stroke);
     const g = this.add.graphics();
     g.fillStyle(0x1a2030, 1); g.fillRoundedRect(x + 14, y + 12, 40, 40, 6);
-    drawSkillIcon(g, def, x + 34, y + 32, 13);
     const tag = this.add.text(x + W - 12, y + 11, badge, { fontFamily: FONT, fontSize: '17px', color: '#0f131a', fontStyle: 'bold', backgroundColor: badgeColor, padding: { x: 7, y: 1 } }).setOrigin(1, 0);
-    L.add([r, g, tag]);
+    L.add([r, g, Icons.add(this, x + 34, y + 32, icon, 32), tag]);
     L.add(this.add.text(x + 62, y + 9, def.name, { fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold', wordWrap: { width: W - 108 } }));
     L.add(this.add.text(x + 64, y + 30, sub, { fontFamily: FONT, fontSize: '10px', color: subColor }));
 
@@ -317,7 +316,7 @@ class MenuScene extends Phaser.Scene {
     const key = def.ult ? ULT_KEY : REGULAR_KEYS[regular.indexOf(id)];
     const how = def.cast === 'aim' ? 'Mirada' : 'Instantânea';
     this.makeAbilityCard(L, {
-      def, badge: key || '', badgeColor: def.ult ? ULT_STYLE.css : '#ffd23f',
+      def, icon: id, badge: key || '', badgeColor: def.ult ? ULT_STYLE.css : '#ffd23f',
       stroke: def.ult ? ULT_STYLE.accent : 0x374151,
       sub: (def.ult ? 'SUPREMA · ' : '') + how + ' · ' + def.cd + 's' + (def.utility ? ' · utilidade' : ''),
       subColor: def.ult ? ULT_STYLE.css : '#9ca3af',
@@ -335,7 +334,7 @@ class MenuScene extends Phaser.Scene {
     const pd = CONFIG.passives[hero], every = CONFIG.heroCommon.passiveEvery, maxLv = CONFIG.waves.finalWave;
     const maxRank = Hero.passiveStats(hero, maxLv).rank, color = Hero.passiveColor(hero);
     this.makeAbilityCard(L, {
-      def: pd, badge: 'P', badgeColor: color, stroke: pd.color,
+      def: pd, icon: pd.id, badge: 'P', badgeColor: color, stroke: pd.color,
       sub: `PASSIVA · melhora a cada ${every} nv`, subColor: color,
       rows: [
         { head: 'NÍVEL 1 (BASE)', color: '#9ca3af', text: Hero.passiveSummary(hero, 1) },
@@ -347,7 +346,7 @@ class MenuScene extends Phaser.Scene {
   makeJetpackCard(L, x, y, W, H) {
     const J = CONFIG.jetpack;
     this.makeAbilityCard(L, {
-      def: J, badge: NATIVE_KEY, badgeColor: NATIVE_STYLE.css, stroke: NATIVE_STYLE.rim,
+      def: J, icon: 'jetpack', badge: NATIVE_KEY, badgeColor: NATIVE_STYLE.css, stroke: NATIVE_STYLE.rim,
       sub: `NATIVA · Instantânea · ${J.cd}s`, subColor: NATIVE_STYLE.css,
       rows: [
         { head: 'DESLOCAMENTO', color: NATIVE_STYLE.css, text: `${String(J.speedMul).replace('.', ',')}× veloc. · ${J.duration}s de voo · ignora terreno` },

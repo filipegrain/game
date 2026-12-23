@@ -856,7 +856,7 @@ class GameScene extends Phaser.Scene {
         if (e.elite.lt) g.strokeEllipse(e.x, e.y, (e.radius + 10) * 2, (e.radius + 10) * 1.2);
         if (e.shieldHp > 0) { g.lineStyle(2, CONFIG.elites.types.shielded.color, 0.45); g.strokeCircle(e.x, bodyY(e), e.radius + 3); }
       }
-      if (e.hp < e.maxHp || e.isBoss || (e.elite && e.elite.lt)) bar(e.x, headY(e) - 8, e.isBoss ? 84 : Math.max(20, e.radius * 2.2), e.isBoss ? 6 : e.elite ? 4 : 2, e.hp / e.maxHp, e.isBoss ? 0xff3030 : 0xe04040);
+      if (e.hp < e.maxHp || e.isBoss || e.elite) bar(e.x, headY(e) - 8, e.barWidth, e.isBoss ? 6 : e.elite ? 4 : 2, e.hp / e.maxHp, e.isBoss ? 0xff3030 : 0xe04040);
       if (e.stunned) { g.fillStyle(e.status.frozen ? 0x9fe9ff : 0xffd23f, 1); g.fillCircle(e.x - 5, headY(e) - 14, 2.5); g.fillCircle(e.x + 5, headY(e) - 14, 2.5); }
       if (e.status.tauntT > 0) { g.fillStyle(0xffb347, 1); g.fillRect(e.x - 1.5, headY(e) - 20, 3, 7); g.fillRect(e.x - 1.5, headY(e) - 11, 3, 2.5); }
     }

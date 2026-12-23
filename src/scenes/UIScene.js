@@ -62,7 +62,7 @@ const OFFERS = [
       return {
         name: base.name, tag: 'Nível ' + TIER_ROMAN[tier] + ' → ' + TIER_ROMAN[tier + 1], sub: up.name, body: up.desc,
         tip: base.name + '  →  ' + up.name + '\n' + up.desc + '\n' + (tier === 0 ? 'Habilidade base' : 'Atual: ' + base.up[tier - 1].name),
-        icon: (g, x, y, r) => drawSkillIcon(g, base, x, y, r),
+        icon: base.id,
       };
     },
   },
@@ -75,7 +75,7 @@ const OFFERS = [
       const def = CONFIG.relics[choice];
       return {
         name: def.name, tag: '', sub: '', body: def.desc, tip: def.name + '\n' + def.desc,
-        icon: (g, x, y, r) => { g.fillStyle(def.color, 1).fillCircle(x, y, r); g.lineStyle(2, 0xffffff, 0.8).strokeCircle(x, y, r); },
+        icon: choice,
       };
     },
   },
@@ -91,7 +91,7 @@ const OFFERS = [
         sub: syn ? (syn.ready ? '✦ ATIVA: ' : '✦ Sinergia: ') + syn.name : '', body: ui.statLines(choice, lv + 1).join('\n'),
         tip: it.name + (lv ? '  Nv ' + lv + ' → ' + (lv + 1) : '  NOVO') + '\n' + ui.statLines(choice, lv + 1).join('\n') +
           (lv ? '\nAtual:\n' + ui.statLines(choice, lv).join('\n') : ''),
-        icon: (g, x, y, r) => ui.drawItemIcon(g, x, y, it, r),
+        icon: choice,
       };
     },
   },
@@ -132,7 +132,9 @@ class UIScene extends Phaser.Scene {
         const lanes = plan.bossList.map(b => (CONFIG.bosses[b.type].name + ' (' + (CONFIG.map.spawns[b.lane].name || '?') + ')').toUpperCase());
         this.banner('ONDA ' + n, lanes.join(' + '), '#ff5050', 2400);
       } else {
-        this.banner('ONDA ' + n, plan.count + ' Kaijus em todas as avenidas', '#ffffff');
+        const mod = plan.modifier && CONFIG.waves.modifiers.types[plan.modifier];
+        this.banner('ONDA ' + n, plan.count + ' Kaijus em todas as avenidas' + (mod ? '  ·  ' + mod.name : ''), '#ffffff', 1600,
+          [plan.modifier, plan.lieutenant && 'lieutenant'].filter(Boolean));
       }
     });
     on('waveCleared', (n, paid) => n >= CONFIG.waves.finalWave
@@ -252,11 +254,39 @@ class UIScene extends Phaser.Scene {
     this.rateText = this.text(108, mid, '', 11, '#9be76a', { fontStyle: 'bold' }).setOrigin(0, 0.5);
     this.waveText = this.text(180, mid, 'Onda 0', 13, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5);
     this.nextText = this.text(258, mid, '', 11, '#ff8a8a').setOrigin(0, 0.5);
+    // what makes the current wave special, after "Limpe a onda!" (updateWaveFx)
+    this.waveFx = [0, 1, 2].map(i => {
+      const img = this.add.image(352 + i * 24, mid, '__DEFAULT').setDepth(UI_DEPTH.content).setVisible(false).setData('id', '');
+      const z = this.add.zone(img.x - 12, 0, 24, H).setOrigin(0).setInteractive().setDepth(UI_DEPTH.content);
+      z.on('pointerover', () => { if (img.visible) this.showTip(() => this.waveFxTip(img.getData('id'))); });
+      z.on('pointerout', () => this.hideTip());
+      return img;
+    });
     this.keepBarG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.keepHpText = this.text(820, mid, '', 9, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
     const pauseTip = () => 'Menu, a partida continua (' + Keybinds.label('pause') + ' / Esc)';
     this.pauseBtn = this.button(1222, 2, 52, 20, 'MENU', () => this.togglePauseMenu(), { size: 10, tip: pauseTip });
     if (this.gs.online) this.netText = this.text(940, mid, '', 10, '#9ca3af', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+  }
+
+  // The current wave's modifier, a living lieutenant and the enrage, as icons in the top bar.
+  updateWaveFx() {
+    const wv = this.gs.waves, ids = [];
+    if (wv.modifier) ids.push(wv.modifier);
+    if (this.gs.enemies.some(e => e.alive && e.elite && e.elite.lt)) ids.push('lieutenant');
+    if (wv.enraged) ids.push('enrage');
+    this.waveFx.forEach((img, i) => {
+      const id = ids[i] || '';
+      if (img.getData('id') === id) return;
+      img.setData('id', id).setVisible(!!id);
+      if (id) Icons.set(img, id, 20);
+    });
+  }
+
+  waveFxTip(id) {
+    if (!id) return '';
+    const W = CONFIG.waves, def = { ...W.modifiers.types, enrage: W.enrage, lieutenant: CONFIG.elites.lieutenant }[id];
+    return def.name + ': ' + def.desc;
   }
 
   // Online: the snapshot rate and round trip in the top bar; a lost connection across the middle of the screen.
@@ -296,16 +326,23 @@ class UIScene extends Phaser.Scene {
     this.barsG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.hpText = this.text(X + 152, Y + 15, '', 10, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5).setDepth(UI_DEPTH.content + 2);
     this.ascText = this.text(X + 152, Y + 30, '', 8, '#d8b4fe').setOrigin(0.5);
+    const ultIdx = SKILL_KEYS.indexOf(ULT_KEY);
+    const tile = (k) => { const i = HUD_KEYS.indexOf(k); return { x: X + 254 + i * 38 + (i >= ultIdx ? 4 : 0), y: Y + 9, S: 36 }; };
     // a 36px tile per skill key (38px pitch); the ultimate (R) and everything after it sit a little apart, and the
     // native jetpack (D) has its own slot at the end (Hero.skillSlot resolves def/name for every key in HUD_KEYS)
-    this.skillG = this.add.graphics().setDepth(UI_DEPTH.content);
+    const tiles = this.add.graphics().setDepth(UI_DEPTH.content);
+    HUD_KEYS.forEach(k => {
+      const { def, native } = this.hero.skillSlot(k), { x, y, S } = tile(k);
+      tiles.fillStyle(native ? NATIVE_STYLE.tile : def.ult ? ULT_STYLE.tile : 0x2a3a5c, 1).fillRoundedRect(x, y, S, S, 5);
+      Icons.add(this, x + S / 2, y + 14, native ? 'jetpack' : def.id, 23).setDepth(UI_DEPTH.content);
+    });
+    this.skillG = this.add.graphics().setDepth(UI_DEPTH.content);   // over the icons: cooldown sweep, rims, pips
     this.skillPulse = {};
     this.skillDenied = {};
     this.skillUI = {};
-    const ultIdx = SKILL_KEYS.indexOf(ULT_KEY);
-    HUD_KEYS.forEach((k, i) => {
+    HUD_KEYS.forEach((k) => {
       const slot = this.hero.skillSlot(k), def = slot.def;
-      const sx = X + 254 + i * 38 + (i >= ultIdx ? 4 : 0), sy = Y + 9, S = 36;
+      const { x: sx, y: sy, S } = tile(k);
       this.skillPulse[k] = 0; this.skillDenied[k] = 0;
       const zone = this.add.zone(sx, sy, S, S).setOrigin(0).setInteractive().setDepth(UI_DEPTH.content);
       zone.on('pointerover', () => this.showTip(() => this.skillTip(k)));
@@ -323,8 +360,9 @@ class UIScene extends Phaser.Scene {
     for (let i = 0; i < HERO_ITEM_SLOTS; i++) {
       const ix = itemsX + i * 18, iy = Y + 19;
       this.ownedItemZone(ix, iy, 18, 18, i).setDepth(UI_DEPTH.content);
-      const lvT = this.text(ix + 9, iy + 9, '', 7, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5);
-      this.itemSlots.push({ x: ix, y: iy, lvT });
+      const icon = this.add.image(ix + 9, iy + 9, '__DEFAULT').setDepth(UI_DEPTH.content).setVisible(false);
+      const lvT = this.text(ix + 19, iy + 20, '', 8, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(1, 1);
+      this.itemSlots.push({ x: ix, y: iy, icon, lvT });
     }
   }
 
@@ -756,7 +794,7 @@ class UIScene extends Phaser.Scene {
     const { w, h, head } = PICK, c = this.add.container(0, head), bold = { fontStyle: 'bold' };
     const r = this.add.rectangle(0, 0, w, h, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
     const card = {
-      c, r, choice: null, key: '', tip: '', g: this.add.graphics(), badge: this.keyBadge(8, 8, 22),
+      c, r, choice: null, key: '', tip: '', g: this.add.graphics(), icon: this.add.image(w / 2, 43, '__DEFAULT'), badge: this.keyBadge(8, 8, 22),
       name: this.offerText(w / 2, 78, 16, '#ffffff', { ...bold, align: 'center', wordWrap: { width: w - 12 }, maxLines: 2 }).setOrigin(0.5, 0),
       tag: this.offerText(w / 2, 100, 14, '#7cf29a', bold).setOrigin(0.5, 0),
       sub: this.offerText(w / 2, 122, 13, '#ffffff', bold).setOrigin(0.5, 0),
@@ -765,7 +803,7 @@ class UIScene extends Phaser.Scene {
     this.onOfferClick(r, () => this.takeCard(card));
     r.on('pointerover', () => { r.setStrokeStyle(2, this.shown.color); this.showTip(() => card.tip); });
     r.on('pointerout', () => { r.setStrokeStyle(2, 0x3a4252); this.hideTip(); });
-    c.add([r, card.g, card.badge, card.name, card.tag, card.sub, card.body]);
+    c.add([r, card.g, card.icon, card.badge, card.name, card.tag, card.sub, card.body]);
     this.offerC.add(c);
     return card;
   }
@@ -862,7 +900,8 @@ class UIScene extends Phaser.Scene {
       card.sub.setText(sub).setColor(css);
       card.body.setText(body).setY(sub ? 148 : 128);
       card.g.clear();
-      icon(card.g, w / 2, 44, 23);
+      Icons.frame(card.g, icon, w / 2, 43, 58);
+      Icons.set(card.icon, icon, 38);
     });
     this.reroll.c.setVisible(!!def.reroll).setX(W / 2);
   }
@@ -880,19 +919,9 @@ class UIScene extends Phaser.Scene {
   // The wave banner and the death message make room for the cards: above and below them while they show.
   placeMessages() {
     const y = this.shown ? MESSAGE_Y.cards : MESSAGE_Y.normal;
-    this.bannerText.setY(y.banner);
+    for (const o of [this.bannerText, ...this.bannerIcons]) o.setY(y.banner);
     this.bannerSub.setY(y.sub);
     this.deathText.setY(y.death);
-  }
-
-  drawItemIcon(g, x, y, it, r) {
-    g.fillStyle(0x000000, 0.3); g.fillCircle(x + 2, y + 2, r + 3);
-    const pts = shapePoints(it.shape, r);
-    g.fillStyle(it.color, 1);
-    if (pts) g.fillPoints(pts.map(p => ({ x: p.x + x, y: p.y + y })), true);
-    else g.fillCircle(x, y, r);
-    g.lineStyle(1.5, 0xffffff, 0.6);
-    if (pts) g.strokePoints(pts.map(p => ({ x: p.x + x, y: p.y + y })), true); else g.strokeCircle(x, y, r);
   }
 
   // ------------------------------------------------------------------ victory -> endless choice modal
@@ -925,6 +954,7 @@ class UIScene extends Phaser.Scene {
     this.eventText = this.text(640, TOP_BAR + 18, '', 11, '#facc15', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.content + 1).setVisible(false);
     this.bannerText = this.text(640, MESSAGE_Y.normal.banner, '', 44, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5).setDepth(UI_DEPTH.window + 5).setAlpha(0);
     this.bannerSub = this.text(640, MESSAGE_Y.normal.sub, '', 18, '#e5e7eb', { stroke: '#000', strokeThickness: 4 }).setOrigin(0.5).setDepth(UI_DEPTH.window + 5).setAlpha(0);
+    this.bannerIcons = [0, 1].map(() => this.add.image(0, 0, '__DEFAULT').setDepth(UI_DEPTH.window + 5).setAlpha(0));   // left of the title
     this.hintText = this.text(640, 620, '', 14, '#ffffff', { stroke: '#000', strokeThickness: 4, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window);
     this.deathText = this.text(640, MESSAGE_Y.normal.death, '', 30, '#ff6b6b', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window);
     this.netLost = this.text(640, 380, '', 26, '#ff6b6b', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window + 6);
@@ -1010,12 +1040,16 @@ class UIScene extends Phaser.Scene {
     this.tweens.add({ targets: this.noticeText, alpha: 0, delay: dur, duration: 500 });
   }
 
-  banner(title, sub, color = '#ffffff', dur = 1600) {
+  banner(title, sub, color = '#ffffff', dur = 1600, icons = []) {
     this.bannerText.setText(title).setColor(color).setAlpha(1).setScale(1.4);
     this.bannerSub.setText(sub || '').setAlpha(1);
-    this.tweens.killTweensOf([this.bannerText, this.bannerSub]);
+    this.tweens.killTweensOf([this.bannerText, this.bannerSub, ...this.bannerIcons]);
+    this.bannerIcons.forEach((img, i) => {
+      img.setAlpha(icons[i] ? 1 : 0);
+      if (icons[i]) Icons.set(img, icons[i], 46).setPosition(640 - this.bannerText.width / 2 - 36 - i * 54, this.bannerText.y);
+    });
     this.tweens.add({ targets: this.bannerText, scale: 1, duration: 250, ease: 'Back.easeOut' });
-    this.tweens.add({ targets: [this.bannerText, this.bannerSub], alpha: 0, delay: dur, duration: 500 });
+    this.tweens.add({ targets: [this.bannerText, this.bannerSub, ...this.bannerIcons.slice(0, icons.length)], alpha: 0, delay: dur, duration: 500 });
   }
 
   createTooltip() {
@@ -1071,6 +1105,7 @@ class UIScene extends Phaser.Scene {
       ? (finalNext ? 'Onda final' : 'Onda ' + wv.next.n) + ' em ' + Math.max(0, Math.ceil(wv.nextIn)) + 's'
         + (finalNext ? '  CHEFE FINAL' : wv.next.bossList.length ? '  CHEFE' + (wv.next.bossList.length > 1 ? ' ×' + wv.next.bossList.length : '') : '')
       : 'Limpe a onda!');
+    this.updateWaveFx();
     const ev = gs.mapEvents && gs.mapEvents.current();
     this.eventBg.setVisible(!!ev); this.eventText.setVisible(!!ev);
     if (ev) {
@@ -1257,8 +1292,6 @@ class UIScene extends Phaser.Scene {
         const native = slot.native, def = slot.def, tier = slot.tier;
         const cd = slot.cd, cdMax = slot.cdMax;
         const x = u.sx, y = u.sy, S = u.S;
-        sg.fillStyle(native ? NATIVE_STYLE.tile : def.ult ? ULT_STYLE.tile : 0x2a3a5c, 1); sg.fillRoundedRect(x, y, S, S, 5);
-        drawSkillIcon(sg, def, x + S / 2, y + S / 2 - 5, 9);
         if (cd > 0) this.sweep(sg, x, y, S, cd / cdMax);
         if (!native && h.aiming === k) { sg.lineStyle(3, 0xffffff, 1); sg.strokeRoundedRect(x - 1, y - 1, S + 2, S + 2, 5); }
         const pulse = this.skillPulse[k];
@@ -1291,7 +1324,8 @@ class UIScene extends Phaser.Scene {
       ig.clear();
       this.itemSlots.forEach((sl, i) => {
         const key = owned[i];
-        if (key) this.drawItemIcon(ig, sl.x + 9, sl.y + 9, CONFIG.items[key], 7);
+        sl.icon.setVisible(!!key);
+        if (key) Icons.set(sl.icon, key, 17);
         else { ig.fillStyle(0x161a22, 1); ig.fillRect(sl.x + 1, sl.y + 1, 16, 16); }
       });
     }
@@ -1402,12 +1436,4 @@ class UIScene extends Phaser.Scene {
       this.drawEdgeMarker(g, edge, placed, EDGE_MARK.mate, 1, h.color, this.mateLabels[i], p.color);
     });
   }
-}
-
-// Skill icon from its config: [shape, colour] with a white rim (HUD and the skill card).
-function drawSkillIcon(g, def, x, y, r) {
-  g.save();
-  g.translateCanvas(x, y);
-  drawShape(g, def.icon[0], r, def.icon[1], { line: 2, lineColor: 0xffffff, lineAlpha: 0.9 });
-  g.restore();
 }

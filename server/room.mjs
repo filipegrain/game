@@ -155,9 +155,9 @@ function world(sc, perf) {
   const w = sc.waves, k = sc.keep, units = [...sc.enemies, ...sc.allies], s = {
     tick: sc.tick, time: round1(sc.stats.time),
     // wave, s to the next (-1: one is on), enemies alive, enraged, next wave's number (0: none) and boss count,
-    // lanes still spawning (bit per spawn)
-    w: [w.wave, w.nextIn == null ? -1 : round1(w.nextIn), sc.enemies.length, w.enrageMul > 1 ? 1 : 0, w.next ? w.next.n : 0,
-      w.next ? w.next.bossList.length : 0, w.queues.reduce((m, q, i) => m | (q.items.length ? 1 << i : 0), 0)],
+    // lanes still spawning (bit per spawn), its modifier (0: none)
+    w: [w.wave, w.nextIn == null ? -1 : round1(w.nextIn), sc.enemies.length, w.enraged ? 1 : 0, w.next ? w.next.n : 0,
+      w.next ? w.next.bossList.length : 0, w.queues.reduce((m, q, i) => m | (q.items.length ? 1 << i : 0), 0), w.modifier || 0],
     k: [k.id, Math.ceil(k.hp), Math.round(k.maxHp), k.level, k.maxLevel, k.invulnerable ? 1 : 0],
     h: sc.players.map(p => {
       const h = p.hero;

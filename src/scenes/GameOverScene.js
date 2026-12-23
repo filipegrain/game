@@ -132,7 +132,7 @@ class GameOverScene extends Phaser.Scene {
       const v = s.dmg.skills[id] || 0, def = CONFIG.skills[hero][id], casts = s.casts[id] || 0;
       const mvp = id === top && v > 0;
       this.row(p, (mvp ? '★ ' : '') + this.skillName(hero, id), fmtN(v), casts + '×',
-        { bar: t.spell > 0 ? v / t.spell : 0, barColor: def ? def.icon[1] : GO.team, labelColor: mvp ? GO.gold : GO.label });
+        { bar: t.spell > 0 ? v / t.spell : 0, barColor: def ? def.color : GO.team, labelColor: mvp ? GO.gold : GO.label });
     }
     const best = ids.filter(id => s.casts[id] && s.dmg.skills[id]).sort((a, b) => s.dmg.skills[b] / s.casts[b] - s.dmg.skills[a] / s.casts[a])[0];
     if (best) this.row(p, 'Melhor por uso', fmtN(s.dmg.skills[best] / s.casts[best]), this.skillName(hero, best).split(' ')[0]);

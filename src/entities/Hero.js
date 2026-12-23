@@ -10,7 +10,7 @@ const ULT_STYLE = { accent: 0xffb347, css: '#ffb347', tile: 0x4a2a1c, rim: 0xff8
 // Every mech's native skill (CONFIG.jetpack): fixed key, not part of SKILL_KEYS (never picked or ascended).
 const NATIVE_KEY = CONFIG.jetpack.key;
 const NATIVE_NOTE = NATIVE_KEY + ' · ' + CONFIG.jetpack.name + ' (nativa)';
-const NATIVE_STYLE = { tile: 0x123a46, rim: CONFIG.jetpack.icon[1], css: '#7dd3fc' };   // the native slot's HUD colours, wherever it is listed
+const NATIVE_STYLE = { tile: 0x123a46, rim: CONFIG.jetpack.color, css: '#7dd3fc' };   // the native slot's HUD colours, wherever it is listed
 const HUD_KEYS = [...SKILL_KEYS, NATIVE_KEY];   // every skill slot the HUD draws, in order (the native jetpack last)
 const HERO_KITS = { warrior: () => WarriorKit, mage: () => MageKit, archer: () => ArcherKit };   // kits load after Hero
 

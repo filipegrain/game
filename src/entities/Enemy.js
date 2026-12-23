@@ -39,6 +39,7 @@ class Enemy extends Unit {
     this.isSummon = false;
     this.summoner = null;
     this.label = null;
+    this.marks = null;       // browser, elites: the affix (and lieutenant) icons beside the health bar
   }
 
   // Elite or lieutenant (`lt`) with these affixes: CONFIG.elites multipliers, a bigger body, a label with the affix
@@ -68,6 +69,7 @@ class Enemy extends Unit {
       this.label = this.scene.add.text(this.x, this.y, name, {
         fontFamily: 'Arial Black, Arial', fontSize: lt ? '12px' : '10px', color: lt ? '#ffd0d0' : '#ffe2b0', stroke: '#000000', strokeThickness: 3,
       }).setOrigin(0.5, 1).setDepth(51).setVisible(!!lt);   // a plain elite's shows under the cursor (GameScene.drawOverlays)
+      this.marks = [...affixes, ...(lt ? ['lieutenant'] : [])].map(id => Icons.add(this.scene, this.x, this.y, id, CONFIG.view.icons.eliteMark).setDepth(50));
     }
   }
 
@@ -80,12 +82,20 @@ class Enemy extends Unit {
     return a;
   }
 
+  get barWidth() { return this.isBoss ? 84 : Math.max(20, this.radius * 2.2); }   // its health bar's (GameScene.drawOverlays)
+
   syncGfx() {
     super.syncGfx();
     if (this.label) this.label.setPosition(this.x, headY(this) - 15);
+    if (this.marks) {   // affixes to the left of the bar, the lieutenant's to its right
+      const size = CONFIG.view.icons.eliteMark, off = this.barWidth / 2 + size / 2 + 2, y = headY(this) - 6;
+      this.marks.forEach((m, i) => m.setPosition(i < this.elite.affixes.length ? this.x - off - i * (size + 1) : this.x + off, y));
+    }
   }
 
   destroy() {
+    if (this.marks) for (const m of this.marks) m.destroy();
+    this.marks = null;
     if (this.label) { this.label.destroy(); this.label = null; }
     super.destroy();
   }

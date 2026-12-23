@@ -129,6 +129,18 @@ const CONFIG = {
         archer: { skillAnim: 'spell', ground: 1.15 },
       },
     },
+    // Icons (src/icons.js): the frame of each category, drawn on the level-up cards and in the wiki, and the size of
+    // the marks beside an elite's health bar (world px).
+    icons: {
+      eliteMark: 14,
+      frames: {
+        skill: { shape: 'round', fill: 0x2a3a5c, rim: 0x5b7bb5 },
+        ult: { shape: 'round', fill: 0x4a2a1c, rim: 0xff8c2a },
+        module: { shape: 'hexagon', fill: 0x1f2a3b, rim: 0x64748b },
+        protocol: { shape: 'circle', fill: 0x0f3247, rim: 0x38bdf8 },
+        wave: { shape: 'octagon', fill: 0x3a1218, rim: 0xb91c1c },
+      },
+    },
     frozenTint: 0x9fe9ff,   // icy tint on frozen units (shape and sprite)
     structureFlash: 0x40180c,   // added to a structure's body when it takes damage
     // The golem (WORLD_SPRITES.units, tools/pixelart/build.mjs): static 2D pixel art with
@@ -297,12 +309,12 @@ const CONFIG = {
     modifiers: {
       from: 4, every: 2,
       types: {
-        frenzied: { name: 'Frenesi', desc: 'kaijus atacam e se movem mais rápido', rate: 1.35, speed: 1.12 },
-        armored: { name: 'Carapaça', desc: 'kaijus com blindagem reforçada', armor: 6 },
-        swarm: { name: 'Enxame', desc: 'o dobro de kaijus com metade da vida', count: 2, hp: 0.5, gold: 0.5 },
+        frenzied: { name: 'Frenesi', color: 0xff5a3c, desc: 'kaijus atacam e se movem mais rápido', rate: 1.35, speed: 1.12 },
+        armored: { name: 'Carapaça', color: 0xc08a5a, desc: 'kaijus com blindagem reforçada', armor: 6 },
+        swarm: { name: 'Enxame', color: 0xb06bff, desc: 'o dobro de kaijus com metade da vida', count: 2, hp: 0.5, gold: 0.5 },
       },
     },
-    enrage: { after: 150, perSec: 0.02 },   // a wave still alive after 150 s hits harder: +2% enemy damage per s past it
+    enrage: { name: 'Fúria', desc: 'kaijus causam mais dano a cada segundo', color: 0xef2d2d, after: 150, perSec: 0.02 },   // a wave still alive after 150 s hits harder: +2% enemy damage per s past it
     skipGoldMul: 2,            // manual skip pays this × the seconds left on the interval
     earlyHp: { mul: 0.30, holdWaves: 3, fadeToWave: 10 },   // waves 1-3 have +30% HP, fading linearly to +0% at wave 10
     baseCount: 20,             // enemies in wave 1 (all spawns together)
@@ -365,7 +377,7 @@ const CONFIG = {
   elites: {
     from: 5, chance: 0.03, perWave: 0.005, max: 0.14, affixes: 1,
     hp: 2.4, dmg: 1.3, gold: 4, scale: 1.3, knockResist: 2,
-    lieutenant: { name: 'Sub-Alfa (Tenente)', color: 0xff5050, from: 8, types: ['brute', 'grunt'], sprite: 'tenente', hp: 5, dmg: 1.5, gold: 12.5, scale: 1.8, affixes: 2, knockResist: 4, stunMul: 0.6 },
+    lieutenant: { name: 'Sub-Alfa (Tenente)', desc: 'um mini-chefe lidera uma das rotas', color: 0xff5050, from: 8, types: ['brute', 'grunt'], sprite: 'tenente', hp: 5, dmg: 1.5, gold: 12.5, scale: 1.8, affixes: 2, knockResist: 4, stunMul: 0.6 },
     types: {
       hasted: { name: 'Acelerado', color: 0xffd23f, speed: 1.35, rate: 1.35 },
       shielded: { name: 'Blindado', color: 0x60a5fa, shield: 0.6 },                 // a shield of this share of max HP soaks hits first
@@ -583,26 +595,25 @@ const CONFIG = {
     cd: 10, duration: 2, speedMul: 1.5, hover: 20, lift: 28,
     trail: 0.045, trailAlpha: 0.45, color: 0x38bdf8, landRing: 30,
     steerInterval: 0.05,   // online: s between cursor steering commands sent to the room
-    icon: ['hexagon', 0x38bdf8],
   },
 
   // Unique passive ability per mech (active from level 1; improves automatically every heroCommon.passiveEvery levels).
   passives: {
     warrior: {
-      id: 'kineticWave', name: 'Onda Cinética', color: 0xf97316, icon: ['circle', 0xf97316],
+      id: 'kineticWave', name: 'Onda Cinética', color: 0xf97316,
       chance: 0.22, chancePerRank: 0.04, maxChance: 0.46,
       dmgMul: 1.35, dmgMulPerRank: 0.30, maxDmgMul: 3.15,
       radius: 130, radiusPerRank: 10, maxRadius: 190, knock: 110,
       desc: 'Cada ataque básico tem chance de liberar uma onda de choque ao redor do mech, causando dano em área e empurrando todos os kaijus próximos. Melhora automaticamente a cada 5 níveis.',
     },
     mage: {
-      id: 'frostfire', name: 'Módulo Termo-Crio', color: 0x67e8f9, icon: ['circle', 0x67e8f9],
+      id: 'frostfire', name: 'Módulo Termo-Crio', color: 0x67e8f9,
       every: 4, dmgMul: 1.2, dmgMulPerRank: 0.55, maxDmgMul: 4.5,
       radius: 130, radiusPerRank: 10, maxRadius: 190, slow: 0.6, slowTime: 2,
       desc: 'A cada 4 ataques básicos, dispara uma explosão termo-crio no alvo que causa dano em área e desacelera os kaijus atingidos. Melhora automaticamente a cada 5 níveis.',
     },
     archer: {
-      id: 'tesla', name: 'Bobina Tesla', color: 0x7ee8ff, icon: ['diamond', 0x7ee8ff],
+      id: 'tesla', name: 'Bobina Tesla', color: 0x7ee8ff,
       chains: 1, chainsPerRank: 1, maxChains: 6,
       chainMul: 0.50, chainMulPerRank: 0.05, maxChainMul: 0.80, chainRange: 200,
       desc: 'Seus ataques básicos encadeiam raios elétricos para kaijus próximos causando dano elétrico. Melhora automaticamente a cada 5 níveis.',
@@ -615,7 +626,7 @@ const CONFIG = {
   // aim: indicator while aiming: 'circle' (range + radius), 'line' (range + width), 'cone' (range + arc),
   //      'target' (an enemy near the cursor within range), 'dash' (range).
   // Damage = skillDamage(damage) + adMul × attack damage. radius scales with skillScaling.radius, durations with .duration.
-  // icon: [shape, colour] for the HUD and the skill card. move: a movement skill.
+  // color: its icon's (the drawing is Icons.draw[id] in src/icons.js). move: a movement skill.
   // utility: deals little or no damage of its own (the sim report doesn't flag its low damage share).
   // knock values are knockback forces.
   skills: {
@@ -623,20 +634,20 @@ const CONFIG = {
       charge: {
         name: 'Propulsão Bruta', cast: 'aim', aim: 'dash', cd: 8, range: 320, speed: 1200, radius: 105, minDist: 80, damage: 95, adMul: 1.5, stun: 0.7, knock: 220, move: true,
         trailTime: 3, trailWidth: 75, trailHaste: 1.3, trailHasteTime: 1.5, trailMinDist: 20, trailTick: 0.25,
-        icon: ['triangle', 0x9cc8ff], desc: 'Avança na direção do cursor atacando em área todos os kaijus ao redor durante o trajeto. Deixa um rastro de vanguarda por 3s que acelera aliados em +30%.',
+        color: 0x9cc8ff, desc: 'Avança na direção do cursor atacando em área todos os kaijus ao redor durante o trajeto. Deixa um rastro de vanguarda por 3s que acelera aliados em +30%.',
         up: [{ name: 'Aríete de Vanguarda', desc: 'Aumenta o raio do ataque em área durante o avanço para 135px, +25% de dano e o rastro também concede +20% de velocidade de ataque a aliados.', radius: 135, damage: 120, adMul: 1.85, trailAtkSpeed: 0.2 },
         { name: 'Onda de Impacto', desc: 'A propulsão termina com uma onda de choque de 160px que atordoa; cada kaiju atingido reduz 0,5s da recarga, até metade dela.', shockRadius: 160, shockStun: 0.7, shockKnock: 260, shockMul: 0.7, cdRefund: 0.5, refundCap: 0.5 }]
       },
       taunt: {
         name: 'Grito de Desafio', anim: 'block', cast: 'instant', cd: 13, radius: 220, duration: 3.5, armor: 10, atkSpeed: 0.25, vuln: 0.15, allyArmor: 6, allyShield: 0.10, damage: 45, adMul: 0.6, utility: true,
-        icon: ['hexagon', 0xffb347], desc: 'Provoca kaijus próximos a atacarem você por 3,5s (+15% de vulnerabilidade). Ganha +10 de armadura e +25% de velocidade de ataque; aliados próximos ganham +6 de armadura e escudo de 10% da vida.',
+        color: 0xffb347, desc: 'Provoca kaijus próximos a atacarem você por 3,5s (+15% de vulnerabilidade). Ganha +10 de armadura e +25% de velocidade de ataque; aliados próximos ganham +6 de armadura e escudo de 10% da vida.',
         up: [{ name: 'Blindagem de Esquadrão', desc: 'Raio 300px, duração 4,5s, +15 de armadura, +20% vulnerabilidade nos inimigos; aliados ganham +10 de armadura e escudo de 14%.', radius: 300, duration: 4.5, armor: 15, vuln: 0.2, allyArmor: 10, allyShield: 0.14 },
         { name: 'Retaliação Sísmica', desc: 'Enquanto ativo, pulsa a cada 1,2s causando dano de impacto em área e curando aliados próximos em 1,5% da vida máxima.', pulseEvery: 1.2, pulseRadius: 210, pulseDamage: 55, pulseAdMul: 0.8, pulseKnock: 120, pulseHeal: 0.015 }]
       },
       banner: {
         name: 'Sinalizador Tático', anim: 'block', cast: 'aim', aim: 'circle', cd: 18, range: 400, radius: 190, duration: 8, atkSpeed: 0.5, vuln: 0.3,
         stompEvery: 2, stompRadius: 160, stompDamage: 50, stompAdMul: 0.8, stompStun: 0, stompKnock: 120,
-        icon: ['square', 0xffd23f], desc: 'Planta um sinalizador por 8s: você e os mechs aliados dentro atacam 50% mais rápido, kaijus recebem 30% mais dano e o pulso sísmico acerta o chão a cada 2s.',
+        color: 0xffd23f, desc: 'Planta um sinalizador por 8s: você e os mechs aliados dentro atacam 50% mais rápido, kaijus recebem 30% mais dano e o pulso sísmico acerta o chão a cada 2s.',
         up: [{ name: 'Campo de Batalha', desc: 'Kaijus dentro ficam 35% mais lentos, aliados curam 2% da vida máxima por segundo e +25% de raio.', radius: 240, slow: 0.65, allyHeal: 0.02 },
         { name: 'Protocolo Comando', desc: 'O sinalizador acompanha você como aura e pulsa a cada 1,5s, mais forte e mais longe, atordoando por 0,3s.', aura: true, stompEvery: 1.5, stompRadius: 200, stompDamage: 80, stompAdMul: 1.1, stompStun: 0.3, stompKnock: 220 }]
       },
@@ -644,7 +655,7 @@ const CONFIG = {
       // attacks keep going while it spins; `pull` (tier III) drags enemies inside toward the warrior, px/s.
       whirlwind: {
         name: 'Ciclone de Plasma', ult: true, cast: 'instant', cd: 25, radius: 120, duration: 4, tick: 0.25, adMul: 0.85, moveMul: 0.8, knock: 25, weaken: 0.2, weakenTime: 0.8,
-        icon: ['circle', 0x7ee8ff], desc: 'Gira por 4s, atingindo kaijus ao redor quatro vezes por segundo e reduzindo em 20% o dano que eles causam a outros aliados. Seus ataques básicos continuam.',
+        color: 0x7ee8ff, desc: 'Gira por 4s, atingindo kaijus ao redor quatro vezes por segundo e reduzindo em 20% o dano que eles causam a outros aliados. Seus ataques básicos continuam.',
         up: [{ name: 'Turbina Extrema', desc: 'O giro alcança 30% mais longe e dura 6s.', radius: 145, duration: 6 },
         { name: 'Vórtice de Aço', desc: 'O ciclone puxa os kaijus para dentro e você se move em velocidade máxima.', pull: 170, moveMul: 1 }]
       },
@@ -652,25 +663,25 @@ const CONFIG = {
     mage: {
       lightning: {
         name: 'Arco Tesla', cast: 'aim', aim: 'target', cd: 5.5, range: 560, damage: 440, adMul: 1.6, jumps: 10, jumpRange: 240, falloff: 0.9, allyAtkSpeed: 0.15, allyBuffTime: 2.5, allyBuffRadius: 120, allyRelays: 3,
-        icon: ['triangle', 0x7ee8ff], desc: 'Dispara um arco elétrico que salta entre até 11 kaijus. Pode saltar através de aliados para estender o alcance e energiza aliados próximos (+15% vel. de ataque por 2,5s).',
+        color: 0x7ee8ff, desc: 'Dispara um arco elétrico que salta entre até 11 kaijus. Pode saltar através de aliados para estender o alcance e energiza aliados próximos (+15% vel. de ataque por 2,5s).',
         up: [{ name: 'Tempestade de Íons', desc: 'Mais quatro saltos com maior alcance; kaijus atingidos ficam lentos.', jumps: 14, jumpRange: 320, slow: 0.7, slowTime: 1 },
         { name: 'Nuvem Ionizada', desc: 'Uma nuvem elétrica permanece sobre o último alvo, atingindo até 3 kaijus próximos por 3,5s.', cloudTime: 3.5, cloudRange: 230, cloudEvery: 0.4, cloudMul: 0.45, cloudTargets: 3 }]
       },
       wall: {
         name: 'Parede de Plasma', anim: 'spell2', cast: 'aim', aim: 'wall', cd: 11, range: 500, length: 220, thick: 36, duration: 5, dps: 82, tick: 0.4, slow: 0.45, slowLinger: 0.35, root: 0.55, ampMul: 0.15, allyHaste: 1.3, allyHasteTime: 2, allyShield: 0.1, allyShieldTime: 2.5, allyShieldCd: 2.0,
-        icon: ['hexagon', 0xe879f9], desc: 'Ergue uma parede de plasma por 5s: kaijus sofrem breve enraizamento (0,55s) ao primeiro contato, dano por segundo e 55% de lentidão. Projéteis aliados que a cruzam ganham +15% de dano e queimadura; aliados ganham velocidade e escudo.',
+        color: 0xe879f9, desc: 'Ergue uma parede de plasma por 5s: kaijus sofrem breve enraizamento (0,55s) ao primeiro contato, dano por segundo e 55% de lentidão. Projéteis aliados que a cruzam ganham +15% de dano e queimadura; aliados ganham velocidade e escudo.',
         up: [{ name: 'Barreira Hipercarregada', desc: 'Parede maior (300px), dura 7s, enraíza por 0,75s, desacelera em 65% e amplifica projéteis aliados em +25%.', length: 300, duration: 7, root: 0.75, slow: 0.35, ampMul: 0.25 },
         { name: 'Ruptura de Plasma', desc: 'Kaijus na parede recebem +20% de vulnerabilidade; ao expirar, a parede explode causando dano em área e 0,5s de atordoamento.', vuln: 0.2, eruptMul: 2.2, eruptStun: 0.5, eruptPad: 50 }]
       },
       pool: {
         name: 'Vazamento Tóxico', cast: 'aim', aim: 'circle', cd: 10, range: 450, radius: 115, duration: 5, dps: 48, tick: 0.5, slow: 0.7,
-        icon: ['circle', 0x7cd63c], desc: 'Contamina o solo por 5s: dano contínuo e desaceleração de 30%.',
+        color: 0x7cd63c, desc: 'Contamina o solo por 5s: dano contínuo e desaceleração de 30%.',
         up: [{ name: 'Mancha Corrosiva', desc: 'A poça desliza em direção ao kaiju mais próximo e a lentidão persiste após sair.', creep: 45, linger: 2 },
         { name: 'Ruptura Química', desc: 'Kaijus abatidos dentro da área geram poças menores; a poça explode ao expirar.', bloom: true, bloomRadius: 0.5, bloomTime: 2, erupt: 1.4, eruptSlowTime: 2 }]
       },
       meteor: {
         name: 'Bombardeio Orbital', ult: true, anim: 'spell2', cast: 'aim', aim: 'circle', cd: 22, range: 620, radius: 150, warn: 0.55, damage: 400, adMul: 1.5, knock: 220, burnDps: 65, burnTime: 3, tick: 0.5,
-        icon: ['circle', 0xff5030], desc: 'Um projétil orbital telegrafado por 0,55s. Dano em área massivo e o solo arde em plasma por 3s.',
+        color: 0xff5030, desc: 'Um projétil orbital telegrafado por 0,55s. Dano em área massivo e o solo arde em plasma por 3s.',
         up: [{ name: 'Chuva Orbital', desc: 'Três bombardeios caem em sequência ao redor do alvo.', shower: 3, showerDelay: 0.3, showerMul: 0.7, showerRadius: 0.75 },
         { name: 'Extinção', desc: 'A cratera entra em erupção mais duas vezes, marcando sobreviventes para receber +25% de dano.', eruptions: 2, eruptionDelay: 0.9, scorch: 0.25, scorchTime: 3 }]
       },
@@ -678,25 +689,25 @@ const CONFIG = {
     archer: {
       volley: {
         name: 'Salva de Mísseis', cast: 'aim', aim: 'cone', cd: 5.5, range: 520, arc: 0.9, arrows: 13, speed: 1300, damage: 70, adMul: 1.15, pierce: 2,
-        icon: ['triangle', 0xfacc15], desc: 'Dispara um leque de 13 micromísseis em cone; cada um atravessa até dois kaijus.',
+        color: 0xfacc15, desc: 'Dispara um leque de 13 micromísseis em cone; cada um atravessa até dois kaijus.',
         up: [{ name: 'Salva Tripla', desc: 'Dispara três salvas em sequência rápida, cada uma mais aberta.', bursts: 3, burstDelay: 0.3, burstArc: 0.22 },
         { name: 'Anel Balístico', desc: 'Os disparos saem em círculo completo e atravessam quatro kaijus.', ring: true, ringStagger: 0.13, arrows: 20, pierce: 4 }]
       },
       rain: {
         name: 'Chuva de Fragmentação', cast: 'aim', aim: 'circle', cd: 12, range: 560, radius: 140, duration: 3, dps: 40, tick: 0.25, slow: 0.6,
-        icon: ['hexagon', 0xa3e635], desc: 'Satura uma área com projéteis de fragmentação por 3s, ferindo e desacelerando tudo dentro.',
+        color: 0xa3e635, desc: 'Satura uma área com projéteis de fragmentação por 3s, ferindo e desacelerando tudo dentro.',
         up: [{ name: 'Bombardeio Duplo', desc: 'Uma segunda barragem menor persegue o kaiju mais próximo.', twin: true, twinRadius: 0.6, twinChase: 420, twinSpeed: 130, twinMul: 0.7 },
         { name: 'Chuva de Aço', desc: 'A zona cresce 50% e termina com uma salva massiva que empurra todos os kaijus.', grow: 0.5, finale: true, finaleKnock: 260, finaleRadius: 1.15, finaleMul: 4 }]
       },
       trap: {
         name: 'Mina Terrestre', cast: 'aim', aim: 'circle', cd: 5, range: 420, radius: 110, trigger: 34, arm: 0.3, life: 60, max: 3, damage: 155, root: 1.5, markVuln: 0.2, markTime: 4,
-        icon: ['square', 0xf97316], desc: 'Instala uma mina (até 3). Ao detonar, prende kaijus próximos e aplica Marca de Alvo (+20% de dano recebido de qualquer aliado por 4s).',
+        color: 0xf97316, desc: 'Instala uma mina (até 3). Ao detonar, prende kaijus próximos e aplica Marca de Alvo (+20% de dano recebido de qualquer aliado por 4s).',
         up: [{ name: 'Submunições', desc: 'A mina espalha três cargas secundárias que detonam 0,25s depois.', cluster: 3, clusterRadius: 90, clusterDelay: 0.25, clusterOffset: 55, clusterMul: 0.45 },
         { name: 'Rede de Demolição', desc: 'Uma mina detona todas as minas armadas e as explosões deixam o solo incendiado.', network: true, scorchTime: 3, scorchDps: 40 }]
       },
       rapid: {
         name: 'Sobrecarga Balística', ult: true, cast: 'instant', cd: 26, duration: 7, atkSpeed: 1.2, dmgBonus: 0.35, moveMul: 0.5, auraRadius: 240, auraTick: 0.35, auraLinger: 0.5, allyAtkSpeed: 0.2, utility: true,
-        icon: ['circle', 0xfde047], desc: 'Aumenta em 120% a cadência e em 35% o dano por 7s, permitindo atirar em movimento, mas reduz sua velocidade pela metade. Aliados próximos ganham +20% de velocidade de ataque.',
+        color: 0xfde047, desc: 'Aumenta em 120% a cadência e em 35% o dano por 7s, permitindo atirar em movimento, mas reduz sua velocidade pela metade. Aliados próximos ganham +20% de velocidade de ataque.',
         up: [{ name: 'Fogo Supressor', desc: 'Seus disparos desaceleram, a Sobrecarga dura 2s a mais e o alcance da aura aliada aumenta para 300px.', duration: 9, suppress: 0.7, suppressTime: 1, auraRadius: 300 },
         { name: 'Tempestade de Chumbo', desc: 'Cada ataque dispara projéteis perfurantes em mais três kaijus próximos; a aura concede +30% vel. de ataque e +6 armadura a aliados.', multi: 3, allyAtkSpeed: 0.3, allyArmor: 6, multiRange: 340, multiSpeed: 1300, multiDist: 520, multiMul: 0.85, multiPierce: 2 }]
       },
@@ -808,17 +819,17 @@ const CONFIG = {
   // stats: per item level, summed by Hero.recalcStats and capped by itemCaps.
   // effect: per-item behaviour settings that do not scale with item level (read by the entity that implements it).
   items: {
-    sword: { name: 'Lâmina de Titânio', color: 0xc0c6d0, shape: 'triangle', heroes: ['warrior', 'archer'], stats: { itemDamage: 28 } },   // itemDamage: capped attack damage
-    gloves: { name: 'Servomotores Rápidos', color: 0xf2c14e, shape: 'circle', stats: { attackSpeed: 0.3, attackCdr: 0.05 } },   // attackCdr: s off Q/W/E cooldowns per basic attack
-    stalker: { name: 'Propulsores Costeiros', color: 0x38bdf8, shape: 'square', stats: { speed: 25, critChance: 0.12 } },
-    edge: { name: 'Mira Crítica', color: 0xfb7185, shape: 'triangle', stats: { critDamage: 0.3 } },
-    aegis: { name: 'Escudo Égide', color: 0x93c5fd, shape: 'hexagon', heroes: ['warrior'], stats: { armor: 10, hp: 180, shield: 0.09, thorns: 0.2 }, effect: { recharge: 12, minRecharge: 2 } },
-    bloodstone: { name: 'Nanorrobôs de Reparo', color: 0xef4444, shape: 'diamond', heroes: ['warrior'], stats: { hp: 150, hpRegen: 7, damage: 14, killHeal: 0.016 } },
-    hourglass: { name: 'Resfriador de Núcleo', color: 0xe8d9a0, shape: 'hexagon', stats: { cdr: 0.09 } },
-    fang: { name: 'Sifão Bioenergético', color: 0xb0213a, shape: 'triangle', stats: { lifesteal: 0.07, skillLifesteal: 0.02 } },   // lifesteal: basic attacks; skillLifesteal: skill hits
-    spellblade: { name: 'Capacitor de Pulso', color: 0xc084fc, shape: 'triangle', heroes: ['warrior', 'mage'], stats: { spellblade: 1 }, effect: { window: 4 } },
-    sigil: { name: 'Amplificador de Plasma', color: 0xc77dff, shape: 'circle', stats: { skillDamage: 0.24 } },
-    ward: { name: 'Barreira de Pulso', color: 0x818cf8, shape: 'square', heroes: ['mage', 'archer'], stats: { hp: 60, ward: 0.08 }, effect: { time: 3 } },   // each skill cast: a ward x max HP shield for time s
+    sword: { name: 'Lâmina de Titânio', color: 0xc0c6d0, heroes: ['warrior', 'archer'], stats: { itemDamage: 28 } },   // itemDamage: capped attack damage
+    gloves: { name: 'Servomotores Rápidos', color: 0xf2c14e, stats: { attackSpeed: 0.3, attackCdr: 0.05 } },   // attackCdr: s off Q/W/E cooldowns per basic attack
+    stalker: { name: 'Propulsores Costeiros', color: 0x38bdf8, stats: { speed: 25, critChance: 0.12 } },
+    edge: { name: 'Mira Crítica', color: 0xfb7185, stats: { critDamage: 0.3 } },
+    aegis: { name: 'Escudo Égide', color: 0x93c5fd, heroes: ['warrior'], stats: { armor: 10, hp: 180, shield: 0.09, thorns: 0.2 }, effect: { recharge: 12, minRecharge: 2 } },
+    bloodstone: { name: 'Nanorrobôs de Reparo', color: 0xef4444, heroes: ['warrior'], stats: { hp: 150, hpRegen: 7, damage: 14, killHeal: 0.016 } },
+    hourglass: { name: 'Resfriador de Núcleo', color: 0xe8d9a0, stats: { cdr: 0.09 } },
+    fang: { name: 'Sifão Bioenergético', color: 0xb0213a, stats: { lifesteal: 0.07, skillLifesteal: 0.02 } },   // lifesteal: basic attacks; skillLifesteal: skill hits
+    spellblade: { name: 'Capacitor de Pulso', color: 0xc084fc, heroes: ['warrior', 'mage'], stats: { spellblade: 1 }, effect: { window: 4 } },
+    sigil: { name: 'Amplificador de Plasma', color: 0xc77dff, stats: { skillDamage: 0.24 } },
+    ward: { name: 'Barreira de Pulso', color: 0x818cf8, heroes: ['mage', 'archer'], stats: { hp: 60, ward: 0.08 }, effect: { time: 3 } },   // each skill cast: a ward x max HP shield for time s
   },
   itemOrder: ['sword', 'gloves', 'hourglass', 'fang', 'aegis', 'bloodstone', 'stalker', 'edge', 'spellblade', 'sigil', 'ward'],
   itemPickCount: 4,   // offered per pick; items whose capped stats are all at itemCaps are never offered

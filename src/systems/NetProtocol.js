@@ -42,8 +42,8 @@ const NetEvents = (() => {
   return {
     notice: { send: (x, msg) => ({ to: x.actor, a: [msg] }) },   // a command's notices reach the player who sent it
     waveStart: {
-      send: (x, n, plan) => ({ a: [n, plan.count, plan.bossList.map(b => [b.type, b.lane])] }),
-      recv: (net, [n, count, bosses]) => [n, { count, bossList: bosses.map(([type, lane]) => ({ type, lane })) }],
+      send: (x, n, plan) => ({ a: [n, plan.count, plan.bossList.map(b => [b.type, b.lane]), plan.modifier || 0, plan.lieutenant ? 1 : 0] }),
+      recv: (net, [n, count, bosses, modifier, lieutenant]) => [n, { count, bossList: bosses.map(([type, lane]) => ({ type, lane })), modifier, lieutenant }],
     },
     waveCleared: { send: (x, n, paid) => ({ a: [n, paid] }) },   // paid: what each player got, by player id
     levelUp: {

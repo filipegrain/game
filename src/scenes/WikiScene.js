@@ -311,7 +311,7 @@ class WikiScene extends Phaser.Scene {
     return t;
   }
 
-  // The entry's picture inside the box: a unit on a ring, a structure, or a skill/item icon.
+  // The entry's picture inside the box: a unit on a ring, a structure, or framed icons (src/icons.js).
   picture(g, e, bx, by, bw, bh) {
     const box = Math.min(bw, bh), cx = bx + bw / 2, cy = by + bh / 2, P = e.pic;
     const fallback = () => { g.save(); g.translateCanvas(cx, cy); drawShape(g, e.shape || 'circle', box * 0.22, e.color, { line: 2, lineColor: 0xffffff, lineAlpha: 0.8 }); g.restore(); };
@@ -327,13 +327,13 @@ class WikiScene extends Phaser.Scene {
       if (!SPRITES.structures[P.structure] || !this.textures.exists(key)) return fallback();
       const m = box * 0.05;
       this.fitted(key, SpriteBank.structureStill(P.structure), cx, by + bh - m, bw - m * 2, bh - m * 2);
-    } else if (P.skill) {
-      drawSkillIcon(g, P.skill, cx, cy, box * 0.26);
-    } else if (P.item) {
-      g.save(); g.translateCanvas(cx, cy);
-      g.fillStyle(0x000000, 0.3); g.fillCircle(3, 3, box * 0.3);
-      drawShape(g, P.item.shape, box * 0.26, P.item.color, { line: 2, lineColor: 0xffffff, lineAlpha: 0.7 });
-      g.restore();
+    } else if (P.icons) {   // a synergy shows its two modules side by side
+      const n = P.icons.length, size = box * (n > 1 ? 0.43 : 0.8);
+      P.icons.forEach((id, i) => {
+        const x = cx + (i - (n - 1) / 2) * (size + 2);
+        Icons.frame(g, id, x, cy, size);
+        this.content.add(Icons.add(this, x, cy, id, size * 0.64));
+      });
     } else fallback();
   }
 
@@ -416,7 +416,7 @@ class WikiScene extends Phaser.Scene {
       { head: 'HABILIDADES  ·  ' + REGULAR_KEYS.join(' / '), text: names(regular) },
       { head: 'SUPREMA  ·  ' + ULT_KEY, text: names(ults), color: ULT_STYLE.css },
       { head: `PASSIVA  ·  NV ${pe} / ${pe * 2} / ${pe * 3}...`, text: pd.name + ' — ' + Hero.passiveSummary(k, 1), color: Hero.passiveColor(k) },
-      { head: 'NATIVA  ·  ' + NATIVE_KEY, text: CONFIG.jetpack.name + ' (tecla ' + NATIVE_KEY + ', fixa e sem aprimoramentos)', color: '#' + CONFIG.jetpack.icon[1].toString(16).padStart(6, '0') },
+      { head: 'NATIVA  ·  ' + NATIVE_KEY, text: CONFIG.jetpack.name + ' (tecla ' + NATIVE_KEY + ', fixa e sem aprimoramentos)', color: '#' + CONFIG.jetpack.color.toString(16).padStart(6, '0') },
       { head: 'MÓDULOS  ·  ' + items.length + ' DE ' + CONFIG.itemOrder.length, text: items.join(' · '), color: '#93c5fd' },
     ];
     return { name: d.name, sub: d.tagline, color: d.color, hero: k, rowGroups, lists, info, desc: d.desc || '' };
@@ -433,7 +433,7 @@ class WikiScene extends Phaser.Scene {
     if (def.move) bits.push('movimento');
     if (def.utility) bits.push('utilidade');
     return {
-      name: def.name, color: def.icon[1], sub: bits.join('  ·  '), desc: def.desc, pic: { skill: def },
+      name: def.name, color: def.color, sub: bits.join('  ·  '), desc: def.desc, pic: { icons: [id] },
       extras: (def.up || []).map((u, i) => ({
         head: 'NÍVEL ' + TIER_STYLE[i].label + '  ·  NV ' + hc.ascensionEvery * (i + 1) + '+  ·  ' + u.name,
         color: TIER_STYLE[i].color, text: u.desc,
@@ -448,7 +448,7 @@ class WikiScene extends Phaser.Scene {
     return {
       name: pd.name, color: pd.color,
       sub: CONFIG.heroes[h].name + '  ·  PASSIVA  ·  Melhora a cada ' + every + ' níveis',
-      desc: pd.desc, pic: { skill: pd },
+      desc: pd.desc, pic: { icons: [pd.id] },
       extras: [
         { head: 'NÍVEL 1 (BASE)', color: '#9ca3af', text: Hero.passiveSummary(h, 1) },
         { head: `NÍVEL ${midLv} (NV ${midRank})`, color: '#7dd3fc', text: Hero.passiveSummary(h, midLv) },
@@ -460,8 +460,8 @@ class WikiScene extends Phaser.Scene {
   static nativeEntry() {
     const J = CONFIG.jetpack;
     return {
-      name: J.name, color: J.icon[1], sub: 'NATIVA (' + NATIVE_KEY + ')  ·  Instantânea  ·  Recarga fixa ' + J.cd + 's  ·  ' + J.duration + 's de voo',
-      desc: J.desc, pic: { skill: J }, extras: [],
+      name: J.name, color: J.color, sub: 'NATIVA (' + NATIVE_KEY + ')  ·  Instantânea  ·  Recarga fixa ' + J.cd + 's  ·  ' + J.duration + 's de voo',
+      desc: J.desc, pic: { icons: ['jetpack'] }, extras: [],
     };
   }
 
@@ -474,7 +474,7 @@ class WikiScene extends Phaser.Scene {
       return fmt + '  (máx. ' + (PCT_STATS.has(s) ? WIKI_PCT(caps[s]) : caps[s]) + ')';
     });
     const who = it.heroes ? it.heroes.map(h => CONFIG.heroes[h].name).join(' · ') : 'Todos os mechs';
-    return { name: it.name, color: it.color, sub: who + '  ·  Por nível do módulo', desc: lines.join('\n'), pic: { item: it } };
+    return { name: it.name, color: it.color, sub: who + '  ·  Por nível do módulo', desc: lines.join('\n'), pic: { icons: [k] } };
   }
 
   static enemyEntry(k) {
@@ -493,9 +493,11 @@ class WikiScene extends Phaser.Scene {
     return `A partir da onda ${E.from}, alguns Kaijus surgem como elites (×${E.hp} vida, ×${E.dmg} dano, anel colorido). Da onda ${E.lieutenant.from} em diante, toda onda sem chefe traz um Tenente, e a partir da onda ${M.from}, a cada ${M.every} ondas sem chefe, surge um modificador.`;
   }
 
-  // Elite affixes, the lieutenant and the wave modifiers (CONFIG.elites, CONFIG.waves.modifiers).
+  static sentence(s) { return s[0].toUpperCase() + s.slice(1); }
+
+  // Elite affixes, the lieutenant, the wave modifiers and the wave enrage (CONFIG.elites, CONFIG.waves).
   static eliteEntries() {
-    const E = CONFIG.elites, L = E.lieutenant, M = CONFIG.waves.modifiers.types;
+    const E = CONFIG.elites, L = E.lieutenant, M = CONFIG.waves.modifiers.types, R = CONFIG.waves.enrage;
     const affix = {
       hasted: A => `Move e ataca ${WIKI_PCT(A.speed - 1)} mais rápido.`,
       shielded: A => `Um escudo de ${WIKI_PCT(A.shield)} da vida máx. absorve dano antes da vida.`,
@@ -505,11 +507,12 @@ class WikiScene extends Phaser.Scene {
     return [
       ...Object.keys(E.types).map(k => {
         const A = E.types[k];
-        return { name: A.name, color: A.color, sub: 'Afixo de elite', desc: affix[k] ? affix[k](A) : '', pic: { item: { shape: 'hexagon', color: A.color } } };
+        return { name: A.name, color: A.color, sub: 'Afixo de elite', desc: affix[k] ? affix[k](A) : '', pic: { icons: [k] } };
       }),
       { name: L.name, color: L.color, shape: 'square', sub: 'A partir da onda ' + L.from + '  ·  ' + L.types.map(t => CONFIG.enemies[t].name).join(' ou '),
         desc: `Um mini-chefe de elite liderando uma avenida: ×${L.hp} vida, ×${L.dmg} dano, ${L.affixes} afixos, ×${L.gold} recompensa. Resiste a atordoamentos e empurrões.`, pic: { unit: L.sprite } },
-      ...Object.keys(M).map(k => ({ name: M[k].name + ' (onda)', color: 0xff7ab0, sub: 'Modificador de onda', desc: M[k].desc[0].toUpperCase() + M[k].desc.slice(1) + '.', pic: { item: { shape: 'diamond', color: 0xff7ab0 } } })),
+      ...Object.keys(M).map(k => ({ name: M[k].name + ' (onda)', color: M[k].color, sub: 'Modificador de onda', desc: WikiScene.sentence(M[k].desc) + '.', pic: { icons: [k] } })),
+      { name: R.name + ' (onda)', color: R.color, sub: 'Onda com mais de ' + R.after + 's', desc: `${WikiScene.sentence(R.desc)} (+${WIKI_PCT(R.perSec)} por segundo).`, pic: { icons: ['enrage'] } },
     ];
   }
 
@@ -571,11 +574,11 @@ class WikiScene extends Phaser.Scene {
 
   static relicEntry(k) {
     const r = CONFIG.relics[k];
-    return { name: r.name, color: r.color, sub: 'Protocolo de Chefe', desc: r.desc, pic: { item: { shape: 'hexagon', color: r.color } } };
+    return { name: r.name, color: r.color, sub: 'Protocolo de Chefe', desc: r.desc, pic: { icons: [k] } };
   }
 
   static synergyEntry(k) {
     const s = CONFIG.synergies[k], req = s.req.map(id => CONFIG.items[id].name).join(' + ');
-    return { name: s.name, color: s.color, sub: 'Requer Nv 2+: ' + req, desc: s.desc, pic: { item: { shape: 'diamond', color: s.color } } };
+    return { name: s.name, color: s.color, sub: 'Requer Nv 2+: ' + req, desc: s.desc, pic: { icons: s.req } };
   }
 }

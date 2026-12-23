@@ -1075,7 +1075,7 @@ class UIScene extends Phaser.Scene {
     this.eventBg.setVisible(!!ev); this.eventText.setVisible(!!ev);
     if (ev) {
       const def = CONFIG.events[ev.type];
-      const detail = ev.type === 'supply' ? ` (${Math.round(ev.prog * 100)}% · ${ev.left}s)` : ev.type === 'carrier' ? ' — Abata antes que fuja!' : ' — Proteja nesta onda!';
+      const detail = ev.type === 'supply' ? ` (${Math.round(ev.prog * 100)}% · ${Math.max(0, Math.ceil(ev.left))}s)` : ev.type === 'carrier' ? ' — Abata antes que fuja!' : ' — Proteja nesta onda!';
       const msg = 'EVENTO: ' + def.name + detail;
       this.setText(this.eventText, 'evtxt', msg);
       const w = Math.max(240, this.eventText.width + 24);

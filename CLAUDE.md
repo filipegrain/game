@@ -23,7 +23,7 @@ Node tools (no install needed):
 
 ## Constraints
 
-- **Git: never create new branches.** Always commit directly on `master` (no feature branches, no worktrees), even where default guidance says to branch first.
+- **Git: never create new branches.** Always commit directly on `master` (no feature branches; worktrees are allowed), even where default guidance says to branch first.
 - **Keep `README.md` up to date.** Whenever a change alters anything the README describes (how to play or run the game, controls, rules and mechanics, co-op behaviour, the server, the Node tools, the folder layout), update the README in the same change.
 
 - **Phaser API: use Phaser's official v4 docs**, not memory or v3 material (many v3 answers are now wrong: `setTintFill`, pipelines, preFX/postFX, `Geom.Point`, `BitmapMask`, Mesh). Before writing or changing Phaser calls, check the API at https://docs.phaser.io (v4 API reference) and, for anything that changed from v3, the migration guide (https://github.com/phaserjs/phaser/blob/master/changelog/v4/4.0/MIGRATION-GUIDE.md) and Phaser's v3→v4 skill (https://github.com/phaserjs/phaser/blob/master/skills/v3-to-v4-migration/SKILL.md). Match the docs to the version `index.html` loads.

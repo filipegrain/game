@@ -39,14 +39,14 @@ const Icons = {
       taunt: c => p('M4 31 V22 C-1 15 1 1 11 1 C17 1 19.5 4 19.5 8 L22.5 12.5 L19.5 13.5 V16 L13 17 V21 L18.5 22 V25 Q18.5 27.5 15 27.5 H13.5 V31Z', c) + s('M12.5 7 L16.5 9', K, 2.4) + s('M24.5 16 L29 13 M24.5 20 H30.5 M24 24 L28.5 27', W, 3),   // Pessoa gritando
       banner: c => p('M10 4 H28 L23 11 L28 18 H10Z', c) + b(6, 3, 4, 26, W, 1),   // Bandeira
       whirlwind: c => ring(3, p('M16 15 C13 5 21 0 29 6 C23 8 21 12 20 18Z', c)) + o(16, 16, 4, W),   // Hélice girando
-      lightning: c => s('M6 25 L13 11 L19 21 L26 7', c, 4.4) + o(6, 25, 4, W) + o(26, 7, 4, W),   // Raio entre dois alvos
+      missiles: c => { const m = (x, f) => p(`M${x - 3} 14 V6 L${x} 2 L${x + 3} 6 V14Z`, f) + b(x - 2, 14, 4, 4, W); return b(3, 19, 10, 10, c, 2) + b(19, 19, 10, 10, c, 2) + m(8, c) + m(24, c) + m(16, W); },   // Lançadores de mísseis nos ombros
       wall: c => [3, 12, 21].map((x, i) => p(`M${x} 23 V${i === 1 ? 8 : 12} L${x + 4} ${i === 1 ? 2 : 6} L${x + 8} ${i === 1 ? 8 : 12} V23Z`, c)).join('') + b(3, 25, 26, 4, W, 1),   // Muralha
       pool: c => p('M16 2 C20 8 22 11 22 14 A6 6 0 0 1 10 14 C10 11 12 8 16 2Z', c) + o(16, 26, 13, c, 4) + o(14, 14, 1.8, W),   // Gota sobre a poça
       meteor: c => p('M29 3 L23 22 L10 29 L3 22 L10 9Z', c) + o(12, 20, 6, W),   // Meteoro
-      volley: c => { const m = f => p('M16 1 Q20 5 20 10 V16 L23.5 22 H8.5 L12 16 V10 Q12 5 16 1Z', f); return rot(-42, at('translate(3.5 0) scale(.78)', m(c)), 16, 28) + rot(42, at('translate(3.5 0) scale(.78)', m(c)), 16, 28) + at('translate(3.5 1) scale(.78)', m(W)); },   // Três mísseis em leque
+      rapid: c => [6, 16, 26].map(x => shell(x, c)).join(''),   // Três balas
       rain: c => [6, 16, 26].map((x, i) => p(`M${x - 4} ${i === 1 ? 9 : 4} H${x + 4} L${x} ${i === 1 ? 22 : 17}Z`, c)).join('') + b(3, 25, 26, 4, W, 2),   // Estilhaços caindo
       trap: c => p('M5 21 A11 12 0 0 1 27 21Z', c) + b(2, 23, 28, 5, c, 2) + o(16, 16, 3, W),   // Mina
-      rapid: c => [6, 16, 26].map(x => shell(x, c)).join(''),   // Três balas
+      turret: c => b(4, 21, 24, 7, c, 3) + o(8, 24.5, 2.2, K) + o(16, 24.5, 2.2, K) + o(24, 24.5, 2.2, K) + p('M7 21 L9 12 L11 6 L14 11 H18 L21 6 L23 12 L25 21Z', c) + b(10, 14, 12, 3.2, W, 1) + b(22, 13, 8, 2.4, W, 1) + b(22, 17, 8, 2.4, W, 1),   // Mini torreta onça-tanque
       jetpack: c => b(12, 7, 8, 8, c) + [4, 18].map(x => p('M' + x + ' 20 V9 Q' + x + ' 2 ' + (x + 5) + ' 2 Q' + (x + 10) + ' 2 ' + (x + 10) + ' 9 V20Z', c) + p('M' + (x + 1) + ' 20 H' + (x + 9) + ' Q' + (x + 9) + ' 26 ' + (x + 5) + ' 31 Q' + (x + 1) + ' 26 ' + (x + 1) + ' 20Z', W)).join(''),   // Mochila com dois jatos
       kineticWave: c => s('M8 5 Q0 16 8 27 M24 5 Q32 16 24 27', c, 4) + o(16, 16, 5.5, W),   // Onda de choque
       frostfire: c => p('M15 3 C10 10 6 14 6 20 A9.5 9.5 0 0 0 15 29Z', W) + p('M17 3 L26 13 V22 L17 29Z', c),   // Metade fogo, metade gelo

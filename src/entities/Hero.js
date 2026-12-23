@@ -71,6 +71,7 @@ class Hero extends Unit {
     this.windupT = 0; this.windupTarget = null; this.windupLen = 0;
     this.atkCd = 0;
     this.autoTarget = null;
+    this.lastAttackTarget = null;
     this.needReplan = false;
     this.buffered = null;
     this.aiming = null;      // skill key waiting for a left-click (the local player's input, GameScene.pressSkill)
@@ -281,6 +282,7 @@ class Hero extends Unit {
     if (!this.alive) return null;
     this.cancelWindup();
     this.autoTarget = null;
+    this.lastAttackTarget = null;
     if (this.flying) return this.queueAirOrder('move', x, y);
     const dest = this.planPath(x, y);
     this.order = { type: 'move', x: dest.x, y: dest.y };
@@ -294,10 +296,17 @@ class Hero extends Unit {
     this.path = null;
   }
 
+  // Priority attack target matching `ok(enemy)`, or null (used by escort summons).
+  focusTarget(ok) {
+    const orderTarget = this.order && this.order.type === 'attack' ? this.order.target : null;
+    return [this.windupTarget, orderTarget, this.lastAttackTarget, this.autoTarget].find(ok) || null;
+  }
+
   commandAttackMove(x, y) {
     if (!this.alive) return null;
     this.cancelWindup();
     this.autoTarget = null;
+    this.lastAttackTarget = null;
     if (this.flying) return this.queueAirOrder('amove', x, y);
     const dest = this.planPath(x, y);
     this.order = { type: 'amove', x: dest.x, y: dest.y };
@@ -309,6 +318,7 @@ class Hero extends Unit {
     this.order = null;
     this.path = null;
     this.autoTarget = null;
+    this.lastAttackTarget = null;
     this.vx = 0; this.vy = 0;
   }
 
@@ -503,6 +513,14 @@ class Hero extends Unit {
     if (this.sprite) this.sprite.sync();
   }
 
+  // Face `t` for a single instant attack without disturbing the hero's movement facing.
+  snapAttack(t) {
+    const f = this.facing;
+    this.facing = Math.atan2(t.y - this.y, t.x - this.x);
+    this.performAttack(t);
+    this.facing = f;
+  }
+
   // ------------------------------------------------------------ update
   update(dt) {
     if (!this.alive) {
@@ -536,7 +554,19 @@ class Hero extends Unit {
     this.updateWard(dt);
 
     this.kit.update(dt);
-    if (this.jetT > 0) { this.tickBuffered(dt); this.updateJetpack(dt); this.syncGfx(); return; }
+    if (this.jetT > 0) {
+      this.tickBuffered(dt);
+      this.atkCd -= dt;
+      this.updateJetpack(dt);
+      if (this.alive && !this.stunned && this.atkCd <= 0) {
+        const o = this.order;
+        const pref = o && o.type === 'attack' && o.target && o.target.alive && !o.target.invulnerable && o.target.edgeDist(this.x, this.y) - this.radius <= this.def.range ? o.target : null;
+        const t = pref || Combat.nearestEnemy(this.x, this.y, this.def.range + this.radius);
+        if (t) this.snapAttack(t);
+      }
+      this.syncGfx();
+      return;
+    }
     if (this.kit.busy) { this.syncGfx(); return; }
     this.integrateKnock(dt);
 
@@ -566,12 +596,7 @@ class Hero extends Unit {
       if (this.followPath(dt)) this.order = null;
       if (this.kit.moveShoot && this.atkCd <= 0) {   // Rapid Fire: shoot on the move
         const t = Combat.nearestEnemy(this.x, this.y, this.def.range + this.radius);
-        if (t) {
-          const f = this.facing;
-          this.facing = Math.atan2(t.y - this.y, t.x - this.x);
-          this.performAttack(t);
-          this.facing = f;
-        }
+        if (t) this.snapAttack(t);
       }
     } else if (o && o.type === 'attack') {
       if (!o.target.alive || o.target.invulnerable) this.order = null;
@@ -675,6 +700,7 @@ class Hero extends Unit {
   performAttack(t, windup = 0) {
     this.atkCd = this.attackInterval() - windup;
     this.windupT = 0; this.windupTarget = null;
+    this.lastAttackTarget = t;
     if (this.sprite) this.sprite.impact(this.attackTiming());
     const d = this.def;
     const critMul = this.rollCrit(true), crit = critMul > 1;
@@ -780,6 +806,7 @@ class Hero extends Unit {
     this.kit.cancel();
     this.jetT = 0; this.setAir();
     this.order = null; this.path = null; this.cancelWindup(); this.buffered = null; this.aiming = null;
+    this.lastAttackTarget = null;
     this.respawnT = Hero.respawnTime(this.level, this.scene.waves.wave);
     if (this.gfx) this.gfx.setVisible(false);
     if (this.sprite) { this.sprite.die(); this.sprite.sync(); }

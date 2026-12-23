@@ -1,9 +1,10 @@
-// Archer skills: Volley, Arrow Rain, Explosive Trap; ultimate Rapid Fire.
+// Archer skills: Sobrecarga Balística (Rapid Fire), Arrow Rain, Explosive Trap; ultimate Mini Torreta (Summon escort).
 
 class ArcherKit extends HeroKit {
   constructor(hero) {
     super(hero);
-    this.rapidT = 0;     // Rapid Fire
+    this.miniTurret = null;
+    this.rapidT = 0;
     this.rapidAuraT = 0;
     this.rapidDef = null;
     this.traps = [];
@@ -11,12 +12,13 @@ class ArcherKit extends HeroKit {
 
   drawEmblem(g) { g.lineStyle(2, 0xfef3c7, 1); g.beginPath(); g.arc(-2, 0, 7, -1.2, 1.2); g.strokePath(); g.lineBetween(-2, 0, 7, 0); }
 
+  get hasTurret() { return !!(this.miniTurret && this.miniTurret.alive); }
   get moveShoot() { return this.rapidT > 0; }
-  get moveMul() { return this.rapidT > 0 && this.rapidDef ? (this.rapidDef.moveMul || 0.5) : 1; }
+  get moveMul() { return this.rapidT > 0 && this.rapidDef ? (this.rapidDef.moveMul ?? 1) : 1; }
   get basicDmgMul() { return this.rapidT > 0 && this.rapidDef && this.rapidDef.dmgBonus ? 1 + this.rapidDef.dmgBonus : 1; }
 
   onBasicHit(e) {
-    if (this.rapidT > 0 && this.rapidDef.suppress && e.alive) e.applySlow(this.rapidDef.suppress, this.rapidDef.suppressTime);
+    if (this.rapidT > 0 && this.rapidDef && this.rapidDef.suppress && e.alive) e.applySlow(this.rapidDef.suppress, this.rapidDef.suppressTime);
   }
 
   onAttack(t, dmg) {
@@ -40,6 +42,7 @@ class ArcherKit extends HeroKit {
     const id = this.hero.skillIds[k];
     if (id === 'trap') return this.traps.length + ' / ' + this.S.trap.max;
     if (id === 'rapid' && this.rapidT > 0) return 'RÁPIDO ' + Math.ceil(this.rapidT);
+    if (id === 'turret' && this.hasTurret) return 'TORRETA ' + Math.ceil(this.miniTurret.life);
     return '';
   }
 
@@ -52,36 +55,36 @@ class ArcherKit extends HeroKit {
     }, opts));
   }
 
-  // ---------------------------------------------------------------- Volley
-  volley(def, x, y) {
-    const h = this.hero, d = this.dirTo(x, y), base = Math.atan2(d.y, d.x), dmg = this.dmg(def);
-    const fan = (arc, count) => {
-      for (let i = 0; i < count; i++) {
-        const a = count === 1 ? base : base + (i / (count - 1) - 0.5) * arc;
-        this.arrow(def, { x: Math.cos(a), y: Math.sin(a) }, def.speed, def.range, dmg, { pierce: def.pierce });
-      }
-    };
-    const fireRing = (offset = 0) => {
-      for (let i = 0; i < def.arrows; i++) {
-        const a = base + offset + i / def.arrows * Math.PI * 2;
-        this.arrow(def, { x: Math.cos(a), y: Math.sin(a) }, def.speed, def.range, dmg, { pierce: def.pierce });
-      }
-    };
-    const fire = def.ring
-      ? (b) => fireRing(b * def.ringStagger)
-      : (b) => fan(def.arc * (1 + (def.burstArc || 0) * b), def.arrows);
-    fire(0);
-    if (def.bursts) {   // tier II: three volleys in quick succession (cumulative with tier III ring)
-      for (let b = 1; b < def.bursts; b++) {
-        this.scene.later(def.burstDelay * b, () => {
-          if (!h.alive) return;
-          fire(b);
-          Sfx.play('arrow');
-        });
+  // ---------------------------------------------------------------- Sobrecarga Balística (Q regular skill)
+  rapid(def) {
+    const h = this.hero, t = h.skillDuration(def.duration);
+    h.applyAtkSpeed(def.atkSpeed, t, 'rapid');
+    this.rapidT = t;
+    this.rapidAuraT = 0;
+    this.rapidDef = def;
+    Feel.ring(h.x, h.y, def.auraRadius ? h.skillRadius(def.auraRadius) : 50, Area.ally, { from: 10, duration: 450 });
+    Sfx.play('ready');
+  }
+
+  update(dt) {
+    super.update(dt);
+    if (this.rapidT > 0) {
+      this.rapidT -= dt;
+      const d = this.rapidDef, h = this.hero;
+      if (d && d.auraRadius && h.alive) {
+        this.rapidAuraT -= dt;
+        if (this.rapidAuraT <= 0) {
+          this.rapidAuraT += d.auraTick;
+          const ar = h.skillRadius(d.auraRadius);
+          for (const u of Combat.playerUnitsInRadius(h.x, h.y, ar)) {
+            if (u === h) continue;
+            if (d.allyAtkSpeed) u.applyAtkSpeed(d.allyAtkSpeed, d.auraLinger, 'rapidAura');
+            if (d.allyArmor) u.applyArmor(d.allyArmor, d.auraLinger);
+          }
+        }
       }
     }
-    h.facing = base;
-    Sfx.play('arrow'); Sfx.play('swoosh');
+    if (this.rapidT <= 0) this.rapidDef = null;
   }
 
   // ---------------------------------------------------------------- Arrow Rain
@@ -188,35 +191,45 @@ class ArcherKit extends HeroKit {
     return false;
   }
 
-  // ---------------------------------------------------------------- Rapid Fire (half move speed + Coordinated Fire aura)
-  rapid(def) {
-    const h = this.hero, t = h.skillDuration(def.duration);
-    h.applyAtkSpeed(def.atkSpeed, t, 'rapid');
-    this.rapidT = t;
-    this.rapidAuraT = 0;
-    this.rapidDef = def;
-    Feel.ring(h.x, h.y, def.auraRadius ? h.skillRadius(def.auraRadius) : 50, Area.ally, { from: 10, duration: 450 });
-    Sfx.play('ready');
-  }
-
-  update(dt) {
-    super.update(dt);
-    if (this.rapidT > 0) {
-      this.rapidT -= dt;
-      const d = this.rapidDef, h = this.hero;
-      if (d && d.auraRadius && h.alive) {
-        this.rapidAuraT -= dt;
-        if (this.rapidAuraT <= 0) {
-          this.rapidAuraT += d.auraTick;
-          const ar = h.skillRadius(d.auraRadius);
-          for (const u of Combat.playerUnitsInRadius(h.x, h.y, ar)) {
-            if (u === h) continue;
-            if (d.allyAtkSpeed) u.applyAtkSpeed(d.allyAtkSpeed, d.auraLinger, 'rapidAura');
-            if (d.allyArmor) u.applyArmor(d.allyArmor, d.auraLinger);
-          }
-        }
-      }
+  // ---------------------------------------------------------------- Mini Torreta (max 1 escort tank turret)
+  turret(def) {
+    const h = this.hero;
+    if (this.hasTurret) {
+      this.miniTurret.end(false);
+      this.miniTurret = null;
     }
-    if (this.rapidT <= 0) this.rapidDef = null;
+    const a = h.facing + CONFIG.summon.escortSpawnAngle;
+    const spawn = this.scene.pathing.nearestWalkable(
+      h.x + Math.cos(a) * def.follow,
+      h.y + Math.sin(a) * def.follow,
+      def.radius,
+      h.ghost
+    );
+    const hp = Math.round(h.skillDamage(def.hp) + h.maxHp * (def.hpHeroMul || 0));
+    const s = new Summon(this.scene, this, {
+      def, x: spawn.x, y: spawn.y, radius: def.radius, hp, armor: def.armor,
+      color: def.color, shape: 'square', sprite: 'mini_torreta',
+      escort: true, follow: def.follow, leashHero: def.leashHero,
+      range: def.range, aggro: def.range, speed: h.moveSpeed * CONFIG.summon.escortSpeedMul,
+      life: h.skillDuration(def.life),
+      ranged: true, projSpeed: def.projSpeed,
+      splash: h.skillRadius(def.splash), slow: def.slow, slowTime: def.slowTime, multi: def.multi,
+      damage: () => this.dmg(def),
+      interval: () => 1 / (def.rate * (1 + (h.stats.attackSpeed - 1) * def.atkSpeedShare)),
+      onEnd: (u) => {
+        if (this.miniTurret === u) this.miniTurret = null;
+        if (def.deathBlast) {
+          const br = h.skillRadius(def.deathBlast);
+          this.areaHit(u.x, u.y, br, this.dmg(def) * def.deathDmgMul, def, { hit: u.hitOpts });
+          Feel.blast(u.x, u.y, br, Area.ally);
+          Sfx.play('explode');
+        }
+      },
+    });
+    this.scene.allies.push(s);
+    this.miniTurret = s;
+    Feel.ring(s.x, s.y, 44, Area.ally, { from: 6, duration: 300 });
+    Feel.burst(s.x, s.y, Area.ally, 10);
+    Sfx.play('build');
   }
 }

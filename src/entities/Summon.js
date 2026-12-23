@@ -52,6 +52,17 @@ class Summon extends Unit {
   // An extra line for the inspect panel.
   inspectNote() { return 'Desativa em ' + Math.ceil(this.life) + 's'; }
 
+  inAttackRange(e) {
+    const pad = this.spec.escort ? CONFIG.summon.escortRangePad : 0;
+    return !!(e && e.alive && !e.invulnerable && e.edgeDist(this.x, this.y) - this.radius <= this.range + pad);
+  }
+
+  // Attack wind-up / follow-through for KaijuSprite-backed summons (e.g. mini_torreta).
+  pose() {
+    const t = this.target;
+    return this.strikePose(this.rate, () => this.inAttackRange(t));
+  }
+
   redraw(color) {
     if (!this.spec) return;   // Unit's constructor draws before the spec is set
     if (this.sprite) {
@@ -87,6 +98,12 @@ class Summon extends Unit {
     }
 
     const C = CONFIG.summon;
+    if (this.spec.escort) {
+      this.updateEscort(dt);
+      this.syncGfx();
+      return;
+    }
+
     this.retargetT -= dt;
     if (this.retargetT <= 0 || !this.target || !this.target.alive) {
       this.retargetT = C.retarget;
@@ -112,6 +129,37 @@ class Summon extends Unit {
       this.vx = 0; this.vy = 0;
     }
     this.syncGfx();
+  }
+
+  updateEscort(dt) {
+    const C = CONFIG.summon, h = this.owner.hero;
+    const followSpd = h.alive ? Math.max(this.speed * this.speedMul, h.moveSpeed * C.escortSpeedMul) : this.speed * this.speedMul;
+    if (h.alive) {
+      const hd = Math.hypot(h.x - this.x, h.y - this.y);
+      if (hd > (this.spec.leashHero || C.escortLeash)) {
+        const snap = this.scene.pathing.nearestWalkable(
+          h.x + (Math.random() - 0.5) * C.escortSnapScatter,
+          h.y + (Math.random() - 0.5) * C.escortSnapScatter,
+          this.radius,
+          this.ghost
+        );
+        this.x = snap.x; this.y = snap.y;
+        this.vx = 0; this.vy = 0; this.clearNav();
+        Feel.ring(this.x, this.y, 26, Area.ally, { from: 4, duration: 220, width: 2 });
+      } else {
+        const spot = this.followSpot(h);
+        if (Math.hypot(spot.x - this.x, spot.y - this.y) > C.arriveDist) {
+          this.navigateTo(spot.x, spot.y, followSpd, dt, C.accel, C.arriveDist);
+        } else { this.vx = 0; this.vy = 0; }
+      }
+    } else { this.vx = 0; this.vy = 0; }
+
+    const okTarget = (e) => this.inAttackRange(e);
+    this.target = h.focusTarget(okTarget) || Combat.nearestEnemy(this.x, this.y, this.range);
+    if (this.target && okTarget(this.target)) {
+      this.facing = Math.atan2(this.target.y - this.y, this.target.x - this.x);
+      if (this.atkCd <= 0) this.attack(this.target);
+    }
   }
 
   // Beside the hero, on this summon's side of it.

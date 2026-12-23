@@ -42,7 +42,7 @@ class HeroSprite {
   // Where its gun's mouth is on screen right now (view.muzzle).
   muzzle() {
     const V = this.view, h = this.hero, [x, y] = V.muzzle[SpriteBank.cardinalFacing(this, h.facing, V.cardinalBias)];
-    return { x: h.x + (this.flip ? -x : x) * V.scale, y: h.y + y * V.scale };
+    return { x: h.x + (this.flip ? -x : x) * V.scale, y: h.y - h.airLift + y * V.scale };
   }
 
   cancelAttack() {

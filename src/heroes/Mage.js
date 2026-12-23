@@ -1,8 +1,27 @@
-// Mage skills: Chain Lightning (with ally relay & buff), Plasma Wall (DPS + slow + projectile amp + ally haste/shield),
+// Mage skills: Shoulder Missile Salvo (Salva de Mísseis), Plasma Wall (DPS + slow + projectile amp + ally haste/shield),
 // Poison Pool; ultimate Meteor.
 
 class MageKit extends HeroKit {
+  constructor(hero) {
+    super(hero);
+    this.missileT = 0;
+    this.missileTick = 0;
+    this.missileDef = null;
+    this.missileSide = 1;
+  }
+
   drawEmblem(g) { g.fillStyle(0xe9d5ff, 1); g.fillCircle(0, 0, 4.5); }
+
+  skillLabel(k) {
+    if (this.hero.skillIds[k] === 'missiles' && this.missileT > 0) return 'MÍSSEIS ' + Math.ceil(this.missileT);
+    return '';
+  }
+
+  cancel() {
+    super.cancel();
+    this.missileT = 0;
+    this.missileDef = null;
+  }
 
   // ---------------------------------------------------------------- Plasma Wall (Parede de Plasma)
   wall(def, x, y) {
@@ -112,70 +131,57 @@ class MageKit extends HeroKit {
     }
   }
 
-  // ---------------------------------------------------------------- Chain Lightning (with Ally Relay & Energize)
-  lightning(def, x, y) {
-    const h = this.hero, first = this.pickTarget(x, y, def.range);
-    if (!first) return false;
-    const hitSet = new Set([first]), allySeen = new Set([h]);
-    let from = h, to = first, dmg = this.dmg(def), last = null, relays = 0;
-    const buffAlly = (u) => {
-      if (!u.alive || allySeen.has(u)) return;
-      allySeen.add(u);
-      if (def.allyAtkSpeed) u.applyAtkSpeed(def.allyAtkSpeed, def.allyBuffTime || 2.5, 'tesla');
-      Feel.ring(u.x, u.y, u.radius + 10, Area.ally, { from: 4, duration: 220, width: 2 });
-    };
-    for (let i = 0; i <= def.jumps && to; i++) {
-      Feel.bolt(from, to, Area.ally);
-      this.hit(to, dmg, def, { color: Area.tones().num, elem: 'shock' });
-      if (to.alive && def.slow) to.applySlow(def.slow, def.slowTime);   // tier II: forked storm slows
-      Feel.burst(to.x, to.y, Area.ally, 5);
-      // Energize nearby allies fighting around the struck enemy
-      if (def.allyAtkSpeed) {
-        for (const u of Combat.playerUnitsInRadius(to.x, to.y, def.allyBuffRadius)) buffAlly(u);
-      }
-      dmg *= def.falloff;
-      last = to;
-      from = to;
-      to = Combat.closestEnemyCenter(from.x, from.y, def.jumpRange, hitSet);
-      // Ally relay: if no enemy is directly in jumpRange, bounce through an ally to reach farther enemies
-      if (!to && relays < (def.allyRelays || 3)) {
-        for (const u of Combat.playerUnitsInRadius(from.x, from.y, def.jumpRange)) {
-          if (allySeen.has(u)) continue;
-          const bridged = Combat.closestEnemyCenter(u.x, u.y, def.jumpRange, hitSet);
-          if (bridged) {
-            Feel.bolt(from, u, Area.ally);
-            buffAlly(u);
-            from = u;
-            to = bridged;
-            relays++;
-            break;
-          }
-        }
-      }
-      if (to) hitSet.add(to);
-    }
-    if (def.cloudTime && last) this.stormCloud(def, last.x, last.y);   // tier III: the storm lingers
-    Feel.shake(0.004, 90);
-    Sfx.play('frost');
+  // ---------------------------------------------------------------- Salva de Mísseis (Shoulder Missile Pods)
+  missiles(def) {
+    const h = this.hero, t = h.skillDuration(def.duration);
+    this.missileT = t;
+    this.missileTick = 0;
+    this.missileDef = def;
+    Feel.ring(h.x, h.y, 44, Area.ally, { from: 6, duration: 260, width: 2 });
+    Sfx.play('ready');
   }
 
-  stormCloud(def, x, y) {
-    const c = { x, y, r: 34, look: 'cloud', g: this.scene.headless ? null : this.scene.add.graphics(), left: def.cloudTime, tickT: 0 };
-    c.update = (dt) => {
-      c.left -= dt; c.tickT -= dt;
-      if (c.tickT <= 0) {
-        c.tickT += def.cloudEvery;
-        const targets = Combat.closestEnemiesCenter(c.x, c.y, def.cloudRange, def.cloudTargets || 1);
-        for (const t of targets) {
-          Feel.bolt({ x: c.x, y: c.y, height: 66 }, t, Area.ally);
-          this.hit(t, this.dmg(def) * def.cloudMul, def, { color: Area.tones().num, elem: 'shock' });
-          Feel.burst(t.x, t.y, Area.ally, 4);
+  update(dt) {
+    super.update(dt);
+    if (this.missileT <= 0) { this.missileDef = null; return; }
+    this.missileT -= dt;
+    this.missileTick -= dt;
+    const h = this.hero, def = this.missileDef;
+    if (h.alive && !h.stunned && def && this.missileTick <= 0) {
+      this.missileTick += def.interval;
+      const targets = Combat.closestEnemiesCenter(h.x, h.y, def.range, def.salvo);
+      if (targets.length) {
+        const dmg = this.dmg(def);
+        const splash = h.skillRadius(def.splash);
+        for (let i = 0; i < def.salvo; i++) {
+          const tgt = targets[i % targets.length];
+          const s = (this.missileSide = -this.missileSide);
+          const pod = CONFIG.view.missilePod;
+          const lx = h.x + s * pod.side, ly = h.y, lh = pod.height + (h.airLift || 0);
+          Feel.burst(lx, ly - lh, Area.ally, 3);
+          this.scene.spawnProjectile({
+            x: lx, y: ly, launchHeight: lh, target: tgt, speed: def.speed, kind: 'arrow', radius: 5,
+            onHit: (p, e, px, py) => {
+              for (const ao of Combat.enemiesInRadius(px, py, splash)) {
+                this.hit(ao, dmg, def, { color: Area.tones().num });
+                if (ao.alive && def.vuln) ao.applyVuln(def.vuln, h.skillDuration(def.vulnTime));
+              }
+              Feel.ring(px, py, splash, Area.ally, { from: 6, duration: 200, width: 2 });
+              Feel.burst(px, py, Area.ally, 5);
+              if (def.burnDps) {
+                const burn = this.tickDmg(def, def.burnDps);
+                this.zone(px, py, splash * def.burnRadiusMul, h.skillDuration(def.burnTime), def.tick, (z) => {
+                  for (const be of Combat.enemiesInRadius(z.x, z.y, z.r)) z.hit(be, burn, def, { color: Area.tones().num, elem: 'burn' });
+                }, 'embers');
+              }
+              Sfx.play('explode');
+            },
+          });
         }
+        Sfx.play('shoot');
       }
-      this.paint(c);
-      return c.left > 0;
-    };
-    this.addEffect(c);
+    }
+    if (this.missileT <= 0) this.missileDef = null;
   }
 
   // ---------------------------------------------------------------- Poison Pool

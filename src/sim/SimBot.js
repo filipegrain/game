@@ -807,14 +807,13 @@ SimBot.SKILL_AI = {
     return this.leadCluster({ range: def.range, radius: def.length * 0.45 }, near, this.B.clusterMin, this.B.zoneLead);
   },
   meteor(def, near) { return this.leadCluster(def, near, this.B.clusterMin + 1, this.B.meteorLead); },
-  lightning(def, near) {
-    const h = this.hero, f = this.focus;
-    if (f && f.alive && f.edgeDist(h.x, h.y) <= def.range) return f;
-    return near.find(e => e.edgeDist(h.x, h.y) <= def.range) || null;
+  missiles(def, near) {
+    const h = this.hero;
+    return near.some(e => e.edgeDist(h.x, h.y) <= def.range) ? h : null;
   },
   pool(def, near) { return this.leadCluster(def, near, this.B.clusterMin, this.B.zoneLead); },
   // archer
-  volley(def, near) { return this.lineAt(def, near); },
+  rapid(def) { const h = this.hero; return this.near(h.def.range).length ? h : null; },
   rain(def, near) { return this.leadCluster(def, near, this.B.clusterMin, this.B.zoneLead); },
   trap(def, near) {
     const h = this.hero, p = this.scene.pathing;
@@ -832,7 +831,11 @@ SimBot.SKILL_AI = {
     const lead = this.B.trapLead;
     return { x: f.x + (f.vx || 0) * lead, y: f.y + (f.vy || 0) * lead };   // in the path of the lead enemy
   },
-  rapid(def) { const h = this.hero; return this.near(h.def.range).length ? h : null; },
+  turret(def) {
+    const h = this.hero;
+    if (h.kit.hasTurret) return null;
+    return this.near(h.def.range + this.B.turretRangePad).length > 0 ? h : null;
+  },
 };
 
 SimBot.dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

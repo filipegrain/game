@@ -28,6 +28,7 @@ const DEFENSES = {
   'base-defesa':      { key: 'keep', ppu: 38, views: still, clips: { idle: loop(20), attack: [0, 0.08, 0.17, 0.3, 0.45, 0.62, 0.8], death: [0, 0.04, 0.09, 0.15, 0.21, 0.28, 0.35, 0.42, 0.5, 0.58, 0.67, 0.77, 0.88, 1] } },
   'mech-patrulha':    { group: 'kaijus', key: 'ally_soldier', ppu: 13, clips: walker },
   'mech-artilheiro':  { group: 'kaijus', key: 'ally_archer', ppu: 13, clips: walker },
+  'mini-torreta':     { group: 'kaijus', key: 'mini_torreta', ppu: 16, clips: walker },
 };
 
 const models = process.argv.slice(2);

@@ -43,7 +43,7 @@
   <script src="src/map.js"></script>
   <script src="src/config.js"></script>
   <script>
-    const { heroes, bosses, enemies, elites, keep, tower, buildings, allies } = CONFIG;
+    const { heroes, bosses, enemies, elites, keep, tower, buildings, allies, skills } = CONFIG;
     // [model file, its CONFIG entry (name, color)]
     const GROUPS = [
       ['MECHS', [['warrior', heroes.warrior], ['mage', heroes.mage], ['archer', heroes.archer]]],
@@ -56,7 +56,7 @@
       ['DEFESAS', [
         ['base-defesa', keep], ['bateria-costeira', tower],
         ['torre-balistica', buildings.arrow], ['bateria-misseis', buildings.cannon], ['torre-criogenica', buildings.frost], ['usina-energia', buildings.mine],
-        ['mech-patrulha', allies.soldier], ['mech-artilheiro', allies.archer],
+        ['mech-patrulha', allies.soldier], ['mech-artilheiro', allies.archer], ['mini-torreta', skills.archer.turret],
       ]],
     ];
 

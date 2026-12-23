@@ -111,7 +111,8 @@ class WaveManager {
   planWave(n) {
     const W = CONFIG.waves;
     const worth = this.bossWorth(n), boss = worth ? this.drawBoss() : WaveManager.bringsTyrant(n) ? WaveManager.finalBoss() : null;
-    const bossList = boss ? [{ type: boss, lane: Phaser.Math.Between(0, CONFIG.map.spawns.length - 1) }] : [];   // one at most
+    const midLane = Math.floor(CONFIG.map.spawns.length / 2);
+    const bossList = boss ? [{ type: boss, lane: midLane }] : [];   // one at most, always in the middle lane
     const M = W.modifiers, EL = CONFIG.elites;
     const modEvery = n > W.finalWave ? CONFIG.endless.modEvery : M.every;
     const modifier = !bossList.length && n >= M.from && n % modEvery === 0 ? WaveManager.pick(Object.keys(M.types)) : null;

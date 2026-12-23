@@ -47,7 +47,7 @@
     // [model file, its CONFIG entry (name, color)]
     const GROUPS = [
       ['MECHS', [['warrior', heroes.warrior], ['mage', heroes.mage], ['archer', heroes.archer]]],
-      ['CHEFES', ['warlord', 'necromancer', 'stormcaller', 'ravager', 'siegebreaker', 'tyrant'].map(k => [k, bosses[k]])],
+      ['CHEFES', ['warlord', 'necromancer', 'stormcaller', 'ravager', 'siegebreaker'].map(k => [k, bosses[k]]).concat([['agora-fudeo', bosses.tyrant]])],
       ['KAIJUS', [
         ['rastejante', enemies.grunt], ['celeris', enemies.runner], ['couracado', enemies.brute], ['acido-spitter', enemies.archer],
         ['demolidor', enemies.sapper], ['simbionte', enemies.shaman], ['portador-dourado', enemies.carrier],

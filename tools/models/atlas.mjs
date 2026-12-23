@@ -19,12 +19,12 @@ export const shot = (hit, pre, post) => [...Array.from({ length: pre }, (_, i) =
 // Draws, cuts, reduces the colours and packs. Returns { w, h, palette, pixels (base64), frames: { name: [x, y, w, h, left, top] } }, left and
 // top being the cut frame's corner relative to the point between the feet.
 const PAGE = `
-  const m = await loadModel(data.glb, data.hide), { jobs, ppu, pitch } = data;
+  const m = await loadModel(data.glb), { jobs, ppu, pitch } = data;
   const W = Math.ceil(15 * ppu), H = Math.ceil(12 * ppu), ox = W >> 1, oy = Math.round(H * 0.68), c = canvas(W, H), g = c.getContext('2d', { willReadFrequently: true });
   const cut = [], count = new Map();
   for (const j of jobs) {
     g.clearRect(0, 0, W, H);
-    m.draw(g, { clip: j.clip, u: j.u, yaw: j.yaw, turn: j.turn, pitch, ppu, ox, oy, ss: 3 }, 0, 0, W, H);
+    m.draw(g, { clip: j.clip, u: j.u, yaw: j.yaw, turn: j.turn, hide: j.hide, pitch, ppu, ox, oy, ss: 3 }, 0, 0, W, H);
     const px = g.getImageData(0, 0, W, H).data;
     let x0 = W, y0 = H, x1 = -1, y1 = -1;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] >= 110) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
@@ -85,14 +85,14 @@ function png({ w, h, palette, pixels }) {
 }
 
 // Renders assets/models/<model>.glb and writes assets/models/<model>-sheet.png and src/<model>-skin.js, which sets SPRITES.<group>.<key>.
-// ppu: sheet px per model unit. hide: joints left out. clips: { name in the game: moments } or { name: [clip in the model, moments] };
+// ppu: sheet px per model unit. hide: joints left out, in every clip ([joint, ...]) or by clip ({ name in the game: [joint, ...] }). clips: { name in the game: moments } or { name: [clip in the model, moments] };
 // the first is the still for the wiki. views(name): the directions a clip is drawn in, [{ yaw, turn }] (see render.mjs's draw); a frame is
 // named <clip>_<index of its view>_<index of its moment>.
 export async function renderAtlas(model, { group, key = model, ppu, hide = [], clips: spec, views = () => UNIT_VIEWS, script }) {
   const clips = Object.entries(spec).map(([name, v]) => (typeof v[0] === 'string' ? [name, ...v] : [name, name, v]));
-  const jobs = clips.flatMap(([name, clip, us]) => views(name).flatMap((view, d) => us.map((u, i) => ({ name: `${name}_${d}_${i}`, clip, u, ...view }))));
+  const jobs = clips.flatMap(([name, clip, us]) => views(name).flatMap((view, d) => us.map((u, i) => ({ name: `${name}_${d}_${i}`, clip, u, hide: Array.isArray(hide) ? hide : hide[name] || [], ...view }))));
   const glb = fs.readFileSync(path.join(ROOT, `assets/models/${model}.glb`)).toString('base64');
-  const out = JSON.parse((await inChrome(PAGE, { glb, hide, jobs, ppu, pitch: PITCH }, { timeout: 900000 })).toString());
+  const out = JSON.parse((await inChrome(PAGE, { glb, jobs, ppu, pitch: PITCH }, { timeout: 900000 })).toString());
   const file = png({ ...out, pixels: Buffer.from(out.pixels, 'base64') });
   const still = clips[0][0], tops = clips[0][2].map((_, i) => -out.frames[`${still}_0_${i}`][5]).sort((a, b) => a - b);
   // The uncut picture every frame belongs to: symmetric about the feet, so a flipped frame stays on them.

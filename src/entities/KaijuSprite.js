@@ -84,7 +84,7 @@ class KaijuSprite {
     if (this.pose) {
       const d = this.poseDef(this.pose);
       if (d.loop) return [d.clip, (this.poseT * d.loop) % 1];
-      if (!d.hold) return [d.clip, d.to * Math.min(0.999, this.poseK)];
+      if (!d.hold) { const from = d.from || 0; return [d.clip, from + (d.to - from) * Math.min(0.999, this.poseK)]; }
       if (this.poseT < d.intro) return [d.clip, d.to * this.poseT / d.intro];
       return [d.clip, d.to + (d.hold - d.to) * (0.5 - 0.5 * Math.cos((this.poseT - d.intro) * d.hz * Math.PI * 2))];
     }

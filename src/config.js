@@ -180,6 +180,7 @@ const CONFIG = {
       },
       // Per Kaiju (bosses by their id, regular ones by their CONFIG.enemies type, 'tenente' for every lieutenant, lane mechs by 'ally_' + their CONFIG.allies kind). stride: px walked per walk cycle. shadow: ground shadow width (px). lift: px above the ground of an airborne one.
       // poses: what pose() (Boss, Enemy, Ally) names -> { clip, to } (plays up to `to` as the wind-up fills, the rest after the blow),
+      // { clip, from, to } (from there to `to` as the pose fills),
       // { clip, to, hold, hz, intro } (gets to `to` in `intro` s, then goes back and forth between `to` and `hold`, hz times a second) or { clip, loop } (cycles per second).
       sheets: {
         warlord: { stride: 48, shadow: 118, poses: { cast: { clip: 'special', to: 2 / 3 } } },
@@ -187,7 +188,9 @@ const CONFIG = {
         stormcaller: { shadow: 78, lift: 24, poses: { cast: { clip: 'special', to: 0.42 }, channel: { clip: 'special', to: 0.42, hold: 0.76, hz: 1.4, intro: 0 } } },
         ravager: { stride: 62, shadow: 112, poses: { ready: { clip: 'attack', to: 0.32 }, charge: { clip: 'special', loop: 2 } } },
         siegebreaker: { stride: 46, shadow: 128, poses: { channel: { clip: 'special', to: 0.62, hold: 0.76, hz: 1.1, intro: 0.5 } } },
-        tyrant: { stride: 60, shadow: 150, poses: { cast: { clip: 'special', to: 0.5 }, channel: { clip: 'special', to: 0.5, hold: 0.82, hz: 1, intro: 0 }, rift: { clip: 'attack', to: 0.5 } } },
+        // 0.6563: the moment the breath leaves the mouth, SPECIAL.breath / SPECIAL.length in tools/models/tyrant-rig.mjs (len.special is its length): change them together.
+        tyrant: { stride: 60, shadow: 150, len: { idle: 2, attack: 0.9, special: 2.4 }, deathLen: 3.2, corpseTime: 6,
+          poses: { cast: { clip: 'special', to: 0.6563 }, channel: { clip: 'special', from: 0.6563, to: 0.86 }, rift: { clip: 'attack', to: 0.5 } } },
         grunt: { stride: 21, shadow: 44, len: { idle: 2, attack: 0.8 } },
         runner: { stride: 91, shadow: 42, len: { idle: 2, attack: 0.6 } },
         brute: { stride: 17, shadow: 60, walkHzMax: 1.5, len: { idle: 2, attack: 1 } },

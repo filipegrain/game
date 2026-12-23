@@ -175,12 +175,12 @@ export function addFlash(p, size = 1) {     // muzzle flash toward +Z
 }
 // A shot's flash or recoil: 0 until t = at (put that on a keyframe), then 1 and dying away at `rate`.
 export const burst = (t, at, rate) => (t < at - 1e-6 || t > at + 0.3 ? 0 : Math.exp((at - t) * rate));
-export function addExplosion(p, size = 1) {
+export function addExplosion(p, size = 1, glow = 'glow', glowHot = 'glowHot') {
   const g = (1 + Math.sqrt(5)) / 2, dirs = [];       // the 12 corners of an icosahedron
   for (const a of [-1, 1]) for (const b of [-g, g]) dirs.push([0, a, b], [a, b, 0], [b, 0, a]);
   for (const d of dirs.map(norm)) {
-    p.pipe('glowHot', [0, 0, 0], mul(d, 0.3 * size), 0.17 * size, 0.1 * size, bare);
-    p.pipe('glow', mul(d, 0.28 * size), mul(d, 0.62 * size), 0.115 * size, 0.01, bare);
+    p.pipe(glowHot, [0, 0, 0], mul(d, 0.3 * size), 0.17 * size, 0.1 * size, bare);
+    p.pipe(glow, mul(d, 0.28 * size), mul(d, 0.62 * size), 0.115 * size, 0.01, bare);
   }
 }
 // Size of a steady jet flame at t of a looping clip.
@@ -416,6 +416,12 @@ export function createMech({ name, title, materials, edges = {}, outline = 0.032
       for (const p of pts) { g.pos.push(...p); g.nrm.push(...nr); }
       for (let i = 2; i < pts.length; i++) g.idx.push(base, base + i - 1, base + i);
     }
+  }
+
+  // A finished mesh, { material: { pos, nrm, idx } }, added to joint n; pieces: the face lists of its convex pieces, for the overlap check.
+  function mesh(n, geo, pieces = []) {
+    Object.assign(N(n).geo, geo);
+    for (const faces of pieces) { const pts = faces.flat(); solids.push({ n, faces, center: mul(pts.reduce(add), 1 / pts.length) }); }
   }
 
   // Box centred at c. o: rot (degrees) or q, bev, top / bot ([x, z] scale of that end), line (outline on/off).
@@ -661,5 +667,5 @@ export function createMech({ name, title, materials, edges = {}, outline = 0.032
     console.log(`${name}.glb: ${(glb.length / 1024).toFixed(0)} KB, ${triangles} triangles, ${nodes.length} nodes, clips: ${Object.keys(clips).join(', ')}`);
   }
 
-  return { node, chain, armJoints, legJoints, part, rig, world, overlap, report, write };
+  return { node, chain, armJoints, legJoints, part, mesh, rig, world, overlap, report, write };
 }

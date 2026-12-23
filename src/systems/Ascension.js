@@ -42,7 +42,7 @@ class Ascension {
     if (this.scene.recorder) this.scene.recorder.spent('skills', 0, 'ascension', h.skillIds[key], h.skillTiers[key]);
     if (this.player.isLocal) Sfx.play('buy');
     if (h.alive) {
-      Feel.ring(h.x, h.y, 110, 0xffd23f, { from: 10, duration: 500, width: 6, fill: true });
+      Feel.ring(h.x, h.y, 110, 0xffd23f, { from: 10, duration: 500 });
       Feel.burst(h.x, h.y, h.color, 18);
       Feel.floatText(h.x, headY(h) - 26, up.name.toUpperCase(), '#ffd23f', 16, 1200);
     }

@@ -361,7 +361,7 @@ const CONFIG = {
   elites: {
     from: 5, chance: 0.03, perWave: 0.005, max: 0.14, affixes: 1,
     hp: 2.4, dmg: 1.3, gold: 4, scale: 1.3, knockResist: 2,
-    lieutenant: { name: 'Sub-Alfa (Tenente)', color: 0xff5050, from: 8, types: ['brute', 'grunt'], sprite: 'tenente', hp: 5, dmg: 0.9, gold: 12.5, scale: 1.8, affixes: 2, knockResist: 4, stunMul: 0.6 },
+    lieutenant: { name: 'Sub-Alfa (Tenente)', color: 0xff5050, from: 8, types: ['brute', 'grunt'], sprite: 'tenente', hp: 5, dmg: 1.5, gold: 12.5, scale: 1.8, affixes: 2, knockResist: 4, stunMul: 0.6 },
     types: {
       hasted: { name: 'Acelerado', color: 0xffd23f, speed: 1.35, rate: 1.35 },
       shielded: { name: 'Blindado', color: 0x60a5fa, shield: 0.6 },                 // a shield of this share of max HP soaks hits first
@@ -385,7 +385,7 @@ const CONFIG = {
     hard: {
       name: 'Difícil',
       desc: 'Kaijus mais rápidos, resistentes e letais, economia apertada e chefes duplos mais cedo. Exige domínio para vencer.',
-      ramp: 1.38, elite: 2.20, hpMul: 1.25, dmgMul: 1.90,
+      ramp: 1.38, elite: 2.20, hpMul: 1.42, dmgMul: 1.90,
       speedMul: 1.08, goldMul: 0.80, respawnMul: 1.25, towerRegenMul: 0.5, doubleBossFrom: 20,
     },
   },

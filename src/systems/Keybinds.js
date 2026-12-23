@@ -6,7 +6,6 @@ const Keybinds = {
   actions: [
     { id: 'attackMove', name: 'Atacar ao mover', def: 'KeyA' },
     { id: 'stop', name: 'Parar', def: 'KeyS' },
-    { id: 'build', name: 'Painel de construção', def: 'KeyV' },
     { id: 'upgradeKeep', name: 'Melhorar Base', def: 'KeyU' },
     { id: 'camLock', name: 'Travar câmera', def: 'Space' },
     { id: 'pause', name: 'Pausar', def: 'KeyP' },
@@ -54,7 +53,7 @@ const Keybinds = {
     return typeof code === 'string' && !!code && !this.isModifier(code) && !/^F\d+$/.test(code) && !this.reserved[code];
   },
 
-  // Action id ('build') -> the key currently bound to it, for display.
+  // Action id ('stop') -> the key currently bound to it, for display.
   label(action) { return this.labelOf(this.binds[action]); },
 
   labelOf(code) {

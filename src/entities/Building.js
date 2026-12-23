@@ -16,7 +16,7 @@ class Building extends Structure {
     this.radius = CONFIG.px(fp / 2);
     this.height = CONFIG.view.building;
     this.level = 1;
-    this.spec = null;        // 'a' | 'b' at level 3
+    this.spec = null;        // 'a' | 'b', chosen once at level 3 (specialize)
     this.boostT = 0;
     this.boostMul = 1;
     this.dmgBoostMul = 1;
@@ -40,6 +40,7 @@ class Building extends Structure {
   }
 
   get specDef() { return this.level >= 3 && this.spec && this.def.specs ? this.def.specs[this.spec] : null; }
+  get needsSpec() { return this.level >= 3 && !this.spec && !!this.def.specs; }
   get range() {
     const sp = this.specDef;
     return (this.def.range || 0) + CONFIG.buildings.levelMul.range[this.level - 1] + (sp && sp.rangeBonus || 0);
@@ -246,18 +247,21 @@ class Building extends Structure {
     if (this.level >= Building.maxLevel()) return null;
     return Building.upgradePrice(this.type, this.level);
   }
-  upgrade(spec) {
+  // `spec`: a bot's choice for level 3; a human makes it afterwards (needsSpec, BuildSystem.specialize).
+  upgrade(spec = null) {
     const cost = this.upgradeCost();
     this.invested += cost;
     this.level++;
-    if (this.level >= 3 && !this.spec) this.spec = spec === 'b' ? 'b' : 'a';
+    if (this.level >= 3 && !this.spec) this.spec = spec;
     this.maxHp = this.calcMaxHp();
     this.hp = this.maxHp;   // a level-up repairs the building to full
     this.redraw();
     if (!this.body) Feel.popScale(this.gfx, 1.35, 120);
     Feel.burst(this.x, this.y, 0xffd23f, 12);
-    Feel.ring(this.x, this.y, 30, Area.ally, { from: 12, duration: 320, width: 2 });
+    this.improvedRing();
   }
+  // The pulse that marks a new level or a chosen specialization.
+  improvedRing() { Feel.ring(this.x, this.y, 30, Area.ally, { from: 12, duration: 320, width: 2 }); }
   sellValue() { return Math.floor(this.invested * CONFIG.buildings.sellRefund); }
 
   // Online client (NetWorld): the room's level, without upgrade()'s effects (those come as the room's events).

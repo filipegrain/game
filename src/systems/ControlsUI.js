@@ -19,7 +19,7 @@ class ControlsUI {
     this.text(660, 184, 'FIXAS', 14, '#9ca3af', { fontStyle: 'bold' });
 
     Keybinds.actions.forEach(({ id: action, name }, i) => {
-      const y = 216 + i * 40;
+      const y = 214 + i * 36;
       this.text(300, y, name, 14, '#e5e7eb').setOrigin(0, 0.5);
       const r = scene.add.rectangle(480, y, 150, 30, 0x1f2937).setOrigin(0, 0.5).setStrokeStyle(2, 0x4b5563).setInteractive({ useHandCursor: true });
       const t = scene.add.text(555, y, '', { fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
@@ -37,6 +37,7 @@ class ControlsUI {
     const fixed = [
       ['Habilidades / supremo', REGULAR_KEYS.join(' / ') + '  ·  ' + ULT_KEY],
       ['Mochila a Jato (nativa)', NATIVE_KEY],
+      ['Escolher card / sortear', PICK_KEYS.join(' / ') + '  ·  ' + REROLL_KEY],
       ['Construir estrutura', '1 / 2 / 3 / 4'],
       ['Cancelar / pausar', 'Esc'],
       ['Mover / atacar', 'Botão direito'],
@@ -44,7 +45,7 @@ class ControlsUI {
       ['Mover câmera', 'Botão do meio / bordas'],
     ];
     fixed.forEach(([label, val], i) => {
-      const y = 216 + i * 40;
+      const y = 214 + i * 36;
       this.text(660, y, label, 14, '#e5e7eb').setOrigin(0, 0.5);
       this.text(980, y, val, 13, '#9ca3af', { fontStyle: 'bold' }).setOrigin(1, 0.5);
     });

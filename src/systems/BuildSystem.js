@@ -112,14 +112,26 @@ class BuildSystem {
 
   // Upgrade one building (or the Keep): the `upgrade` command (selection panel, upgrade chips). Notices on refusal.
   // Any player's building: the player pays, the owner keeps it.
-  upgradeBuilding(b, player, spec = null) {
+  upgradeBuilding(b, player) {
     if (!b || !b.alive) return false;
     if (b === this.keep) return this.scene.upgradeKeep(player);
     const cost = b.upgradeCost();
     if (cost == null) { Sfx.play('error'); this.scene.events.emit('notice', 'Nível máximo'); return false; }
     if (!player.economy.spend(cost, 'upgrade')) return false;
-    b.upgrade(spec);
+    b.upgrade();
     Sfx.play('build');
+    this.scene.events.emit('selectionChanged');
+    return true;
+  }
+
+  // The free, permanent choice a level-3 building waits for: the `specialize` command. Any player may make it
+  // for any building and nobody pays, so it takes no player.
+  specialize(b, spec) {
+    if (!b || !b.needsSpec) return false;
+    b.spec = spec;
+    b.redraw();
+    Sfx.play('build');
+    b.improvedRing();
     this.scene.events.emit('selectionChanged');
     return true;
   }

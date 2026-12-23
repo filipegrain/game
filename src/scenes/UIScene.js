@@ -1,11 +1,12 @@
-// HUD overlay: top bar, hero panel, minimap, build panel, level-up item picks, tooltips, notices. It shows the local
+// HUD overlay: top bar, hero panel, minimap, build column, level-up choices, tooltips, notices. It shows the local
 // player (gs.me): its gold, hero and level-up choices; per-player events carry their Player or hero and the HUD
-// ignores the other players'. In co-op nothing pauses and nobody skips: SKIP and AUTO are hidden, the pause button and
-// key open the same overlay as a MENU over the running game, and the level-up picks wait behind an icon at the left side (DOCK_CHIP, DOCK).
+// ignores the other players'. Nothing pauses: the pause button and key open the overlay as a MENU over the running game,
+// and the level-up picks show at once as a row of big cards mid-screen (OFFERS), answered with Q / W / E / R, and D re-rolls.
 
 const FONT = 'Arial, Helvetica, sans-serif';
 // Off-screen arrows (bosses, teammates): inset of the arrow line from the playfield edges, and the gap between arrows.
-const EDGE = { x: 30, top: 22, bottom: 24, spread: 36 };
+// The right edge is set further in, clear of the build column.
+const EDGE = { x: 30, right: 84, top: 22, bottom: 24, spread: 36 };
 // Edge marker looks: disc radius r, arrow colour (a mate's is its seat colour, passed per marker), unit-colour
 // dot radius dr, label set back from the edge by (lx, ly).
 const EDGE_MARK = {
@@ -31,7 +32,6 @@ const STAT_FMT = {
 };
 // The STAT_FMT stats written as a percentage of a fraction (their caps in CONFIG.itemCaps are fractions too).
 const PCT_STATS = new Set(['attackSpeed', 'cdr', 'lifesteal', 'skillLifesteal', 'thorns', 'critChance', 'critDamage', 'shield', 'ward', 'killHeal', 'spellblade', 'skillDamage']);
-const ITEM_GRID = 16;   // owned-item icons shown in the item pick panel (2 rows of 8)
 const HERO_ITEM_SLOTS = 8;   // owned-item icons in the hero panel (one row)
 const TIER_ROMAN = ['I', 'II', 'III', 'IV'];   // ascension tiers by level
 const PANEL_BOTTOM = CONFIG.ui.panelBottom;    // every bottom panel ends on this line
@@ -42,8 +42,60 @@ const HERO_PANEL = {                            // bottom bar, from CONFIG.ui (t
   h: CONFIG.ui.heroH,
 };
 const TOP_BAR = CONFIG.ui.topBar;
-const DOCK_CHIP = { x: 8, y: TOP_BAR + 40, s: 40 };   // co-op level-up picks: a small icon at the left edge that opens the DOCK column under it
-const DOCK = { x: 8, y: DOCK_CHIP.y + DOCK_CHIP.s + 6, w: 268, row: 54, gap: 4 };
+const COLUMN = { x: 1218, y: TOP_BAR + 8, w: 54, gap: 4 };   // right edge: tower shortcuts, MAX, BASE, fullscreen
+// Level-up choices: a row of cards in the middle of the playfield. While they show, PICK_KEYS take the cards in order
+// (a skill upgrade answers to the skill's own key) and REROLL_KEY buys a new item offer, instead of casting or flying.
+const PICK = { cy: (TOP_BAR + HERO_PANEL.y) / 2, head: 40, w: 230, h: 268, rerollH: 40, gap: 10, pad: 12 };
+const PICK_KEYS = SKILL_KEYS;
+const REROLL_KEY = NATIVE_KEY;
+// Screen y of the wave banner, its subtitle and the death message: normally, and above / below the cards while they show.
+const MESSAGE_Y = { normal: { banner: 170, sub: 214, death: 300 }, cards: { banner: 104, sub: 140, death: 580 } };
+// Every kind of choice, first come first shown. queue: who holds { choices, pending }; card: what a choice's card says.
+const OFFERS = [
+  {
+    id: 'ascension', color: 0xc084fc, queue: me => me.ascension,
+    title: ui => 'NÍVEL ' + ui.hero.level + ' — aprimore uma habilidade',
+    keyFor: choice => choice,
+    pick: (ui, choice) => ui.gs.act({ c: 'ascend', key: choice }),
+    card: (ui, choice) => {
+      const asc = ui.me.ascension, base = ui.hero.skillDefs[choice], up = asc.next(choice), tier = asc.tier(choice);
+      return {
+        name: base.name, tag: 'Nível ' + TIER_ROMAN[tier] + ' → ' + TIER_ROMAN[tier + 1], sub: up.name, body: up.desc,
+        tip: base.name + '  →  ' + up.name + '\n' + up.desc + '\n' + (tier === 0 ? 'Habilidade base' : 'Atual: ' + base.up[tier - 1].name),
+        icon: (g, x, y, r) => drawSkillIcon(g, base, x, y, r),
+      };
+    },
+  },
+  {
+    id: 'relic', color: 0x38bdf8, queue: me => me.relics,
+    title: () => 'PROTOCOLO DE CHEFE — escolha um',
+    keyFor: (choice, i) => PICK_KEYS[i],
+    pick: (ui, choice) => ui.gs.act({ c: 'pickRelic', i: ui.me.relics.choices.indexOf(choice) }),
+    card: (ui, choice) => {
+      const def = CONFIG.relics[choice];
+      return {
+        name: def.name, tag: '', sub: '', body: def.desc, tip: def.name + '\n' + def.desc,
+        icon: (g, x, y, r) => { g.fillStyle(def.color, 1).fillCircle(x, y, r); g.lineStyle(2, 0xffffff, 0.8).strokeCircle(x, y, r); },
+      };
+    },
+  },
+  {
+    id: 'item', color: 0xffd23f, reroll: true, queue: me => me.picks,
+    title: ui => 'NÍVEL ' + (ui.hero.level - ui.me.picks.pending + 1) + ' — escolha um módulo',
+    keyFor: (choice, i) => PICK_KEYS[i],
+    pick: (ui, choice) => ui.gs.act({ c: 'pickItem', i: ui.me.picks.choices.indexOf(choice) }),
+    card: (ui, choice) => {
+      const picks = ui.me.picks, it = CONFIG.items[choice], lv = picks.level(choice), syn = picks.synergyHint(choice);
+      return {
+        name: it.name, tag: lv ? 'Nv ' + lv + ' → ' + (lv + 1) : 'NOVO',
+        sub: syn ? (syn.ready ? '✦ ATIVA: ' : '✦ Sinergia: ') + syn.name : '', body: ui.statLines(choice, lv + 1).join('\n'),
+        tip: it.name + (lv ? '  Nv ' + lv + ' → ' + (lv + 1) : '  NOVO') + '\n' + ui.statLines(choice, lv + 1).join('\n') +
+          (lv ? '\nAtual:\n' + ui.statLines(choice, lv).join('\n') : ''),
+        icon: (g, x, y, r) => ui.drawItemIcon(g, x, y, it, r),
+      };
+    },
+  },
+];
 
 class UIScene extends Phaser.Scene {
   constructor() { super('UIScene'); }
@@ -56,12 +108,10 @@ class UIScene extends Phaser.Scene {
     this.hero = this.me.hero;
     this.regions = [];
     this.listeners = [];
-    this.buildOpen = false;
     this.vignette = 0;
     this.lastKeepPing = 0;
     this.cache = {};
     this.chips = new Map();
-    this.dockOpen = false;   // co-op only: the level-up picks are expanded from their icon
     this.menuOpen = false;   // co-op only: the pause overlay open as a menu while the game runs
     this.input.mouse.disableContextMenu();
 
@@ -69,12 +119,8 @@ class UIScene extends Phaser.Scene {
     this.createBottomPanel();
     this.createMinimap();
     this.createRightColumn();
-    this.createBuildPanel();
     this.createSelectionPanel();
-    this.createPicks();
-    this.createAscension();
-    this.createRelics();
-    if (this.gs.coop) this.createDockChip();
+    this.createOffer();
     this.createVictoryModal();
     this.createOverlays();
     this.createTooltip();
@@ -114,15 +160,9 @@ class UIScene extends Phaser.Scene {
     on('netFailed', (msg) => this.setText(this.netLost, 'netLost', msg.toUpperCase()));
     on('pauseChanged', (p) => this.pauseLayer.setVisible(p));
     on('selectionChanged', () => this.refreshSelection());
-    on('itemChoices', (c, p) => { if (p === this.me) this.refreshPicks(); });
-    on('ascensionChoices', (c, p) => { if (p === this.me) { this.refreshAscension(); this.refreshRelics(); this.refreshPicks(); } });
-    on('skillAscended', (k, t, p) => { if (p === this.me) { this.refreshAscension(); this.refreshRelics(); this.refreshPicks(); } });
-    on('relicChoices', (c, p) => { if (p === this.me) { this.refreshRelics(); this.refreshPicks(); } });
-    on('relicPicked', (k, p) => { if (p === this.me) { this.refreshRelics(); this.refreshPicks(); } });
     on('victoryChoice', () => this.refreshVictoryModal());
-    on('inventoryChanged', (p) => { if (p === this.me) this.refreshPicks(); });
     on('cursorMode', () => { });
-    on('keepUpgraded', () => this.refreshBuildPanel());
+    on('keepUpgraded', () => this.refreshBuildButtons());
     on('settingsChanged', () => this.refreshToggles());
     this.events.once('shutdown', () => {
       if (this.menuOpen) this.togglePauseMenu(false);   // a co-op run that ends with the menu open
@@ -138,7 +178,9 @@ class UIScene extends Phaser.Scene {
   // ------------------------------------------------------------------ helpers
   region(x, y, w, h, visibleFn) { const r = { x, y, w, h, visible: visibleFn || (() => true) }; this.regions.push(r); return r; }
 
-  isOverUI(x, y) {
+  // `order`: a right-click, which goes through the level-up cards so the mech can still be moved under them.
+  isOverUI(x, y, order = false) {
+    if (order && this.shown && this.inRect(x, y, this.offerRegion)) return false;
     return this.overStaticUI(x, y) || this.overChip(x, y);
   }
 
@@ -153,8 +195,9 @@ class UIScene extends Phaser.Scene {
   overChip(x, y) {
     if (!this.chips) return false;
     for (const c of this.chips.values()) {
-      const b = c.bg;
-      if (b.visible && this.inRect(x, y, { x: b.x - b.width / 2, y: b.y - b.height / 2, w: b.width, h: b.height })) return true;
+      for (const { bg: b } of c.parts) {
+        if (b.visible && this.inRect(x, y, { x: b.x - b.width / 2, y: b.y - b.height / 2, w: b.width, h: b.height })) return true;
+      }
     }
     return false;
   }
@@ -287,7 +330,7 @@ class UIScene extends Phaser.Scene {
 
   ownedItems() { return CONFIG.itemOrder.filter(k => this.hero.itemLevels[k]); }
 
-  // hover zone over the i-th owned item icon (HUD row and pick panel)
+  // hover zone over the i-th owned item icon in the hero panel
   ownedItemZone(x, y, w, h, i) {
     const z = this.add.zone(x, y, w, h).setOrigin(0).setInteractive();
     z.on('pointerover', () => { const key = this.ownedItems()[i]; if (key) this.showTip(() => this.itemTip(key)); });
@@ -422,20 +465,17 @@ class UIScene extends Phaser.Scene {
     g.strokeRect(X + v.x * s, Y + v.y * s, v.w * s, v.h * s);
   }
 
-  // ------------------------------------------------------------------ right column + build panel
-  // Two 54×54 icon buttons top-right; the build popover is a 2×2 grid of 44px cards to their left, same corner.
+  // ------------------------------------------------------------------ right column
+  // One column on the right edge, always visible: a button per tower type, the MAX toggle, BASE and fullscreen.
   createRightColumn() {
-    const X = 1218, W = 54, Y = TOP_BAR + 8;
-    const FS_H = 36, FS_Y = Y + 56 + W + 4;   // the fullscreen button below BASE; its bottom ends the right-column region
-    this.region(X - 2, TOP_BAR + 4, W + 4, FS_Y + FS_H - TOP_BAR - 4);
-    const buildKey = Keybinds.label('build');
-    this.colBtns = {
-      build: this.button(X, Y, W, W, buildKey.length <= 5 ? 'CONSTR.\n' + buildKey : 'CONSTR.', () => this.toggleBuildPanel(), { size: 8, tip: () => 'Painel de construção (' + buildKey + ')\nTeclas 1-4 posicionam defesas' }),
-      keep: this.button(X, Y + 56, W, W, 'BASE', () => this.gs.act({ c: 'keepUpgrade' }), { size: 9, color: 0x4a3a10, hover: 0x6a5418, stroke: 0xffd23f, tip: () => this.keepTip() }),
-    };
-    this.colBtns.keep.txt.setPosition(X + W / 2, Y + 76);
-    this.keepCostT = this.text(X + W / 2, Y + 94, '', 8, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5);
-    addFullscreenButton(this, { x: X, y: FS_Y, w: W, h: FS_H, depth: UI_DEPTH.window + 40 });   // always visible, even above the pause overlay
+    const { x: X, y: Y, w: W, gap } = COLUMN, MAX_H = 22, FS_H = 36;
+    const maxY = Y + BUILD_TYPES.length * (W + gap), keepY = maxY + MAX_H + gap, fsY = keepY + W + gap;
+    this.region(X - 4, Y - 4, W + 8, fsY + FS_H - Y + 8);
+    this.createBuildButtons(X, Y, maxY, MAX_H);
+    this.keepBtn = this.button(X, keepY, W, W, 'BASE', () => this.gs.act({ c: 'keepUpgrade' }), { size: 9, color: 0x4a3a10, hover: 0x6a5418, stroke: 0xffd23f, tip: () => this.keepTip() });
+    this.keepBtn.txt.setPosition(X + W / 2, keepY + 20);
+    this.keepCostT = this.text(X + W / 2, keepY + 38, '', 8, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5);
+    addFullscreenButton(this, { x: X, y: fsY, w: W, h: FS_H, depth: UI_DEPTH.window + 40 });   // always visible, even above the pause overlay
   }
 
   keepTip() {
@@ -449,14 +489,13 @@ class UIScene extends Phaser.Scene {
     return (k.canUpgrade ? head : head + '\nLibera na onda ' + k.unlockWave) + '\n' + lines.join('\n');
   }
 
-  createBuildPanel() {
-    const X = 1118, Y = TOP_BAR + 8, S = 44, GAP = 4;
-    this.buildRegion = this.region(X - 4, Y - 4, S * 2 + GAP + 8, S * 2 + GAP + 32, () => this.buildOpen);
+  createBuildButtons(X, Y, maxY, maxH) {
+    const S = COLUMN.w;
     this.buildBtns = {};
     this.buildIconG = this.add.graphics().setDepth(UI_DEPTH.content + 2);
     BUILD_TYPES.forEach((type, i) => {
       const def = CONFIG.buildings[type];
-      const x = X + (i % 2) * (S + GAP), y = Y + Math.floor(i / 2) * (S + GAP);
+      const x = X, y = Y + i * (S + COLUMN.gap);
       const b = this.button(x, y, S, S, '', () => {
         if (this.gs.build.placing === type) this.gs.build.cancel(); else this.gs.build.startPlacing(type);
       }, {
@@ -465,16 +504,16 @@ class UIScene extends Phaser.Scene {
             def.desc;
         }
       });
-      b.costT = this.text(x + S / 2, y + S - 3, def.cost + ' CR', 8, '#ffd23f', { fontStyle: 'bold' }).setOrigin(0.5, 1).setDepth(UI_DEPTH.content + 3);
-      b.keyT = this.text(x + 3, y + 2, def.key, 8, '#9ca3af', { fontStyle: 'bold' }).setDepth(UI_DEPTH.content + 3);
+      b.costT = this.text(x + S / 2, y + S - 3, def.cost + ' CR', 9, '#ffd23f', { fontStyle: 'bold' }).setOrigin(0.5, 1).setDepth(UI_DEPTH.content + 3);
+      b.keyT = this.text(x + 3, y + 2, def.key, 10, '#e5e7eb', { fontStyle: 'bold' }).setDepth(UI_DEPTH.content + 3);
       b.x = x; b.y = y; b.S = S;
       this.buildBtns[type] = b;
     });
-    this.maxBtn = this.button(X, Y + S * 2 + GAP + 4, S * 2 + GAP, 20, 'MÁX: OFF', () => {
+    this.maxBtn = this.button(X, maxY, S, maxH, 'MÁX: OFF', () => {
       Settings.toggle('maxBuild');   // persists like AUTO; BuildSystem reads it
-      this.refreshBuildPanel();
+      this.refreshBuildButtons();
     }, { size: 9, color: AUTO_OFF, tip: () => 'Construção MÁX: paga pelo maior nível que seus créditos cobrirem' });
-    this.refreshBuildPanel();
+    this.refreshBuildButtons();
   }
 
   // A card's price line: base cost, or the MAX plan's level and total.
@@ -490,32 +529,22 @@ class UIScene extends Phaser.Scene {
     t.costT.setColor(this.me.economy.canAfford(plan.cost) ? '#ffd23f' : '#ef4444');
   }
 
-  refreshBuildPanel() {
+  refreshBuildButtons() {
     const g = this.buildIconG;
     g.clear();
     const on = !!BuildSystem.maxBuild(this.me);
-    this.maxBtn.setVisible(this.buildOpen);
     this.maxBtn.txt.setText(on ? 'MÁX: ON' : 'MÁX: OFF');
     this.maxBtn.setColor(on ? AUTO_ON : AUTO_OFF);
     this.maxBtn.bg.setStrokeStyle(2, on ? 0x7cf29a : 0x4b5563);
     BUILD_TYPES.forEach((type) => {
       const b = this.buildBtns[type], def = CONFIG.buildings[type];
-      const vis = this.buildOpen;
-      b.setVisible(vis); b.costT.setVisible(vis); b.keyT.setVisible(vis);
       this.refreshBuildCard(type);
       const selected = this.gs.build.placing === type;
       b.bg.setStrokeStyle(2, selected ? 0x44ff66 : 0x4b5563);
-      if (!vis) return;
-      const cx = b.x + b.S / 2, cy = b.y + 18;
+      const cx = b.x + b.S / 2, cy = b.y + 24;
       if (type === 'mine') { g.fillStyle(def.color, 1); g.fillRect(cx - 9, cy - 9, 18, 18); }
       else { g.fillStyle(def.color, 1); g.fillRect(cx - 10, cy - 10, 20, 20); g.fillStyle(def.core, 1); g.fillCircle(cx, cy, 5); }
     });
-  }
-
-  toggleBuildPanel(force) {
-    this.buildOpen = force != null ? force : !this.buildOpen;
-    if (!this.buildOpen) this.gs.build.cancel();
-    this.refreshBuildPanel();
   }
 
   // ------------------------------------------------------------------ selection panel
@@ -528,15 +557,15 @@ class UIScene extends Phaser.Scene {
     this.selInfo = this.text(X + 10, Y + 21, '', 9, '#cbd5e1', { lineSpacing: 1 }).setVisible(false);
     this.selUp = this.button(X + 8, Y + 47, 98, 22, 'Evoluir', () => {
       const s = this.gs.build.selected;
-      if (s) this.gs.act({ c: 'upgrade', id: s.id });
+      if (s) this.upgradeStructure(s);
     }, { size: 10, color: 0x24563a, hover: 0x2f7049, tip: () => this.selUpTip() });
     this.selSpecA = this.button(X + 8, Y + 47, 66, 22, 'A', () => {
       const s = this.gs.build.selected;
-      if (s) this.gs.act({ c: 'upgrade', id: s.id, spec: 'a' });
+      if (s) this.chooseSpec(s, 'a');
     }, { size: 9, color: 0x164e63, hover: 0x0e7490, stroke: 0x38bdf8, tip: () => this.selSpecTip('a') });
     this.selSpecB = this.button(X + 77, Y + 47, 66, 22, 'B', () => {
       const s = this.gs.build.selected;
-      if (s) this.gs.act({ c: 'upgrade', id: s.id, spec: 'b' });
+      if (s) this.chooseSpec(s, 'b');
     }, { size: 9, color: 0x4c1d95, hover: 0x6d28d9, stroke: 0xfacc15, tip: () => this.selSpecTip('b') });
     this.selSell = this.button(X + 112, Y + 47, 98, 22, 'Vender', () => {
       const s = this.gs.build.selected;   // online the building goes when the room's snapshot says so (NetWorld)
@@ -547,9 +576,26 @@ class UIScene extends Phaser.Scene {
 
   selSpecTip(which) {
     const s = this.gs.build.selected;
-    if (!s || !s.def || !s.def.specs) return '';
-    const sp = s.def.specs[which], cost = s.upgradeCost();
-    return sp.name + ' — ' + cost + ' CR\n' + sp.desc;
+    return s ? this.specTip(s, which) : '';
+  }
+
+  // What a specialization ('a' | 'b') does, while the building still has the choice open.
+  specTip(b, which) {
+    if (!b.alive || !b.needsSpec) return '';
+    const sp = b.def.specs[which];
+    return which.toUpperCase() + ' · ' + sp.name + '\n' + sp.desc;
+  }
+
+  upgradeStructure(s) {
+    this.upgradedAt = this.time.now;
+    this.gs.act({ c: 'upgrade', id: s.id });
+  }
+
+  // The specialization buttons take the place of the upgrade button at level 3, so the last click of a quick series of
+  // upgrades must not make the permanent choice.
+  chooseSpec(b, spec) {
+    if (this.time.now - (this.upgradedAt || 0) < CONFIG.ui.pickGuard * 1000) return;
+    this.gs.act({ c: 'specialize', id: b.id, spec });
   }
 
   // What the next level gives: the selection panel and the floating upgrade chips both read this.
@@ -557,15 +603,13 @@ class UIScene extends Phaser.Scene {
     if (s === this.gs.keep) return this.keepTip();
     const cost = s.upgradeCost();
     if (cost == null) return 'Nível máximo';
-    if (s.level === 2 && s.def.specs) {
-      return 'Nível 3 (' + cost + ' CR) — Escolha uma especialização:\n• ' + s.def.specs.a.name + '\n• ' + s.def.specs.b.name;
-    }
     const gain = s.type === 'mine'
       ? '+' + (s.def.income[s.level] - s.def.income[s.level - 1]) + ' CR por onda, +' +
       (CONFIG.economy.mineTick[s.level] - CONFIG.economy.mineTick[s.level - 1]).toFixed(1) + ' CR/s' +
       (this.gs.coop ? ', dividido pela equipe' : '')
       : '+dano, +alcance, +cadência, repara toda a vida';
-    return 'Evoluir ' + s.def.name + ' para nível ' + (s.level + 1) + ' — ' + cost + ' CR\n' + gain;
+    return 'Evoluir ' + s.def.name + ' para nível ' + (s.level + 1) + ' — ' + cost + ' CR\n' + gain +
+      (s.level === 2 && s.def.specs ? '\nDepois escolha: ' + s.def.specs.a.name + ' ou ' + s.def.specs.b.name : '');
   }
 
   selUpTip() {
@@ -580,7 +624,7 @@ class UIScene extends Phaser.Scene {
     this.selVisible = unit || struct;
     [this.selBg, this.selTitle, this.selInfo].forEach(o => o.setVisible(this.selVisible));
     const isKeep = s === this.gs.keep;
-    const branch = struct && !isKeep && s.level === 2 && !!(s.def && s.def.specs);
+    const branch = struct && !isKeep && s.needsSpec;
     this.selUp.setVisible(struct && !branch);
     this.selSpecA.setVisible(branch);
     this.selSpecB.setVisible(branch);
@@ -619,7 +663,7 @@ class UIScene extends Phaser.Scene {
     } else info += '\nVida ' + Math.ceil(s.hp) + ' / ' + s.maxHp + '  (+' + Math.round(s.maxHp * CONFIG.buildings.regenPct) + '/s)';
     this.setText(this.selInfo, 'selI', info);
     const uc = s.upgradeCost();
-    if (s.level === 2 && d.specs) {
+    if (s.needsSpec) {
       this.setText(this.selSpecA.txt, 'selA', d.specs.a.name.split(' ')[0]);
       this.setText(this.selSpecB.txt, 'selB', d.specs.b.name.split(' ')[0]);
       this.setText(this.selSell.txt, 'selS', 'Vend +' + s.sellValue());
@@ -681,180 +725,150 @@ class UIScene extends Phaser.Scene {
     return t.join(' ');
   }
 
-  // ------------------------------------------------------------------ level-up item picks
-  // Shown while GameScene offers choices (in single player the game is paused until one is picked). No close button.
-  // Cards are laid out for CONFIG.itemPickCount; RE-ROLL beside the owned grid buys a fresh offer (ItemPicks.reroll).
-  // Both layouts build the same card fields, so refreshPicks fills either.
-  createPicks() {
-    if (this.gs.coop) { this.createDockedPicks(); return; }
-    const n = CONFIG.itemPickCount, cw = 188, gap = 9, W = Math.max(620, 36 + n * cw + (n - 1) * gap), H = 470;
-    const X = Math.round((CONFIG.VIEW_W - W) / 2), Y = 70;
-    this.region(X, Y, W, H, () => !!this.me.picks.choices);
-    const c = this.add.container(0, 0).setDepth(UI_DEPTH.window);
-    this.picksC = c;
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0f131a, 0.96); bg.fillRoundedRect(X, Y, W, H, 10);
-    bg.lineStyle(2, 0xffd23f, 0.8); bg.strokeRoundedRect(X, Y, W, H, 10);
-    c.add(bg);
-    this.picksTitle = this.add.text(X + 20, Y + 14, '', { fontFamily: FONT, fontSize: '22px', color: '#ffd23f', fontStyle: 'bold' });
-    c.add(this.picksTitle);
-    this.picksMore = this.add.text(X + W - 20, Y + 20, '', { fontFamily: FONT, fontSize: '14px', color: '#9ca3af' }).setOrigin(1, 0);
-    c.add(this.picksMore);
-    this.pickIconG = this.add.graphics();
-    this.pickCards = [];
-    const cardsX = X + (W - (n * cw + (n - 1) * gap)) / 2;
-    for (let i = 0; i < n; i++) {
-      const cx = cardsX + i * (cw + gap), cy = Y + 56, ch = 290;
-      const r = this.add.rectangle(cx, cy, cw, ch, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
-      const card = { r, key: null, sep: '\n', icon: { x: cx + cw / 2, y: cy + 40, r: 22 } };
-      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.pickItem(card.key); } });
-      r.on('pointerover', () => r.setStrokeStyle(2, 0xffd23f));
-      r.on('pointerout', () => r.setStrokeStyle(2, 0x3a4252));
-      card.name = this.add.text(cx + cw / 2, cy + 76, '', { fontFamily: FONT, fontSize: '16px', color: '#ffffff', fontStyle: 'bold', align: 'center', wordWrap: { width: cw - 16 } }).setOrigin(0.5, 0);
-      card.lv = this.add.text(cx + cw / 2, cy + 102, '', { fontFamily: FONT, fontSize: '14px', color: '#7cf29a', fontStyle: 'bold' }).setOrigin(0.5, 0);
-      card.stats = this.add.text(cx + 12, cy + 132, '', { fontFamily: FONT, fontSize: '13px', color: '#e5e7eb', lineSpacing: 4, wordWrap: { width: cw - 24 } });
-      card.now = this.add.text(cx + 12, cy + 220, '', { fontFamily: FONT, fontSize: '11px', color: '#9ca3af', lineSpacing: 2, wordWrap: { width: cw - 24 } });
-      card.syn = this.add.text(cx + cw / 2, cy + ch - 8, '', { fontFamily: FONT, fontSize: '10px', color: '#38bdf8', fontStyle: 'bold' }).setOrigin(0.5, 1);
-      c.add([r, card.name, card.lv, card.stats, card.now, card.syn]);
-      this.pickCards.push(card);
-    }
-    c.add(this.pickIconG);
-    c.add(this.add.text(X + 20, Y + 360, 'ATIVOS — escolher um módulo repetido sobe o nível. Módulos de nível maior aparecem mais.', { fontFamily: FONT, fontSize: '12px', color: '#9ca3af' }));
-    this.pickInv = [];
-    for (let i = 0; i < ITEM_GRID; i++) {
-      const sx = X + 20 + (i % 8) * 72, sy = Y + 382 + Math.floor(i / 8) * 42;
-      const z = this.ownedItemZone(sx, sy, 68, 38, i);
-      const lvT = this.add.text(sx + 40, sy + 19, '', { fontFamily: FONT, fontSize: '12px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0, 0.5);
-      c.add([z, lvT]);
-      this.pickInv.push({ x: sx, y: sy, lvT });
-    }
-    // RE-ROLL: right of the owned grid; dim when the gold doesn't cover it (refreshed every frame in updatePicks)
-    const rx = X + W - 196, ry = Y + 382, rw = 176, rh = 80;
-    const rr = this.add.rectangle(rx, ry, rw, rh, 0x2a3140).setOrigin(0).setStrokeStyle(2, 0xffd23f).setInteractive({ useHandCursor: true });
-    rr.on('pointerdown', (p) => { if (p.leftButtonDown()) { Sfx.resume(); this.hideTip(); this.gs.act({ c: 'reroll' }); } });
-    rr.on('pointerover', () => { if (this.rerollOk) rr.setFillStyle(0x3a4560); });
-    rr.on('pointerout', () => rr.setFillStyle(0x2a3140));
-    const rt = this.add.text(rx + rw / 2, ry + 22, 'SORTEAR', { fontFamily: FONT, fontSize: '17px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0.5);
-    const rc = this.add.text(rx + rw / 2, ry + 52, '', { fontFamily: FONT, fontSize: '15px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
-    c.add([rr, rt, rc]);
-    this.reroll = { r: rr, t: rt, cost: rc };
-    this.rerollOk = null;
-    c.setVisible(false);
+  // ------------------------------------------------------------------ level-up choices (OFFERS)
+  // One row of cards for skill upgrades, boss relics and level-up items, on screen from the moment a choice is open
+  // until the last one is made. updateOffer fills it whenever what is on offer changes.
+  createOffer() {
+    const slots = Math.max(SKILL_KEYS.length, CONFIG.relicPickCount, CONFIG.itemPickCount);
+    this.shown = null;     // the OFFERS entry on screen
+    this.offerSig = '';
+    this.offerOpenAt = 0;  // cards and re-roll are ignored until this time (CONFIG.ui.pickGuard)
+    this.offerRegion = this.region(0, 0, 0, 0, () => !!this.shown);
+    this.offerC = this.add.container(0, 0).setDepth(UI_DEPTH.window).setVisible(false);   // placed by showOffer
+    this.offerBg = this.add.graphics();
+    this.offerTitle = this.offerText(PICK.pad + 2, 10, 19, '#ffffff', { fontStyle: 'bold' });
+    this.offerMore = this.offerText(0, 14, 13, '#9ca3af').setOrigin(1, 0);
+    this.offerC.add([this.offerBg, this.offerTitle, this.offerMore]);
+    this.offerCards = Array.from({ length: slots }, () => this.createOfferCard());
+    this.createReroll();
   }
 
-  // Co-op: a compact column at the left edge while the game runs on: one row per item (icon, name, level, next-level
-  // stats; hover for what it gives now), RE-ROLL under them. The hero panel already shows what is owned.
-  createDockedPicks() {
-    const d = this.createDock(CONFIG.itemPickCount, 32, 0xffd23f, () => this.picksShown(), (key) => this.pickItem(key), (key) => this.pickTip(key));
-    const { c, X, W, H } = d, Y = DOCK.y;
-    this.picksC = c; this.picksTitle = d.title; this.picksMore = d.more; this.pickIconG = d.iconG;
-    this.pickInv = [];
-    this.pickCards = d.cards.map(({ card, cx, cy, cw }) => {
-      Object.assign(card, { sep: '  ·  ', icon: { x: cx + 22, y: cy + DOCK.row / 2, r: 13 } });
-      card.name = this.add.text(cx + 44, cy + 6, '', { fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold' });
-      card.lv = this.add.text(cx + cw - 8, cy + 7, '', { fontFamily: FONT, fontSize: '11px', color: '#7cf29a', fontStyle: 'bold' }).setOrigin(1, 0);
-      card.stats = this.add.text(cx + 44, cy + 24, '', { fontFamily: FONT, fontSize: '10px', color: '#e5e7eb', wordWrap: { width: cw - 52 }, maxLines: 2 });
-      c.add([card.name, card.lv, card.stats]);
-      return card;
+  offerText(x, y, size, color, opts = {}) {
+    return this.add.text(x, y, '', Object.assign({ fontFamily: FONT, fontSize: size + 'px', color }, opts));
+  }
+
+  // A shortcut badge, its top-left corner at (x, y).
+  keyBadge(x, y, size, label = '') {
+    return this.add.text(x, y, label, { fontFamily: FONT, fontSize: size + 'px', color: '#0f131a', fontStyle: 'bold', backgroundColor: '#ffd23f', padding: { x: 8, y: 2 } });
+  }
+
+  createOfferCard() {
+    const { w, h, head } = PICK, c = this.add.container(0, head), bold = { fontStyle: 'bold' };
+    const r = this.add.rectangle(0, 0, w, h, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
+    const card = {
+      c, r, choice: null, key: '', tip: '', g: this.add.graphics(), badge: this.keyBadge(8, 8, 22),
+      name: this.offerText(w / 2, 78, 16, '#ffffff', { ...bold, align: 'center', wordWrap: { width: w - 12 }, maxLines: 2 }).setOrigin(0.5, 0),
+      tag: this.offerText(w / 2, 100, 14, '#7cf29a', bold).setOrigin(0.5, 0),
+      sub: this.offerText(w / 2, 122, 13, '#ffffff', bold).setOrigin(0.5, 0),
+      body: this.offerText(12, 148, 14, '#e5e7eb', { wordWrap: { width: w - 24 }, lineSpacing: 2, maxLines: 6 }),
+    };
+    this.onOfferClick(r, () => this.takeCard(card));
+    r.on('pointerover', () => { r.setStrokeStyle(2, this.shown.color); this.showTip(() => card.tip); });
+    r.on('pointerout', () => { r.setStrokeStyle(2, 0x3a4252); this.hideTip(); });
+    c.add([r, card.g, card.badge, card.name, card.tag, card.sub, card.body]);
+    this.offerC.add(c);
+    return card;
+  }
+
+  // Phaser gives a click on an interactive object to this scene alone, so a right-click on a card is handed to the game.
+  onOfferClick(r, fn) {
+    r.on('pointerdown', (p) => {
+      if (p.leftButtonDown()) { Sfx.resume(); fn(); }
+      else if (p.rightButtonDown()) { const w = this.gs.pointerWorld(); this.gs.rightDown(w.x, w.y); }
     });
-    c.add(this.pickIconG);
-    const ry = Y + H - 30, rr = this.add.rectangle(X + 6, ry, W - 12, 24, 0x2a3140).setOrigin(0).setStrokeStyle(2, 0xffd23f).setInteractive({ useHandCursor: true });
-    rr.on('pointerdown', (p) => { if (p.leftButtonDown()) { Sfx.resume(); this.hideTip(); this.gs.act({ c: 'reroll' }); } });
-    rr.on('pointerover', () => { if (this.rerollOk) rr.setFillStyle(0x3a4560); });
-    rr.on('pointerout', () => rr.setFillStyle(0x2a3140));
-    const rt = this.add.text(X + 16, ry + 12, 'SORTEAR', { fontFamily: FONT, fontSize: '12px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0, 0.5);
-    const rc = this.add.text(X + W - 16, ry + 12, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(1, 0.5);
-    c.add([rr, rt, rc]);
-    this.reroll = { r: rr, t: rt, cost: rc };
+  }
+
+  // The re-roll bar under the cards, centred on its container.
+  createReroll() {
+    const { head, h, gap, rerollH } = PICK, w = 300, c = this.add.container(0, head + h + gap);
+    const r = this.add.rectangle(-w / 2, 0, w, rerollH, 0x2a3140).setOrigin(0).setStrokeStyle(2, 0xffd23f).setInteractive({ useHandCursor: true });
+    this.onOfferClick(r, () => this.rerollOffer());
+    r.on('pointerover', () => { if (this.rerollOk) r.setFillStyle(0x3a4560); });
+    r.on('pointerout', () => r.setFillStyle(0x2a3140));
+    const t = this.offerText(-w / 2 + 54, rerollH / 2, 16, '#ffd23f', { fontStyle: 'bold' }).setOrigin(0, 0.5).setText('SORTEAR');
+    const cost = this.offerText(w / 2 - 14, rerollH / 2, 16, '#ffffff', { fontStyle: 'bold' }).setOrigin(1, 0.5);
+    c.add([r, this.keyBadge(-w / 2 + 8, 6, 20, REROLL_KEY), t, cost]);
+    this.offerC.add(c);
+    this.reroll = { c, r, t, cost };
     this.rerollOk = null;
   }
 
-  // Co-op: the icon that stands for the open offers, so they never cover the fight unasked. It shows how many picks
-  // wait, a click expands or collapses the column, and the column closes by itself after the last pick.
-  createDockChip() {
-    const { x, y, s } = DOCK_CHIP;
-    this.region(x, y, s, s, () => this.dockCount() > 0);
-    const c = this.dockChip = this.add.container(0, 0).setDepth(UI_DEPTH.window).setVisible(false);
-    const r = this.dockChipR = this.add.rectangle(x, y, s, s, 0x0f131a, 0.85).setOrigin(0).setStrokeStyle(2, 0xffd23f).setInteractive({ useHandCursor: true });
-    r.on('pointerdown', (p) => { if (p.leftButtonDown()) { Sfx.resume(); this.setDockOpen(!this.dockOpen); } });
-    r.on('pointerover', () => this.showTip(() => (this.dockOpen ? 'Recolher aprimoramentos' : 'Abrir aprimoramentos') + '\nEscolhas pendentes: ' + this.dockCount()));
-    r.on('pointerout', () => this.hideTip());
-    const g = this.add.graphics(), cx = x + s / 2, cy = y + s / 2;
-    g.fillStyle(0xffd23f, 1);   // an up arrow: two chevrons
-    for (const dy of [-8, 2]) g.fillPoints([[0, 0], [10, 9], [10, 13], [0, 4], [-10, 13], [-10, 9]].map(([a, b]) => ({ x: cx + a, y: cy + dy + b - 3 })), true);
-    this.dockChipN = this.add.text(x + s, y, '', { fontFamily: FONT, fontSize: '11px', color: '#0f131a', backgroundColor: '#ffd23f', fontStyle: 'bold', padding: { x: 4, y: 1 } }).setOrigin(0.7, 0.3);
-    c.add([r, g, this.dockChipN]);
+  takeCard(card) {
+    if (this.time.now < this.offerOpenAt) return;
+    this.holdOffer();
+    this.shown.pick(this, card.choice);
   }
 
-  // Picks waiting for the local player: level-up items, skill upgrades and boss relics.
-  dockCount() {
-    const { picks, ascension: asc, relics: rel } = this.me;
-    return [picks, asc, rel].reduce((n, q) => n + (q && q.choices ? Math.max(1, q.pending) : 0), 0);
+  rerollOffer() {
+    if (this.time.now < this.offerOpenAt) return;
+    this.holdOffer();
+    this.gs.act({ c: 'reroll' });
   }
 
-  // Offers show at once in single player (a paused modal); in co-op only while the column is expanded.
-  dockReady() { return !this.gs.coop || this.dockOpen; }
+  // A choice is permanent, and the cards come up mid-screen in a running fight: a key or click made as they appear,
+  // or twice in a row, must not take one unseen.
+  holdOffer() { this.offerOpenAt = this.time.now + CONFIG.ui.pickGuard * 1000; }
 
-  setDockOpen(open) {
-    this.dockOpen = open;
-    this.refreshAscension(); this.refreshRelics(); this.refreshPicks();
+  // A key press while cards show (GameScene.onKeyDown): true when it belongs to a card or the re-roll, so it does
+  // nothing else. Keys no card uses keep their normal action.
+  offerKey(e) {
+    if (!this.shown) return false;
+    const key = e.code.startsWith('Key') ? e.code.slice(3) : '';
+    const card = this.offerCards.find(c => c.choice && c.key === key), reroll = this.shown.reroll && key === REROLL_KEY;
+    if (!card && !reroll) return false;
+    if (e.repeat) return true;
+    if (card) this.takeCard(card); else this.rerollOffer();
+    return true;
   }
 
-  updateDockChip(time) {
-    const n = this.dockCount();
-    if (!n && this.dockOpen) this.setDockOpen(false);
-    this.dockChip.setVisible(n > 0);
-    if (!n) return;
-    this.setText(this.dockChipN, 'dockN', String(n));
-    this.dockChip.setAlpha(this.dockOpen ? 1 : 0.8 + 0.2 * Math.sin(time / 300));
+  updateOffer() {
+    const def = OFFERS.find(o => { const q = o.queue(this.me); return q && q.choices; }) || null;
+    const q = def && def.queue(this.me);
+    // the level and the waiting count change with every pick, so an equal offer right after one still refreshes
+    const sig = def ? [def.id, this.hero.level, q.pending, ...q.choices].join() : '';
+    if (sig !== this.offerSig) { this.offerSig = sig; this.showOffer(def, q); }
+    if (def && def.reroll) this.updateReroll();
   }
 
-  // The co-op docked column both level-up steps use (DOCK): `n` clickable rows plus `extra` px under them, framed in
-  // `color`, with a title and a "more after this" line; it owns its screen area while open() holds. A row's click
-  // calls onPick(key) and its hover shows tip(key); the caller fills each row's `card` (the refresh sets its `key`).
-  // Hidden until an offer opens.
-  createDock(n, extra, color, open, onPick, tip) {
-    const { x: X, y: Y, w: W, row, gap } = DOCK, H = 30 + n * (row + gap) + extra, css = '#' + color.toString(16).padStart(6, '0');
-    this.region(X, Y, W, H, open);
-    const c = this.add.container(0, 0).setDepth(UI_DEPTH.window).setVisible(false);
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0f131a, 0.92); bg.fillRoundedRect(X, Y, W, H, 8);
-    bg.lineStyle(2, color, 0.85); bg.strokeRoundedRect(X, Y, W, H, 8);
-    const title = this.add.text(X + 10, Y + 8, '', { fontFamily: FONT, fontSize: '13px', color: css, fontStyle: 'bold' });
-    const more = this.add.text(X + W - 10, Y + 10, '', { fontFamily: FONT, fontSize: '10px', color: '#9ca3af' }).setOrigin(1, 0);
-    c.add([bg, title, more]);
-    const cards = [];
-    for (let i = 0; i < n; i++) {
-      const cx = X + 6, cy = Y + 30 + i * (row + gap), cw = W - 12;
-      const r = this.add.rectangle(cx, cy, cw, row, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
-      const card = { r, key: null };
-      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); onPick(card.key); } });
-      r.on('pointerover', () => { if (!card.key) return; r.setStrokeStyle(2, color); this.showTip(() => card.key && tip(card.key)); });
-      r.on('pointerout', () => { r.setStrokeStyle(2, 0x3a4252); this.hideTip(); });
-      c.add(r);
-      cards.push({ card, cx, cy, cw });
-    }
-    return { c, X, W, H, title, more, cards, iconG: this.add.graphics() };
+  showOffer(def, q) {
+    this.shown = def;
+    this.hideTip();
+    this.offerC.setVisible(!!def);
+    this.placeMessages();
+    if (!def) return;
+    this.holdOffer();
+    const { cy, head, w, h, rerollH, gap, pad } = PICK, n = q.choices.length, css = hexCss(def.color);
+    const W = pad * 2 + n * w + (n - 1) * gap, H = head + h + pad + (def.reroll ? gap + rerollH : 0);
+    const X = Math.round((CONFIG.VIEW_W - W) / 2), Y = Math.round(cy - H / 2);
+    this.offerC.setPosition(X, Y);
+    Object.assign(this.offerRegion, { x: X, y: Y, w: W, h: H });
+    this.offerBg.clear();
+    this.offerBg.fillStyle(0x0f131a, 0.88).fillRoundedRect(0, 0, W, H, 10);
+    this.offerBg.lineStyle(2, def.color, 0.85).strokeRoundedRect(0, 0, W, H, 10);
+    this.offerTitle.setText(def.title(this)).setColor(css);
+    this.offerMore.setX(W - pad - 2).setText(q.pending > 1 ? 'mais ' + (q.pending - 1) + ' depois' : '');
+    this.offerCards.forEach((card, i) => {
+      const choice = card.choice = q.choices[i] || null;
+      card.c.setVisible(!!choice);
+      if (!choice) return;
+      const { name, tag, sub, body, tip, icon } = def.card(this, choice);
+      card.key = def.keyFor(choice, i);
+      card.tip = tip;
+      card.c.setX(pad + i * (w + gap));
+      card.r.setStrokeStyle(2, 0x3a4252);
+      card.badge.setText(card.key);
+      card.name.setText(name);
+      card.tag.setText(tag);
+      card.sub.setText(sub).setColor(css);
+      card.body.setText(body).setY(sub ? 148 : 128);
+      card.g.clear();
+      icon(card.g, w / 2, 44, 23);
+    });
+    this.reroll.c.setVisible(!!def.reroll).setX(W / 2);
   }
 
-  // A pick card: the item by its place in the offer.
-  pickItem(key) { this.gs.act({ c: 'pickItem', i: this.me.picks.choices.indexOf(key) }); }
-
-  // A docked pick row's tooltip: the next level's stats and, for an owned item, what it gives now.
-  pickTip(key) {
-    const lv = this.me.picks.level(key);
-    return CONFIG.items[key].name + (lv ? '  Nv ' + lv + ' → ' + (lv + 1) : '  NOVO') + '\n' + this.statLines(key, lv + 1).join('\n') +
-      (lv ? '\nAtual:\n' + this.statLines(key, lv).join('\n') : '');
-  }
-
-  // The title and RE-ROLL button follow the level-ups and gold while the offer is open (co-op: more level-ups can
-  // come in meanwhile).
-  updatePicks() {
-    const picks = this.me.picks;
-    if (!picks.choices) return;
-    this.setText(this.picksTitle, 'picksTitle', (this.gs.coop ? 'NÍVEL ' : 'SUBIU DE NÍVEL ') + (this.hero.level - picks.pending + 1) + ' — ' + (this.gs.coop ? 'escolha um módulo' : 'ESCOLHA UM MÓDULO'));
-    this.setText(this.picksMore, 'picksMore', picks.pending > 1 ? 'mais ' + (picks.pending - 1) + ' depois' : '');
-    const free = picks.freeRerolls > 0, cost = picks.rerollCost(), ok = free || this.me.economy.gold >= cost, b = this.reroll;
+  updateReroll() {
+    const picks = this.me.picks, free = picks.freeRerolls > 0, cost = picks.rerollCost(), ok = free || this.me.economy.gold >= cost, b = this.reroll;
     this.setText(b.cost, 'rerollCost', free ? 'GRÁTIS (' + picks.freeRerolls + ')' : cost + ' CR');
     if (ok === this.rerollOk && free === this.rerollFree) return;
     this.rerollOk = ok; this.rerollFree = free;
@@ -863,38 +877,12 @@ class UIScene extends Phaser.Scene {
     b.cost.setColor(free ? '#7cf29a' : ok ? '#ffffff' : '#ef4444');
   }
 
-  // The item offer is on screen. In co-op an offer can still be open when an ascension or relic comes (nothing pauses):
-  // ascension/relics take the docked spot, and the items come back once picked.
-  picksShown() { return !!this.me.picks.choices && this.dockReady() && !(this.gs.coop && (this.me.ascension.choices || (this.me.relics && this.me.relics.choices))); }
-
-  refreshPicks() {
-    const picks = this.me.picks, choices = picks.choices;
-    this.picksC.setVisible(this.picksShown());
-    if (!this.picksShown()) { this.hideTip(); return; }
-    const g = this.pickIconG;
-    g.clear();
-    this.pickCards.forEach((card, i) => {
-      const key = choices[i];
-      card.key = key || null;
-      [card.r, card.name, card.lv, card.stats, card.now, card.syn].forEach(o => o && o.setVisible(!!key));
-      if (!key) return;
-      const it = CONFIG.items[key], lv = picks.level(key);
-      card.name.setText(it.name);
-      card.lv.setText(lv ? 'Nv ' + lv + '  →  ' + (lv + 1) : 'NOVO');
-      card.stats.setText(this.statLines(key, lv + 1).join(card.sep));
-      if (card.now) card.now.setText(lv ? 'Atual:\n' + this.statLines(key, lv).join('\n') : '');
-      if (card.syn) {
-        const sh = picks.synergyHint(key);
-        card.syn.setText(sh ? (sh.ready ? '✦ ATIVA: ' : '✦ Sinergia: ') + sh.name : '').setColor(sh && sh.ready ? '#ffd23f' : '#38bdf8');
-      }
-      this.drawItemIcon(g, card.icon.x, card.icon.y, it, card.icon.r);
-    });
-    const owned = this.ownedItems();
-    this.pickInv.forEach((slot, i) => {
-      const k = owned[i];
-      if (k) this.drawItemIcon(g, slot.x + 18, slot.y + 19, CONFIG.items[k], 13);
-      slot.lvT.setText(k ? 'Nv ' + picks.level(k) : '');
-    });
+  // The wave banner and the death message make room for the cards: above and below them while they show.
+  placeMessages() {
+    const y = this.shown ? MESSAGE_Y.cards : MESSAGE_Y.normal;
+    this.bannerText.setY(y.banner);
+    this.bannerSub.setY(y.sub);
+    this.deathText.setY(y.death);
   }
 
   drawItemIcon(g, x, y, it, r) {
@@ -905,168 +893,6 @@ class UIScene extends Phaser.Scene {
     else g.fillCircle(x, y, r);
     g.lineStyle(1.5, 0xffffff, 0.6);
     if (pts) g.strokePoints(pts.map(p => ({ x: p.x + x, y: p.y + y })), true); else g.strokeCircle(x, y, r);
-  }
-
-  // ------------------------------------------------------------------ ascension picks
-  // A full-screen step inside the same level-up pause, shown before the item pick. No close button. In co-op it docks
-  // at the left edge like the item picks (createDockedAscension); both layouts build the same card fields.
-  createAscension() {
-    if (this.gs.coop) { this.createDockedAscension(); return; }
-    const n = SKILL_KEYS.length, W = 18 * 2 + n * 200 + (n - 1) * 8, X = (CONFIG.VIEW_W - W) / 2, Y = 70, H = 460;
-    this.region(X, Y, W, H, () => !!this.me.ascension.choices);
-    const c = this.add.container(0, 0).setDepth(UI_DEPTH.window);
-    this.ascC = c;
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0f131a, 0.97); bg.fillRoundedRect(X, Y, W, H, 10);
-    bg.lineStyle(2, 0xc084fc, 0.85); bg.strokeRoundedRect(X, Y, W, H, 10);
-    c.add(bg);
-    const title = this.add.text(X + 20, Y + 14, '', { fontFamily: FONT, fontSize: '22px', color: '#c084fc', fontStyle: 'bold' });
-    c.add(title);
-    this.ascTitle = title;
-    const sub = this.add.text(X + 20, Y + 44, 'Escolha uma habilidade para aprimorar — cada uma tem dois níveis.', { fontFamily: FONT, fontSize: '13px', color: '#9ca3af' });
-    c.add(sub);
-    this.ascMore = this.add.text(X + W - 20, Y + 20, '', { fontFamily: FONT, fontSize: '14px', color: '#9ca3af' }).setOrigin(1, 0);
-    c.add(this.ascMore);
-    this.ascIconG = this.add.graphics();
-    this.ascCards = [];
-    for (let i = 0; i < n; i++) {
-      const cx = X + 18 + i * 208, cy = Y + 80, cw = 200, ch = 340;
-      const r = this.add.rectangle(cx, cy, cw, ch, 0x1a2030).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
-      const card = { r, key: null, icon: { x: cx + cw / 2, y: cy + 36, r: 17 } };
-      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.gs.act({ c: 'ascend', key: card.key }); } });
-      r.on('pointerover', () => { if (card.key) r.setStrokeStyle(2, 0xc084fc); });
-      r.on('pointerout', () => r.setStrokeStyle(2, 0x3a4252));
-      card.keyT = this.add.text(cx + 10, cy + 9, '', { fontFamily: FONT, fontSize: '11px', color: '#ffffff', fontStyle: 'bold' });
-      card.name = this.add.text(cx + cw / 2, cy + 66, '', { fontFamily: FONT, fontSize: '17px', color: '#ffffff', fontStyle: 'bold', align: 'center', wordWrap: { width: cw - 16 } }).setOrigin(0.5, 0);
-      card.tier = this.add.text(cx + cw / 2, cy + 92, '', { fontFamily: FONT, fontSize: '12px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(0.5, 0);
-      card.up = this.add.text(cx + cw / 2, cy + 112, '', { fontFamily: FONT, fontSize: '15px', color: '#c084fc', fontStyle: 'bold', align: 'center', wordWrap: { width: cw - 20 } }).setOrigin(0.5, 0);
-      card.desc = this.add.text(cx + 12, cy + 146, '', { fontFamily: FONT, fontSize: '12px', color: '#e5e7eb', lineSpacing: 4, wordWrap: { width: cw - 24 } });
-      card.now = this.add.text(cx + 12, cy + ch - 22, '', { fontFamily: FONT, fontSize: '11px', color: '#9ca3af' });
-      c.add([r, card.keyT, card.name, card.tier, card.up, card.desc, card.now]);
-      this.ascCards.push(card);
-    }
-    c.add(this.ascIconG);
-    c.setVisible(false);
-  }
-
-  // Co-op: one row per skill (key, icon, name, tier step, upgrade name; hover for its description).
-  createDockedAscension() {
-    const d = this.createDock(SKILL_KEYS.length, 2, 0xc084fc, () => this.ascShown(), (key) => this.gs.act({ c: 'ascend', key }), (key) => this.ascTip(key));
-    const c = d.c;
-    this.ascC = c; this.ascTitle = d.title; this.ascMore = d.more; this.ascIconG = d.iconG;
-    this.ascCards = d.cards.map(({ card, cx, cy, cw }) => {
-      card.icon = { x: cx + 32, y: cy + DOCK.row / 2, r: 12 };
-      card.keyT = this.add.text(cx + 8, cy + 6, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', fontStyle: 'bold' });
-      card.name = this.add.text(cx + 52, cy + 6, '', { fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold' });
-      card.tier = this.add.text(cx + cw - 8, cy + 7, '', { fontFamily: FONT, fontSize: '11px', color: '#ffd23f', fontStyle: 'bold' }).setOrigin(1, 0);
-      card.up = this.add.text(cx + 52, cy + 28, '', { fontFamily: FONT, fontSize: '12px', color: '#c084fc', fontStyle: 'bold' });
-      c.add([card.keyT, card.name, card.tier, card.up]);
-      return card;
-    });
-    c.add(this.ascIconG);
-  }
-
-  // A docked ascension row's tooltip: the upgrade's description and the skill's current tier.
-  ascTip(key) {
-    const asc = this.me.ascension, base = this.hero.skillDefs[key], up = asc.next(key), tier = asc.tier(key);
-    return base.name + '  →  ' + up.name + '\n' + up.desc + '\n' + (tier === 0 ? 'Habilidade base' : 'Atual: ' + base.up[tier - 1].name);
-  }
-
-  ascShown() { return !!this.me.ascension.choices && this.dockReady(); }
-
-  refreshAscension() {
-    const asc = this.me.ascension, choices = asc.choices;
-    this.ascC.setVisible(this.ascShown());
-    if (!this.ascShown()) { this.hideTip(); return; }
-    this.ascTitle.setText('NÍVEL ' + this.hero.level + ' — ' + (this.gs.coop ? 'aprimorar habilidade' : 'APRIMORAMENTO'));
-    this.ascMore.setText(asc.pending > 1 ? 'mais ' + (asc.pending - 1) + ' depois' : '');
-    const g = this.ascIconG;
-    g.clear();
-    this.ascCards.forEach((card, i) => {
-      const key = choices[i];
-      card.key = key || null;
-      [card.r, card.keyT, card.name, card.tier, card.up, card.desc, card.now].forEach(o => o && o.setVisible(!!key));
-      if (!key) return;
-      const base = this.hero.skillDefs[key], up = asc.next(key), tier = asc.tier(key), dock = !card.desc;
-      card.keyT.setText(dock ? key : key + (base.ult ? ' SUPREMA' : '') + '  ·  MELHORIA ' + (tier + 1) + ' DE ' + CONFIG.heroCommon.ascensionMax);
-      if (dock) card.keyT.setColor(base.ult ? ULT_STYLE.css : '#ffffff');
-      card.name.setText(base.name);
-      card.tier.setText(dock ? TIER_ROMAN[tier] + ' → ' + TIER_ROMAN[tier + 1] : 'NÍVEL ' + TIER_ROMAN[tier] + '  →  NÍVEL ' + TIER_ROMAN[tier + 1]);
-      card.up.setText(up.name);
-      if (card.desc) card.desc.setText(up.desc);
-      if (card.now) card.now.setText(tier === 0 ? 'Habilidade base' : 'Atual: ' + base.up[tier - 1].name);
-      drawSkillIcon(g, base, card.icon.x, card.icon.y, card.icon.r);
-    });
-  }
-
-  // ------------------------------------------------------------------ boss relics
-  relicsShown() { return !!(this.me.relics && this.me.relics.choices) && this.dockReady() && !(this.gs.coop && this.me.ascension.choices); }
-
-  createRelics() {
-    if (this.gs.coop) {
-      const d = this.createDock(CONFIG.relicPickCount, 2, 0x38bdf8, () => this.relicsShown(),
-        (key) => this.gs.act({ c: 'pickRelic', i: this.me.relics.choices.indexOf(key) }),
-        (key) => CONFIG.relics[key].name + '\n' + CONFIG.relics[key].desc);
-      this.relicC = d.c; this.relicTitle = d.title; this.relicMore = d.more; this.relicIconG = d.iconG;
-      this.relicCards = d.cards.map(({ card, cx, cy, cw }) => {
-        card.icon = { x: cx + 22, y: cy + DOCK.row / 2, r: 12 };
-        card.name = this.add.text(cx + 44, cy + 6, '', { fontFamily: FONT, fontSize: '12px', color: '#38bdf8', fontStyle: 'bold' });
-        card.desc = this.add.text(cx + 44, cy + 24, '', { fontFamily: FONT, fontSize: '10px', color: '#e5e7eb', wordWrap: { width: cw - 52 }, maxLines: 2 });
-        d.c.add([card.name, card.desc]);
-        return card;
-      });
-      d.c.add(this.relicIconG);
-      return;
-    }
-    const n = CONFIG.relicPickCount, cw = 212, gap = 12, W = 36 + n * cw + (n - 1) * gap, H = 350;
-    const X = Math.round((CONFIG.VIEW_W - W) / 2), Y = 110;
-    this.region(X, Y, W, H, () => this.relicsShown());
-    const c = this.add.container(0, 0).setDepth(UI_DEPTH.window).setVisible(false);
-    this.relicC = c;
-    const bg = this.add.graphics();
-    bg.fillStyle(0x0f131a, 0.97); bg.fillRoundedRect(X, Y, W, H, 10);
-    bg.lineStyle(2, 0x38bdf8, 0.9); bg.strokeRoundedRect(X, Y, W, H, 10);
-    c.add(bg);
-    this.relicTitle = this.add.text(X + 20, Y + 16, 'PROTOCOLO DE CHEFE', { fontFamily: FONT, fontSize: '21px', color: '#38bdf8', fontStyle: 'bold' });
-    this.relicMore = this.add.text(X + W - 20, Y + 20, '', { fontFamily: FONT, fontSize: '13px', color: '#9ca3af' }).setOrigin(1, 0);
-    c.add([this.relicTitle, this.relicMore]);
-    c.add(this.add.text(X + 20, Y + 44, 'Escolha 1 protocolo permanente para esta partida.', { fontFamily: FONT, fontSize: '12px', color: '#9ca3af' }));
-    this.relicIconG = this.add.graphics();
-    this.relicCards = [];
-    for (let i = 0; i < n; i++) {
-      const cx = X + 18 + i * (cw + gap), cy = Y + 72, ch = 256;
-      const r = this.add.rectangle(cx, cy, cw, ch, 0x162234).setOrigin(0).setStrokeStyle(2, 0x3a4252).setInteractive({ useHandCursor: true });
-      const card = { r, key: null, icon: { x: cx + cw / 2, y: cy + 40, r: 20 } };
-      r.on('pointerdown', (p) => { if (p.leftButtonDown() && card.key) { Sfx.resume(); this.hideTip(); this.gs.act({ c: 'pickRelic', i: this.me.relics.choices.indexOf(card.key) }); } });
-      r.on('pointerover', () => r.setStrokeStyle(2, 0x38bdf8));
-      r.on('pointerout', () => r.setStrokeStyle(2, 0x3a4252));
-      card.name = this.add.text(cx + cw / 2, cy + 74, '', { fontFamily: FONT, fontSize: '16px', color: '#ffffff', fontStyle: 'bold', align: 'center', wordWrap: { width: cw - 20 } }).setOrigin(0.5, 0);
-      card.desc = this.add.text(cx + 14, cy + 128, '', { fontFamily: FONT, fontSize: '13px', color: '#cbd5e1', lineSpacing: 4, wordWrap: { width: cw - 28 } });
-      c.add([r, card.name, card.desc]);
-      this.relicCards.push(card);
-    }
-    c.add(this.relicIconG);
-  }
-
-  refreshRelics() {
-    const rel = this.me.relics, choices = rel && rel.choices;
-    this.relicC.setVisible(this.relicsShown());
-    if (!this.relicsShown()) { this.hideTip(); return; }
-    this.relicTitle.setText(this.gs.coop ? 'PROTOCOLO DE CHEFE' : 'PROTOCOLO DE CHEFE — ESCOLHA UM');
-    this.relicMore.setText(rel.pending > 1 ? 'mais ' + (rel.pending - 1) + ' depois' : '');
-    const g = this.relicIconG;
-    g.clear();
-    this.relicCards.forEach((card, i) => {
-      const key = choices[i];
-      card.key = key || null;
-      [card.r, card.name, card.desc].forEach(o => o && o.setVisible(!!key));
-      if (!key) return;
-      const def = CONFIG.relics[key];
-      card.name.setText(def.name);
-      card.desc.setText(def.desc);
-      g.fillStyle(def.color, 1); g.fillCircle(card.icon.x, card.icon.y, card.icon.r);
-      g.lineStyle(2, 0xffffff, 0.8); g.strokeCircle(card.icon.x, card.icon.y, card.icon.r);
-    });
   }
 
   // ------------------------------------------------------------------ victory -> endless choice modal
@@ -1097,10 +923,10 @@ class UIScene extends Phaser.Scene {
     this.noticeText = this.text(640, 64, '', 16, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 4, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window + 5).setAlpha(0);
     this.eventBg = this.add.graphics().setDepth(UI_DEPTH.content).setVisible(false);
     this.eventText = this.text(640, TOP_BAR + 18, '', 11, '#facc15', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.content + 1).setVisible(false);
-    this.bannerText = this.text(640, 170, '', 44, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5).setDepth(UI_DEPTH.window + 5).setAlpha(0);
-    this.bannerSub = this.text(640, 214, '', 18, '#e5e7eb', { stroke: '#000', strokeThickness: 4 }).setOrigin(0.5).setDepth(UI_DEPTH.window + 5).setAlpha(0);
+    this.bannerText = this.text(640, MESSAGE_Y.normal.banner, '', 44, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5).setDepth(UI_DEPTH.window + 5).setAlpha(0);
+    this.bannerSub = this.text(640, MESSAGE_Y.normal.sub, '', 18, '#e5e7eb', { stroke: '#000', strokeThickness: 4 }).setOrigin(0.5).setDepth(UI_DEPTH.window + 5).setAlpha(0);
     this.hintText = this.text(640, 620, '', 14, '#ffffff', { stroke: '#000', strokeThickness: 4, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window);
-    this.deathText = this.text(640, 300, '', 30, '#ff6b6b', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window);
+    this.deathText = this.text(640, MESSAGE_Y.normal.death, '', 30, '#ff6b6b', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window);
     this.netLost = this.text(640, 380, '', 26, '#ff6b6b', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window + 6);
     this.edgeG = this.add.graphics().setDepth(UI_DEPTH.panel - 1);
     this.edgeLabels = [0, 1, 2, 3].map(() => this.text(0, 0, '', 12, '#ff8a8a', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.panel - 1));
@@ -1235,8 +1061,7 @@ class UIScene extends Phaser.Scene {
 
     // top bar
     this.setText(this.goldText, 'gold', String(this.me.economy.gold));
-    this.updatePicks();
-    if (this.dockChip) this.updateDockChip(time);
+    this.updateOffer();
     this.refreshVictoryModal();
     const rate = this.me.economy.rate;
     this.setText(this.rateText, 'rate', '+' + (Number.isInteger(rate) ? rate : rate.toFixed(1)) + '/s');
@@ -1273,27 +1098,26 @@ class UIScene extends Phaser.Scene {
       ? 'PROTEGIDA · ' + towersAlive + '/' + gs.towers.length + ' baterias'
       : Math.ceil(k.hp) + ' / ' + k.maxHp + ' · Nv ' + k.level);
     const n = k.next, open = k.canUpgrade;
-    this.setText(this.colBtns.keep.txt, 'keepbtn', 'BASE\nNv ' + k.level);
+    this.setText(this.keepBtn.txt, 'keepbtn', 'BASE\nNv ' + k.level);
     this.setText(this.keepCostT, 'keepcost', open ? n.cost + ' CR' : 'ONDA ' + k.unlockWave);
     this.keepCostT.setColor(open ? (this.me.economy.canAfford(n.cost) ? '#ffd23f' : '#ef4444') : '#9ca3af');
     if (this.keepOpen !== open) {   // greyed while the next level is wave-locked
       this.keepOpen = open;
-      this.colBtns.keep.setColor(open ? 0x4a3a10 : 0x2a3140);
-      this.colBtns.keep.bg.setStrokeStyle(2, open ? 0xffd23f : 0x4b5563);
+      this.keepBtn.setColor(open ? 0x4a3a10 : 0x2a3140);
+      this.keepBtn.bg.setStrokeStyle(2, open ? 0xffd23f : 0x4b5563);
     }
-    this.colBtns.build.bg.setStrokeStyle(2, this.buildOpen ? 0x44ff66 : 0x4b5563);
 
     if (gs.online) this.updateNet();
     this.drawHeroPanel(dt);
     this.drawMinimap(dt);
     this.updateSelection();
     this.syncUpgradeChips();
-    if (this.buildOpen && (this.cache.buildGoldVal !== this.me.economy.gold || this.cache.buildMax !== BuildSystem.maxBuild(this.me))) {
+    if (this.cache.buildGoldVal !== this.me.economy.gold || this.cache.buildMax !== BuildSystem.maxBuild(this.me)) {
       this.cache.buildGoldVal = this.me.economy.gold;
       this.cache.buildMax = BuildSystem.maxBuild(this.me);
       BUILD_TYPES.forEach(t => this.refreshBuildCard(t));
     }
-    if (this.cache.placing !== gs.build.placing) { this.cache.placing = gs.build.placing; this.refreshBuildPanel(); }
+    if (this.cache.placing !== gs.build.placing) { this.cache.placing = gs.build.placing; this.refreshBuildButtons(); }
 
     // hints
     let hint = '';
@@ -1331,27 +1155,37 @@ class UIScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ upgrade chips
-  // A small button above each buildable structure's HP bar: upgrade without selecting it first. Hidden at max
-  // level, while the world is frozen, or when it would sit over another HUD region.
+  // Small buttons above each buildable structure's HP bar, used without selecting it first: the next level, then at
+  // level 3 the two specializations (A | B, hover for what each does) until one is chosen. Hidden when there is nothing
+  // to buy or choose, while the world is frozen, or when they would sit over another HUD region.
   chipFor(b) {
     let chip = this.chips.get(b);
     if (chip) return chip;
-    const bg = this.add.rectangle(0, 0, 74, 18, 0x0b0e14, 0.92).setStrokeStyle(2, 0xffd23f)
+    const up = this.chipPart(74, 18, 0xffd23f, () => this.chipTip(b), () => this.upgradeStructure(b));
+    const [a, z] = ['a', 'b'].map(k => {
+      const part = this.chipPart(30, 22, b.def.specs[k].color, () => this.specTip(b, k), () => this.chooseSpec(b, k));
+      part.txt.setText(k.toUpperCase()).setFontSize(14).setColor('#ffffff');
+      return part;
+    });
+    chip = { up, specs: [a, z], parts: [up, a, z] };
+    this.chips.set(b, chip);
+    return chip;
+  }
+
+  chipPart(w, h, stroke, tip, onClick) {
+    const bg = this.add.rectangle(0, 0, w, h, 0x0b0e14, 0.92).setStrokeStyle(2, stroke)
       .setDepth(UI_DEPTH.content).setInteractive({ useHandCursor: true });
     const txt = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '10px', color: '#ffd23f', fontStyle: 'bold' })
       .setOrigin(0.5).setDepth(UI_DEPTH.content + 1);
-    bg.on('pointerover', () => this.showTip(() => this.chipTip(b)));
-    bg.on('pointerout', () => this.hideTip());
+    bg.on('pointerover', () => { bg.setFillStyle(0x3b4557, 0.95); this.showTip(tip); });
+    bg.on('pointerout', () => { bg.setFillStyle(0x0b0e14, 0.92); this.hideTip(); });
     bg.on('pointerdown', (p) => {
       if (!p.leftButtonDown()) return;
       Sfx.resume(); Sfx.play('click');
-      if (b.level === 2 && b.def.specs) this.gs.build.select(b);
-      else this.gs.act({ c: 'upgrade', id: b.id });
+      onClick();
       this.syncUpgradeChips();
     });
-    chip = { bg, txt };
-    this.chips.set(b, chip);
-    return chip;
+    return { bg, txt, place(x, y, vis) { bg.setPosition(x, y).setVisible(vis); txt.setPosition(x, y).setVisible(vis); } };
   }
 
   chipTip(b) { return b.upgradeCost() == null ? '' : this.upgradeTip(b); }
@@ -1365,23 +1199,23 @@ class UIScene extends Phaser.Scene {
       if (!b.alive) continue;
       seen.add(b);
       const chip = this.chipFor(b);
-      const cost = world ? b.upgradeCost() : null;
-      if (cost == null) { chip.bg.setVisible(false); chip.txt.setVisible(false); continue; }
+      const cost = b.upgradeCost();
       const { x: sx, y: sy } = gs.toScreen(b.x, headY(b) - CONFIG.ui.chipLift);
-      const vis = sx > 30 && sx < 1250 && sy > TOP_BAR + 10 && sy < HERO_PANEL.y - 10 && !this.overStaticUI(sx, sy);
-      chip.bg.setVisible(vis); chip.txt.setVisible(vis);
-      if (!vis) continue;
-      const poor = !this.me.economy.canAfford(cost);
+      const vis = world && sx > 30 && sx < 1250 && sy > TOP_BAR + 10 && sy < HERO_PANEL.y - 10 && !this.overStaticUI(sx, sy);
+      chip.up.place(sx, sy, vis && cost != null);
+      chip.specs.forEach((part, i) => part.place(sx + (i ? 18 : -18), sy, vis && b.needsSpec));
+      if (!vis || cost == null) continue;
+      const poor = !this.me.economy.canAfford(cost), { bg, txt } = chip.up;
       // The label is cached on the chip itself: its Text is new per building, so the scene-wide text cache would
       // reuse a stale value when a building is sold and another is raised on the same tile.
-      const label = b.level === 2 && b.def.specs ? 'ESCOLHA ' + cost : 'NV+ ' + cost + ' CR';
-      if (chip.label !== label) { chip.label = label; chip.txt.setText(label); }
-      chip.bg.setPosition(sx, sy).setStrokeStyle(2, poor ? 0xef4444 : 0xffd23f);
-      chip.txt.setPosition(sx, sy).setColor(poor ? '#ef4444' : '#ffd23f');
+      const label = 'NV+ ' + cost + ' CR';
+      if (chip.label !== label) { chip.label = label; txt.setText(label); }
+      bg.setStrokeStyle(2, poor ? 0xef4444 : 0xffd23f);
+      txt.setColor(poor ? '#ef4444' : '#ffd23f');
     }
     for (const [b, chip] of this.chips) {
       if (seen.has(b)) continue;
-      chip.bg.destroy(); chip.txt.destroy();
+      for (const { bg, txt } of chip.parts) { bg.destroy(); txt.destroy(); }
       this.chips.delete(b);
     }
   }
@@ -1538,7 +1372,7 @@ class UIScene extends Phaser.Scene {
   // Where the line from the playfield centre to screen point (sx, sy) leaves the EDGE rect, with the angle `a` toward
   // the point; null when the point is inside it (on screen).
   edgePoint(sx, sy) {
-    const minX = EDGE.x, maxX = 1280 - EDGE.x, minY = TOP_BAR + EDGE.top, maxY = HERO_PANEL.y - EDGE.bottom;
+    const minX = EDGE.x, maxX = CONFIG.VIEW_W - EDGE.right, minY = TOP_BAR + EDGE.top, maxY = HERO_PANEL.y - EDGE.bottom;
     if (sx >= minX && sx <= maxX && sy >= minY && sy <= maxY) return null;
     const cx = 640, cy = (TOP_BAR + HERO_PANEL.y) / 2, dx = sx - cx, dy = sy - cy;
     const t = Math.min((dx > 0 ? (maxX - cx) / dx : dx < 0 ? (minX - cx) / dx : Infinity), (dy > 0 ? (maxY - cy) / dy : dy < 0 ? (minY - cy) / dy : Infinity));

@@ -114,7 +114,7 @@ class GameScene extends Phaser.Scene {
     }
     if (this.headless) {
       // no HUD, no local input. In the sim a bot drives every hero (bot i rolls its own dice from the job's seed).
-      this.ui = { isOverUI: () => false, toggleBuildPanel() { }, pauseKey() { } };
+      this.ui = { isOverUI: () => false, pauseKey() { } };
       this.cameras.main.setVisible(false);
       if (this.simJob) this.recorder = new SimRecorder(this);
       return;
@@ -177,7 +177,7 @@ class GameScene extends Phaser.Scene {
       if (this.ended) return;
       this.pointerInside = true;
       const sp = this.screenPt(pointer);
-      if (this.ui && this.ui.isOverUI(sp.x, sp.y)) return;
+      if (this.ui && this.ui.isOverUI(sp.x, sp.y, pointer.rightButtonDown())) return;
       const wx = pointer.worldX, wy = pointer.worldY;
       if (pointer.middleButtonDown()) {
         if (this.camLocked) this.setCamLocked(false);   // manual pan wins over the lock
@@ -187,15 +187,7 @@ class GameScene extends Phaser.Scene {
       }
       if (this.paused || this.modalOpen()) return;
       const h = this.me.hero;
-      if (pointer.rightButtonDown()) {
-        if (h.aiming) { h.aiming = null; return; }   // cancel aim only, no move order
-        if (this.build.placing) { this.build.cancel(); return; }
-        if (this.cursorMode) { this.setCursorMode(null); return; }
-        this.rightClickAt(wx, wy);
-        this.rightHeld = true;
-        this.followT = 0.12;
-        return;
-      }
+      if (pointer.rightButtonDown()) { this.rightDown(wx, wy); return; }
       if (pointer.leftButtonDown()) {
         if (h.aiming) { const key = h.aiming; h.aiming = null; this.castSkill(key, wx, wy); return; }
         const type = this.build.placing;
@@ -240,6 +232,17 @@ class GameScene extends Phaser.Scene {
     });
 
     kb.on('keydown', (e) => this.onKeyDown(e));
+  }
+
+  // The right button went down at a world point: cancels what is pending, else orders the mech (held: it follows).
+  rightDown(wx, wy) {
+    const h = this.me.hero;
+    if (h.aiming) { h.aiming = null; return; }   // cancel aim only, no move order
+    if (this.build.placing) { this.build.cancel(); return; }
+    if (this.cursorMode) { this.setCursorMode(null); return; }
+    this.rightClickAt(wx, wy);
+    this.rightHeld = true;
+    this.followT = 0.12;
   }
 
   // A pointer in screen (HUD layout) coordinates: Phaser's pointer.x/y are canvas px.
@@ -391,6 +394,7 @@ class GameScene extends Phaser.Scene {
       return;
     }
     if (mod) return;   // ignore Ctrl/Shift chords so browser shortcuts (Ctrl+P) stay out of the game
+    if (this.ui.offerKey(e)) return;   // the level-up cards borrow Q / W / E / R / D while they show
     const action = Keybinds.actionFor(code);
     if (action === 'pause') { this.togglePause(); return; }
     if (action === 'mute') { Settings.toggle('mute'); this.events.emit('settingsChanged'); return; }
@@ -418,14 +422,13 @@ class GameScene extends Phaser.Scene {
     switch (action) {
       case 'attackMove': if (this.me.hero.alive) this.setCursorMode('attack'); break;
       case 'stop': this.act({ c: 'stop' }); this.setCursorMode(null); break;
-      case 'build': if (!e.repeat) this.ui.toggleBuildPanel(); break;
       case 'upgradeKeep': if (!e.repeat) this.act({ c: 'keepUpgrade' }); break;
     }
     switch (code) {
       case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': {
         const n = code.slice(-1);
         const type = Object.keys(CONFIG.buildings).find(k => CONFIG.buildings[k].key === n);
-        if (type) { this.build.startPlacing(type); this.ui.toggleBuildPanel(true); }
+        if (type) this.build.startPlacing(type);
         break;
       }
     }
@@ -719,7 +722,7 @@ class GameScene extends Phaser.Scene {
   followCursor(dt) {
     const ptr = this.input.activePointer, me = this.me.hero;
     const sp = this.screenPt(ptr);
-    if (this.rightHeld && ptr.rightButtonDown() && me.alive && !this.ui.isOverUI(sp.x, sp.y)) {
+    if (this.rightHeld && ptr.rightButtonDown() && me.alive && !this.ui.isOverUI(sp.x, sp.y, true)) {
       this.followT -= dt;
       if (this.followT <= 0) {
         this.followT = 0.07;

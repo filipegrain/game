@@ -158,6 +158,7 @@ class WaveManager {
   }
 
   update(dt) {
+    if (this.scene.victoryPending) return;   // the final wave is won: nothing runs (or pays again) until the players choose
     if (this.betweenWaves) {
       this.nextIn -= dt;
       if (this.nextIn <= 0) { this.nextIn = null; this.startWave(); }

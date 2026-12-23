@@ -18,7 +18,11 @@ class GameOverScene extends Phaser.Scene {
 
   create() {
     Resolution.fit(this);   // the VIEW_W × VIEW_H layout fills the canvas at the chosen resolution
+    Sfx.stopAllLoops();
+    Sfx.stopAmbient();
     const d = this.data_, s = d.stats, t = MatchStats.totals(s), hd = CONFIG.heroes[d.hero];
+    if (d.won) Sfx.playMusic('victory', { loop: false, fade: 0.4 });
+    else { Sfx.stopMusic(0.6); Sfx.play('heroDeath', { full: true }); }
     this.cameras.main.setBackgroundColor(d.won ? '#0b1622' : '#180b0e');
     this.g = this.add.graphics();
     const titleTxt = d.won ? (d.endlessWave > 30 ? 'VITÓRIA · INFINITO ONDA ' + d.endlessWave : 'VITÓRIA') : 'A BASE DE DEFESA CAIU';

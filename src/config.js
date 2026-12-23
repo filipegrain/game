@@ -1010,6 +1010,107 @@ const CONFIG = {
     numberNear: 44,     // ...and on other targets within this many px of it
   },
 
+  // ---------------------------------------------------------------- AUDIO (src/systems/Audio.js, Feel.js)
+  audio: {
+    base: 'assets/audio/',
+    allyVol: 0.42,           // volume multiplier for non-local player-team effects
+    maxGlobalVoices: 24,     // max concurrent decoded SFX voices
+    defaultMaxVoices: 4,     // fallback per-sound voice cap
+    defaultVol: 0.7,         // fallback per-sound volume multiplier
+    defaultLoopVol: 0.4,     // fallback per-loop volume multiplier
+    jetpackLoopVol: 0.85,    // local jetpack flight loop volume
+    crossfadeSec: 1.0,       // s crossfade between music tracks
+    stopFadeSec: 0.8,        // s fade out when stopping music / ambient
+    ambientFadeSec: 1.2,     // s fade in when starting ambient
+    loopFadeInSec: 0.12,     // s fade in when starting a loop
+    loopFadeOutSec: 0.18,    // s fade out when stopping a single loop
+    allLoopsFadeOutSec: 0.15, // s fade out when stopping all loops
+    volSteps: [0, 0.25, 0.5, 0.75, 1],
+    defaults: { sfxVol: 0.8, musicVol: 0.45, ambientVol: 0.35 },
+    sfx: {
+      // UI
+      click: { files: ['sfx/click.ogg'], minGap: 30, pitchVar: 0, maxVoices: 4, vol: 0.75 },
+      error: { files: ['sfx/error.ogg'], minGap: 60, pitchVar: 0, maxVoices: 2, vol: 0.8 },
+      move: { files: ['sfx/move.ogg'], minGap: 40, pitchVar: 0.04, maxVoices: 3, vol: 0.55 },
+      ready: { files: ['sfx/ready.ogg'], minGap: 80, pitchVar: 0, maxVoices: 2, vol: 0.65 },
+      buy: { files: ['sfx/buy.ogg'], minGap: 40, pitchVar: 0, maxVoices: 3, vol: 0.7 },
+      gold: { files: ['sfx/gold.ogg'], minGap: 70, pitchVar: 0.05, maxVoices: 3, vol: 0.48 },
+      levelup: { files: ['sfx/levelup.ogg'], minGap: 150, pitchVar: 0, maxVoices: 2, vol: 0.85 },
+      respawn: { files: ['sfx/respawn.ogg'], minGap: 200, pitchVar: 0, maxVoices: 2, vol: 0.8, synth: 'levelup' },
+      build: { files: ['sfx/build.ogg'], minGap: 60, pitchVar: 0.05, maxVoices: 3, vol: 0.75 },
+      spec: { files: ['sfx/spec.ogg'], minGap: 80, pitchVar: 0, maxVoices: 2, vol: 0.8, synth: 'build' },
+      mineArm: { files: ['sfx/mine_arm.ogg'], minGap: 60, pitchVar: 0.05, maxVoices: 3, vol: 0.65, synth: 'build' },
+
+      // Weapons & Shots
+      shoot: { files: ['sfx/laser_1.ogg', 'sfx/laser_2.ogg'], minGap: 60, pitchVar: 0.1, maxVoices: 6, vol: 0.45 },
+      arrow: { files: ['sfx/plasma_shot.ogg'], minGap: 70, pitchVar: 0.1, maxVoices: 6, vol: 0.38 },
+      railgun: { files: ['sfx/railgun.ogg'], minGap: 80, pitchVar: 0.06, maxVoices: 4, vol: 0.6 },
+      sniper: { files: ['sfx/sniper.ogg'], minGap: 90, pitchVar: 0.05, maxVoices: 4, vol: 0.68 },
+      cannon: { files: ['sfx/cannon.ogg'], minGap: 90, pitchVar: 0.08, maxVoices: 4, vol: 0.72 },
+      missile: { files: ['sfx/missile.ogg'], minGap: 75, pitchVar: 0.08, maxVoices: 5, vol: 0.52, synth: 'cannon' },
+      slash: { files: ['sfx/slash_1.ogg', 'sfx/slash_2.ogg'], minGap: 65, pitchVar: 0.09, maxVoices: 5, vol: 0.68 },
+      swoosh: { files: ['sfx/swoosh.ogg'], minGap: 70, pitchVar: 0.08, maxVoices: 4, vol: 0.55 },
+
+      // Hits & Explosions
+      hit: { files: ['sfx/hit_1.ogg', 'sfx/hit_2.ogg'], minGap: 45, pitchVar: 0.1, maxVoices: 6, vol: 0.58 },
+      enemyHit: { files: ['sfx/enemy_hit_1.ogg', 'sfx/enemy_hit_2.ogg'], minGap: 70, pitchVar: 0.12, maxVoices: 5, vol: 0.42 },
+      crit: { files: ['sfx/crit.ogg'], minGap: 75, pitchVar: 0.06, maxVoices: 3, vol: 0.65 },
+      thump: { files: ['sfx/thump.ogg'], minGap: 65, pitchVar: 0.08, maxVoices: 4, vol: 0.85 },
+      explode: { files: ['sfx/explode_1.ogg', 'sfx/explode_2.ogg'], minGap: 70, pitchVar: 0.1, maxVoices: 5, vol: 0.75 },
+      meteor: { files: ['sfx/meteor.ogg'], minGap: 80, pitchVar: 0.06, maxVoices: 4, vol: 0.9 },
+      extinction: { files: ['sfx/extinction.ogg'], minGap: 200, pitchVar: 0.03, maxVoices: 2, vol: 1.0, rate: 0.78, synth: 'meteor' },
+
+      // Elements & Shields
+      frost: { files: ['sfx/frost.ogg'], minGap: 80, pitchVar: 0.08, maxVoices: 4, vol: 0.55 },
+      freeze: { files: ['sfx/freeze.ogg'], minGap: 90, pitchVar: 0.07, maxVoices: 3, vol: 0.68, synth: 'frost' },
+      lightning: { files: ['sfx/lightning.ogg'], minGap: 70, pitchVar: 0.12, maxVoices: 4, vol: 0.6 },
+      tesla: { files: ['sfx/tesla.ogg'], minGap: 75, pitchVar: 0.12, maxVoices: 4, vol: 0.48, synth: 'lightning' },
+      emp: { files: ['sfx/emp.ogg'], minGap: 100, pitchVar: 0.06, maxVoices: 3, vol: 0.7, synth: 'lightning' },
+      shield: { files: ['sfx/shield.ogg'], minGap: 100, pitchVar: 0.04, maxVoices: 3, vol: 0.65 },
+      shieldBreak: { files: ['sfx/shield_break.ogg'], minGap: 120, pitchVar: 0.05, maxVoices: 3, vol: 0.78 },
+      blink: { files: ['sfx/blink.ogg'], minGap: 60, pitchVar: 0.06, maxVoices: 3, vol: 0.65 },
+
+      // Jetpack & Movement
+      dash: { files: ['sfx/dash.ogg'], minGap: 80, pitchVar: 0.08, maxVoices: 3, vol: 0.65 },
+      jetpackStart: { files: ['sfx/jetpack_start.ogg'], minGap: 120, pitchVar: 0.05, maxVoices: 2, vol: 0.7, synth: 'dash' },
+      jetpackLoop: { files: ['sfx/jetpack_loop.ogg'], minGap: 0, pitchVar: 0, maxVoices: 2, vol: 0.4 },
+      jetpackLand: { files: ['sfx/jetpack_land.ogg'], minGap: 120, pitchVar: 0.06, maxVoices: 2, vol: 0.78, synth: 'thump' },
+
+      // Alerts, Deaths, Kaijus & Combos
+      wave: { files: ['sfx/wave_horn.ogg'], minGap: 400, pitchVar: 0, maxVoices: 2, vol: 0.8 },
+      siren: { files: ['sfx/siren.ogg'], minGap: 800, pitchVar: 0, maxVoices: 1, vol: 0.55 },
+      keepHit: { files: ['sfx/keep_hit.ogg'], minGap: 250, pitchVar: 0.04, maxVoices: 2, vol: 0.85 },
+      towerLost: { files: ['sfx/tower_lost.ogg'], minGap: 250, pitchVar: 0.03, maxVoices: 2, vol: 0.9, synth: 'keepHit' },
+      keepShieldDown: { files: ['sfx/keep_shield_down.ogg'], minGap: 400, pitchVar: 0, maxVoices: 1, vol: 0.9, synth: 'keepHit' },
+      heroDeath: { files: ['sfx/hero_death.ogg'], minGap: 250, pitchVar: 0.04, maxVoices: 2, vol: 0.95 },
+      death: { files: ['sfx/kaiju_death.mp3'], minGap: 90, pitchVar: 0.14, maxVoices: 4, vol: 0.4 },
+      boss: { files: ['sfx/roar_boss.wav'], minGap: 350, pitchVar: 0.06, maxVoices: 2, vol: 0.75 },
+      roarBoss: { files: ['sfx/roar_boss.wav'], minGap: 400, pitchVar: 0.06, maxVoices: 2, vol: 0.82, synth: 'boss' },
+      roarTyrant: { files: ['sfx/roar_boss.wav'], minGap: 500, pitchVar: 0.03, maxVoices: 2, vol: 0.95, rate: 0.65 },
+      cry: { files: ['sfx/kaiju_death.mp3'], minGap: 180, pitchVar: 0.1, maxVoices: 2, vol: 0.65, rate: 0.82 },
+      taunt: { files: ['sfx/taunt.ogg'], minGap: 180, pitchVar: 0.03, maxVoices: 2, vol: 0.78, synth: 'cry' },
+      tsunami: { files: ['sfx/tsunami.ogg'], minGap: 250, pitchVar: 0.05, maxVoices: 2, vol: 0.85, rate: 0.8, synth: 'boss' },
+      atomicBreath: { files: ['sfx/atomic_breath.ogg'], minGap: 300, pitchVar: 0.03, maxVoices: 2, vol: 0.85, synth: 'boss' },
+      vent: { files: ['sfx/vent.ogg'], minGap: 250, pitchVar: 0.05, maxVoices: 2, vol: 0.65 },
+      eventStart: { files: ['sfx/event_start.ogg'], minGap: 200, pitchVar: 0, maxVoices: 2, vol: 0.72, synth: 'ready' },
+      eventFail: { files: ['sfx/event_fail.ogg'], minGap: 200, pitchVar: 0, maxVoices: 2, vol: 0.72, synth: 'error' },
+      comboShatter: { files: ['sfx/combo_shatter.ogg'], minGap: 120, pitchVar: 0.08, maxVoices: 3, vol: 0.78, synth: 'frost' },
+      comboOverload: { files: ['sfx/combo_overload.ogg'], minGap: 120, pitchVar: 0.08, maxVoices: 3, vol: 0.78, synth: 'lightning' },
+      comboCombustion: { files: ['sfx/combo_combustion.ogg'], minGap: 120, pitchVar: 0.08, maxVoices: 3, vol: 0.82, synth: 'explode' },
+    },
+    music: {
+      menu: 'music/menu.mp3',
+      battle1: 'music/battle1.ogg',
+      battle2: 'music/battle2.ogg',
+      boss: 'music/boss.ogg',
+      tyrant: 'music/tyrant.ogg',
+      victory: 'music/victory.ogg',
+    },
+    ambient: {
+      ocean: 'ambient/ocean.flac',
+    },
+  },
+
   score: {
     perWave: 150, perKill: 6, perLevel: 75, perSecond: 0.75, bestKey: 'cd_best_hard',   // key name kept so best scores from the old Hard mode carry over
     historyKey: 'cd_runs', historyMax: 20

@@ -138,7 +138,7 @@ class MageKit extends HeroKit {
     this.missileTick = 0;
     this.missileDef = def;
     Feel.ring(h.x, h.y, 44, Area.ally, { from: 6, duration: 260, width: 2 });
-    Sfx.play('ready');
+    Sfx.play('missile');
   }
 
   update(dt) {

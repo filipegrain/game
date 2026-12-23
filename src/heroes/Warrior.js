@@ -106,7 +106,7 @@ class WarriorKit extends HeroKit {
     Feel.blast(h.x, h.y, r, Area.ally);
     Feel.floatText(h.x, headY(h) - 26, 'PROVOCAR!', '#9fd4ff', 14, 900);
     Feel.shake(0.007, 130);
-    Sfx.play('thump');
+    Sfx.play('taunt');
   }
 
   updateTaunt(dt) {

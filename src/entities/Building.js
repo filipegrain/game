@@ -173,7 +173,7 @@ class Building extends Structure {
           },
         });
       }
-      Sfx.play('arrow');
+      Sfx.play(sp && sp.pierce ? 'railgun' : sp && sp.bossMul ? 'sniper' : 'arrow');
     } else if (this.type === 'cannon') {
       const lead = Math.hypot(target.x - this.x, target.y - this.y) / d.projSpeed;
       const tx = target.x + target.vx * lead * 0.8, ty = target.y + target.vy * lead * 0.8;
@@ -208,7 +208,7 @@ class Building extends Structure {
           }
           Feel.blast(x, y, aoe, Area.ally, 300);
           Feel.shake(0.003, 90);
-          Sfx.play('cannon');
+          Sfx.play(sp && sp.stun ? 'emp' : 'cannon');
         },
       });
     } else if (this.type === 'frost') {
@@ -226,6 +226,7 @@ class Building extends Structure {
             }
           }
           Feel.ring(x, y, aoe, Area.ally, { duration: 250, width: 2 });
+          if (doFreeze) Sfx.play('freeze');
         },
       });
       Sfx.play('shoot');

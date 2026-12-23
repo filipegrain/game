@@ -102,9 +102,26 @@ class GameScene extends Phaser.Scene {
     this.snapCameraToHero();
     // Respawn snaps the view back to the local hero (lock state unchanged). scene.events outlives a scene restart,
     // so drop the listener on shutdown.
-    this.onHeroRespawn = (h) => { if (h === this.me.hero) this.jumpCameraTo(h.x, h.y); };
+    this.onHeroRespawn = (h) => { if (h === this.me.hero) { this.jumpCameraTo(h.x, h.y); Sfx.play('respawn'); } };
     this.events.on('heroRespawn', this.onHeroRespawn);
-    this.events.once('shutdown', () => this.events.off('heroRespawn', this.onHeroRespawn));
+    this.onWaveMusic = (wave, plan) => {
+      if (this.headless) return;
+      const bosses = (plan && plan.bossList) || [];
+      if (bosses.some(b => CONFIG.bosses[b.type] && CONFIG.bosses[b.type].final)) {
+        Sfx.play('siren');
+        Sfx.playMusic('tyrant');
+      } else if (bosses.length) {
+        Sfx.play('siren');
+        Sfx.playMusic('boss');
+      } else {
+        Sfx.playMusic((wave % 2 === 1) ? 'battle1' : 'battle2');
+      }
+    };
+    this.events.on('waveStart', this.onWaveMusic);
+    this.events.once('shutdown', () => {
+      this.events.off('heroRespawn', this.onHeroRespawn);
+      this.events.off('waveStart', this.onWaveMusic);
+    });
 
     if (this.simJob) {
       for (const p of this.players) p.bot = new SimBot(this, p, this.simJob.strategy, this.simJob.seed + p.id * 0x10000);
@@ -125,11 +142,15 @@ class GameScene extends Phaser.Scene {
     this.scene.launch('UIScene', { game: this });
     this.ui = this.scene.get('UIScene');
     if (this.online) this.net = new NetWorld(this, this.online.net);
+    Sfx.playAmbient('ocean');
+    Sfx.playMusic('battle1');
 
     this.unloadGuard = (e) => { if (!this.ended) { e.preventDefault(); e.returnValue = ''; } };
     window.addEventListener('beforeunload', this.unloadGuard);
     this.events.once('shutdown', () => {
       window.removeEventListener('beforeunload', this.unloadGuard);
+      Sfx.stopAllLoops();
+      Sfx.stopAmbient();
       this.tweens.timeScale = 1;
     });
   }

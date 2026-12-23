@@ -65,7 +65,7 @@ class MapEvents {
       sc.ping(tw.x, tw.y, E.battery.color);
       sc.events.emit('notice', 'EVENTO: ' + E.battery.name + ' — ' + E.battery.desc);
     }
-    Sfx.play('ready');
+    Sfx.play('eventStart');
     sc.events.emit('mapEventChanged', this.serialize());
   }
 
@@ -149,6 +149,7 @@ class MapEvents {
   fail(msg) {
     const type = this.active && this.active.type;
     this.active = null;
+    Sfx.play('eventFail');
     this.scene.events.emit('notice', msg);
     this.scene.events.emit('mapEventChanged', null);
     this.scene.events.emit('mapEventEnded', type, false);

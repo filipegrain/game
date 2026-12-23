@@ -20,7 +20,7 @@ Object.assign(Boss.prototype, {
     Feel.ring(this.x, this.y, (d.slamRadius || 180), Area.enemy, { duration: 500 });
     Feel.floatText(this.x, headY(this) - 26, 'FÚRIA!', '#ff5c5c', 15, 1100);
     Feel.shake(0.009, 320);
-    Sfx.play('boss');
+    Sfx.play(d.final ? 'roarTyrant' : 'roarBoss');
   },
 
   tickSlam(dt) {
@@ -92,7 +92,7 @@ Object.assign(Boss.prototype, {
         fissureNext: d.fissureFirst, gapSide, wavesLeft,
       };
       Feel.shake(0.01, 240);
-      Sfx.play('wave');
+      Sfx.play('tsunami');
     }, true);
     c.tsunami = true;
     c.shown = [...walls, gap];
@@ -564,7 +564,7 @@ Object.assign(Boss.prototype, {
         angle: startA, len: d.breathLen, w: d.breathWidth, tickT: 0.1, trailT: d.breathTrailFirst,
       };
       Feel.shake(0.01, 300);
-      Sfx.play('meteor');
+      Sfx.play('atomicBreath');
     }, true);
     c.tyrantMajor = true;
     c.danger = { kind: 'line', x: this.x, y: this.y, a: startA, len: d.breathLen, w: d.breathWidth * 0.5 };
@@ -671,8 +671,9 @@ Object.assign(Boss.prototype, {
       Feel.blast(cx, cy, d.pulseRadius, Area.enemy);
       Feel.shake(0.016, 380);
       Feel.hitstop(CONFIG.feel.hitstop.boss);
-      Sfx.play('meteor');
+      Sfx.play('extinction');
       this.openWeakPoint(d.ventTime, d.ventMul, 'NÚCLEO EXPOSTO!');
+      Sfx.play('vent');
     }, true);
     c.tyrantMajor = true;
     c.danger = { kind: 'safeZone', x: cx, y: cy, r: d.pulseRadius, safes };

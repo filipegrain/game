@@ -1,12 +1,27 @@
 // Game feel: settings, sound, shapes, particles, damage numbers, shake, hitstop, rings, trails.
 
 const Settings = {
-  data: { shake: true, mute: false, autoSkip: false, maxBuild: false },
+  data: { shake: true, mute: false, autoSkip: false, maxBuild: false, ...CONFIG.audio.defaults },
   load() {
     try { Object.assign(this.data, JSON.parse(localStorage.getItem('cd_settings') || '{}')); } catch (e) { /* ignore */ }
   },
   save() { try { localStorage.setItem('cd_settings', JSON.stringify(this.data)); } catch (e) { /* ignore */ } },
-  toggle(key) { this.data[key] = !this.data[key]; this.save(); return this.data[key]; },
+  volume(key) {
+    const v = this.data[key];
+    return typeof v === 'number' ? Math.max(0, Math.min(1, v)) : CONFIG.audio.defaults[key];
+  },
+  set(key, value) {
+    this.data[key] = value;
+    this.save();
+    if (typeof Sfx !== 'undefined' && Sfx.syncVolumes) Sfx.syncVolumes();
+    return value;
+  },
+  toggle(key) {
+    this.data[key] = !this.data[key];
+    this.save();
+    if (key === 'mute' && typeof Sfx !== 'undefined' && Sfx.syncVolumes) Sfx.syncVolumes();
+    return this.data[key];
+  },
 };
 Settings.load();
 
@@ -55,20 +70,36 @@ const Sfx = {
     src.start(t); src.stop(t + dur + 0.02);
   },
   suppressed: false,     // true while the balance simulation runs
-  play(name) {
+  // No-op stubs overridden by src/systems/Audio.js in the browser (keeps Node sim/rooms safe).
+  syncVolumes() {},
+  playMusic() {},
+  stopMusic() {},
+  playAmbient() {},
+  stopAmbient() {},
+  startLoop() {},
+  stopLoop() {},
+  stopAllLoops() {},
+  enterMenu() { this.stopAllLoops(); this.stopAmbient(); this.playMusic('menu'); },
+  play(name, opts) { return this.playSynth(name, opts); },
+  playSynth(name) {
     if (this.suppressed || Settings.data.mute || !this.ensure()) return;
     if (this.ctx.state === 'suspended') return;
+    const def = CONFIG.audio.sfx[name];
     const now = performance.now();
-    const minGap = { hit: 45, shoot: 60, enemyHit: 70, slash: 60, gold: 60, arrow: 70, death: 50, meteor: 40 }[name] || 0;
+    const minGap = (def && def.minGap) || 0;
     if (this.last[name] && now - this.last[name] < minGap) return;
     this.last[name] = now;
-    switch (name) {
+    const preset = (def && def.synth) || name;
+    switch (preset) {
       case 'click': this.tone(660, 0.05, 'square', 0.12); break;
       case 'move': this.tone(520, 0.04, 'sine', 0.08); break;
       case 'hit': this.tone(180, 0.08, 'square', 0.18, 90); this.noise(0.05, 0.12, 2500); break;
+      case 'crit': this.tone(1100, 0.08, 'triangle', 0.14, 1650); this.noise(0.05, 0.1, 4500); break;
       case 'enemyHit': this.tone(140, 0.07, 'sawtooth', 0.12, 70); break;
       case 'shoot': this.tone(900, 0.06, 'triangle', 0.1, 500); break;
       case 'arrow': this.noise(0.05, 0.08, 4000); break;
+      case 'railgun': this.noise(0.14, 0.22, 5000); this.tone(1300, 0.12, 'sawtooth', 0.18, 180); break;
+      case 'sniper': this.noise(0.22, 0.28, 1800); this.tone(240, 0.18, 'square', 0.22, 55); break;
       case 'cannon': this.noise(0.25, 0.3, 500); this.tone(90, 0.2, 'sine', 0.3, 40); break;
       case 'slash': this.noise(0.16, 0.3, 4200); this.tone(620, 0.14, 'sawtooth', 0.13, 110); this.tone(95, 0.16, 'sine', 0.32, 42); break;
       case 'swoosh': this.noise(0.14, 0.22, 3000); this.tone(300, 0.12, 'sine', 0.08, 900); break;
@@ -79,6 +110,7 @@ const Sfx = {
       case 'frost': this.tone(1400, 0.25, 'sine', 0.12, 600); this.noise(0.2, 0.1, 6000); break;
       case 'lightning': this.noise(0.16, 0.24, 5000); this.tone(920, 0.14, 'sawtooth', 0.16, 220); break;
       case 'shield': this.tone(360, 0.2, 'sine', 0.18, 620); this.tone(540, 0.18, 'triangle', 0.1, 780, 0.04); break;
+      case 'shieldBreak': this.tone(720, 0.2, 'sawtooth', 0.18, 120); this.noise(0.18, 0.22, 3200); break;
       case 'blink': this.tone(400, 0.15, 'sine', 0.15, 1600); break;
       case 'cry': this.tone(220, 0.3, 'sawtooth', 0.2, 160); this.tone(330, 0.3, 'square', 0.08, 240); break;
       case 'death': this.tone(240, 0.12, 'square', 0.1, 60); break;
@@ -87,15 +119,18 @@ const Sfx = {
       case 'build': this.tone(300, 0.08, 'square', 0.15); this.tone(450, 0.08, 'square', 0.12, null, 0.06); break;
       case 'error': this.tone(140, 0.12, 'square', 0.15); break;
       case 'wave': this.tone(196, 0.4, 'sawtooth', 0.15); this.tone(147, 0.5, 'sawtooth', 0.15, null, 0.25); break;
-      case 'keepHit': this.tone(90, 0.15, 'square', 0.2, 60); break;
+      case 'siren': this.tone(440, 0.35, 'sawtooth', 0.14, 660); this.tone(660, 0.35, 'sawtooth', 0.14, 440, 0.35); break;
+      case 'keepHit': this.tone(90, 0.22, 'square', 0.22, 55); break;
       case 'buy': this.tone(880, 0.06, 'square', 0.1); this.tone(1320, 0.08, 'square', 0.1, null, 0.06); break;
       case 'ready': this.tone(1000, 0.05, 'sine', 0.06); break;
+      case 'vent': this.noise(0.3, 0.2, 2200); this.tone(520, 0.25, 'sine', 0.1, 180); break;
       case 'heroDeath':
         this.noise(0.55, 0.4, 700);
         this.tone(95, 0.45, 'sine', 0.35, 28);
         this.tone(300, 0.6, 'sawtooth', 0.16, 48, 0.04);
         break;
-      case 'boss': this.tone(60, 0.8, 'sawtooth', 0.3, 40); this.noise(0.6, 0.2, 300); break;
+      case 'boss': case 'roarTyrant':
+        this.tone(preset === 'roarTyrant' ? 48 : 60, 0.8, 'sawtooth', 0.3, 34); this.noise(0.6, 0.22, 320); break;
     }
   },
 };
@@ -245,6 +280,7 @@ const Feel = {
   // on bodies packed together, within CONFIG.feel.numberMerge s, add up in one number instead of piling up.
   damageNumber(x, y, amount, opts = {}) {
     if (!this.enabled || opts.by !== this.scene.me.hero.id) return;
+    if (opts.crit) Sfx.play('crit');
     const F = CONFIG.feel, now = this.scene.time.now, crit = !!opts.crit;
     const open = crit ? null : this.numbers.find(n => n.busy && !n.crit && n.tone === opts.color && now - n.at < F.numberMerge * 1000
       && (n.on === opts.on || Math.hypot(n.gx - x, n.gy - y) < F.numberNear));

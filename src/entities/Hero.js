@@ -342,7 +342,8 @@ class Hero extends Unit {
     this.facing = this.jetA;
     this.jetTrailT = 0;
     this.setAir(J.lift, 1);
-    Sfx.play('dash');
+    Sfx.play('jetpackStart');
+    Sfx.startLoop('jet_' + this.id, 'jetpackLoop', { vol: CONFIG.audio.jetpackLoopVol, localOnly: true });
     this.syncGfx();
     return true;
   }
@@ -393,7 +394,8 @@ class Hero extends Unit {
     }
     Feel.ring(this.x, this.y, J.landRing, Area.ally, { from: 6, duration: 260, width: 3 });
     Feel.burst(this.x, this.y, Area.ally, 8);
-    Sfx.play('swoosh');
+    Sfx.stopLoop('jet_' + this.id);
+    Sfx.play('jetpackLand');
     this.syncGfx();
   }
 
@@ -789,6 +791,7 @@ class Hero extends Unit {
       Combat.dealDamage(next, dmg * p.chainMul, { source: this, color: Area.tones().num, elem: 'shock' });
       from = next;
     }
+    if (hitSet.size > (first.id ? 1 : 0)) Sfx.play('tesla');
   }
 
   // ------------------------------------------------------------ life
@@ -805,6 +808,7 @@ class Hero extends Unit {
     this.alive = false;
     this.kit.cancel();
     this.jetT = 0; this.setAir();
+    Sfx.stopLoop('jet_' + this.id);
     this.order = null; this.path = null; this.cancelWindup(); this.buffered = null; this.aiming = null;
     this.lastAttackTarget = null;
     this.respawnT = Hero.respawnTime(this.level, this.scene.waves.wave);

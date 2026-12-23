@@ -54,6 +54,7 @@ class LobbyScene extends Phaser.Scene {
   create() {
     Resolution.fit(this);   // the VIEW_W × VIEW_H layout fills the canvas at the chosen resolution
     SpriteBank.install(this);
+    Sfx.enterMenu();
     this.cameras.main.setBackgroundColor('#0b1622');
     this.input.mouse.disableContextMenu();
     this.net = new NetClient();

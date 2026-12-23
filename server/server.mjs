@@ -47,11 +47,15 @@ const PING_MS = S.pingEvery * 1000, IDLE_MS = S.idleAfter * 1000;
 const LOBBY_GRACE_MS = S.lobbyGrace * 1000;   // a lobby seat whose connection dropped is kept this long for a rejoin
 
 // ------------------------------------------------------------------ static files
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.css': 'text/css' };
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json',
+  '.png': 'image/png', '.css': 'text/css', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.flac': 'audio/flac',
+};
 
 const PAGES = new Set(['index.html', 'models.html'].map(f => path.join(REPO, f)));
 const VIEWERS = path.join(REPO, 'assets', 'models');   // models.html shows the *-viewer.html files in here
-const isPublic = (file) => PAGES.has(file) || file.startsWith(SRC + path.sep) || (path.dirname(file) === VIEWERS && file.endsWith('-viewer.html'));
+const AUDIO = path.join(REPO, 'assets', 'audio');      // CC0 SFX, music, and coastal ambient
+const isPublic = (file) => PAGES.has(file) || file.startsWith(SRC + path.sep) || file.startsWith(AUDIO + path.sep) || (path.dirname(file) === VIEWERS && file.endsWith('-viewer.html'));
 
 function serveStatic(req, res) {
   const fail = (code) => { res.writeHead(code, { 'content-type': 'text/plain' }); res.end(String(code)); };

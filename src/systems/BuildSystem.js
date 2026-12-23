@@ -137,7 +137,7 @@ class BuildSystem {
     if (!b || !b.needsSpec) return false;
     b.spec = spec;
     b.redraw();
-    Sfx.play('build');
+    Sfx.play('spec');
     b.improvedRing();
     this.scene.events.emit('selectionChanged');
     return true;

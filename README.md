@@ -2,15 +2,24 @@
 
 Jogo top-down 2D em pixel art de defesa costeira inspirado em *Pacific Rim* (Mechs vs Kaijus), construído com Phaser 4. Escolha seu Jaeger Mech (**Cangaceiro de Ferro**, **Chumbo Grosso** ou **Onça Atômica**), cada um com 3 habilidades e 1 suprema fixas (mais a habilidade nativa **Mochila a Jato** em **D**), e defenda a **Base de Defesa** contra 30 ondas de kaijus emergindo do mar em três rotas (com opção de continuar no **Modo Infinito** após vencer). A onda 30 traz o kaiju chefe final (**Agora F*deu**). Você vence ao derrotá-lo e perde se a Base cair. De 3 a 6 jogadores jogam juntos online ou com bots aliados (bots completam o esquadrão automaticamente até no mínimo 3 Mechs), cada um com sua cor de assento.
 
-Em tempo de execução o jogo não carrega arquivos externos de imagem ou som: a pixel art 2.5D (o golem, os coqueiros, os prédios costeiros e as rochas) é gerada por `tools/pixelart/build.mjs` e embutida em base64, assim como as folhas animadas dos sete kaijus comuns, do Sub-Alfa e dos seis chefes (renderizadas de modelos 3D animados, em 8 direções, com poses ligadas às mecânicas de cada um), as das defesas aliadas (construções, baterias costeiras e Base, com torretas que miram em 8 direções, e os mechs de rota) e as dos heróis (do Cangaceiro de Ferro em `src/warrior-skin.js`, do Chumbo Grosso em `src/mage-skin.js` e da Onça Atômica em `src/archer-skin.js`, renderizadas dos modelos 3D em `assets/models/` por `tools/models/render-skin.mjs`), os ícones de habilidades, módulos, protocolos e efeitos das ondas são desenhados em SVG por `src/icons.js`, e todos os efeitos sonoros são sintetizados via WebAudio. Por isso o jogo roda direto de um arquivo local.
+Em tempo de execução, as imagens são embutidas em base64: a pixel art 2.5D (o golem, os coqueiros, os prédios costeiros e as rochas) é gerada por `tools/pixelart/build.mjs`, assim como as folhas animadas dos sete kaijus comuns, do Sub-Alfa e dos seis chefes (renderizadas de modelos 3D animados, em 8 direções, com poses ligadas às mecânicas de cada um), as das defesas aliadas (construções, baterias costeiras e Base, com torretas que miram em 8 direções, e os mechs de rota) e as dos heróis (do Cangaceiro de Ferro em `src/warrior-skin.js`, do Chumbo Grosso em `src/mage-skin.js` e da Onça Atômica em `src/archer-skin.js`, renderizadas dos modelos 3D em `assets/models/` por `tools/models/render-skin.mjs`), e os ícones de habilidades, módulos, protocolos e efeitos das ondas são desenhados em SVG por `src/icons.js`. O áudio usa pacotes **CC0** (`assets/audio/sfx/`, `assets/audio/music/` e `assets/audio/ambient/`, créditos em `assets/audio/CREDITS.md`) tocados por `src/systems/Audio.js` via WebAudio com variação de pitch, atenuação para efeitos de aliados, loops contínuos e crossfade musical — e cai automaticamente para o sintetizador WebAudio de `Feel.js` se o jogo for aberto direto via `file://`.
 
 ## Como Jogar
 
-Abra `index.html` no navegador. O Phaser 4 carrega via CDN (requer conexão à internet). Se o navegador bloquear arquivos locais (`file://`), sirva a pasta localmente:
+O Phaser 4 carrega via CDN (requer conexão à internet). A forma **recomendada** de rodar o jogo é pelo servidor Node incluso:
 
 ```sh
-python -m http.server   # depois abra http://localhost:8000
+node server/server.mjs   # depois abra http://localhost:8080
 ```
+
+Você também pode usar um servidor HTTP simples (`python -m http.server` em `http://localhost:8000`) ou abrir `index.html` direto no navegador (`file://`), com estas diferenças:
+
+| Recurso | `node server/server.mjs` (recomendado) | `python -m http.server` | Abrir `index.html` direto (`file://`) |
+|---|---|---|---|
+| **Áudio CC0** (SFX, músicas e oceano) | Completo (`assets/audio/`) | Completo (`assets/audio/`) | Bloqueado pelo navegador (`fetch` / CORS): cai no sintetizador de `Feel.js`, **sem música** |
+| **Co-op Online** (salas com código) | Disponível | Indisponível (só local com bots) | Indisponível (só local com bots) |
+| **Editor de Mapas** | Salva direto em `src/map.js` (`PUT /editor/map`, restrito a `localhost`) | Abre o seletor de arquivos do navegador | Abre o seletor de arquivos do navegador |
+| **Progresso local** (`localStorage`) | Estável em `localhost:8080` | Estável em `localhost:8000` | Pode ser isolado ou limitado pelo navegador (recordes, controles, bots e volumes) |
 
 No menu (**LITORAL DEFENSE**), escolha um Mech para ver suas 3 habilidades, 1 suprema, a passiva única e a **Mochila a Jato** nativa (fixa em **D**), e pressione **Enter** ou **JOGAR** para abrir o lobby:
 
@@ -37,7 +46,7 @@ No menu, **WIKI** abre as fichas de mechs, habilidades, módulos, protocolos, ka
 | Q / W / E / R, D (com cards de escolha abertos) | Escolher o card marcado com a tecla; **D** sorteia novos módulos. Ao aprimorar uma habilidade, cada card usa a tecla da própria habilidade (Q / W / E / R). Sem cards na tela, as teclas voltam às habilidades. |
 | Clique esquerdo | Selecionar estrutura ou Base de Defesa (evoluir/vender), ou inspecionar unidade |
 | U | Evoluir a Base de Defesa |
-| P / Esc | Abrir menu da partida (sem pausa; o jogo continua em tempo real) · **M** silencia |
+| P / Esc | Abrir menu da partida (sem pausa; o jogo continua em tempo real) · **M** silencia (o menu traz controles separados de volume **SFX**, **MÚSICA** e **AMBIENTE**) |
 | Botão de tela cheia (canto superior direito; na partida, à direita do MENU) | Entrar / sair da tela cheia — sempre visível no menu, no lobby, durante a partida e na tela de fim de jogo |
 
 As teclas (exceto Q/W/E/R e D) podem ser reconfiguradas em **CONTROLES** no menu ou no menu da partida.
@@ -98,7 +107,7 @@ node server/test-clients.mjs                # testes do servidor co-op
 Flags da simulação: `--hero`, `--loadout`, `--party`, `--strategy`, `--seeds`, `--waves`, `--players`, `--difficulty`, `--mode`, `--map`, `--workers`, `--profile`, `--set path=valor`, `--full-json` (mantém o log bruto de cada run no JSON) e `--compare relatorio.json` (imprime deltas de ondas, mortes, DPS e flags). Sem `--strategy`, o sweep roda as estratégias padrão (`carry`, `turtle`, `economy`, `idle`; `keepRush` e `balanced` só com `--strategy`); `--players 5` ou `6` usa os cenários extras de `CONFIG.sim.extraScenarios`. O relatório sinaliza lutas de chefe com mediana abaixo de 20 s e taxa de vitórias fora da faixa de cada dificuldade (faixas só do modo Normal), e o `--compare` só compara cenários do mesmo modo. O JSON traz `config` na raiz e, por cenário, só os agregados; `--full-json` adiciona `runs`.
 
 ```
-assets/         modelos 3D dos 3 mechs, dos 6 chefes, dos 7 kaijus comuns, do Sub-Alfa e das 9 defesas aliadas com visualizador e as folhas de sprites renderizadas deles (assets/models/); o jogo não carrega nada daqui, só a página models.html abre os visualizadores
+assets/         modelos 3D em assets/models/ (usados só por models.html) e áudio CC0 em assets/audio/ (sfx/, music/, ambient/, CREDITS.md)
 models.html     página MODELOS 3D: lista de todos os modelos e o visualizador do escolhido
 src/scenes/     menu, lobby, loading, game, HUD, wiki, game over, editor de mapa
 src/entities/   mechs (heróis), kaijus, chefes, aliados, defesas, baterias, base, projéteis

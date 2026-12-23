@@ -75,6 +75,7 @@ class MenuScene extends Phaser.Scene {
   create() {
     Resolution.fit(this);   // the VIEW_W × VIEW_H layout fills the canvas at the chosen resolution
     SpriteBank.install(this);   // textures are shared by every scene
+    Sfx.enterMenu();
     this.cameras.main.setBackgroundColor('#0b1622');
     this.input.mouse.disableContextMenu();
     this.skillGrid = null;

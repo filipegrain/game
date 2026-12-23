@@ -125,7 +125,9 @@ const Combat = {
     // damage numbers
     if (!opts.noNumber) {
       if (target.team === 'enemy') {
-        if (src && src.isHero) Feel.damageNumber(target.x, headY(target) - 6, dmg, { by: src.id, on: target.id, crit: opts.crit, color });
+        if (src && src.isHero) {
+          Feel.damageNumber(target.x, headY(target) - 6, dmg, { by: src.id, on: target.id, crit: opts.crit, color });
+        }
       } else if (target.isHero && hpDmg > 0) {
         Feel.damageNumber(target.x, headY(target) - 6, hpDmg, { by: target.id, on: target.id, color: '#ff5c5c' });
       }
@@ -354,6 +356,7 @@ const Combat = {
         }
         Feel.ring(target.x, target.y, def.radius, Area.ally, { from: 8, duration: 280 });
         Feel.floatText(target.x, headY(target) - 18, def.name + '!', def.color, 13, 750);
+        Sfx.play(triggered === 'shatter' ? 'comboShatter' : triggered === 'overload' ? 'comboOverload' : 'comboCombustion');
       }
     }
     if (opts.elem === 'burn') s.burnT = C.tagDuration;

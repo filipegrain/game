@@ -310,7 +310,14 @@ class NetWorld {
     h.kit.motion = f & F.BUSY ? NET_MOTION : null;
     const jet = !!(f & F.JET);
     h.jetT = jet ? 1 : 0;   // the client's "airborne" flag (the room runs the flight)
-    if (jet !== h.netJet) { h.netJet = jet; h.setAir(jet ? CONFIG.jetpack.lift : 0, 1); }
+    if (jet !== h.netJet) {
+      h.netJet = jet;
+      h.setAir(jet ? CONFIG.jetpack.lift : 0, 1);
+      if (h === this.sc.me.hero) {
+        if (jet) Sfx.startLoop('jet_' + h.id, 'jetpackLoop', { vol: CONFIG.audio.jetpackLoopVol });
+        else Sfx.stopLoop('jet_' + h.id);
+      }
+    }
     const windup = !!(f & F.WINDUP);
     if (h.sprite && windup && !h.netWindup) h.sprite.attack(h.attackTiming());   // the swing starts
     h.netWindup = windup;
@@ -321,7 +328,7 @@ class NetWorld {
     }
     if (!alive && h.alive) {
       h.alive = false; h.order = null;
-      if (h === this.sc.me.hero) h.aiming = null;
+      if (h === this.sc.me.hero) { h.aiming = null; Sfx.stopLoop('jet_' + h.id); }
       h.gfx.setVisible(false);
       if (h.sprite) h.sprite.die();
       Feel.mechExplosion(h.x, h.y, h.color, { hitstop: false });
@@ -546,7 +553,11 @@ class NetWorld {
     } else if (cmd.c === 'stop' || cmd.c === 'cast') h.order = null;
     else if (cmd.c === 'jetpack') {
       h.jetCd = CONFIG.jetpack.cd; h.jetT = 1; h.order = null; h.path = null;
-      if (!h.netJet) { h.netJet = true; h.setAir(CONFIG.jetpack.lift, 1); }
+      if (!h.netJet) {
+        h.netJet = true;
+        h.setAir(CONFIG.jetpack.lift, 1);
+        Sfx.startLoop('jet_' + h.id, 'jetpackLoop', { vol: CONFIG.audio.jetpackLoopVol });
+      }
     }
   }
 

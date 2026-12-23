@@ -94,7 +94,8 @@ class Tower extends Structure {
     this.alive = false;
     Feel.burst(this.x, this.y, 0x4b5568, 40);
     Feel.shake(0.01, 300);
-    Sfx.play('explode');
+    Sfx.play('towerLost');
+    if (!this.scene.towers.some(t => t.alive)) Sfx.play('keepShieldDown');
     this.scene.events.emit('notice', 'Bateria costeira da rota ' + CONFIG.map.spawns[this.lane].name + ' destruída');
     this.scene.ping(this.x, this.y, 0xff3030);
     this.scene.events.emit('towerLost', this);

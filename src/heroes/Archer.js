@@ -145,7 +145,7 @@ class ArcherKit extends HeroKit {
     };
     this.traps.push(trap);
     this.addEffect(trap);
-    Sfx.play('build');
+    Sfx.play('mineArm');
   }
 
   detonateTrap(def, trap, allowNetwork = true) {

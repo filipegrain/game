@@ -1,6 +1,6 @@
 # Waves and level-up picks
 
-Wave 1 comes after `CONFIG.waves.firstDelay` s and spawns enemies at all three red spawns (they go by their lane's outer tower, then go for the Keep). Once the whole wave has spawned and died, every hero gains one level (there is no XP; the banner reads "ONDA N VENCIDA") and the next wave comes `clearDelay` s later. Kills pay gold. Starting a wave tops up the creeps of every lane from the Keep in the same instant, towers standing or not (`CONFIG.allies.perLane` × the number of players per lane, so 12 per lane at wave 1 with three players; the base grows by 1 every `perLaneEvery` waves up to `perLaneMax`). Clearing a wave pays each player a share of its wave gold (plus Gold Mine per-wave income), shown on the banner. Each level-up shows a row of item cards in the middle of the screen while the game runs on, each with its key. Picking one adds the item, or raises its level if the hero already owns it.
+Wave 1 comes after `CONFIG.waves.firstDelay` s and spawns enemies at all three red spawns (they go by their lane's outer tower, then go for the Keep). Once the whole wave has spawned and died, every hero gains one level (there is no XP; the banner reads "ONDA N VENCIDA") and the next wave comes `clearDelay` s later. Kills pay gold. Starting a wave tops up the creeps of every lane from the Keep in the same instant, towers standing or not (`CONFIG.allies.perLane` × the number of players per lane, so 12 per lane at wave 1 with three players; the base grows by 1 every `perLaneEvery` waves up to `perLaneMax`). Clearing a wave pays each player a share of its wave gold (plus Gold Mine per-wave income), shown on the banner. Each level-up shows a row of item cards in the middle of the screen between waves, never during one, while the game runs on, each with its key. Picking one adds the item, or raises its level if the hero already owns it.
 
 ## Sub-features
 
@@ -14,7 +14,7 @@ Wave 1 comes after `CONFIG.waves.firstDelay` s and spawns enemies at all three r
 ## How to get to it (user POV)
 
 - Wait for the "Onda N em Ns" countdown in the top bar, or clear the current wave.
-- On level-up, press the key on one of the cards, or click it. The offer stays until you pick.
+- On level-up, press the key on one of the cards, or click it. The offer stays until you pick or the next wave starts; unpicked cards come back when that wave is cleared.
 
 ## Driving it with cdg
 
@@ -31,7 +31,7 @@ Preconditions:
 
 ## Gotchas
 
-- The game does not pause while picks are open: the next wave comes and the hero can be hit, so pick soon after the offer appears.
+- The game does not pause while picks are open: the next wave comes after `clearDelay` s and hides the cards until it is cleared (`UIScene.shown` is null while `picks.choices` stays set), so pick soon after the offer appears.
 - Several pending level-ups open their offers one after another. Re-check `picks.choices` after each pick.
 - Everything runs in real time. Budget up to two minutes for a wave, and pass explicit `wait` timeouts.
 - The cards are random (`Math.random`, not seeded outside the sim), and a re-roll changes them. Assert the key of the card you clicked, read from `picks.choices` before clicking, and never a fixed item.

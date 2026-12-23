@@ -1,7 +1,8 @@
 // HUD overlay: top bar, hero panel, minimap, build column, level-up choices, tooltips, notices. It shows the local
 // player (gs.me): its gold, hero and level-up choices; per-player events carry their Player or hero and the HUD
 // ignores the other players'. Nothing pauses: the pause button and key open the overlay as a MENU over the running game,
-// and the level-up picks show at once as a row of big cards mid-screen (OFFERS), answered with Q / W / E / R, and D re-rolls.
+// and the level-up picks show between waves, never during one, as a row of big cards mid-screen (OFFERS), answered with
+// Q / W / E / R, and D re-rolls.
 
 const FONT = 'Arial, Helvetica, sans-serif';
 // Off-screen arrows (bosses, teammates): inset of the arrow line from the playfield edges, and the gap between arrows.
@@ -49,7 +50,7 @@ const PICK = { cy: (TOP_BAR + HERO_PANEL.y) / 2, head: 40, w: 230, h: 268, rerol
 const PICK_KEYS = SKILL_KEYS;
 const REROLL_KEY = NATIVE_KEY;
 // Screen y of the wave banner, its subtitle and the death message: normally, and above / below the cards while they show.
-const MESSAGE_Y = { normal: { banner: 170, sub: 214, death: 300 }, cards: { banner: 104, sub: 140, death: 580 } };
+const MESSAGE_Y = { normal: { banner: 170, sub: 203, death: 300 }, cards: { banner: 104, sub: 129, death: 580 } };
 // Every kind of choice, first come first shown. queue: who holds { choices, pending }; card: what a choice's card says.
 const OFFERS = [
   {
@@ -128,12 +129,14 @@ class UIScene extends Phaser.Scene {
     const on = (name, fn) => { this.gs.events.on(name, fn, this); this.listeners.push([name, fn]); };
     on('notice', (msg) => this.notice(msg));
     on('waveStart', (n, plan) => {
+      // cards left unpicked: said under the banner, since the notice line may hold the wave's own announcement
+      const kept = this.shown ? '\nEscolha guardada: os cards voltam quando a onda acabar' : '';
       if (plan.bossList.length) {
         const lanes = plan.bossList.map(b => (CONFIG.bosses[b.type].name + ' (' + (CONFIG.map.spawns[b.lane].name || '?') + ')').toUpperCase());
-        this.banner('ONDA ' + n, lanes.join(' + '), '#ff5050', 2400);
+        this.banner('ONDA ' + n, lanes.join(' + ') + kept, '#ff5050', 2400);
       } else {
         const mod = plan.modifier && CONFIG.waves.modifiers.types[plan.modifier];
-        this.banner('ONDA ' + n, plan.count + ' Kaijus em todas as avenidas' + (mod ? '  ·  ' + mod.name : ''), '#ffffff', 1600,
+        this.banner('ONDA ' + n, plan.count + ' Kaijus em todas as avenidas' + (mod ? '  ·  ' + mod.name : '') + kept, '#ffffff', kept ? 2400 : 1600,
           [plan.modifier, plan.lieutenant && 'lieutenant'].filter(Boolean));
       }
     });
@@ -764,8 +767,9 @@ class UIScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ level-up choices (OFFERS)
-  // One row of cards for skill upgrades, boss relics and level-up items, on screen from the moment a choice is open
-  // until the last one is made. updateOffer fills it whenever what is on offer changes.
+  // One row of cards for skill upgrades, boss relics and level-up items, on screen while a choice is open and no wave
+  // is running: what is left unpicked when a wave starts waits for its end. updateOffer fills it whenever what is on
+  // offer changes.
   createOffer() {
     const slots = Math.max(SKILL_KEYS.length, CONFIG.relicPickCount, CONFIG.itemPickCount);
     this.shown = null;     // the OFFERS entry on screen
@@ -843,7 +847,7 @@ class UIScene extends Phaser.Scene {
     this.gs.act({ c: 'reroll' });
   }
 
-  // A choice is permanent, and the cards come up mid-screen in a running fight: a key or click made as they appear,
+  // A choice is permanent, and the cards come up mid-screen while the game runs: a key or click made as they appear,
   // or twice in a row, must not take one unseen.
   holdOffer() { this.offerOpenAt = this.time.now + CONFIG.ui.pickGuard * 1000; }
 
@@ -860,7 +864,7 @@ class UIScene extends Phaser.Scene {
   }
 
   updateOffer() {
-    const def = OFFERS.find(o => { const q = o.queue(this.me); return q && q.choices; }) || null;
+    const def = (this.gs.waves.betweenWaves && OFFERS.find(o => { const q = o.queue(this.me); return q && q.choices; })) || null;
     const q = def && def.queue(this.me);
     // the level and the waiting count change with every pick, so an equal offer right after one still refreshes
     const sig = def ? [def.id, this.hero.level, q.pending, ...q.choices].join() : '';
@@ -953,7 +957,7 @@ class UIScene extends Phaser.Scene {
     this.eventBg = this.add.graphics().setDepth(UI_DEPTH.content).setVisible(false);
     this.eventText = this.text(640, TOP_BAR + 18, '', 11, '#facc15', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.content + 1).setVisible(false);
     this.bannerText = this.text(640, MESSAGE_Y.normal.banner, '', 44, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5).setDepth(UI_DEPTH.window + 5).setAlpha(0);
-    this.bannerSub = this.text(640, MESSAGE_Y.normal.sub, '', 18, '#e5e7eb', { stroke: '#000', strokeThickness: 4 }).setOrigin(0.5).setDepth(UI_DEPTH.window + 5).setAlpha(0);
+    this.bannerSub = this.text(640, MESSAGE_Y.normal.sub, '', 18, '#e5e7eb', { stroke: '#000', strokeThickness: 4, align: 'center' }).setOrigin(0.5, 0).setDepth(UI_DEPTH.window + 5).setAlpha(0);
     this.bannerIcons = [0, 1].map(() => this.add.image(0, 0, '__DEFAULT').setDepth(UI_DEPTH.window + 5).setAlpha(0));   // left of the title
     this.hintText = this.text(640, 620, '', 14, '#ffffff', { stroke: '#000', strokeThickness: 4, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window);
     this.deathText = this.text(640, MESSAGE_Y.normal.death, '', 30, '#ff6b6b', { fontStyle: 'bold', stroke: '#000', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setDepth(UI_DEPTH.window);
@@ -1101,7 +1105,7 @@ class UIScene extends Phaser.Scene {
     this.setText(this.rateText, 'rate', '+' + (Number.isInteger(rate) ? rate : rate.toFixed(1)) + '/s');
     this.setText(this.waveText, 'wave', 'Onda ' + wv.wave + (wv.endless ? ' ∞' : ''));
     const finalNext = wv.next && wv.next.n === CONFIG.waves.finalWave;
-    this.setText(this.nextText, 'next', wv.nextIn != null
+    this.setText(this.nextText, 'next', wv.betweenWaves
       ? (finalNext ? 'Onda final' : 'Onda ' + wv.next.n) + ' em ' + Math.max(0, Math.ceil(wv.nextIn)) + 's'
         + (finalNext ? '  CHEFE FINAL' : wv.next.bossList.length ? '  CHEFE' + (wv.next.bossList.length > 1 ? ' ×' + wv.next.bossList.length : '') : '')
       : 'Limpe a onda!');
@@ -1357,7 +1361,7 @@ class UIScene extends Phaser.Scene {
   // Spawns to flag: all of them just before a wave, then each while it is still spawning.
   activeSpawns() {
     const wv = this.gs.waves;
-    return CONFIG.map.spawns.map((s, i) => i).filter(i => (wv.nextIn != null && wv.nextIn < 8) || wv.queues[i].items.length > 0);
+    return CONFIG.map.spawns.map((s, i) => i).filter(i => (wv.betweenWaves && wv.nextIn < 8) || wv.queues[i].items.length > 0);
   }
 
   // Off-screen arrows: a red one with the name toward every living boss (on screen its own name label shows), then

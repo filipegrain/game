@@ -43,6 +43,9 @@ class WaveManager {
     this.next = this.planWave(1);
   }
 
+  // The countdown to the next wave is running (also before wave 1); false during a wave and once the final one is won.
+  get betweenWaves() { return this.nextIn != null; }
+
   mods(n) {
     const W = CONFIG.waves, e = (n - 1) * W.scaling, E = W.earlyHp, R = CONFIG.waves.ramp, i = this.scene.players.length - 1;
     const late = Math.pow(Math.max(0, n - R.from), R.pow) * CONFIG.diff.ramp;
@@ -155,7 +158,7 @@ class WaveManager {
   }
 
   update(dt) {
-    if (this.nextIn != null) {
+    if (this.betweenWaves) {
       this.nextIn -= dt;
       if (this.nextIn <= 0) { this.nextIn = null; this.startWave(); }
     } else if (this.wave > 0) {
@@ -182,7 +185,7 @@ class WaveManager {
     });
 
     this.updateGather(dt);
-    if (this.nextIn == null && this.wave > 0 && this.hostileCount === 0) this.clearWave();
+    if (!this.betweenWaves && this.wave > 0 && this.hostileCount === 0) this.clearWave();
   }
 
   startWave() {
@@ -266,7 +269,7 @@ class WaveManager {
   // is pending (a wave is already on), a level-up modal owns the screen, or in co-op (nobody skips for the others).
   skip() {
     const sc = this.scene;
-    if (this.nextIn == null || sc.coop || sc.modalOpen()) return false;
+    if (!this.betweenWaves || sc.coop || sc.modalOpen()) return false;
     const gold = this.skipGold();
     this.nextIn = null;
     for (const p of sc.players) p.economy.add(gold, null, null, 'skip');   // single player only
@@ -275,7 +278,7 @@ class WaveManager {
   }
 
   // What skipping right now pays: the top bar's SKIP button shows this same number.
-  skipGold() { return this.nextIn == null ? 0 : Math.floor(Math.max(0, this.nextIn) * CONFIG.waves.skipGoldMul); }
+  skipGold() { return this.betweenWaves ? Math.floor(Math.max(0, this.nextIn) * CONFIG.waves.skipGoldMul) : 0; }
 
   // The reward for clearing a wave: the wave gold plus every living Gold Mine's per-wave income (whoever built it),
   // split evenly between the players (Economy.addShare: solo gets it all). Only ever runs from clearWave, never on a

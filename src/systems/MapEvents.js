@@ -15,7 +15,7 @@ class MapEvents {
     const E = CONFIG.events;
     if (this.active || n < E.from || n % E.every !== 0 || n === CONFIG.waves.finalWave) return;
     this.scene.later(E.delay, () => {
-      if (!this.scene.ended && !this.active && this.scene.waves.nextIn == null) this.spawn();
+      if (!this.scene.ended && !this.active && !this.scene.waves.betweenWaves) this.spawn();
     });
   }
 
@@ -68,7 +68,7 @@ class MapEvents {
       const inside = sc.heroes.some(h => h.alive && Math.hypot(h.x - a.x, h.y - a.y) <= a.r);
       if (inside) a.prog = Math.min(1, a.prog + dt / def.holdTime);
       if (a.prog >= 1) {
-        this.complete('Cápsula resgatada! +' + def.gold + ' CR e 1 Módulo extra!', () => {
+        this.complete('Cápsula resgatada! +' + def.gold + ' CR e 1 Módulo extra para escolher no fim da onda!', () => {
           for (const p of sc.players) {
             p.economy.addShare(def.gold, a.x, a.y - 20, 'wave');
             p.picks.grant();

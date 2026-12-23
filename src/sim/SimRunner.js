@@ -88,7 +88,7 @@ const SimRunner = {
 
   checkRunEnd(scene) {
     if (scene.stats.wavesCleared >= scene.simJob.waveCap) this.endRun(scene, 'cap');
-    else if (scene.waves.nextIn == null && scene.stats.time - scene.recorder.waveStartT > CONFIG.sim.stallTime) this.endRun(scene, 'stalled');
+    else if (!scene.waves.betweenWaves && scene.stats.time - scene.recorder.waveStartT > CONFIG.sim.stallTime) this.endRun(scene, 'stalled');
   },
 
   // The result is taken the moment the run ends (mid-tick when the Keep falls), not after the rest of that tick.

@@ -133,18 +133,18 @@ class Summon extends Unit {
         const dx = tgt.x - this.x, dy = tgt.y - this.y, l = Math.hypot(dx, dy) || 1;
         const projOpts = s.pierce ? {
           x: this.x + dx / l * 12, y: this.y + dy / l * 12, dir: { x: dx / l, y: dy / l }, speed: s.projSpeed || 900,
-          maxDist: this.range + 40, hitTeam: 'enemy', color: s.projColor || 0xfbbf24, kind: 'bolt', radius: 4, pierce: s.pierce,
+          maxDist: this.range + 40, hitTeam: 'enemy', kind: 'bolt', radius: 4, pierce: s.pierce,
           onHit: (p, e) => { if (e) kit.hit(e, this.damage, def, this.hitOpts); },
         } : {
           x: this.x + dx / l * 12, y: this.y + dy / l * 12, target: tgt, speed: s.projSpeed || 900,
-          color: s.projColor || 0xfbbf24, kind: 'bolt', radius: 4,
+          kind: 'bolt', radius: 4,
           onHit: (p, e, px, py) => {
             if (s.splash) {
               for (const ao of Combat.enemiesInRadius(px, py, s.splash)) {
                 kit.hit(ao, this.damage, def, this.hitOpts);
                 if (ao.alive && s.slow) ao.applySlow(s.slow, s.slowTime || 1.5);
               }
-              Feel.ring(px, py, s.splash, s.projColor || 0x67e8f9, { from: 4, duration: 180, width: 2 });
+              Feel.ring(px, py, s.splash, Area.ally, { from: 4, duration: 180, width: 2 });
             } else if (e) {
               kit.hit(e, this.damage, def, this.hitOpts);
               if (e.alive && s.slow) e.applySlow(s.slow, s.slowTime || 1.5);
@@ -166,7 +166,7 @@ class Summon extends Unit {
     const d = kit.hero.def, shoot = (tgt, dmg) => {
       const dx = tgt.x - this.x, dy = tgt.y - this.y, l = Math.hypot(dx, dy) || 1;
       this.scene.spawnProjectile({
-        x: this.x + dx / l * 14, y: this.y + dy / l * 14, target: tgt, speed: d.projSpeed, color: 0xbfe3ff, kind: 'arrow', sprite: 'arrow',
+        x: this.x + dx / l * 14, y: this.y + dy / l * 14, target: tgt, speed: d.projSpeed, kind: 'arrow', sprite: 'arrow',
         onHit: (p, e) => { if (e) kit.hit(e, dmg, def, this.hitOpts); },
       });
     };

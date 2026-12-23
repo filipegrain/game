@@ -89,7 +89,7 @@ class Unit {
     this.redraw(0xffffff);
   }
 
-  onDamaged() { this.flash(); }
+  onDamaged(dmg, opts) { if (!opts || !opts.dot) this.flash(); }   // damage over time does not flash the body
 
   getArmor() { return this.armor + (this.status.armorT > 0 ? this.status.armorBonus : 0); }
 

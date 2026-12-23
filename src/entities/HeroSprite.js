@@ -125,7 +125,7 @@ class HeroSprite {
 
   // color: a flash (filled), null: none. Frozen heroes get an icy tint.
   tint(color, frozen) {
-    if (color != null) this.img.setTint(color).setTintMode(Phaser.TintModes.FILL);
+    if (color != null) this.img.setTint(CONFIG.view.heroSprite.flash).setTintMode(Phaser.TintModes.ADD);
     else if (frozen) this.img.setTint(CONFIG.view.frozenTint).setTintMode(Phaser.TintModes.MULTIPLY);
     else this.img.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
   }

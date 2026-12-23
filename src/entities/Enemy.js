@@ -67,7 +67,7 @@ class Enemy extends Unit {
       const name = affixes.map(a => E.types[a].name).join(' ') + (lt ? ' Sub-Alfa' : '');
       this.label = this.scene.add.text(this.x, this.y, name, {
         fontFamily: 'Arial Black, Arial', fontSize: lt ? '12px' : '10px', color: lt ? '#ffd0d0' : '#ffe2b0', stroke: '#000000', strokeThickness: 3,
-      }).setOrigin(0.5, 1).setDepth(51);
+      }).setOrigin(0.5, 1).setDepth(51).setVisible(!!lt);   // a plain elite's shows under the cursor (GameScene.drawOverlays)
     }
   }
 
@@ -259,7 +259,6 @@ class Enemy extends Unit {
     if (d.ranged) {
       this.scene.spawnProjectile({
         x: this.x, y: this.y, target: t, speed: d.projSpeed,
-        color: d.projColor || (this.type === 'shaman' ? 0xc77dff : 0xff8080),
         kind: d.projKind || (this.type === 'shaman' ? 'ball' : 'arrow'), radius: 4,
         onHit: (pr, tgt) => { if (tgt) this.strike(tgt, this.damage, { source: this, structureMul: structMul }); },
       });
@@ -307,7 +306,7 @@ class Enemy extends Unit {
           e.heal(this.maxHp * d.healPct);   // share of the shaman's own HP: not the target's, so bosses can't be kept immortal
           e.status.hasteMul = d.hasteMul; e.status.hasteT = d.hasteTime;
         }
-        if (any) Feel.ring(this.x, this.y, d.healRadius, 0x9b4dca, { duration: 450, width: 3 });
+        if (any) Feel.ring(this.x, this.y, d.healRadius, Area.enemy, { duration: 450, width: 2 });
       }
     }
   }
@@ -336,11 +335,10 @@ class Enemy extends Unit {
     const A = CONFIG.elites.types.explosive, x = this.x, y = this.y, dmg = A.damage * this.dmgMul, sc = this.scene;
     const hz = { x, y, r: A.radius };
     if (sc.hazards) sc.hazards.push(hz);
-    Feel.ring(x, y, A.radius, A.color, { duration: A.delay * 1000, width: 3 });
+    Feel.ring(x, y, A.radius, Area.enemy, { duration: A.delay * 1000, alpha: 0.9 });
     sc.timers.push({ t: A.delay, fn: () => {
       if (sc.hazards) { const idx = sc.hazards.indexOf(hz); if (idx >= 0) sc.hazards.splice(idx, 1); }
-      Feel.ring(x, y, A.radius, A.color, { duration: 250, width: 6 });
-      Feel.burst(x, y, A.color, 18);
+      Feel.blast(x, y, A.radius, Area.enemy, 300);
       Feel.shake(0.004, 150);
       Sfx.play('explode');
       for (const u of Combat.playerUnitsInRadius(x, y, A.radius)) Combat.dealDamage(u, dmg, { source: this, telegraph: true });

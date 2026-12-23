@@ -17,7 +17,7 @@ Object.assign(Boss.prototype, {
     if (d.enrageBreathEvery) { this.breathEvery = d.enrageBreathEvery; this.breathT = Math.min(this.breathT, d.enrageBreathEvery); }
     if (d.enrageRiftEvery) { this.riftEvery = d.enrageRiftEvery; this.riftT = Math.min(this.riftT, d.enrageRiftEvery); }
     if (this.label) this.label.setColor('#ff8a5c');
-    Feel.ring(this.x, this.y, (d.slamRadius || 180), 0xff2020, { duration: 500, width: 6, fill: true });
+    Feel.ring(this.x, this.y, (d.slamRadius || 180), Area.enemy, { duration: 500 });
     Feel.floatText(this.x, headY(this) - 26, 'FÚRIA!', '#ff5c5c', 15, 1100);
     Feel.shake(0.009, 320);
     Sfx.play('boss');
@@ -38,7 +38,7 @@ Object.assign(Boss.prototype, {
     const d = this.def, cx = this.x, cy = this.y;
     Sfx.play('boss');
     const c = this.addCast(d.slamWindup, (g, prog) => {
-      drawCircleTelegraph(g, cx, cy, d.slamRadius, prog, 0xff3030);
+      Area.circle(g, true, cx, cy, d.slamRadius, { prog });
     }, () => {
       for (const u of Combat.playerUnitsInRadius(cx, cy, d.slamRadius)) {
         Combat.dealDamage(u, d.slamDamage * this.dmgMul, { source: this, telegraph: true, knock: { x: u.x - cx, y: u.y - cy, force: d.slamKnock } });
@@ -47,13 +47,12 @@ Object.assign(Boss.prototype, {
       for (const s of Combat.structuresInRadius(cx, cy, d.slamRadius)) {
         Combat.dealDamage(s, d.slamDamage * this.dmgMul, { source: this, structureMul: d.structureMul });
       }
-      Feel.ring(cx, cy, d.slamRadius, 0xff5030, { duration: 400, width: 6, fill: true });
-      Feel.burst(cx, cy, this.color, 24);
+      Feel.blast(cx, cy, d.slamRadius, Area.enemy);
       Feel.shake(0.012, 260);
       Feel.hitstop(CONFIG.feel.hitstop.boss);
       Sfx.play('thump');
     }, true);
-    c.danger = { kind: 'circle', x: cx, y: cy, r: d.slamRadius, color: 0xff3030 };
+    c.danger = { kind: 'circle', x: cx, y: cy, r: d.slamRadius };
   },
 
   // Tsunami: wide sweeping lane wave with 1 clear safe gap; enraged fires 2 alternating waves; opens NÚCLEO ABERTO after.
@@ -79,16 +78,13 @@ Object.assign(Boss.prototype, {
     this.facing = a;
     Sfx.play('boss');
 
+    // `shown`: the water walls (red) and the gap between them (`safe`, blue), as drawn here and by the online clients.
+    const lane = (s0, s1) => ({ kind: 'line', x: ox + perpX * (s0 + s1) * 0.5, y: oy + perpY * (s0 + s1) * 0.5, a, len: d.tsunamiRange, w: (s1 - s0) * 0.5 });
+    const walls = [[leftStart, leftEnd], [rightStart, rightEnd]].filter(([s0, s1]) => s1 - s0 >= 12).map(([s0, s1]) => lane(s0, s1));
+    const gap = { ...lane(gapCenter - gapW * 0.425, gapCenter + gapW * 0.425), safe: true };
+
     const c = this.addCast(d.tsunamiWindup, (g, prog) => {
-      // Draw the two water-wall corridors and highlight the safe gap in green
-      const drawLane = (s0, s1) => {
-        if (s1 - s0 < 12) return;
-        const mid = (s0 + s1) * 0.5, w = s1 - s0;
-        drawBeam(g, ox + perpX * mid, oy + perpY * mid, a, d.tsunamiRange, w, 0x38bdf8, 0.12 + 0.18 * prog);
-      };
-      drawLane(leftStart, leftEnd);
-      drawLane(rightStart, rightEnd);
-      drawBeam(g, ox + perpX * gapCenter, oy + perpY * gapCenter, a, d.tsunamiRange, gapW * 0.85, 0x22c55e, 0.14 + 0.1 * prog);
+      for (const z of c.shown) Area.beam(g, !z.safe, z.x, z.y, z.a, z.len, z.w * 2, { prog });
     }, () => {
       this.tsunami = {
         ox, oy, a, perpX, perpY, traveled: 0, range: d.tsunamiRange, speed: d.tsunamiSpeed,
@@ -99,19 +95,9 @@ Object.assign(Boss.prototype, {
       Sfx.play('wave');
     }, true);
     c.tsunami = true;
-    // Wire protocol keeps one line; botDanger covers BOTH water walls so bots dodge into the green safe gap.
-    const bigMid = gapSide > 0 ? (leftStart + leftEnd) * 0.5 : (rightStart + rightEnd) * 0.5;
-    const bigW = gapSide > 0 ? (leftEnd - leftStart) * 0.5 : (rightEnd - rightStart) * 0.5;
-    c.danger = { kind: 'line', x: ox + perpX * bigMid, y: oy + perpY * bigMid, a, len: d.tsunamiRange, w: bigW, color: 0x38bdf8 };
-    c.botDanger = [];
-    if (leftEnd - leftStart >= 12) {
-      const mid = (leftStart + leftEnd) * 0.5;
-      c.botDanger.push({ kind: 'line', x: ox + perpX * mid, y: oy + perpY * mid, a, len: d.tsunamiRange, w: (leftEnd - leftStart) * 0.5 });
-    }
-    if (rightEnd - rightStart >= 12) {
-      const mid = (rightStart + rightEnd) * 0.5;
-      c.botDanger.push({ kind: 'line', x: ox + perpX * mid, y: oy + perpY * mid, a, len: d.tsunamiRange, w: (rightEnd - rightStart) * 0.5 });
-    }
+    c.shown = [...walls, gap];
+    c.danger = gapSide > 0 ? walls[0] : walls[walls.length - 1];   // the wider wall
+    c.botDanger = walls;   // both, so bots dodge into the gap
   },
 
   tsunamiSegments(tw) {
@@ -151,7 +137,7 @@ Object.assign(Boss.prototype, {
       const seg = segs[Math.floor(Math.random() * segs.length)];
       if (seg) {
         const mx = (seg.x1 + seg.x2) * 0.5, my = (seg.y1 + seg.y2) * 0.5;
-        this.addZone({ x: mx, y: my, r: d.fissureRadius, color: 0x0ea5e9, textColor: '#7ee8ff', duration: d.fissureTime, dps: d.fissureDps, slow: d.fissureSlow });
+        this.addZone({ x: mx, y: my, r: d.fissureRadius, look: 'puddle', textColor: '#7ee8ff', duration: d.fissureTime, dps: d.fissureDps, slow: d.fissureSlow });
       }
     }
     if (tw.traveled >= tw.range) {
@@ -174,12 +160,12 @@ Object.assign(Boss.prototype, {
     this.channelingSummon = true;
     Sfx.play('cry');
     const c = this.addCast(d.summonWindup, (g, prog) => {
-      drawCircleTelegraph(g, cx, cy, d.summonRadius, prog, 0xa855f7);
+      Area.circle(g, true, cx, cy, d.summonRadius, { prog });
     }, () => {
       this.channelingSummon = false;
       this.spawnAbyssalWave();
     }, true);
-    c.danger = { kind: 'circle', x: cx, y: cy, r: d.summonRadius, color: 0xa855f7 };
+    c.danger = { kind: 'circle', x: cx, y: cy, r: d.summonRadius };
   },
 
   spawnAbyssalWave() {
@@ -202,7 +188,7 @@ Object.assign(Boss.prototype, {
     const ref = this.nearestHero(d.vortexAcquireRange) || this;
     this.vortexT = d.vortexTime;
     this.addZone({
-      x: ref.x, y: ref.y, r: d.vortexRadius, color: 0x7c3aed, textColor: '#c084fc', alpha: 0.16,
+      x: ref.x, y: ref.y, r: d.vortexRadius, look: 'vortex', textColor: '#c084fc',
       duration: d.vortexTime, pull: d.vortexPull, dps: d.vortexDps, cancelOnBreak: true,
     });
 
@@ -212,11 +198,11 @@ Object.assign(Boss.prototype, {
       const dist = 80 + Math.random() * 90;
       const p = sc.pathing.nearestWalkable(ref.x + Math.cos(a) * dist, ref.y + Math.sin(a) * dist, 14, true);
       this.addZone({
-        x: p.x, y: p.y, r: d.puddleRadius, color: 0x9333ea, textColor: '#d8b4fe',
+        x: p.x, y: p.y, r: d.puddleRadius, look: 'puddle', textColor: '#d8b4fe',
         duration: d.puddleTime, dps: d.puddleDps, slow: d.puddleSlow, enemyHaste: d.puddleEnemyHaste,
       });
     }
-    Feel.ring(this.x, this.y, 90, 0xb18cff, { duration: 400, width: 4 });
+    Feel.ring(this.x, this.y, 90, Area.enemy, { duration: 400 });
     Sfx.play('boss');
   },
 
@@ -235,11 +221,12 @@ Object.assign(Boss.prototype, {
     this.spinT = this.def.spinEvery;
     const d = this.def, baseA = Math.random() * Math.PI * 2, dir = Math.random() < 0.5 ? 1 : -1;
     Sfx.play('lightning');
+    const beams = [];
+    for (let i = 0; i < d.spinCount; i++) {
+      beams.push({ kind: 'line', x: this.x, y: this.y, a: baseA + (Math.PI * 2 * i) / d.spinCount, len: d.spinLen, w: d.spinWidth * 0.5 });
+    }
     const c = this.addCast(d.spinWindup, (g, prog) => {
-      for (let i = 0; i < d.spinCount; i++) {
-        const a = baseA + (Math.PI * 2 * i) / d.spinCount;
-        drawBeam(g, this.x, this.y, a, d.spinLen, d.spinWidth, 0x7ee8ff, 0.14 + 0.22 * prog);
-      }
+      for (const z of beams) Area.beam(g, true, this.x, this.y, z.a, z.len, z.w * 2, { prog });
     }, () => {
       this.spin = {
         t: d.spinDuration, angle: baseA, dir, count: d.spinCount, len: d.spinLen, w: d.spinWidth,
@@ -248,11 +235,9 @@ Object.assign(Boss.prototype, {
       Sfx.play('boss');
     }, true);
     c.spin = true;
-    c.danger = { kind: 'line', x: this.x, y: this.y, a: baseA, len: d.spinLen, w: d.spinWidth * 0.5, color: 0x7ee8ff };
-    c.botDanger = [];
-    for (let i = 0; i < d.spinCount; i++) {
-      c.botDanger.push({ kind: 'line', x: this.x, y: this.y, a: baseA + (Math.PI * 2 * i) / d.spinCount, len: d.spinLen, w: d.spinWidth * 0.5 + 12 });
-    }
+    c.shown = beams;
+    c.danger = beams[0];
+    c.botDanger = beams.map(z => ({ ...z, w: z.w + 12 }));   // bots keep some room
   },
 
   updateSpin(dt) {
@@ -279,7 +264,7 @@ Object.assign(Boss.prototype, {
       const a = sp.angle, dist = sp.len * (0.45 + Math.random() * 0.45);
       this.addZone({
         x: this.x + Math.cos(a) * dist, y: this.y + Math.sin(a) * dist,
-        r: d.spinZoneRadius, color: 0x38bdf8, textColor: '#7ee8ff', duration: d.spinZoneTime, dps: d.spinZoneDps, slow: d.spinSlow,
+        r: d.spinZoneRadius, look: 'embers', textColor: '#7ee8ff', duration: d.spinZoneTime, dps: d.spinZoneDps, slow: d.spinSlow,
       });
     }
     if (sp.t <= 0) {
@@ -298,20 +283,20 @@ Object.assign(Boss.prototype, {
     const safes = this.pickSafePockets(d.stormRadius, d.stormSafeRadius);
     Sfx.play('boss');
     const c = this.addCast(d.stormWindup, (g, prog) => {
-      drawSafeZoneTelegraph(g, cx, cy, d.stormRadius, prog, 0x38bdf8, safes);
+      Area.safeZones(g, cx, cy, d.stormRadius, prog, safes);
     }, () => {
       for (const u of Combat.playerUnitsInRadius(cx, cy, d.stormRadius)) {
         if (safes.some(s => Math.hypot(u.x - s.x, u.y - s.y) <= s.r)) continue;
         Combat.dealDamage(u, d.stormDamage * this.dmgMul, { source: this, telegraph: true, color: '#7ee8ff' });
         if (u.alive) u.applySlow(d.stormSlow, d.stormSlowTime);
       }
-      Feel.ring(cx, cy, d.stormRadius, 0x7ee8ff, { duration: 420, width: 6, fill: true });
+      Feel.blast(cx, cy, d.stormRadius, Area.enemy);
       Feel.shake(0.011, 260);
       Sfx.play('lightning');
       this.openWeakPoint(d.overloadTime, d.overloadMul, 'SOBRECARREGADA!', { slow: d.overloadSlow });
     }, true);
     c.storm = true;
-    c.danger = { kind: 'safeZone', x: cx, y: cy, r: d.stormRadius, safes, color: 0x38bdf8 };
+    c.danger = { kind: 'safeZone', x: cx, y: cy, r: d.stormRadius, safes };
   },
 
   // Chain bolt basic attack (Pombo Raio)
@@ -323,7 +308,7 @@ Object.assign(Boss.prototype, {
     this.atkCd = 1 / this.rate;
     this.facing = Math.atan2(t.y - this.y, t.x - this.x);
     this.scene.spawnProjectile({
-      x: this.x, y: this.y, target: t, speed: d.projSpeed, color: d.projColor, kind: d.projKind || 'bolt', radius: 5,
+      x: this.x, y: this.y, target: t, speed: d.projSpeed, kind: d.projKind || 'bolt', radius: 5,
       onHit: (pr, tgt) => {
         if (!tgt) return;
         Combat.dealDamage(tgt, this.damage, { source: this, structureMul: structMul });
@@ -336,7 +321,7 @@ Object.assign(Boss.prototype, {
           if (!next) break;
           hit.add(next);
           Combat.dealDamage(next, this.damage * d.chainMul, { source: this });
-          Feel.bolt(from, next, d.projColor);
+          Feel.bolt(from, next, Area.enemy);
           from = next;
         }
       },
@@ -362,7 +347,7 @@ Object.assign(Boss.prototype, {
     const ox = this.x, oy = this.y;
     this.facing = a;
     const c = this.addCast(windup, (g, prog) => {
-      drawBeam(g, ox, oy, a, d.chargeRange, d.chargeWidth, 0xff5030, 0.14 + 0.22 * prog);
+      Area.beam(g, true, ox, oy, a, d.chargeRange, d.chargeWidth, { prog });
     }, () => {
       this.charge = { dx: Math.cos(a), dy: Math.sin(a), traveled: 0, trailNext: d.trailStep, hit: new Set(), hitAny: false };
       Sfx.play('dash');
@@ -370,7 +355,7 @@ Object.assign(Boss.prototype, {
     c.charge = true;
     c.pose = 'ready';
     // Match actual charge collision radius (this.radius + d.chargeHitPad) so bots clear the real hitbox.
-    c.danger = { kind: 'line', x: ox, y: oy, a, len: d.chargeRange, w: this.radius + d.chargeHitPad, color: 0xff5030 };
+    c.danger = { kind: 'line', x: ox, y: oy, a, len: d.chargeRange, w: this.radius + d.chargeHitPad };
   },
 
   updateCharge(dt) {
@@ -385,7 +370,7 @@ Object.assign(Boss.prototype, {
       if (d.trailStep && c.traveled >= c.trailNext) {
         c.trailNext += d.trailStep;
         this.addZone({
-          x: this.x, y: this.y, r: d.trailRadius, color: 0xea580c, textColor: '#fb923c',
+          x: this.x, y: this.y, r: d.trailRadius, look: 'embers', textColor: '#fb923c',
           duration: d.trailTime, dps: d.trailDps, slow: d.trailSlow,
         });
       }
@@ -457,7 +442,7 @@ Object.assign(Boss.prototype, {
     this.exposedMul = d.siegeRearMul;
     this.exposedDir = this.facing + Math.PI;
     this.exposedArc = d.siegeRearArc;
-    Feel.ring(this.x, this.y, this.radius + 36, 0xffa64d, { duration: 350, width: 4 });
+    Feel.ring(this.x, this.y, this.radius + 36, Area.enemy, { duration: 350 });
     Feel.floatText(this.x, headY(this) - 24, 'MODO CERCO', '#ffb347', 13, 900);
     Sfx.play('boss');
   },
@@ -518,7 +503,7 @@ Object.assign(Boss.prototype, {
     const d = this.def;
     Sfx.play('cannon');
     const c = this.addCast(d.mortarWindup, (g, prog) => {
-      drawCircleTelegraph(g, tx, ty, d.mortarRadius, prog, 0xffa64d);
+      Area.circle(g, true, tx, ty, d.mortarRadius, { prog });
     }, () => {
       for (const s of Combat.structuresInRadius(tx, ty, d.mortarRadius)) {
         Combat.dealDamage(s, s.maxHp * d.mortarStructurePct, { source: this });
@@ -527,15 +512,14 @@ Object.assign(Boss.prototype, {
         Combat.dealDamage(u, d.mortarUnitDamage * this.dmgMul, { source: this, telegraph: true, color: '#ffb347' });
       }
       this.addZone({
-        x: tx, y: ty, r: d.craterRadius, color: 0xf97316, textColor: '#ffb347',
+        x: tx, y: ty, r: d.craterRadius, look: 'embers', textColor: '#ffb347',
         duration: d.craterTime, dps: d.craterDps, slow: d.craterSlow,
       });
-      Feel.ring(tx, ty, d.mortarRadius, 0xff9a3c, { duration: 400, width: 6, fill: true });
-      Feel.burst(tx, ty, 0xff9a3c, 16);
+      Feel.blast(tx, ty, d.mortarRadius, Area.enemy);
       Feel.shake(0.009, 200);
       Sfx.play('explode');
     });
-    c.danger = { kind: 'circle', x: tx, y: ty, r: d.mortarRadius, color: 0xffa64d };
+    c.danger = { kind: 'circle', x: tx, y: ty, r: d.mortarRadius };
   },
 
   breakSiege(src) {
@@ -546,7 +530,7 @@ Object.assign(Boss.prototype, {
       Combat.dealDamage(this, burst, { source: src, color: '#ffe066', trueDamage: true, combo: true });
     }
     this.openWeakPoint(d.siegeBreakStun, d.siegeBreakMul, 'REATOR ROMPIDO!', { stun: d.siegeBreakStun });
-    Feel.burst(this.x, this.y, 0xffe066, 26);
+    Feel.burst(this.x, this.y, CONFIG.view.area.weak, 26);
     Feel.shake(0.012, 260);
     Sfx.play('explode');
   },
@@ -570,9 +554,10 @@ Object.assign(Boss.prototype, {
     this.facing = startA;
     Sfx.play('boss');
 
+    const sweep = { kind: 'wedge', x: this.x, y: this.y, a: centerA, arc: d.breathArc, len: d.breathLen, w: d.breathWidth * 0.5, rIn: this.radius + 10 };
     const c = this.addCast(d.breathWindup, (g, prog) => {
-      drawBeam(g, this.x, this.y, startA, d.breathLen, d.breathWidth, 0xd946ef, 0.16 + 0.25 * prog);
-      drawArcWedge(g, this.x, this.y, centerA, d.breathArc, this.radius + 10, d.breathLen * 0.45, 0xd946ef, 0.08 + 0.08 * prog);
+      Area.beam(g, true, this.x, this.y, startA, d.breathLen, d.breathWidth, { prog });
+      Area.sweep(g, true, this.x, this.y, centerA, d.breathArc, sweep.rIn, d.breathLen, prog);
     }, () => {
       this.breath = {
         t: d.breathDuration, dur: d.breathDuration, startA, arc: d.breathArc, dir: sweepDir,
@@ -582,8 +567,9 @@ Object.assign(Boss.prototype, {
       Sfx.play('meteor');
     }, true);
     c.tyrantMajor = true;
-    c.danger = { kind: 'line', x: this.x, y: this.y, a: startA, len: d.breathLen, w: d.breathWidth * 0.5, color: 0xd946ef };
-    c.botDanger = [{ kind: 'wedge', x: this.x, y: this.y, a: centerA, arc: d.breathArc * 0.85, len: d.breathLen, w: d.breathWidth * 0.5 }];
+    c.danger = { kind: 'line', x: this.x, y: this.y, a: startA, len: d.breathLen, w: d.breathWidth * 0.5 };
+    c.shown = [c.danger, sweep];   // where the beam starts and the arc it will cross
+    c.botDanger = [{ ...sweep, arc: d.breathArc * 0.85 }];
   },
 
   updateBreath(dt) {
@@ -612,7 +598,7 @@ Object.assign(Boss.prototype, {
       const dist = br.len * (0.35 + Math.random() * 0.55);
       this.addZone({
         x: this.x + Math.cos(br.angle) * dist, y: this.y + Math.sin(br.angle) * dist,
-        r: d.breathTrailRadius, color: 0xc026d3, textColor: '#f0abfc', duration: d.breathTrailTime, dps: d.breathTrailDps,
+        r: d.breathTrailRadius, look: 'embers', textColor: '#f0abfc', duration: d.breathTrailTime, dps: d.breathTrailDps,
       });
     }
     if (br.t <= 0) {
@@ -638,7 +624,7 @@ Object.assign(Boss.prototype, {
       const ox = cx - Math.cos(a) * d.riftLen * 0.5, oy = cy - Math.sin(a) * d.riftLen * 0.5;
       const windup = d.riftWindup + i * d.riftStagger;
       const c = this.addCast(windup, (g, prog) => {
-        drawBeam(g, ox, oy, a, d.riftLen, d.riftWidth, 0xef4444, 0.12 + 0.24 * prog);
+        Area.beam(g, true, ox, oy, a, d.riftLen, d.riftWidth, { prog });
       }, () => {
         const ex = ox + Math.cos(a) * d.riftLen, ey = oy + Math.sin(a) * d.riftLen;
         for (const u of Combat.playerUnitsInRadius(cx, cy, d.riftLen * 0.55)) {
@@ -651,14 +637,14 @@ Object.assign(Boss.prototype, {
         for (const frac of [0.3, 0.7]) {
           this.addZone({
             x: ox + Math.cos(a) * d.riftLen * frac, y: oy + Math.sin(a) * d.riftLen * frac,
-            r: d.riftZoneRadius, color: 0xdc2626, textColor: '#f87171', duration: d.riftZoneTime, dps: d.riftZoneDps,
+            r: d.riftZoneRadius, look: 'embers', textColor: '#f87171', duration: d.riftZoneTime, dps: d.riftZoneDps,
           });
         }
         Feel.shake(0.01, 200);
         Sfx.play('thump');
       });
       if (i === 0) c.pose = 'rift';
-      c.danger = { kind: 'line', x: ox, y: oy, a, len: d.riftLen, w: d.riftWidth * 0.5, color: 0xef4444 };
+      c.danger = { kind: 'line', x: ox, y: oy, a, len: d.riftLen, w: d.riftWidth * 0.5 };
     }
   },
 
@@ -673,7 +659,7 @@ Object.assign(Boss.prototype, {
     Sfx.play('boss');
 
     const c = this.addCast(d.pulseWindup, (g, prog) => {
-      drawSafeZoneTelegraph(g, cx, cy, d.pulseRadius, prog, 0xef4444, safes);
+      Area.safeZones(g, cx, cy, d.pulseRadius, prog, safes);
     }, () => {
       for (const u of Combat.playerUnitsInRadius(cx, cy, d.pulseRadius)) {
         if (safes.some(s => Math.hypot(u.x - s.x, u.y - s.y) <= s.r)) continue;
@@ -682,14 +668,14 @@ Object.assign(Boss.prototype, {
           knock: { x: u.x - cx, y: u.y - cy, force: d.pulseKnock },
         });
       }
-      Feel.ring(cx, cy, d.pulseRadius, 0xff3030, { duration: 500, width: 8, fill: true });
+      Feel.blast(cx, cy, d.pulseRadius, Area.enemy);
       Feel.shake(0.016, 380);
       Feel.hitstop(CONFIG.feel.hitstop.boss);
       Sfx.play('meteor');
       this.openWeakPoint(d.ventTime, d.ventMul, 'NÚCLEO EXPOSTO!');
     }, true);
     c.tyrantMajor = true;
-    c.danger = { kind: 'safeZone', x: cx, y: cy, r: d.pulseRadius, safes, color: 0xef4444 };
+    c.danger = { kind: 'safeZone', x: cx, y: cy, r: d.pulseRadius, safes };
   },
 });
 

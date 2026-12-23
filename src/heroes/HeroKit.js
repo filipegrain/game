@@ -134,18 +134,21 @@ class HeroKit {
 
   addEffect(e) { this.effects.push(e); return e; }
 
-  // Circular area that ticks every `tick` s for `duration` s. onTick(zone) does the work; draw(g, zone, fade) the
+  // Draws a lingering effect by its `look` (ZoneFx; a room sends the look to its players).
+  paint(z) { ZoneFx.paint(z, this.scene.stats.time, this.hero.id); }
+
+  // Circular area that ticks every `tick` s for `duration` s. onTick(zone) does the work; `look` names its
   // visuals. hooks: { step(zone, dt) runs before each tick (chasing, creeping), onEnd(zone) runs once on expiry }.
-  zone(x, y, r, duration, tick, onTick, draw, depth = 6, hooks = {}) {
-    const g = this.scene.headless ? null : this.scene.add.graphics().setDepth(depth);
-    const z = { x, y, r, left: duration, tickT: 0, ended: false, g };
+  zone(x, y, r, duration, tick, onTick, look, hooks = {}) {
+    const g = this.scene.headless ? null : this.scene.add.graphics();
+    const z = { x, y, r, look, left: duration, tickT: 0, ended: false, g };
     z.hit = (e, amount, def, opts) => this.hit(e, amount, def, Object.assign({}, opts, { dot: true }));   // a tick: never rolls a crit
     z.update = (dt) => {
       if (hooks.step) hooks.step(z, dt);
       z.left -= dt;
       z.tickT -= dt;
       while (z.tickT <= 0) { z.tickT += tick; onTick(z); }   // a frame longer than `tick` (Gravity Well's 1/30 s) owes several
-      if (z.g) { z.g.clear(); draw(z.g, z, Math.max(0, Math.min(1, z.left / 0.4))); }
+      this.paint(z);
       if (z.left > 0) return true;
       if (!z.ended) { z.ended = true; if (hooks.onEnd) hooks.onEnd(z); }
       return false;
@@ -155,18 +158,18 @@ class HeroKit {
 
   // Line-segment area that ticks every `tick` s for `duration` s (Plasma Wall, Charge's Vanguard Trail).
   // `seg` is { x1, y1, x2, y2 }; `z` carries its endpoints plus cx, cy, thick, scanR and `z.hit()`.
-  segmentZone(seg, thick, duration, tick, onTick, draw, depth = 6, hooks = {}) {
+  segmentZone(seg, thick, duration, tick, onTick, look, hooks = {}) {
     const cx = (seg.x1 + seg.x2) / 2, cy = (seg.y1 + seg.y2) / 2;
     const scanR = Math.hypot(seg.x2 - seg.x1, seg.y2 - seg.y1) / 2 + thick + 40;
-    const g = this.scene.headless ? null : this.scene.add.graphics().setDepth(depth);
-    const z = { x1: seg.x1, y1: seg.y1, x2: seg.x2, y2: seg.y2, cx, cy, thick, scanR, left: duration, tickT: 0, ended: false, g };
+    const g = this.scene.headless ? null : this.scene.add.graphics();
+    const z = { x1: seg.x1, y1: seg.y1, x2: seg.x2, y2: seg.y2, cx, cy, thick, scanR, look, left: duration, tickT: 0, ended: false, g };
     z.hit = (e, amount, def, opts) => this.hit(e, amount, def, Object.assign({}, opts, { dot: true }));
     z.update = (dt) => {
       if (hooks.step) hooks.step(z, dt);
       z.left -= dt;
       z.tickT -= dt;
       while (z.tickT <= 0) { z.tickT += tick; onTick(z); }
-      if (z.g) { z.g.clear(); draw(z.g, z, Math.max(0, Math.min(1, z.left / 0.4))); }
+      this.paint(z);
       if (z.left > 0) return true;
       if (!z.ended) { z.ended = true; if (hooks.onEnd) hooks.onEnd(z); }
       return false;
@@ -188,35 +191,31 @@ class HeroKit {
 
   // ---------------------------------------------------------------- aim indicator (from def.aim)
   drawIndicator(g, key, mx, my) {
-    const h = this.hero, def = h.skillDef(key), col = def.icon[1];
+    const h = this.hero, def = h.skillDef(key), V = CONFIG.view.area, col = V.ally, line = V.edge + V.edgeGrow, faint = V.fill + V.fillGrow;
     if (def.aim === 'dash' || def.aim === 'circle' || def.aim === 'target' || def.aim === 'wall') {
-      g.lineStyle(1.5, 0xffffff, 0.3); g.strokeCircle(h.x, h.y, def.range);
+      g.lineStyle(1.5, 0xffffff, 0.2); g.strokeCircle(h.x, h.y, def.range);
     }
     const c = this.clampToRange(mx, my, def.range), dir = this.dirTo(mx, my);
     if (def.aim === 'circle') {
-      const r = h.skillRadius(def.radius) * (1 + (def.grow || 0));   // Skyfall's bigger rain
-      g.fillStyle(col, 0.16); g.fillCircle(c.x, c.y, r);
-      g.lineStyle(2, col, 0.85); g.strokeCircle(c.x, c.y, r);
+      Area.circle(g, false, c.x, c.y, h.skillRadius(def.radius) * (1 + (def.grow || 0)), { prog: 1 });   // Skyfall's bigger rain
     } else if (def.aim === 'wall') {
       const seg = this.wallSegment(c, dir, h.skillRadius(def.length));
-      g.lineStyle(def.thick || 36, col, 0.22); g.lineBetween(seg.x1, seg.y1, seg.x2, seg.y2);
-      g.lineStyle(3, col, 0.9); g.lineBetween(seg.x1, seg.y1, seg.x2, seg.y2);
-      g.fillStyle(col, 0.9); g.fillCircle(seg.x1, seg.y1, 5); g.fillCircle(seg.x2, seg.y2, 5);
+      g.lineStyle(def.thick || 36, col, faint); g.lineBetween(seg.x1, seg.y1, seg.x2, seg.y2);
+      g.lineStyle(2, col, line); g.lineBetween(seg.x1, seg.y1, seg.x2, seg.y2);
+      g.fillStyle(col, line); g.fillCircle(seg.x1, seg.y1, 5); g.fillCircle(seg.x2, seg.y2, 5);
     } else if (def.aim === 'dash') {
-      g.lineStyle(3, col, 0.7); g.lineBetween(h.x, h.y, c.x, c.y);
+      g.lineStyle(2, col, line); g.lineBetween(h.x, h.y, c.x, c.y);
       g.strokeCircle(c.x, c.y, h.radius);
     } else if (def.aim === 'line') {
-      const ex = h.x + dir.x * def.range, ey = h.y + dir.y * def.range;
-      g.lineStyle(Math.max(4, def.width * 2), col, 0.18); g.lineBetween(h.x, h.y, ex, ey);
-      g.lineStyle(1.5, col, 0.8); g.lineBetween(h.x, h.y, ex, ey);
+      Area.beam(g, false, h.x, h.y, Math.atan2(dir.y, dir.x), def.range, Math.max(4, def.width * 2), { prog: 1 });
     } else if (def.aim === 'cone') {
       const a = Math.atan2(dir.y, dir.x);
-      g.fillStyle(col, 0.14); g.beginPath(); g.slice(h.x, h.y, def.range, a - def.arc / 2, a + def.arc / 2, false); g.fillPath();
-      g.lineStyle(1.5, col, 0.7); g.beginPath(); g.slice(h.x, h.y, def.range, a - def.arc / 2, a + def.arc / 2, false); g.strokePath();
+      g.fillStyle(col, faint); g.beginPath(); g.slice(h.x, h.y, def.range, a - def.arc / 2, a + def.arc / 2, false); g.fillPath();
+      g.lineStyle(V.line, col, line); g.beginPath(); g.slice(h.x, h.y, def.range, a - def.arc / 2, a + def.arc / 2, false); g.strokePath();
     } else if (def.aim === 'target') {
       const t = this.pickTarget(mx, my, def.range);
-      if (t) { g.lineStyle(3, col, 0.95); g.strokeCircle(t.x, t.y, t.radius + 7); g.lineStyle(1, col, 0.5); g.lineBetween(h.x, h.y, t.x, t.y); }
-      else { g.lineStyle(1.5, 0xef4444, 0.7); g.strokeCircle(mx, my, 14); }
+      if (t) { g.lineStyle(2.5, col, 0.9); g.strokeCircle(t.x, t.y, t.radius + 7); g.lineStyle(1, col, 0.4); g.lineBetween(h.x, h.y, t.x, t.y); }
+      else { g.lineStyle(1.5, 0xffffff, 0.5); g.strokeCircle(mx, my, 14); }
     }
   }
 }

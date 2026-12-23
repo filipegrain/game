@@ -128,7 +128,7 @@ class Keep extends Structure {
     for (const b of this.scene.buildings) if (b.alive && b.type !== 'mine') b.applyKeepLevel(this.level);
     for (const a of this.scene.creeps()) a.applyKeepLevel(this.level);
     this.redraw();
-    Feel.ring(this.x, this.y, 260, 0xffd23f, { duration: 600, width: 6 });
+    Feel.ring(this.x, this.y, 260, 0xffd23f, { duration: 600 });
     Feel.burst(this.x, this.y, 0xffd23f, 30);
     Feel.floatText(this.x, this.ry - this.height - 20, 'BASE NÍVEL ' + this.level, '#ffd23f', 22, 1400);
     Sfx.play('levelup');
@@ -161,7 +161,7 @@ class Keep extends Structure {
           this.scene.structureShot(this, targets[0]);
           for (const t of targets) {
             this.scene.spawnProjectile({
-              x: this.x, y: this.y - 20, launchHeight: this.muzzle, target: t, speed: 800, color: 0x60d5ff, kind: 'bolt',
+              x: this.x, y: this.y - 20, launchHeight: this.muzzle, target: t, speed: 800, kind: 'bolt',
               onHit: (p, tgt) => { if (tgt) Combat.dealDamage(tgt, td.attack.damage, { source: this }); },
             });
           }

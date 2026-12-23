@@ -27,7 +27,8 @@ class NetWorld {
     this.delayed = []; this.nextDelayed = 0;   // [stamp, fn], run in order once the drawn time reaches the stamp
     this.clock = null;         // room time minus local time (s), smoothed
     this.zones = []; this.casts = [];
-    this.zoneG = scene.add.graphics().setDepth(6);
+    this.zoneG = scene.add.graphics().setDepth(CONFIG.view.area.depth);
+    this.standG = scene.add.graphics().setDepth(21);   // zones that rise off the ground
     this.castG = scene.add.graphics().setDepth(8);
     this.hz = 0; this.hzN = 0; this.hzT = 0;   // snapshots per second (the top bar shows it)
     this.lost = null;          // s since the connection dropped, or null
@@ -190,6 +191,7 @@ class NetWorld {
       for (const [id, name, k] of m.po || []) { const u = this.units.get(id); if (u) u.netPose = [name, k]; }
       this.casts = m.c; this.zones = m.z;
       for (let i = 0; i < m.ev.length; i++) this.replay(m.ev[i]);   // before removals: body falls ('d') before removal
+      Feel.owner = null;
       for (let i = 0; i < m.ug.length; i++) this.removeUnit(m.ug[i]);
       for (let i = 0; i < m.pg.length; i++) this.removeProjectile(m.pg[i]);
       for (let i = 0; i < m.bg.length; i++) this.removeBuilding(m.bg[i]);
@@ -275,8 +277,8 @@ class NetWorld {
   spawnProjectile(id) {
     const t = this.tracks.get(id), sc = this.sc;
     if (!t || !t.first || this.projs.has(id)) return;
-    const [, kind, sprite, color, radius, crit] = t.st, d = t.first;
-    const p = new Projectile(sc, { x: d[1], y: d[2], kind, sprite: sprite || undefined, color, radius, crit: !!crit, launchHeight: d[3] });
+    const [, kind, sprite, color, radius, crit, owner] = t.st, d = t.first;
+    const p = new Projectile(sc, { x: d[1], y: d[2], kind, sprite: sprite || undefined, color, radius, crit: !!crit, owner, launchHeight: d[3] });
     p.id = id;
     sc.projectiles.push(p);
     this.projs.set(id, p);
@@ -449,25 +451,40 @@ class NetWorld {
     p.place();
   }
 
-  // Skill zones (`z`, in their skill's colour) and boss telegraphs (`c`).
+  // Skill and boss zones (`z`, by look), then boss telegraphs and burning beams (`c`).
   drawZones() {
-    const g = this.zoneG, cg = this.castG;
-    g.clear(); cg.clear();
-    for (const [hid, x, y, r, skill] of this.zones) {
-      const h = hid ? this.heroIds.get(hid) : null;
-      const def = h && typeof skill === 'string' && CONFIG.skills[h.heroKey][skill];
-      const c = typeof skill === 'number' && skill > 0 ? skill : def ? def.icon[1] : h ? h.color : 0xffffff;
-      g.fillStyle(c, 0.14); g.fillCircle(x, y, r);
-      g.lineStyle(2, c, 0.55); g.strokeCircle(x, y, r);
+    const g = this.zoneG, sg = this.standG, cg = this.castG, t = this.sc.stats.time;
+    g.clear(); sg.clear(); cg.clear();
+    for (const [look, owner, a, b, c, d, thick] of this.zones) {
+      const foe = owner < 0;
+      const z = thick ? { look, foe, x1: a, y1: b, x2: c, y2: d, thick } : { look, foe, x: a, y: b, r: c, off: d };
+      ZoneFx.draw(ZoneFx.looks[look].stand ? sg : g, z, t, foe ? 1 : ZoneFx.opacity(owner));
     }
-    for (const c of this.casts) {
-      if (c[1] === 'c') drawCircleTelegraph(cg, c[2], c[3], c[4], c[5], c[6] || 0xff3030);
-      else if (c[1] === 's') {
-        const flat = c[7] || [], safes = [];
-        for (let i = 0; i + 2 < flat.length; i += 3) safes.push({ x: flat[i], y: flat[i + 1], r: flat[i + 2] });
-        drawSafeZoneTelegraph(cg, c[2], c[3], c[4], c[5], c[6] || 0x38bdf8, safes);
-      } else drawBeam(cg, c[2], c[3], c[4], c[5], c[6] * 2, c[8] || 0xff5030, 0.12 + 0.2 * c[7]);
+    for (const [, kind, x, y, ...v] of this.casts) {
+      if (kind === 'c') Area.circle(cg, true, x, y, v[0], { prog: v[1] });
+      else if (kind === 's') Area.safeZones(cg, x, y, v[0], v[1], this.safesOf(v[2]));
+      else if (kind === 'h') continue;   // an elite about to blow up: its ring came as an effect
+      else if (kind === 'b') Area.ray(cg, true, x, y, v[0], v[1], v[2] * 2, t);
+      else if (kind === 'w') Area.sweep(cg, true, x, y, v[0], v[4], v[5], v[1], v[3]);
+      else Area.beam(cg, kind !== 'g', x, y, v[0], v[1], v[2] * 2, { prog: v[3] });
     }
+  }
+
+  // A pending blow or a burning beam covers (x, y) (GameScene.threatened).
+  dangerAt(x, y, pad) {
+    return this.casts.some(([, kind, zx, zy, ...v]) => {
+      if (kind === 'c' || kind === 'h') return Boss.shapeHit({ kind: 'circle', x: zx, y: zy, r: v[0] }, x, y, pad);
+      if (kind === 'g') return false;   // the tide's safe gap
+      if (kind === 'w') return Boss.shapeHit({ kind: 'wedge', x: zx, y: zy, a: v[0], len: v[1], w: v[2], arc: v[4] }, x, y, pad);
+      if (kind === 'l' || kind === 'b') return Boss.shapeHit({ kind: 'line', x: zx, y: zy, a: v[0], len: v[1], w: v[2] }, x, y, pad);
+      return Boss.shapeHit({ kind: 'safeZone', x: zx, y: zy, r: v[0], safes: this.safesOf(v[2]) }, x, y, pad);
+    });
+  }
+
+  safesOf(flat) {
+    const safes = [];
+    for (let i = 0; i + 2 < flat.length; i += 3) safes.push({ x: flat[i], y: flat[i + 1], r: flat[i + 2] });
+    return safes;
   }
 
   // ---------------------------------------------------------------- effects
@@ -482,6 +499,9 @@ class NetWorld {
       case 'r': Feel.ring(...a); break;
       case 'l': Feel.bolt(this.point(a[0]), this.point(a[1]), a[2], a[3]); break;
       case 'a': Feel.arc(...a); break;
+      case 'o': Feel.blast(...a); break;
+      case 'm': Feel.meteor(...a); break;
+      case 'v': Feel.whirl(this.heroIds.get(a[0]), a[1], a[2], a[3]); break;
       case 'w': Feel.slash(this.heroIds.get(a[0]), a[1], a[2], a[3], a[4]); break;
       case 'i': Feel.afterimage(...a); break;
       case 'x': Feel.flashRect(...a); break;
@@ -493,6 +513,7 @@ class NetWorld {
         if (s) sc.structureShot(s, this.units.get(a[1]) || null);
         break;
       }
+      case 'q': Feel.owner = a[0] == null ? null : a[0]; break;
       case 's': Sfx.play(a[0]); break;
       case 'e': this.sceneEvent(a[0], a.slice(1)); break;
       // 'h' (hitstop) is the room's own pause; the screen draws on
@@ -501,7 +522,7 @@ class NetWorld {
 
   // A unit id, or an [x, y] point, as something Feel.bolt can draw to.
   point(v) {
-    if (Array.isArray(v)) return { x: v[0], y: v[1], height: 0 };
+    if (Array.isArray(v)) return { x: v[0], y: v[1], height: v[2] || 0 };
     return this.units.get(v) || this.heroIds.get(v) || { x: 0, y: 0, height: 0 };
   }
 

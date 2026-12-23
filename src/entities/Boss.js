@@ -3,48 +3,6 @@
 // Every cast and active beam/wave ticks in update(dt), so pause, hitstop and a stun freeze it cleanly;
 // Polymorph clears active casts and interrupts channels.
 
-// A rotated filled beam (charge/fissure/breath telegraph) from (x, y) along `a` for `len` px.
-function drawBeam(g, x, y, a, len, width, color, alpha) {
-  const c = Math.cos(a), s = Math.sin(a), w = width / 2;
-  const ex = x + c * len, ey = y + s * len;
-  g.fillStyle(color, alpha);
-  g.fillPoints([
-    { x: x - s * w, y: y + c * w }, { x: ex - s * w, y: ey + c * w },
-    { x: ex + s * w, y: ey - c * w }, { x: x + s * w, y: y - c * w },
-  ], true);
-  g.lineStyle(3, color, Math.min(1, alpha * 2.4));
-  g.lineBetween(x - s * w, y + c * w, ex - s * w, ey + c * w);
-  g.lineBetween(x + s * w, y - c * w, ex + s * w, ey - c * w);
-}
-
-// A filled area telegraph: disc, ring and a growing inner disc.
-function drawCircleTelegraph(g, x, y, r, prog, color) {
-  g.fillStyle(color, 0.10 + 0.18 * prog);
-  g.fillCircle(x, y, r);
-  g.lineStyle(3, color, 0.9);
-  g.strokeCircle(x, y, r);
-  g.fillStyle(color, 0.30 * prog);
-  g.fillCircle(x, y, r * prog);
-}
-
-// Massive area telegraph with bright safe pockets (`safes: [{ x, y, r }]`) where players shelter.
-function drawSafeZoneTelegraph(g, x, y, r, prog, color, safes) {
-  g.fillStyle(color, 0.10 + 0.16 * prog);
-  g.fillCircle(x, y, r);
-  g.lineStyle(4, color, 0.95);
-  g.strokeCircle(x, y, r);
-  g.lineStyle(2, color, 0.45);
-  g.strokeCircle(x, y, r * prog);
-  for (const s of safes) {
-    g.fillStyle(0x22c55e, 0.28 + 0.14 * Math.sin(prog * 14));
-    g.fillCircle(s.x, s.y, s.r);
-    g.lineStyle(3.5, 0x4ade80, 0.98);
-    g.strokeCircle(s.x, s.y, s.r);
-    g.lineStyle(2, 0xffffff, 0.7);
-    g.strokeCircle(s.x, s.y, s.r * 0.65);
-  }
-}
-
 // Directional ground arc wedge (used for rear weak-point zones and frontal armor indicators).
 function drawArcWedge(g, x, y, a, arc, rIn, rOut, color, alpha) {
   const steps = 14, start = a - arc * 0.5, pts = [];
@@ -204,7 +162,7 @@ class Boss extends Enemy {
     if (opts.stun) this.status.stunT = Math.max(this.status.stunT, opts.stun);
     if (opts.slow) this.applySlow(opts.slow, duration);
     if (label) Feel.floatText(this.x, headY(this) - 24, label, '#ffe066', 14, 1100);
-    Feel.ring(this.x, this.y, this.radius + 42, 0xffe066, { duration: 420, width: 5 });
+    Feel.ring(this.x, this.y, this.radius + 42, CONFIG.view.area.weak, { duration: 420 });
     Sfx.play('shield');
   }
 
@@ -304,28 +262,22 @@ class Boss extends Enemy {
     if (this.tsunami) {
       const tw = this.tsunami;
       for (const seg of this.tsunamiSegments(tw)) {
-        out.push({ x: seg.x1, y: seg.y1, a: seg.a, len: seg.len, w: tw.thick, color: 0x38bdf8, alpha: 0.52 });
+        out.push({ x: seg.x1, y: seg.y1, a: seg.a, len: seg.len, w: tw.thick });
       }
     }
     if (this.spin) {
       const sp = this.spin;
       for (let i = 0; i < sp.count; i++) {
         const a = sp.angle + (Math.PI * 2 * i) / sp.count;
-        out.push({ x: this.x, y: this.y, a, len: sp.len, w: sp.w, color: 0x7ee8ff, alpha: 0.55 });
+        out.push({ x: this.x, y: this.y, a, len: sp.len, w: sp.w });
       }
     }
     if (this.breath) {
       const br = this.breath;
-      out.push({
-        x: this.x, y: this.y, a: br.angle, len: br.len, w: br.w, color: 0xd946ef, alpha: 0.62,
-        coreColor: 0xffe4ff, coreScale: 0.45, coreAlpha: 0.78,
-      });
+      out.push({ x: this.x, y: this.y, a: br.angle, len: br.len, w: br.w });
     }
     if (this.siege && this.siege.active) {
-      out.push({
-        x: this.x, y: this.y, a: this.siege.sweepAngle, len: this.def.sweepLen, w: this.def.sweepWidth,
-        color: 0x22d3ee, alpha: 0.48,
-      });
+      out.push({ x: this.x, y: this.y, a: this.siege.sweepAngle, len: this.def.sweepLen, w: this.def.sweepWidth });
     }
     return out;
   }
@@ -349,43 +301,41 @@ class Boss extends Enemy {
     // Weak point highlight
     if (this.exposedT > 0) {
       if (this.exposedDir != null) {
-        drawArcWedge(g, this.x, this.y, this.exposedDir, this.exposedArc, this.radius + 6, this.radius + 54, 0xffe066, 0.24 + 0.16 * pulse);
+        drawArcWedge(g, this.x, this.y, this.exposedDir, this.exposedArc, this.radius + 6, this.radius + 54, CONFIG.view.area.weak, 0.1 + 0.08 * pulse);
       } else {
-        g.lineStyle(4, 0xffe066, 0.75 + 0.25 * pulse);
+        g.lineStyle(2.5, CONFIG.view.area.weak, 0.45 + 0.25 * pulse);
         g.strokeCircle(this.x, this.y, this.radius + 14 + 4 * pulse);
-        g.fillStyle(0xffe066, 0.14 * pulse);
+        g.fillStyle(CONFIG.view.area.weak, 0.06 * pulse);
         g.fillCircle(this.x, this.y, this.radius + 14);
       }
     }
 
     // Frontal armor arc
     if (front) {
-      drawArcWedge(g, this.x, this.y, this.facing, front.arc, this.radius + 4, this.radius + 16, 0x94a3b8, 0.32);
+      drawArcWedge(g, this.x, this.y, this.facing, front.arc, this.radius + 4, this.radius + 16, 0x94a3b8, 0.16);
     }
     // Bio-armor or Category V scales aura
     if (bio) {
-      g.lineStyle(3, 0xc084fc, 0.65);
+      g.lineStyle(2, Area.enemy, 0.35);
       g.strokeCircle(this.x, this.y, this.radius + 10);
     } else if (scales) {
-      g.lineStyle(2.5, 0xf87171, 0.42);
+      g.lineStyle(2, Area.enemy, 0.2);
       g.strokeCircle(this.x, this.y, this.radius + 10);
     }
 
     // Active beams & waves
-    for (const b of beams) {
-      drawBeam(g, b.x, b.y, b.a, b.len, b.w, b.color, b.alpha);
-      if (b.coreColor != null) drawBeam(g, b.x, b.y, b.a, b.len, b.w * b.coreScale, b.coreColor, b.coreAlpha);
-    }
+    for (const b of beams) Area.ray(g, true, b.x, b.y, b.a, b.len, b.w, this.scene.stats.time);
   }
 
   // ---------------------------------------------------------------- persistent terrain zones
+  // cfg.look: how it is drawn (ZoneFx.looks).
   addZone(cfg) {
     const sc = this.scene, BC = CONFIG.bossCommon;
     if (!sc.zoneEffects) return null;
-    const g = sc.headless ? null : sc.add.graphics().setDepth(5);
+    const g = sc.headless ? null : sc.add.graphics();
     const dmgMul = this.dmgMul;
     const ze = {
-      x: cfg.x, y: cfg.y, r: cfg.r, color: cfg.color, bossHazard: true, owner: this,
+      x: cfg.x, y: cfg.y, r: cfg.r, look: cfg.look, foe: true, bossHazard: true, owner: this,
       left: cfg.duration, maxLeft: cfg.duration, tickT: BC.zoneFirstTick, g,
       update: (dt) => {
         if (cfg.cancelOnBreak && (!this.alive || this.vortexT <= 0)) return false;
@@ -416,19 +366,7 @@ class Boss extends Enemy {
           }
         }
 
-        if (g) {
-          g.clear();
-          const fade = Math.max(0, Math.min(1, ze.left / 0.6));
-          g.fillStyle(cfg.color, (cfg.alpha || 0.22) * fade);
-          g.fillCircle(ze.x, ze.y, ze.r);
-          g.lineStyle(2.5, cfg.color, 0.7 * fade);
-          g.strokeCircle(ze.x, ze.y, ze.r);
-          if (cfg.pull) {
-            const spinR = ze.r * (0.35 + 0.55 * ((ze.left * 0.9) % 1));
-            g.lineStyle(2, 0xe9d5ff, 0.55 * fade);
-            g.strokeCircle(ze.x, ze.y, spinR);
-          }
-        }
+        ZoneFx.paint(ze, sc.stats.time);
         return ze.left > 0;
       },
     };
@@ -510,10 +448,18 @@ class Boss extends Enemy {
       const shapes = c.botDanger || (c.danger ? [c.danger] : []);
       for (const z of shapes) if (Boss.shapeHit(z, x, y, pad)) return true;
     }
-    for (const b of this.activeBeams()) {
-      if (segDist(x, y, b.x, b.y, b.x + Math.cos(b.a) * b.len, b.y + Math.sin(b.a) * b.len) <= b.w * 0.5 + pad) return true;
-    }
-    return false;
+    return this.beamAt(x, y, pad);
+  }
+
+  // A blow the player should be warned of covers (x, y) (GameScene.threatened): the shapes as drawn, without the room bots
+  // leave around them.
+  threatAt(x, y, pad = 0) {
+    return this.casts.some(c => (c.shown || (c.danger ? [c.danger] : [])).some(z => !z.safe && Boss.shapeHit(z, x, y, pad)))
+      || this.beamAt(x, y, pad);
+  }
+
+  beamAt(x, y, pad) {
+    return this.activeBeams().some(b => Boss.shapeHit({ kind: 'line', x: b.x, y: b.y, a: b.a, len: b.len, w: b.w * 0.5 }, x, y, pad));
   }
 
   // Shortest remaining time (s) among pending telegraphs threatening (x, y); Infinity if none.

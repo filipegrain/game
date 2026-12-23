@@ -46,7 +46,7 @@ class Relics {
     }
     if (this.player.isLocal) Sfx.play('buy');
     if (h.alive) {
-      Feel.ring(h.x, h.y, 110, def.color, { from: 10, duration: 500, width: 5, fill: true });
+      Feel.ring(h.x, h.y, 110, Area.ally, { from: 10, duration: 500 });
       Feel.burst(h.x, h.y, def.color, 18);
       Feel.floatText(h.x, headY(h) - 24, def.name.toUpperCase(), '#38bdf8', 15, 1200);
     }
@@ -99,7 +99,7 @@ class Relics {
       for (const b of hero.scene.buildings) {
         if (b.alive && b.applyBoost && b.edgeDist(hero.x, hero.y) <= oc.radius) {
           b.applyBoost(oc.duration, 1 + oc.rateMul);
-          Feel.ring(b.x, b.y, 34, oc.color, { from: 4, duration: 240, width: 2 });
+          Feel.ring(b.x, b.y, 34, Area.ally, { from: 4, duration: 240, width: 2 });
         }
       }
     }
@@ -121,8 +121,7 @@ class Relics {
     for (const e of Combat.enemiesInRadius(best.x, best.y, os.radius)) {
       Combat.dealDamage(e, dmg, { source: hero, relic: true, elem: 'burn', color: '#ff5030' });
     }
-    Feel.ring(best.x, best.y, os.radius, os.color, { from: 10, duration: 360, width: 6, fill: true });
-    Feel.burst(best.x, best.y, os.color, 16);
+    Feel.blast(best.x, best.y, os.radius, Area.ally);
     Sfx.play('meteor');
   }
 
@@ -147,7 +146,7 @@ class Relics {
     for (const e of Combat.enemiesInRadius(target.x, target.y, R.shatterRadius)) {
       if (e !== target) Combat.dealDamage(e, sDmg, { source: src, combo: true, relic: true, color: '#67e8f9' });
     }
-    Feel.ring(target.x, target.y, R.shatterRadius, 0x67e8f9, { from: 6, duration: 240, width: 4 });
+    Feel.ring(target.x, target.y, R.shatterRadius, Area.ally, { from: 6, duration: 240 });
   }
 
   static onBuildingDie(b) {
@@ -157,7 +156,7 @@ class Relics {
     for (const e of Combat.enemiesInRadius(b.x, b.y, W.explodeRadius)) {
       Combat.dealDamage(e, W.explodeDmg * b.keepMul, { source: b, elem: 'burn', knock: { x: e.x - b.x, y: e.y - b.y, force: 180 } });
     }
-    Feel.ring(b.x, b.y, W.explodeRadius, W.color, { from: 10, duration: 320, width: 5, fill: true });
+    Feel.blast(b.x, b.y, W.explodeRadius, Area.ally);
     if (b.owner && b.owner.economy) b.owner.economy.add(Math.round(b.invested * W.refund), b.x, b.y - 10, 'sell');
   }
 }
@@ -174,7 +173,7 @@ const Synergies = {
       if (prevSyn.has(id)) continue;
       const syn = CONFIG.synergies[id];
       if (hero.alive && !hero.scene.simJob && !hero.scene.online) {
-        Feel.ring(hero.x, hero.y, 100, syn.color, { from: 8, duration: 480, width: 5, fill: true });
+        Feel.ring(hero.x, hero.y, 100, Area.ally, { from: 8, duration: 480 });
         Feel.floatText(hero.x, headY(hero) - 28, 'SINERGIA: ' + syn.name.toUpperCase(), '#ffd23f', 15, 1300);
         if (hero.player && hero.player.isLocal) Sfx.play('levelup');
       }
@@ -205,7 +204,7 @@ const Synergies = {
     for (const e of Combat.enemiesInRadius(hero.x, hero.y, pn.novaRadius)) {
       Combat.dealDamage(e, nDmg, { source: hero, skill: def.id, elem: 'burn', color: '#f59e0b' });
     }
-    Feel.ring(hero.x, hero.y, pn.novaRadius, pn.color, { from: 8, duration: 260, width: 4 });
+    Feel.ring(hero.x, hero.y, pn.novaRadius, Area.ally, { from: 8, duration: 260 });
   },
 
   onRaiseWard(hero) {

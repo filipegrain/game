@@ -83,7 +83,7 @@ class Tower extends Structure {
     const dmg = this.damage;
     this.scene.structureShot(this, target);
     this.scene.spawnProjectile({   // ground origin as before (gameplay); launchHeight puts the drawn bolt at the barrels
-      x: this.x, y: this.y - 10, launchHeight: this.muzzle, target, speed: CONFIG.tower.projSpeed, color: 0x7ee8ff, kind: 'bolt',
+      x: this.x, y: this.y - 10, launchHeight: this.muzzle, target, speed: CONFIG.tower.projSpeed, kind: 'bolt',
       onHit: (p, t) => { if (t) Combat.dealDamage(t, dmg, { source: this }); },
     });
     Sfx.play('arrow');

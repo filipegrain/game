@@ -11,15 +11,19 @@
 // are recorded as compact arrays
 // and sent with the next snapshot (`ev` for everyone, `me.ev` for one player), so a client can replay them:
 //   ['b', x, y, color, count]                      Feel.burst
-//   ['n', x, y, amount, opts]                      Feel.damageNumber (opts: { crit, small, color })
+//   ['n', x, y, amount, opts]                      Feel.damageNumber (opts: { by, on, crit, color }; only in its player's own events)
 //   ['f', x, y, text, color, size, ms]             Feel.floatText
 //   ['k', intensity, ms] / ['h', s]                Feel.shake / Feel.hitstop (the server itself never stops)
 //   ['r', x, y, radius, color, opts]               Feel.ring
-//   ['l', a, b, color, ms]                         Feel.bolt (a, b: unit ids, or [x, y])
+//   ['l', a, b, color, ms]                         Feel.bolt (a, b: unit ids, or [x, y, height])
 //   ['a', x, y, radius, angle, arcRad, color, ms]  Feel.arc
+//   ['o', x, y, radius, color, ms]                 Feel.blast
+//   ['m', x, y, radius, s]                         Feel.meteor
+//   ['v', heroId, radius, s, color]                Feel.whirl
 //   ['w', heroId, radius, arcRad, crit, [[x, y]]]  Feel.slash (the bodies struck)
 //   ['i', x, y, shape, r, color, rot, alpha]       Feel.afterimage
 //   ['x', x, y, w, h, color, ms]                   Feel.flashRect
+//   ['q', owner]                                   Feel.owner of the effects after it (null at the start of each list)
 //   ['g', heroId, color, alpha, x, y]              Hero.afterimage (a sprite-frame ghost)
 //   ['p', x, y, color]                             GameScene.ping (minimap)
 //   ['d', id]                                      a unit's or building's body falls (play its death where it was last seen)
@@ -31,14 +35,14 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { loadGame } from '../tools/sim/realm.mjs';
 
-loadGame(workerData.repo, ['GameScene', 'Feel', 'Sfx', 'Hero', 'HeroKit', 'Unit', 'Building', 'SimBot', 'SKILL_KEYS', 'Commands', 'NetFlags', 'NetPose', 'NetEvents']);
+loadGame(workerData.repo, ['GameScene', 'Feel', 'Sfx', 'Hero', 'Unit', 'Building', 'SimBot', 'SKILL_KEYS', 'Commands', 'NetFlags', 'NetPose', 'NetEvents']);
 const PRIVATE_SOUNDS = new Set(['error', 'buy', 'build', 'gold', 'click', 'ready']);
 
 const STEP = CONFIG.sim.step, STEP_MS = STEP * 1000, SNAP_EVERY = Math.max(1, Math.round(1 / (CONFIG.net.snapHz * STEP)));
 const MAX_BEHIND_MS = CONFIG.server.maxBehind * 1000;   // further behind (a stall), the clock jumps instead of fast-forwarding
 
 // ------------------------------------------------------------------ effects
-const fx = { all: [], to: workerData.party.map(() => []), actor: null };
+const fx = { all: [], to: workerData.party.map(() => []), actor: null, owner: null };
 const round1 = (v) => Math.round(v * 10) / 10, round2 = (v) => Math.round(v * 100) / 100;
 // Args to JSON: units and structures become their id, other points [x, y], big numbers (positions, amounts,
 // colours) whole and small ones (angles, alphas) 2 decimals; options lose their false and empty fields.
@@ -47,12 +51,16 @@ function wire(v) {
   if (v == null || typeof v !== 'object') return v;
   if (Array.isArray(v)) return v.map(wire);
   if (typeof v.id === 'number') return v.id;
-  if (typeof v.x === 'number' && typeof v.y === 'number') return [Math.round(v.x), Math.round(v.y)];
+  if (typeof v.x === 'number' && typeof v.y === 'number') return [Math.round(v.x), Math.round(v.y), Math.round(v.height || 0)];
   const o = {};
   for (const k in v) if (v[k] != null && v[k] !== false && typeof v[k] !== 'function') o[k] = wire(v[k]);
   return o;
 }
-const record = (code, args) => { fx.all.push([code, ...args.map(wire)]); };
+// ['q', owner] goes ahead of the effects whose owner (Feel.owner) differs from the last one sent in this snapshot.
+const record = (code, args) => {
+  if (Feel.owner !== fx.owner) { fx.owner = Feel.owner; fx.all.push(['q', Feel.owner]); }
+  fx.all.push([code, ...args.map(wire)]);
+};
 // A sound plays once per snapshot however often it was triggered (a client replays a snapshot's events at once).
 const heard = new Set();
 function sound(name) {
@@ -62,9 +70,11 @@ function sound(name) {
   (actor ? fx.to[actor.id] : fx.all).push(['s', name]);
 }
 
-const FEEL = { burst: 'b', damageNumber: 'n', floatText: 'f', shake: 'k', slash: 'w', hitstop: 'h', ring: 'r', bolt: 'l', arc: 'a', afterimage: 'i', flashRect: 'x' };
+const FEEL = { burst: 'b', damageNumber: 'n', floatText: 'f', shake: 'k', slash: 'w', hitstop: 'h', ring: 'r', bolt: 'l', arc: 'a', blast: 'o', meteor: 'm', whirl: 'v', afterimage: 'i', flashRect: 'x' };
 for (const [name, code] of Object.entries(FEEL)) Feel[name] = (...a) => record(code, a);
-Feel.shake = (k, ms) => { fx.all.push([FEEL.shake, Math.round(k * 1e4) / 1e4, ms]); };   // shares of the view's width: wire() would round 0.004 to 0
+Feel.shake = (k, ms) => { record(FEEL.shake, []); fx.all[fx.all.length - 1].push(Math.round(k * 1e4) / 1e4, ms); };   // shares of the view's width: wire() would round 0.004 to 0
+// A damage number goes only to the player whose hero dealt or took it (opts.by).
+Feel.damageNumber = (...a) => { const p = sc.players.find(p => p.hero.id === a[3].by); if (p) fx.to[p.id].push([FEEL.damageNumber, ...a.map(wire)]); };
 Feel.popScale = Feel.fadeAway = () => { };
 Feel.enabled = false;   // nothing is drawn here (drawBody and the sprite paths stay off, as in the sim)
 Sfx.play = sound;
@@ -74,13 +84,6 @@ Unit.prototype.playAttack = function () { this.atkN = ((this.atkN || 0) + 1) & 2
 Unit.prototype.leaveCorpse = Building.prototype.leaveCorpse = function () { record('d', [this.id]); };
 const performAttack = Hero.prototype.performAttack;
 Hero.prototype.performAttack = function (...a) { this.atkN = ((this.atkN || 0) + 1) & 255; return performAttack.apply(this, a); };
-// Skill zones carry the id of the skill whose cast made them (the client colours them by it).
-const kitCast = HeroKit.prototype.cast, addEffect = HeroKit.prototype.addEffect;
-HeroKit.prototype.cast = function (key, ...a) {
-  this.casting = this.hero.skillIds[key];
-  try { return kitCast.call(this, key, ...a); } finally { this.casting = null; }
-};
-HeroKit.prototype.addEffect = function (e) { e.skill = this.casting || null; return addEffect.call(this, e); };
 
 // Scene events go out as NetEvents (src/systems/NetProtocol.js) says: to everyone, to one player, or not at all.
 function hookEvents(sc) {
@@ -128,7 +131,6 @@ const unitStaticJson = (u, side, kind) => {
   u._sSide = side; u._sKind = kind; u._sHp = hp; u._sR = radius; u._sElite = elite; u._sRate = rate;
   return (u._sJson = JSON.stringify(unitStatic(u, side, kind)));
 };
-const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 // Per-client delta: a row goes out only when it differs from the last one this client was sent; ids it had that
 // are gone are listed once. A client that may have missed a message starts again from a full set (resync).
@@ -169,37 +171,42 @@ function world(sc, perf) {
   for (const e of sc.enemies) {
     const pose = NetPose.sent(e) ? e.pose() : null;
     if (pose) s.po.push([e.id, pose[0], round2(pose[1])]);   // what the body of a boss or shaman is doing (pose())
-    if (e.casts) for (const c of e.casts) {
-      const d = c.danger;
+    // Telegraph rows [id, kind, x, y, ...]: 'c' circle, 's' circle with safe pockets, 'l' lane, 'g' a tide's safe gap, 'b' a
+    // burning beam (the last three: angle, length, half-width), 'w' the arc a breath will sweep (angle, length, half-width,
+    // progress, arc, inner radius). A tide, spinning beams and a breath have several (`shown`), the rest one.
+    if (e.casts) for (const c of e.casts) for (const d of c.shown || [c.danger]) {
       if (!d) continue;
       const prog = round2(1 - Math.max(0, c.t) / c.total);
       if (d.kind === 'circle') {
-        s.c.push([e.id, 'c', Math.round(d.x), Math.round(d.y), Math.round(d.r), prog, d.color]);
+        s.c.push([e.id, 'c', Math.round(d.x), Math.round(d.y), Math.round(d.r), prog]);
       } else if (d.kind === 'safeZone') {
         const flat = [];
         for (const sf of d.safes) flat.push(Math.round(sf.x), Math.round(sf.y), Math.round(sf.r));
-        s.c.push([e.id, 's', Math.round(d.x), Math.round(d.y), Math.round(d.r), prog, d.color, flat]);
+        s.c.push([e.id, 's', Math.round(d.x), Math.round(d.y), Math.round(d.r), prog, flat]);
+      } else if (d.kind === 'wedge') {
+        s.c.push([e.id, 'w', Math.round(d.x), Math.round(d.y), round2(d.a), Math.round(d.len), Math.round(d.w), prog, round2(d.arc), Math.round(d.rIn)]);
       } else {
-        s.c.push([e.id, 'l', Math.round(d.x), Math.round(d.y), round2(d.a), Math.round(d.len), Math.round(d.w), prog, d.color]);
+        s.c.push([e.id, d.safe ? 'g' : 'l', Math.round(d.x), Math.round(d.y), round2(d.a), Math.round(d.len), Math.round(d.w), prog]);
       }
     }
     if (e.activeBeams) {
       for (const b of e.activeBeams()) {
-        s.c.push([e.id, 'l', Math.round(b.x), Math.round(b.y), round2(b.a), Math.round(b.len), Math.round(b.w * 0.5), 1, b.color]);
+        s.c.push([e.id, 'b', Math.round(b.x), Math.round(b.y), round2(b.a), Math.round(b.len), Math.round(b.w * 0.5)]);
       }
     }
   }
-  for (const h of sc.heroes) for (const z of h.kit.effects) {
-    if (isNum(z.x) && isNum(z.y) && isNum(z.r)) s.z.push([h.id, Math.round(z.x), Math.round(z.y), Math.round(z.r), z.skill || 0]);
-  }
-  for (const z of sc.zoneEffects) {
-    if (isNum(z.x) && isNum(z.y) && isNum(z.r)) s.z.push([0, Math.round(z.x), Math.round(z.y), Math.round(z.r), z.color || 0xff5030]);
+  for (const z of sc.hazards) s.c.push([0, 'h', Math.round(z.x), Math.round(z.y), z.r]);
+  const zones = [...sc.heroes.map(h => [h.id, h.kit.effects]), [0, sc.zoneEffects]];
+  for (const [owner, list] of zones) for (const z of list) {   // [look, owner (-1: an enemy's), ...]
+    if (!z.look) continue;
+    s.z.push(z.thick ? [z.look, owner, Math.round(z.x1), Math.round(z.y1), Math.round(z.x2), Math.round(z.y2), z.thick]
+      : [z.look, z.foe ? -1 : owner, Math.round(z.x), Math.round(z.y), Math.round(z.r), z.off ? 1 : 0]);
   }
   if (perf) s.pf = perf;
   const lists = {
     us: [...sc.enemies.map(e => [e.id, unitStaticJson(e, 0, e.type)]), ...sc.allies.map(a => [a.id, unitStaticJson(a, 1, a.isCreep ? a.kind : a.def.id)])],
     u: rows(units, unitDynamic),
-    ps: rows(sc.projectiles, p => [p.id, p.kind, p.sprite || 0, p.color, p.radius, p.crit ? 1 : 0]),
+    ps: rows(sc.projectiles, p => [p.id, p.kind, p.sprite || 0, p.color, p.radius, p.crit ? 1 : 0, p.owner]),
     p: rows(sc.projectiles, p => [p.id, Math.round(p.x), Math.round(p.y), Math.round(p.height)]),
     b: rows(sc.buildings, b => [b.id, b.type, b.tx, b.ty, b.level, Math.ceil(b.hp), Math.round(b.maxHp), b.owner.id, b.spec || 0]),
     tw: rows(sc.towers, t => [t.id, t.alive ? Math.ceil(t.hp) : 0, Math.round(t.maxHp)]),
@@ -251,7 +258,7 @@ function snapshot(sc, perf) {
     needsFull[p.id] = false;
     return `{"t":"snap","you":${p.id},"full":${isFull},"me":${JSON.stringify(privateState(p))},${body}` + (isFull ? fullTail : syncedTail) + '}';
   });
-  fx.all = []; fx.to = fx.to.map(() => []); heard.clear();
+  fx.all = []; fx.owner = null; fx.to = fx.to.map(() => []); heard.clear();
   parentPort.postMessage({ t: 'snaps', msgs, full });
 }
 

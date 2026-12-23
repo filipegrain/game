@@ -1,11 +1,12 @@
 // Projectiles: homing (arrows/bolts), point-target (cannon) and skillshots (fire bolt).
 //
 // opts: {
-//   x, y, speed, color, radius, kind: 'arrow' | 'ball' | 'bolt',
+//   x, y, speed, color (GameScene.spawnProjectile gives it its side's), radius, kind: 'arrow' | 'ball' | 'bolt',
 //   launchHeight      - drawn height at launch (a structure's top); homing/point shots descend to view.projLift
 //   target            - homing target (unit or structure)
 //   tx, ty            - point target (non homing)
 //   dir: {x,y}, maxDist, hitTeam: 'enemy' | 'player', pierce  - skillshot
+//   owner             - whose shot (Feel.owner): a teammate's or tower's is drawn fainter
 //   onHit(proj, target|null, x, y)
 // }
 
@@ -13,11 +14,10 @@ class Projectile {
   constructor(scene, o) {
     this.scene = scene;
     this.id = scene.newId();   // stable for the whole run: the online protocol names things by it
-    Object.assign(this, { pierce: 0, radius: 4, kind: 'ball', color: 0xffffff, launchHeight: CONFIG.view.projLift }, o);
+    Object.assign(this, { pierce: 0, radius: 4, kind: 'ball', color: 0xffffff, owner: null, launchHeight: CONFIG.view.projLift }, o);
     this.alive = true;
     this.traveled = 0;
     this.hitSet = new Set();
-    this.trailT = 0;
     this.amped = false;
     this.ampMul = 1;
     // hero basic attacks: a sprite from src/sprites.js (o.sprite), tinted gold on a crit; others are shapes
@@ -32,6 +32,7 @@ class Projectile {
         if (o.crit) this.gfx.setTint(0xffd23f);
       } else this.gfx = scene.add.graphics();
       if (!this.sheet) this.drawShape(this.gfx);
+      if (Feel.low(this.owner)) this.gfx.setAlpha(CONFIG.feel.allyShot);
       if (this.dir) this.gfx.setRotation(Math.atan2(this.dir.y, this.dir.x));
     }
     if (this.dir) { this.vx = this.dir.x * this.speed; this.vy = this.dir.y * this.speed; }
@@ -45,17 +46,24 @@ class Projectile {
   // The non-sprite look: arrow, bolt or ball.
   drawShape(g) {
     if (this.kind === 'arrow') {
-      g.lineStyle(2, this.color, 1);
-      g.lineBetween(-7, 0, 5, 0);
-      g.fillStyle(this.color, 1); g.fillTriangle(5, -3, 10, 0, 5, 3);
+      this.drawTail(g, 34, 3);
+      g.lineStyle(2, 0xffffff, 0.9); g.lineBetween(-7, 0, 5, 0);
+      g.fillStyle(this.color, 1); g.fillTriangle(4, -3.5, 11, 0, 4, 3.5);
     } else if (this.kind === 'bolt') {
-      g.fillStyle(this.color, 0.35); g.fillCircle(0, 0, this.radius * 1.9);
+      this.drawTail(g, 22, this.radius);
+      g.fillStyle(this.color, 0.2); g.fillCircle(0, 0, this.radius * 1.7);
       g.fillStyle(this.color, 1); g.fillCircle(0, 0, this.radius);
       g.fillStyle(0xffffff, 1); g.fillCircle(0, 0, this.radius * 0.45);
     } else {
       g.fillStyle(this.color, 1); g.fillCircle(0, 0, this.radius);
       g.lineStyle(1.5, 0x000000, 0.5); g.strokeCircle(0, 0, this.radius);
     }
+  }
+
+  // A streak tapering off behind the shot (the shape is turned to its flight).
+  drawTail(g, len, half) {
+    g.fillStyle(this.color, 0.25); g.fillTriangle(0, -half, -len, 0, 0, half);
+    g.fillStyle(this.color, 0.4); g.fillTriangle(0, -half * 0.5, -len * 0.55, 0, 0, half * 0.5);
   }
 
   // Drawn `height` px above its ground point, sorted by the ground y.
@@ -81,12 +89,12 @@ class Projectile {
       if (Projectile.segsCross(stepSeg, w)) {
         this.amped = true;
         this.ampMul = 1 + w.ampMul;
-        this.color = 0xe879f9;
+        this.color = CONFIG.view.area.amped;
         if (this.gfx) {
-          if (this.sheet) this.gfx.setTint(0xe879f9);
+          if (this.sheet) this.gfx.setTint(CONFIG.view.area.amped);
           else { this.gfx.clear(); this.drawShape(this.gfx); }
         }
-        Feel.burst(this.x, bodyY(this), 0xe879f9, 4);
+        Feel.burst(this.x, bodyY(this), CONFIG.view.area.amped, 4);
         break;
       }
     }
@@ -162,8 +170,6 @@ class Projectile {
         return;
       }
     }
-    this.trailT -= dt;
-    if (this.trailT <= 0) { this.trailT = 0.025; Feel.burst(this.x, bodyY(this), this.color, 1); }
     this.place();
   }
 

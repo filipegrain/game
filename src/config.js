@@ -55,6 +55,37 @@ const CONFIG = {
     building: 26,
     keep: 40,
     keepLevelGap: 14,     // the Keep's "LV n" label sits this far below its footprint
+    // Areas on the ground (src/systems/AreaFx.js): red hurts the players, blue is their side's. Nearly transparent; the edge
+    // of a pending blow firms up as it gets near.
+    area: {
+      ally: 0x3b9dff, enemy: 0xff3b30,
+      fill: 0.05, fillGrow: 0.05,     // fill alpha, and what a pending blow adds by the time it lands
+      edge: 0.3, edgeGrow: 0.45,      // edge alpha, the same way
+      line: 2,                        // px, edge width
+      allyMid: 0x9fd4ff, allyCore: 0xbfe3ff, enemyCore: 0xffb0a0,   // lighter shades inside an effect of each side
+      casing: 0x1e293b,               // dark metal of what the players' side drops on the field (mines, emitters, slugs)
+      weak: 0xffe066,                 // a boss's open weak point: neither side's blow, a chance to hit
+      amped: 0xbfe3ff,                // a friendly shot that crossed a Parede de Plasma
+      fadeTime: 0.5,                  // s a lingering zone takes to fade at its end
+      safeFill: 0.12, safeEdge: 0.85, // the pockets that shelter from a boss's blow
+      rayGlow: 0.16, rayBody: 0.5, rayCore: 0.85, rayStep: 26,   // a burning beam's layers (alpha) and px between its wobbles
+      sweepR: 0.45, sweepFill: 0.04, sweepGrow: 0.05,   // the arc a beam is about to sweep: share of its length shaded, alpha as fill
+      depth: 6,
+    },
+    // Lingering zones by look (ZoneFx.looks). Particles: one per `per` px of radius, `min` to `max`, `rate` cycles per s.
+    zones: {
+      embers: { per: 8, min: 6, max: 18, rate: 1.5, height: 16, half: 4, core: 0.5, alpha: 0.6, coreAlpha: 0.75, lean: 3, sway: 7 },
+      puddle: { points: 28, wobble: 0.05, fillMul: 2, per: 11, min: 5, max: 12, rate: 0.9, size: 2, grow: 4, rise: 5, pop: 0.85, popMul: 1.4, line: 1.5, alpha: 0.7, popAlpha: 0.5 },
+      vortex: { arms: 4, steps: 12, spin: 2.4, wind: 2.6, line: 2.5, alpha: 0.4 },
+      // land: share of the cycle a shell falls; from: px it comes from; tail and tip: its streaks (px)
+      rain: { per: 8, min: 8, max: 24, rate: 2.2, land: 0.6, from: [46, 190], tail: [10, 41], tip: [3, 12], tailAlpha: 0.35, tipAlpha: 0.9, splash: 8, splashGrow: 22, splashAlpha: 0.6 },
+      wall: { height: 34, step: 14, wave: 4, waveSpeed: 9, fillMul: 2, alpha: 0.26, topAlpha: 0.75, baseAlpha: 0.8, sparkRate: 1.8, spark: 9, sparkAlpha: 0.55 },
+      trail: { gap: 34, speed: 90, width: 0.32, line: 3, alpha: 0.45 },
+      banner: { height: 62, wave: 3, waveSpeed: 6 },
+      mine: { blink: 8, glow: 0.25 },
+      cloud: { height: 74, bob: 3, flashSpeed: 23, flashAt: 0.75, alpha: 0.8, dark: 0x243652, lit: 0x5b7fb0, glow: 0.35, flashGlow: 0.7 },
+    },
+    threat: { size: 3.4, fill: 0.12, line: 0.45, pulse: 7, ease: 0.15 },   // the local hero in danger: ring width × radius, alphas, pulse (rad/s), s to fade
     projLift: 14,         // projectiles fly this high (from a structure: start at its top, descend to this)
     // Hero sprites (src/entities/HeroSprite.js): sheets rendered from the 3D models by tools/models/render-skin.mjs, drawn
     // with NEAREST filtering and anchored at the feet (the sheet's ox, oy).
@@ -64,6 +95,7 @@ const CONFIG = {
       ground: 1,            // × the size of the shadow and ring at the feet
       smooth: false,        // pixel-crisp texture filtering
       deathLen: 1.2,        // s the death animation takes; its last frame then stays until corpseTime
+      flash: 0x4a2020,      // added to the hero's body when it is hit
       ringAlpha: 0.9,       // hero-colour ring at the feet
       hitPct: 0.05,         // a hit of at least this share of max HP plays the hurt animation
       corpseTime: 2.6,      // s after dying before the body fades out
@@ -97,7 +129,7 @@ const CONFIG = {
       },
     },
     frozenTint: 0x9fe9ff,   // icy tint on frozen units (shape and sprite)
-    structureFlash: 0x803020,   // added to a structure's body when it takes damage
+    structureFlash: 0x40180c,   // added to a structure's body when it takes damage
     // The golem (WORLD_SPRITES.units, tools/pixelart/build.mjs): static 2D pixel art with
     // NEAREST filtering. Palms, buildings and rocks are baked into the ground by Terrain.
     worldSprite: {
@@ -126,7 +158,7 @@ const CONFIG = {
       followFrom: 0.8,     // a wind-up that ends (not by its hit) before this share is dropped; later, it follows through
       finishTo: 0.9,       // a special's follow-through plays to here (share of the clip) before a basic attack may start
       shadowSquash: 0.55,  // height of the ground shadow, × its width
-      flash: 0x363636,     // added to the body when it is hit
+      flash: 0x242424,     // added to the body when it is hit
       walkSpeed: 8,        // px/s: slower than this plays idle
       walkHzMin: 0.55,     // walk cycles per second, slowest...
       walkHzMax: 1.9,      // ...and fastest
@@ -140,7 +172,7 @@ const CONFIG = {
         strikeShare: 0.45, // ...but at most this share of the attack interval
         healLead: 0.5,     // s of wind-up before a shaman's heal (its 'cast' pose)
         strikeLate: 0.15,  // s an online puppet holds a wind-up whose hit has not arrived
-        flash: 0x484848,
+        flash: 0x2a2a2a,
         walkHzMax: 2.3,
         len: { idle: 2, attack: 0.9, special: 1.2 },
         deathLen: 1.2, corpseTime: 1.8, fadeTime: 0.5,
@@ -162,7 +194,7 @@ const CONFIG = {
         sapper: { stride: 22, shadow: 48 },
         shaman: { stride: 50, shadow: 40, poses: { cast: { clip: 'special', to: 0.5 } } },
         carrier: { stride: 90, shadow: 40 },
-        tenente: { stride: 48, shadow: 62, flash: 0x363636, deathLen: 1.6, corpseTime: 2.6 },
+        tenente: { stride: 48, shadow: 62, flash: 0x242424, deathLen: 1.6, corpseTime: 2.6 },
         ally_soldier: { stride: 34, shadow: 34, len: { idle: 2, attack: 0.8 } },
         ally_archer: { stride: 34, shadow: 34, len: { idle: 2, attack: 0.8 } },
       },
@@ -391,7 +423,7 @@ const CONFIG = {
       armor: 3, aggro: 320, gold: 225, boss: true, structureMul: 1,
       hint: 'sua couraça pulsa em sintonia com o enxame e o vórtice',
       mechanics: ['vortexSummon'],
-      ranged: true, projSpeed: 480, projColor: 0xb18cff, projKind: 'ball', keepRange: 220, kiteMul: 0.85,
+      ranged: true, projSpeed: 480, projKind: 'ball', keepRange: 220, kiteMul: 0.85,
       summonEvery: 10.5, summonFirst: 4, summonWindup: 1.25, summonRadius: 85, summonCount: 7, summonCap: 14, summonColor: 0xcbb6f0, summonHpMul: 0.45,
       vortexAcquireRange: 480, vortexRadius: 230, vortexTime: 5.5, vortexPull: 78, vortexDps: 18,
       puddleCount: 3, puddleRadius: 82, puddleTime: 5.5, puddleDps: 24, puddleSlow: 0.68, puddleEnemyHaste: 1.35,
@@ -403,7 +435,7 @@ const CONFIG = {
       armor: 4, aggro: 320, gold: 210, boss: true, structureMul: 1,
       hint: 'acompanhe o ritmo da descarga — toda sobrecarga exige pouso',
       mechanics: ['spinBeams', 'safeStorm'],
-      ranged: true, projSpeed: 520, projColor: 0x7ee8ff, projKind: 'bolt', keepRange: 240, kiteMul: 0.85,
+      ranged: true, projSpeed: 520, projKind: 'bolt', keepRange: 240, kiteMul: 0.85,
       chainCount: 2, chainMul: 0.55, chainRange: 240,
       spinEvery: 10.5, spinFirst: 2.5, spinWindup: 1.0, spinDuration: 3.4, spinCount: 2, spinLen: 320, spinWidth: 24, spinSpeed: 1.0,
       spinTick: 0.25, spinDps: 95, spinSlow: 0.65, spinSlowTime: 1.2,
@@ -817,9 +849,9 @@ const CONFIG = {
     cooldown: 3.0,
     tagDuration: 4,
     impactKnockMin: 100,
-    shatter: { name: 'ESTILHAÇAR', color: '#9fe9ff', ringColor: 0x9fe9ff, radius: 95, mul: 0.45, bonusFlat: 35 },
-    overload: { name: 'SOBRECARGA', color: '#7ee8ff', ringColor: 0x38bdf8, radius: 120, mul: 0.40, bonusFlat: 35, stun: 0.35 },
-    combustion: { name: 'COMBUSTÃO', color: '#ff9a3c', ringColor: 0xff5030, radius: 115, mul: 0.55, bonusFlat: 45 },
+    shatter: { name: 'ESTILHAÇAR', color: '#9fe9ff', radius: 95, mul: 0.45, bonusFlat: 35 },
+    overload: { name: 'SOBRECARGA', color: '#7ee8ff', radius: 120, mul: 0.40, bonusFlat: 35, stun: 0.35 },
+    combustion: { name: 'COMBUSTÃO', color: '#ff9a3c', radius: 115, mul: 0.55, bonusFlat: 45 },
   },
 
   // ---------------------------------------------------------------- DYNAMIC MAP EVENTS
@@ -866,8 +898,8 @@ const CONFIG = {
       tip: 3, tipMin: 0.06,           // how fast it narrows at the head, and the share of the thickness left there
       thin: 0.5,        // share of the thickness lost over its time
       tailEase: 0.7,    // how the tail catches up with the head (exponent; below 1 starts fast)
-      layers: [[0xff5a14, 0, 1, 0.45], [0xff9a1f, 0.05, 0.7, 0.6], [0xffe04a, 0.1, 0.45, 0.85], [0xffffff, 0.16, 0.3, 1]],
-      critLayers: [[0xff9a1f, 0, 1, 0.55], [0xffd23f, 0.05, 0.8, 0.75], [0xfff3a0, 0.08, 0.6, 0.9], [0xffffff, 0.12, 0.42, 1]],
+      layers: [[0x1d5fd0, 0, 1, 0.3], [0x3b9dff, 0.05, 0.7, 0.45], [0x9fd4ff, 0.1, 0.45, 0.7], [0xffffff, 0.16, 0.3, 0.9]],
+      critLayers: [[0x1d5fd0, 0, 1, 0.45], [0x3b9dff, 0.05, 0.8, 0.6], [0xbfe3ff, 0.08, 0.6, 0.85], [0xffffff, 0.12, 0.42, 1]],
       marks: 6,         // most struck bodies that get a cut mark and sparks
       markLen: 26, markWidth: 5,   // px, half the mark's length and thickness
       markCrit: 1.35,   // × the mark's length on a crit
@@ -875,9 +907,41 @@ const CONFIG = {
       markFade: 1.5,    // how a mark thins out (exponent)
       markTilt: 0.5, markSpread: 0.25,   // rad a mark leans off the radial cut, and the difference between neighbours
       markCore: 0.5,    // white heart of a mark, × its thickness
-      sparks: 5, sparkColor: 0xffa630,
+      sparks: 5, sparkColor: 0x9fd4ff,
     },
+    crescent: { steps: 14, taper: 0.7 },   // Feel.crescent: steps along its curve, how it thins at the ends (exponent)
+    // Lightning (Feel.bolt): px between kinks, px a kink strays, the fork's reach, layers [px, alpha] (the last is white).
+    bolt: { ms: 200, step: 28, jag: 22, forkX: 60, forkY: [14, 22], layers: [[7, 0.25], [3, 0.85], [1.5, 1]] },
+    // The dash's shock front (Feel.arc): start radius, then thickness and alpha of the front and of its white core.
+    arc: { ms: 220, from: 0.7, thick: 0.22, alpha: 0.45, core: 0.07, coreAlpha: 0.8 },
+    // Ciclone de Plasma (Feel.whirl): rad/s, s to fade in and out, blade layers [colour (null: the side's), radius, rad long,
+    // thickness, alpha] (shares of the reach), and the inner blades turning the other way.
+    whirl: {
+      spin: 13, fadeIn: 0.12, fadeOut: 0.25, blades: 3,
+      layers: [[null, 1, 1.5, 0.24, 0.2], [0x9fd4ff, 0.97, 0.95, 0.1, 0.4], [0xffffff, 0.95, 0.5, 0.05, 0.9]],
+      inner: { spin: 1.3, r: 0.55, len: 0.9, thick: 0.08, alpha: 0.3 },
+    },
+    // An impact (Feel.blast): white flash, shards and chunks of ground.
+    blast: {
+      ms: 380, flash: { time: 0.35, alpha: 0.55, r: 0.4, max: 60 },
+      shards: { n: 8, from: 0.75, len: 0.3, half: 4, alpha: 0.7 },
+      chunks: { per: 6, min: 10, max: 36, size: 3, hop: 4, alpha: 0.75 },
+      edge: 0.4,
+    },
+    // Bombardeio Orbital's falling slug (Feel.meteor): px it comes from, tail length and its layers [colour (null: the side's),
+    // half-width, share of the length, alpha], glow and rock radius, tumble (rad), shadow size (px).
+    meteor: {
+      from: [170, 460], tail: 130, layers: [[null, 24, 1, 0.3], [0x9fd4ff, 16, 0.75, 0.5], [0xffffff, 8, 0.5, 0.8]],
+      flicker: 0.1, glow: 28, glowAlpha: 0.35, rock: 17, tumble: 5, core: 7, shadow: [90, 54], shadowAlpha: 0.3,
+    },
+    allyFx: 0.35,       // × the opacity of every effect that is neither the local hero's nor an enemy's (Feel.seen); no shake or hitstop
+    allyShot: 0.5,      // the same for their shots
+    burst: 0.5,         // × the particles every burst asks for
+    ring: { alpha: 0.5, width: 3 },     // most a ring may show
+    textRepeat: 0.7, textNear: 140,     // the same floating text within this many s and px shows once
     damageNumberPool: 70,
+    numberMerge: 0.35,  // s the hits of one hero on one target add up in one damage number...
+    numberNear: 44,     // ...and on other targets within this many px of it
   },
 
   score: {

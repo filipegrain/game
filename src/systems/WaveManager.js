@@ -249,8 +249,10 @@ class WaveManager {
     }
     this.nextIn = CONFIG.waves.clearDelay;
     for (const p of sc.players) {
-      if (this.curHadBoss && p.relics) p.relics.grant();
-      p.levelUp();
+      Feel.as(p.hero.id, () => {
+        if (this.curHadBoss && p.relics) p.relics.grant();
+        p.levelUp();
+      });
     }
   }
 

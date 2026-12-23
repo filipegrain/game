@@ -51,6 +51,6 @@ const Commands = {
     const c = m && typeof m.c === 'string' && Object.hasOwn(this.table, m.c) && this.table[m.c];
     if (!player || !c) return undefined;
     for (const k in c.args) if (!c.args[k](m[k])) return undefined;
-    return c.run(scene, player, m);
+    return Feel.as(player.hero.id, () => c.run(scene, player, m));   // its effects are that player's
   },
 };

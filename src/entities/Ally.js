@@ -117,7 +117,7 @@ class Ally extends Unit {
     this.playAttack();
     if (this.def.ranged) {
       this.scene.spawnProjectile({
-        x: this.x, y: this.y, target: t, speed: this.def.projSpeed, color: 0xbfe0ff, kind: 'arrow',
+        x: this.x, y: this.y, target: t, speed: this.def.projSpeed, kind: 'arrow',
         onHit: (p, tgt) => { if (tgt) Combat.dealDamage(tgt, this.damage, { source: this }); },
       });
     } else {

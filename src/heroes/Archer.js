@@ -26,7 +26,7 @@ class ArcherKit extends HeroKit {
     const extras = Combat.enemiesInRadius(t.x, t.y, d.multiRange).filter(e => e !== t).slice(0, d.multi);
     for (const e of extras) {
       const dir = { x: e.x - h.x, y: e.y - h.y }, l = Math.hypot(dir.x, dir.y) || 1;
-      this.arrow(d, { x: dir.x / l, y: dir.y / l }, d.multiSpeed, d.multiDist, dmg * d.multiMul, { color: 0xfde047, pierce: d.multiPierce || 0 });
+      this.arrow(d, { x: dir.x / l, y: dir.y / l }, d.multiSpeed, d.multiDist, dmg * d.multiMul, { pierce: d.multiPierce || 0 });
     }
   }
 
@@ -47,7 +47,7 @@ class ArcherKit extends HeroKit {
     const h = this.hero;
     return this.scene.spawnProjectile(Object.assign({
       x: h.x + dir.x * 14, y: h.y + dir.y * 14, dir, speed, maxDist: range, hitTeam: 'enemy',
-      color: opts.color || 0xfacc15, kind: 'arrow', radius: def.width ? def.width / 2 : 5,
+      kind: 'arrow', radius: def.width ? def.width / 2 : 5,
       onHit: (p, e) => this.hit(e, dmg, def),
     }, opts));
   }
@@ -93,7 +93,7 @@ class ArcherKit extends HeroKit {
       const fr = z.r * def.finaleRadius;
       this.areaHit(z.x, z.y, fr, this.hero.skillDamage(def.dps) * def.finaleMul, def,
         { knock: def.finaleKnock });
-      Feel.ring(z.x, z.y, fr, 0xfacc15, { from: 8, duration: 360, width: 9, fill: true });
+      Feel.blast(z.x, z.y, fr, Area.ally, 460);
       Feel.shake(0.01, 200);
       Sfx.play('explode');
     };
@@ -103,29 +103,14 @@ class ArcherKit extends HeroKit {
         if (e.alive) e.applySlow(def.slow, def.tick + 0.2);
       }
       Sfx.play('arrow');
-    }, (g, z, fade) => {
-      g.fillStyle(0xa3e635, 0.1 * fade); g.fillCircle(z.x, z.y, z.r);
-      g.lineStyle(2, 0xa3e635, 0.5 * fade); g.strokeCircle(z.x, z.y, z.r);
-      g.lineStyle(2, 0xfacc15, 0.9 * fade);
-      const t = this.scene.stats.time;
-      for (let i = 0; i < 9; i++) {
-        const ph = (t * 3.1 + i * 0.73) % 1;
-        const a = i * 2.39996 + Math.floor(t * 3.1 + i * 0.73) * 1.1;
-        const rr = Math.sqrt(ph) * z.r;
-        const ax = z.x + Math.cos(a) * rr, ay = z.y + Math.sin(a) * rr;
-        g.lineBetween(ax - 4, ay - 14, ax, ay);
-      }
-    }, 7, hooks);
+    }, 'rain', hooks);
     if (def.twin) {   // tier II: a second rain chases the nearest enemy
       const tr = this.zone(c.x, c.y, r * def.twinRadius, h.skillDuration(def.duration), def.tick, (z) => {
         for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) {
           z.hit(e, dmg * def.twinMul, def);
           if (e.alive) e.applySlow(def.slow, def.tick + 0.2);
         }
-      }, (g, z, fade) => {
-        g.fillStyle(0xa3e635, 0.08 * fade); g.fillCircle(z.x, z.y, z.r);
-        g.lineStyle(2, 0xa3e635, 0.45 * fade); g.strokeCircle(z.x, z.y, z.r);
-      }, 7, { step: (z, dt) => {   // it crawls after prey
+      }, 'rain', { step: (z, dt) => {   // it crawls after prey
         const t = Combat.closestEnemyCenter(z.x, z.y, def.twinChase);
         if (!t) return;
         const dx = t.x - z.x, dy = t.y - z.y, d = Math.hypot(dx, dy) || 1, move = Math.min(d, def.twinSpeed * dt);
@@ -141,18 +126,14 @@ class ArcherKit extends HeroKit {
     const h = this.hero, c = this.clampToRange(x, y, def.range);
     const p = this.scene.pathing.nearestWalkable(c.x, c.y, 6);
     if (this.traps.length >= def.max) this.traps[0].dead = true;
-    const trap = { x: p.x, y: p.y, arm: def.arm, life: def.life, dead: false, g: this.scene.headless ? null : this.scene.add.graphics().setDepth(6) };
+    const trap = { x: p.x, y: p.y, r: 12, look: 'mine', off: true, arm: def.arm, life: def.life, dead: false, g: this.scene.headless ? null : this.scene.add.graphics() };
     trap.update = (dt) => {
       if (trap.dead) return this.dropTrap(trap);
       trap.arm -= dt; trap.life -= dt;
       if (trap.life <= 0) return this.dropTrap(trap);
-      const g = trap.g, armed = trap.arm <= 0;
-      if (g) {
-        g.clear();
-        g.fillStyle(0x3f2a1a, 1); g.fillCircle(trap.x, trap.y, 10);
-        g.lineStyle(2, 0xf97316, armed ? 0.6 + 0.4 * Math.sin(this.scene.stats.time * 8) : 0.3); g.strokeCircle(trap.x, trap.y, 10);
-        g.fillStyle(armed ? 0xf97316 : 0x6b7280, 1); g.fillCircle(trap.x, trap.y, 3);
-      }
+      const armed = trap.arm <= 0;
+      trap.off = !armed;
+      this.paint(trap);
       if (!armed) return true;
       const trig = Combat.enemiesInRadius(trap.x, trap.y, def.trigger);
       if (!trig.length) return true;
@@ -173,8 +154,7 @@ class ArcherKit extends HeroKit {
         if (def.markVuln) e.applyMark(def.markVuln, h.skillDuration(def.markTime || 4));
       }
     }
-    Feel.ring(trap.x, trap.y, r, 0xf97316, { duration: 320, width: 7, fill: true });
-    Feel.burst(trap.x, trap.y, 0xf97316, 18);
+    Feel.blast(trap.x, trap.y, r, Area.ally);
     Feel.shake(0.008, 140);
     Sfx.play('explode');
     if (def.cluster) {   // tier II: bomblets scatter
@@ -183,8 +163,7 @@ class ArcherKit extends HeroKit {
         this.scene.later(def.clusterDelay, () => {
           const bx = trap.x + Math.cos(a) * def.clusterOffset, by = trap.y + Math.sin(a) * def.clusterOffset;
           this.areaHit(bx, by, h.skillRadius(def.clusterRadius), dmg * def.clusterMul, def, { stun: root * 0.5 });
-          Feel.ring(bx, by, h.skillRadius(def.clusterRadius), 0xf97316, { from: 4, duration: 260, width: 5, fill: true });
-          Feel.burst(bx, by, 0xf97316, 8);
+          Feel.blast(bx, by, h.skillRadius(def.clusterRadius), Area.ally, 300);
           Sfx.play('explode');
         });
       }
@@ -200,10 +179,7 @@ class ArcherKit extends HeroKit {
       const burn = h.skillDamage(def.scorchDps) * 0.5;
       this.zone(trap.x, trap.y, r * 0.9, h.skillDuration(def.scorchTime), 0.5, (z) => {
         for (const e of Combat.enemiesInRadius(z.x, z.y, z.r)) z.hit(e, burn, def, { color: '#fdba74', elem: 'burn' });
-      }, (g, z, fade) => {
-        g.fillStyle(0x5a2a1a, 0.4 * fade); g.fillCircle(z.x, z.y, z.r);
-        g.fillStyle(0xff7a2a, 0.15 * fade); g.fillCircle(z.x, z.y, z.r * 0.7);
-      }, 5);
+      }, 'embers');
     }
   }
 
@@ -219,7 +195,7 @@ class ArcherKit extends HeroKit {
     this.rapidT = t;
     this.rapidAuraT = 0;
     this.rapidDef = def;
-    Feel.ring(h.x, h.y, 50, 0xfde047, { from: 10, duration: 300, width: 4 });
+    Feel.ring(h.x, h.y, def.auraRadius ? h.skillRadius(def.auraRadius) : 50, Area.ally, { from: 10, duration: 450 });
     Sfx.play('ready');
   }
 
@@ -238,7 +214,6 @@ class ArcherKit extends HeroKit {
             if (d.allyAtkSpeed) u.applyAtkSpeed(d.allyAtkSpeed, d.auraLinger, 'rapidAura');
             if (d.allyArmor) u.applyArmor(d.allyArmor, d.auraLinger);
           }
-          Feel.ring(h.x, h.y, ar, 0xfde047, { from: ar * 0.85, duration: 320, width: 2 });
         }
       }
     }

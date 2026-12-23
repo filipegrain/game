@@ -187,13 +187,27 @@ function shapePoints(shape, r) {
 // ------------------------------------------------------------------ FEEL (per GameScene)
 const Feel = {
   scene: null,
+  // Whose doing the effects being made are: a hero's id, 0 for the team's (structures, creeps), null for an enemy's or
+  // nobody's. Set around updates, casts, timers and impacts; a room sends the changes along ('q').
+  owner: null,
+  // Opacity of an effect made now: the local hero's and red warnings in full, the rest of the team's low.
+  seen(color) { return this.low(this.owner) && color !== CONFIG.view.area.enemy ? CONFIG.feel.allyFx : 1; },
+  low(owner) { return owner != null && !!this.scene && owner !== this.scene.me.hero.id; },
+  // Runs fn as `owner`'s doing.
+  as(owner, fn) {
+    const was = this.owner;
+    this.owner = owner;
+    try { return fn(); } finally { this.owner = was; }
+  },
   enabled: true,      // false while the balance simulation runs: no particles, numbers, shake or hitstop
   emitters: {},
   numbers: [],
   init(scene) {
     this.scene = scene;
     this.emitters = {};
+    this.owner = null;
     this.numbers = [];
+    this.texts = [];
     this.shaken = { power: 0, until: 0 };
     if (!this.enabled || scene.headless) return;   // sim/server: no damage-number pool or particle texture
     if (!scene.textures.exists('px')) {
@@ -224,29 +238,38 @@ const Feel = {
   burst(x, y, color, count = 10) {
     if (!this.enabled) return;
     if (!this.scene) return;
-    this.emitter(color).explode(count, x, y);
+    this.emitter(color).explode(Math.max(1, Math.round(count * CONFIG.feel.burst * this.seen(color))), x, y);
   },
 
+  // opts.by: id of the hero that dealt or took it. Only the local hero's numbers show, and its hits on one target (opts.on) or
+  // on bodies packed together, within CONFIG.feel.numberMerge s, add up in one number instead of piling up.
   damageNumber(x, y, amount, opts = {}) {
-    if (!this.enabled) return;
+    if (!this.enabled || opts.by !== this.scene.me.hero.id) return;
+    const F = CONFIG.feel, now = this.scene.time.now, crit = !!opts.crit;
+    const open = crit ? null : this.numbers.find(n => n.busy && !n.crit && n.tone === opts.color && now - n.at < F.numberMerge * 1000
+      && (n.on === opts.on || Math.hypot(n.gx - x, n.gy - y) < F.numberNear));
+    if (open) { open.sum += amount; open.setText(String(open.sum)); return; }
     const t = this.numbers.find(n => !n.busy);
     if (!t) return;
-    t.busy = true;
-    const crit = !!opts.crit;
+    Object.assign(t, { busy: true, gx: x, gy: y, on: opts.on, tone: opts.color, at: now, sum: amount, crit });
     t.setText(crit ? amount + '!' : String(amount));
-    t.setFontSize(crit ? 22 : (opts.small ? 12 : 15));
+    t.setFontSize(crit ? 20 : 14);
     t.setColor(opts.color || (crit ? '#ffd23f' : '#ffffff'));
-    t.setPosition(x + Phaser.Math.Between(-8, 8), y).setVisible(true).setAlpha(1).setScale(crit ? 1.4 : 1);
+    t.setPosition(x + Phaser.Math.Between(-8, 8), y).setVisible(true).setAlpha(1).setScale(crit ? 1.3 : 1);
     this.scene.tweens.add({
-      targets: t, y: y - (crit ? 46 : 32), alpha: 0, scale: 1, duration: crit ? 800 : 600, ease: 'Cubic.easeOut',
+      targets: t, y: y - (crit ? 46 : 32), alpha: 0, scale: 1, duration: crit ? 800 : 650, ease: 'Cubic.easeOut',
       onComplete: () => { t.setVisible(false); t.busy = false; },
     });
   },
 
   floatText(x, y, text, color = '#ffffff', size = 16, dur = 900) {
     if (!this.enabled) return;
+    const F = CONFIG.feel, now = this.scene.time.now;   // a combo set off by a whole pack says so once
+    this.texts = this.texts.filter(o => now - o.at < F.textRepeat * 1000);
+    if (this.texts.some(o => o.text === text && Math.hypot(o.x - x, o.y - y) < F.textNear)) return;
+    this.texts.push({ x, y, text, at: now });
     const t = this.scene.add.text(x, y, text, { fontFamily: 'Arial Black, Arial', fontSize: size + 'px', color, stroke: '#000', strokeThickness: 4 })
-      .setOrigin(0.5).setDepth(62);
+      .setOrigin(0.5).setDepth(62).setAlpha(this.seen());
     this.scene.tweens.add({ targets: t, y: y - 40, alpha: 0, duration: dur, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
   },
 
@@ -255,7 +278,7 @@ const Feel = {
   // horde's hits don't add up to one long tremor.
   shake(intensity = 0.005, duration = 120) {
     if (!this.enabled) return;
-    if (!Settings.data.shake || !this.scene) return;
+    if (!Settings.data.shake || !this.scene || this.low(this.owner)) return;
     const S = CONFIG.feel.shake, cam = this.scene.cameras.main, now = this.scene.time.now;
     const power = Math.min(S.max, intensity * S.mul), ms = duration * S.time;
     if (power <= 0 || (now < this.shaken.until && power < this.shaken.power * S.override)) return;
@@ -267,8 +290,7 @@ const Feel = {
   },
 
   hitstop(seconds) {
-    if (!this.enabled) return;
-    if (!this.scene) return;
+    if (!this.enabled || !this.scene || this.low(this.owner)) return;
     this.scene.hitstop = Math.max(this.scene.hitstop || 0, seconds);
   },
 
@@ -278,11 +300,10 @@ const Feel = {
     g.setPosition(x, y);
     const dur = opts.duration || 350;
     const from = opts.from == null ? radius * 0.3 : opts.from;
-    const width = opts.width || 4;
-    const state = { r: from, a: opts.alpha || 0.9 };
+    const R = CONFIG.feel.ring, width = Math.min(R.width, opts.width || R.width);
+    const state = { r: from, a: (opts.alpha || R.alpha) * this.seen(color) };
     const draw = () => {
       g.clear();
-      if (opts.fill) { g.fillStyle(color, state.a * 0.25); g.fillCircle(0, 0, state.r); }
       g.lineStyle(width, color, state.a); g.strokeCircle(0, 0, state.r);
     };
     draw();
@@ -290,32 +311,119 @@ const Feel = {
   },
 
   clickRing(x, y, color) {
-    this.ring(x, y, 4, color, { from: 18, duration: 260, width: 2.5, depth: 5 });
+    this.ring(x, y, 4, color, { from: 18, duration: 260, width: 2.5, depth: 5, alpha: 0.9 });
   },
 
-  // Stormcaller chain bolt: body to body between two units.
-  bolt(a, b, color, dur = 140) {
+  // Lightning from body to body: a jagged glow with a white core and a fork.
+  bolt(a, b, color, dur = CONFIG.feel.bolt.ms) {
     if (!this.enabled) return;
-    const g = this.scene.add.graphics().setDepth(36), ay = bodyY(a), by = bodyY(b);
-    g.lineStyle(3, color, 0.75); g.lineBetween(a.x, ay, b.x, by);
-    g.lineStyle(1.5, 0xffffff, 0.9); g.lineBetween(a.x, ay, b.x, by);
-    this.scene.tweens.add({ targets: g, alpha: 0, duration: dur, onComplete: () => g.destroy() });
+    const B = CONFIG.feel.bolt, low = this.seen(color), ay = bodyY(a), by = bodyY(b), dx = b.x - a.x, dy = by - ay, len = Math.hypot(dx, dy) || 1;
+    const g = this.scene.add.graphics().setDepth(36), n = Math.max(3, Math.round(len / B.step)), pts = [{ x: a.x, y: ay }];
+    for (let i = 1; i < n; i++) {
+      const k = i / n, j = (Math.random() - 0.5) * B.jag;
+      pts.push({ x: a.x + dx * k - dy / len * j, y: ay + dy * k + dx / len * j });
+    }
+    pts.push({ x: b.x, y: by });
+    const f = pts[Math.floor(n / 2)], fork = { x: f.x + (Math.random() - 0.5) * B.forkX, y: f.y + B.forkY[0] + Math.random() * B.forkY[1] };
+    B.layers.forEach(([w, alpha], i) => {
+      g.lineStyle(w, i === B.layers.length - 1 ? 0xffffff : color, alpha * low); g.strokePoints(pts, false);
+      if (i) g.lineBetween(f.x, f.y, fork.x, fork.y);   // the glow does not fork
+    });
+    this.scene.tweens.add({ targets: g, alpha: 0, duration: dur, ease: 'Quad.easeIn', onComplete: () => g.destroy() });
   },
 
-  arc(x, y, radius, angle, arcRad, color, duration = 220) {
+  // A crescent of outer radius r from angle `from` to `to`, thickest in the middle.
+  crescent(g, x, y, r, from, to, thick, color, alpha) {
+    const C = CONFIG.feel.crescent, N = C.steps, out = [], inn = [];
+    for (let i = 0; i <= N; i++) {
+      const k = i / N, a = from + (to - from) * k, w = thick * Math.max(0, Math.sin(k * Math.PI)) ** C.taper;
+      out.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r });
+      inn.unshift({ x: x + Math.cos(a) * (r - w), y: y + Math.sin(a) * (r - w) });
+    }
+    g.fillStyle(color, alpha); g.fillPoints([...out, ...inn], true);
+  },
+
+  // A shock front facing `angle` (the warrior's dash pushing the air ahead of it).
+  arc(x, y, radius, angle, arcRad, color, duration = CONFIG.feel.arc.ms) {
     if (!this.enabled) return;
-    const g = this.scene.add.graphics().setDepth(34).setPosition(x, y);
-    const state = { a: 0.75, r: radius * 0.6 };
+    const A = CONFIG.feel.arc, g = this.scene.add.graphics().setDepth(34).setPosition(x, y).setAlpha(this.seen(color)), state = { p: 0 };
     const draw = () => {
+      const r = radius * (A.from + (1 - A.from) * state.p), a = 1 - state.p;
       g.clear();
-      g.fillStyle(color, state.a * 0.45);
-      g.slice(0, 0, state.r, angle - arcRad / 2, angle + arcRad / 2, false);
-      g.fillPath();
-      g.lineStyle(4, 0xffffff, state.a);
-      g.beginPath(); g.arc(0, 0, state.r, angle - arcRad / 2, angle + arcRad / 2, false); g.strokePath();
+      this.crescent(g, 0, 0, r, angle - arcRad / 2, angle + arcRad / 2, radius * A.thick, color, A.alpha * a);
+      this.crescent(g, 0, 0, r, angle - arcRad / 2.6, angle + arcRad / 2.6, radius * A.core, 0xffffff, A.coreAlpha * a);
     };
     draw();
-    this.scene.tweens.add({ targets: state, a: 0, r: radius, duration, ease: 'Quad.easeOut', onUpdate: draw, onComplete: () => g.destroy() });
+    this.scene.tweens.add({ targets: state, p: 1, duration, ease: 'Quad.easeOut', onUpdate: draw, onComplete: () => g.destroy() });
+  },
+
+  // Plasma blades turning round hero `h` for `time` s (Ciclone de Plasma).
+  whirl(h, r, time, color) {
+    if (!this.enabled || !h) return;
+    const W = CONFIG.feel.whirl, I = W.inner, g = this.scene.add.graphics().setDepth(34).setAlpha(this.seen(color)), state = { t: 0 };
+    const tw = this.scene.tweens.add({
+      targets: state, t: time, duration: time * 1000,
+      onUpdate: () => {
+        if (!h.alive) { tw.stop(); g.destroy(); return; }
+        const fade = Math.min(1, state.t / W.fadeIn, (time - state.t) / W.fadeOut);
+        g.clear(); g.setPosition(h.x, h.y);
+        for (let i = 0; i < W.blades; i++) {
+          const s = state.t * W.spin + i * Math.PI * 2 / W.blades;
+          for (const [c, at, len, thick, alpha] of W.layers) this.crescent(g, 0, 0, r * at, s - len, s, r * thick, c == null ? color : c, alpha * fade);
+          this.crescent(g, 0, 0, r * I.r, -s * I.spin - I.len, -s * I.spin, r * I.thick, CONFIG.view.area.allyMid, I.alpha * fade);
+        }
+      },
+      onComplete: () => g.destroy(),
+    });
+  },
+
+  // An impact filling radius r: a short white flash, shards thrown outward and chunks of ground rolling to the edge.
+  blast(x, y, r, color, duration = CONFIG.feel.blast.ms) {
+    if (!this.enabled) return;
+    const { flash: F, shards: S, chunks: C, edge } = CONFIG.feel.blast;
+    const g = this.scene.add.graphics().setDepth(35).setPosition(x, y).setAlpha(this.seen(color)), state = { p: 0 };
+    const n = Math.max(C.min, Math.min(C.max, Math.round(r / C.per))), seed = Math.random() * 6;
+    const draw = () => {
+      const p = state.p, out = 1 - (1 - p) ** 3, a = 1 - p;
+      g.clear();
+      if (p < F.time) { g.fillStyle(0xffffff, F.alpha * (1 - p / F.time)); g.fillCircle(0, 0, Math.min(F.max, r * F.r) * (0.6 + p)); }
+      for (let i = 0; i < S.n; i++) {
+        const t = seed + i * Math.PI * 2 / S.n, c = Math.cos(t), s = Math.sin(t), d0 = r * S.from * out, d1 = Math.min(r, d0 + r * S.len * a), w = S.half * a;
+        g.fillStyle(color, S.alpha * a); g.fillTriangle(c * d0 - s * w, s * d0 + c * w, c * d0 + s * w, s * d0 - c * w, c * d1, s * d1);
+      }
+      for (let i = 0; i < n; i++) {   // three sizes, four hop heights
+        const t = seed + i / n * Math.PI * 2, d = r * (0.86 + 0.14 * Math.sin(i * 5.3)) * out, q = (C.size + (i % 3) * 2) * (0.4 + 0.6 * a), hop = Math.sin(p * Math.PI) * C.hop * (1 + i % 4);
+        g.fillStyle(i % 3 ? color : 0xffffff, C.alpha * a); g.fillRect(Math.cos(t) * d - q / 2, Math.sin(t) * d - q / 2 - hop, q, q);
+      }
+      g.lineStyle(CONFIG.view.area.line, color, edge * a); g.strokeCircle(0, 0, r * out);
+    };
+    draw();
+    this.scene.tweens.add({ targets: state, p: 1, duration, onUpdate: draw, onComplete: () => g.destroy() });
+  },
+
+  // An orbital round falling on (x, y), landing in `time` s: the marked area, its shadow and the burning slug.
+  meteor(x, y, r, time) {
+    if (!this.enabled) return;
+    const M = CONFIG.feel.meteor, V = CONFIG.view.area, low = this.seen(), state = { p: 0 };
+    const ground = this.scene.add.graphics().setDepth(V.depth).setAlpha(low), g = this.scene.add.graphics().setDepth(38).setAlpha(low);
+    const [fx, fy] = M.from, far = Math.hypot(fx, fy), ux = fx / far, uy = -fy / far;   // back along its fall
+    const draw = () => {
+      const p = state.p, up = 1 - p * p, bx = x + fx * up, by = y - fy * up;
+      ground.clear(); Area.circle(ground, false, x, y, r, { prog: p });
+      ground.fillStyle(0x000000, M.shadowAlpha * p); ground.fillEllipse(x, y, M.shadow[0] * p, M.shadow[1] * p);
+      g.clear();
+      for (const [col, w, share, a] of M.layers) {
+        const f = M.tail * share * (1 - M.flicker + M.flicker * Math.sin(p * 60));
+        g.fillStyle(col == null ? V.ally : col, a); g.fillTriangle(bx + uy * w, by - ux * w, bx - uy * w, by + ux * w, bx + ux * f, by + uy * f);
+      }
+      g.fillStyle(V.ally, M.glowAlpha); g.fillCircle(bx, by, M.glow);
+      const rock = [];
+      for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + p * M.tumble, q = M.rock + i % 3 * 3; rock.push({ x: bx + Math.cos(a) * q, y: by + Math.sin(a) * q }); }
+      g.fillStyle(V.casing, 1); g.fillPoints(rock, true);
+      g.fillStyle(V.allyCore, 1); g.fillCircle(bx - 3, by + 6, M.core);
+    };
+    draw();
+    this.scene.tweens.add({ targets: state, p: 1, duration: time * 1000, onUpdate: draw, onComplete: () => { g.destroy(); ground.destroy(); } });
   },
 
   // The warrior's cleave on the ground: a plasma crescent as wide as the cone it hits, sweeping the way hero `h`'s sprite
@@ -323,7 +431,7 @@ const Feel = {
   slash(h, radius, arcRad, crit, hits = []) {
     if (!this.enabled || !this.scene || !h) return;
     const S = CONFIG.feel.slash, a = h.facing, s = h.sprite, dir = s ? s.swingDir() : 1, from = a - dir * arcRad / 2;
-    const g = this.scene.add.graphics().setDepth(S.depth).setPosition(h.x, h.y);
+    const g = this.scene.add.graphics().setDepth(S.depth).setPosition(h.x, h.y).setAlpha(this.seen());
     const marks = hits.slice(0, S.marks).map(([x, y], i) => ({ x: x - h.x, y: y - h.y, a: a + dir * (Math.PI / 2 + S.markTilt) + (i % 3 - 1) * S.markSpread }));
     const layers = crit ? S.critLayers : S.layers, N = S.segments, state = { p: 0 };
     const draw = () => {
@@ -390,8 +498,7 @@ const Feel = {
         onComplete: () => s.destroy(),
       });
     }
-    this.ring(x, y, 92, 0xffa630, { from: 10, duration: 380, width: 6, fill: true });
-    this.ring(x, y, 64, color, { from: 6, duration: 280, width: 3 });
+    this.ring(x, y, 92, 0xffa630, { from: 10, duration: 380 });
     this.burst(x, y - 16, 0xff7a1a, 24);
     this.burst(x, y - 16, color, 16);
     this.shake(0.011, 320);

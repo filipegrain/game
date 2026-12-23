@@ -68,7 +68,7 @@ class MapEvents {
       const inside = sc.heroes.some(h => h.alive && Math.hypot(h.x - a.x, h.y - a.y) <= a.r);
       if (inside) a.prog = Math.min(1, a.prog + dt / def.holdTime);
       if (a.prog >= 1) {
-        this.complete('Cápsula resgatada! +' + def.gold + ' CR e 1 Módulo extra!', def.color, () => {
+        this.complete('Cápsula resgatada! +' + def.gold + ' CR e 1 Módulo extra!', () => {
           for (const p of sc.players) {
             p.economy.addShare(def.gold, a.x, a.y - 20, 'wave');
             p.picks.grant();
@@ -97,7 +97,7 @@ class MapEvents {
     const a = this.active, sc = this.scene;
     if (!a || a.type !== 'carrier' || a.unit !== e) return;
     const C = CONFIG.events.carrier;
-    this.complete(`Portador Dourado abatido! +${C.freeRerolls} Sorteios Grátis e +${C.gold} CR!`, C.color, () => {
+    this.complete(`Portador Dourado abatido! +${C.freeRerolls} Sorteios Grátis e +${C.gold} CR!`, () => {
       for (const p of sc.players) {
         p.economy.addShare(C.gold, e.x, e.y - 20, 'bounty');
         p.picks.freeRerolls = (p.picks.freeRerolls || 0) + C.freeRerolls;
@@ -110,7 +110,7 @@ class MapEvents {
     if (!a) return;
     if (a.type === 'battery' && a.tower && a.tower.alive) {
       const B = CONFIG.events.battery;
-      this.complete('Bateria protegida! Estruturas +15% dano permanente e reparadas!', B.color, () => {
+      this.complete('Bateria protegida! Estruturas +15% dano permanente e reparadas!', () => {
         sc.structureDmgMul = (sc.structureDmgMul || 1) + B.rewardMul;
         for (const t of sc.towers) if (t.alive) t.hp = t.maxHp;
         for (const b of sc.buildings) if (b.alive) b.hp = b.maxHp;
@@ -120,14 +120,13 @@ class MapEvents {
     }
   }
 
-  complete(msg, color, fn) {
+  complete(msg, fn) {
     const sc = this.scene, a = this.active, type = a && a.type;
     this.active = null;
     sc.stats.eventsCompleted = (sc.stats.eventsCompleted || 0) + 1;
     fn();
     if (a) {
-      Feel.ring(a.x, a.y, a.r + 30, color, { from: 10, duration: 420, width: 6, fill: true });
-      Feel.burst(a.x, a.y, color, 22);
+      Feel.blast(a.x, a.y, a.r + 30, Area.ally);
     }
     Sfx.play('levelup');
     sc.events.emit('notice', msg);
@@ -163,18 +162,16 @@ class MapEvents {
     const def = CONFIG.events[a.type], col = def ? def.color : 0x38bdf8;
     const pulse = 0.65 + 0.35 * Math.sin(this.scene.stats.time * 5);
     if (a.type === 'supply') {
-      g.fillStyle(col, 0.14 * pulse); g.fillCircle(a.x, a.y, a.r);
-      g.lineStyle(3, col, 0.85 * pulse); g.strokeCircle(a.x, a.y, a.r);
+      Area.circle(g, false, a.x, a.y, a.r, { prog: pulse });
       if (a.prog > 0) {
-        g.lineStyle(5, 0xffd23f, 0.95);
+        g.lineStyle(4, 0xffd23f, 0.85);
         g.beginPath();
         g.arc(a.x, a.y, a.r - 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * a.prog, false);
         g.strokePath();
       }
       g.fillStyle(0xffffff, 0.9); g.fillRect(a.x - 8, a.y - 8, 16, 16);
     } else if (a.type === 'battery') {
-      g.lineStyle(3, col, 0.9 * pulse); g.strokeCircle(a.x, a.y, a.r);
-      g.lineStyle(1.5, 0xffffff, 0.5); g.strokeCircle(a.x, a.y, a.r + 6);
+      g.lineStyle(2, col, 0.6 * pulse); g.strokeCircle(a.x, a.y, a.r);
     } else if (a.type === 'carrier') {
       g.lineStyle(2.5, col, 0.9 * pulse); g.strokeCircle(a.x, a.y, 24);
     }

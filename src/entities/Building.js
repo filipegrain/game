@@ -159,12 +159,12 @@ class Building extends Structure {
         const dx = target.x - this.x, dy = target.y - this.y, l = Math.hypot(dx, dy) || 1;
         sc.spawnProjectile({
           x: this.x, y: this.y, launchHeight: this.muzzle, dir: { x: dx / l, y: dy / l }, speed: d.projSpeed * 1.2,
-          maxDist: this.range + 40, hitTeam: 'enemy', color: sp.color, kind: 'bolt', radius: 4, pierce: sp.pierce,
+          maxDist: this.range + 40, hitTeam: 'enemy', kind: 'bolt', radius: 4, pierce: sp.pierce,
           onHit: (p, t) => { if (t) Combat.dealDamage(t, dmg, { source: this }); },
         });
       } else {
         sc.spawnProjectile({
-          x: this.x, y: this.y, launchHeight: this.muzzle, target, speed: d.projSpeed, color: sp ? sp.color : 0xfef08a, kind: 'bolt',
+          x: this.x, y: this.y, launchHeight: this.muzzle, target, speed: d.projSpeed, kind: 'bolt',
           onHit: (p, t) => {
             if (!t) return;
             const mul = sp && sp.bossMul && (t.isBoss || (t.elite && t.elite.lt)) ? sp.bossMul : 1;
@@ -178,7 +178,7 @@ class Building extends Structure {
       const tx = target.x + target.vx * lead * 0.8, ty = target.y + target.vy * lead * 0.8;
       const aoe = d.aoe + (sp && sp.aoeBonus || 0);
       sc.spawnProjectile({
-        x: this.x, y: this.y, launchHeight: this.muzzle, tx, ty, speed: d.projSpeed, color: sp ? sp.color : 0x222222, kind: 'ball', radius: 6,
+        x: this.x, y: this.y, launchHeight: this.muzzle, tx, ty, speed: d.projSpeed, kind: 'ball', radius: 6,
         onHit: (p, t, x, y) => {
           for (const e of Combat.enemiesInRadius(x, y, aoe)) {
             const mul = sp && sp.shieldMul && e.shieldHp > 0 ? sp.shieldMul : 1;
@@ -190,27 +190,22 @@ class Building extends Structure {
           }
           if (sp && sp.burnDps && sc.zoneEffects) {
             const zDmg = sp.burnDps * this.keepMul * 0.5, zr = aoe * 0.8;
-            const g = sc.headless ? null : sc.add.graphics().setDepth(5);
+            const g = sc.headless ? null : sc.add.graphics();
             const ze = {
-              x, y, r: zr, color: sp.color, left: sp.burnTime, tickT: 0, g,
+              x, y, r: zr, look: 'embers', left: sp.burnTime, tickT: 0, g,
               update: (dt) => {
                 ze.left -= dt; ze.tickT -= dt;
                 while (ze.tickT <= 0) {
                   ze.tickT += 0.5;
                   for (const e of Combat.enemiesInRadius(x, y, zr)) Combat.dealDamage(e, zDmg, { source: this, elem: 'burn', color: '#ff9a3c' });
                 }
-                if (g) {
-                  g.clear();
-                  const fade = Math.max(0, Math.min(1, ze.left / 0.5));
-                  g.fillStyle(0xff5030, 0.2 * fade); g.fillCircle(x, y, zr);
-                }
+                ZoneFx.paint(ze, sc.stats.time, 0);
                 return ze.left > 0;
               },
             };
             sc.zoneEffects.push(ze);
           }
-          Feel.ring(x, y, aoe, sp ? sp.color : 0xff9a3c, { duration: 280, fill: true });
-          Feel.burst(x, y, sp ? sp.color : 0xff9a3c, 10);
+          Feel.blast(x, y, aoe, Area.ally, 300);
           Feel.shake(0.003, 90);
           Sfx.play('cannon');
         },
@@ -219,7 +214,7 @@ class Building extends Structure {
       const aoe = d.aoe + (sp && sp.aoeBonus || 0);
       const doFreeze = sp && sp.freezeEvery && (this.shotCount % sp.freezeEvery === 0);
       sc.spawnProjectile({
-        x: this.x, y: this.y, launchHeight: this.muzzle, target, speed: d.projSpeed, color: sp ? sp.color : 0x5ee0ff, kind: 'ball', radius: 5,
+        x: this.x, y: this.y, launchHeight: this.muzzle, target, speed: d.projSpeed, kind: 'ball', radius: 5,
         onHit: (p, t, x, y) => {
           for (const e of Combat.enemiesInRadius(x, y, aoe)) {
             Combat.dealDamage(e, dmg, { source: this, color: '#9fe9ff' });
@@ -229,7 +224,7 @@ class Building extends Structure {
               if (doFreeze) e.applyStun(sp.freezeTime, true);
             }
           }
-          Feel.ring(x, y, aoe, sp ? sp.color : 0x5ee0ff, { duration: 250 });
+          Feel.ring(x, y, aoe, Area.ally, { duration: 250, width: 2 });
         },
       });
       Sfx.play('shoot');
@@ -261,7 +256,7 @@ class Building extends Structure {
     this.redraw();
     if (!this.body) Feel.popScale(this.gfx, 1.35, 120);
     Feel.burst(this.x, this.y, 0xffd23f, 12);
-    Feel.ring(this.x, this.y, 30, 0x7cf29a, { from: 12, duration: 320, width: 2 });
+    Feel.ring(this.x, this.y, 30, Area.ally, { from: 12, duration: 320, width: 2 });
   }
   sellValue() { return Math.floor(this.invested * CONFIG.buildings.sellRefund); }
 

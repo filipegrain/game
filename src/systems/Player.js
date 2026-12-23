@@ -67,8 +67,7 @@ class Player {
     h.recalcStats();
     if (h.alive) {
       h.hp = h.maxHp;
-      Feel.ring(h.x, h.y, 120, 0xffd23f, { from: 10, duration: 600, width: 6, fill: true });
-      Feel.ring(h.x, h.y, 70, 0xffffff, { from: 10, duration: 400, width: 3 });
+      Feel.ring(h.x, h.y, 90, 0xffd23f, { from: 10, duration: 600 });
       Feel.burst(h.x, h.y, 0xffd23f, 24);
       Feel.floatText(h.x, h.y - 40, 'LEVEL ' + h.level, '#ffd23f', 22, 1200);
       Feel.popScale(h.gfx, 1.5, 140);

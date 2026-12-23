@@ -381,7 +381,7 @@ class Hero extends Unit {
       const d = this.planPath(o.x, o.y);
       o.x = d.x; o.y = d.y;
     }
-    Feel.ring(this.x, this.y, J.landRing, J.color, { from: 6, duration: 260, width: 3 });
+    Feel.ring(this.x, this.y, J.landRing, Area.ally, { from: 6, duration: 260, width: 3 });
     Feel.burst(this.x, this.y, J.color, 8);
     Sfx.play('swoosh');
     this.syncGfx();
@@ -398,7 +398,9 @@ class Hero extends Unit {
 
   // The cast itself (GameScene.pressSkill turns key presses into it, through the `cast` command). A stunned, flying
   // or busy hero buffers it for skillBufferTime s.
-  tryCast(key, x, y, fromBuffer = false) {
+  tryCast(key, x, y, fromBuffer = false) { return Feel.as(this.id, () => this.castNow(key, x, y, fromBuffer)); }
+
+  castNow(key, x, y, fromBuffer) {
     if (!this.alive) return false;
     const def = this.skillDef(key);
     const ui = this.scene.events;
@@ -434,7 +436,7 @@ class Hero extends Unit {
     if (this.shieldCd > 0) return;
     this.shieldHp = Math.round(this.maxHp * this.stats.shield);
     this.shieldCd = this.shieldRechargeTime();
-    Feel.ring(this.x, this.y, 46, 0x93c5fd, { from: 6, duration: 300, width: 3 });
+    Feel.ring(this.x, this.y, 46, Area.ally, { from: 6, duration: 300, width: 3 });
   }
 
   // Runic Ward: a successful skill cast sets the ward shield to its full size for effect.time s (no stacking).
@@ -442,7 +444,7 @@ class Hero extends Unit {
     this.wardHp = Math.round(this.maxHp * this.stats.ward);
     this.wardT = CONFIG.items.ward.effect.time * Synergies.wardTimeMul(this);
     Synergies.onRaiseWard(this);
-    Feel.ring(this.x, this.y, 42, CONFIG.items.ward.color, { from: 6, duration: 260, width: 3 });
+    Feel.ring(this.x, this.y, 42, Area.ally, { from: 6, duration: 260, width: 3 });
   }
 
   updateWard(dt) {
@@ -469,7 +471,7 @@ class Hero extends Unit {
         Feel.floatText(this.x, headY(this) - 26, 'ESCUDO QUEBRADO', '#93c5fd', 12, 700);
       }
     }
-    if (absorbed > 0 && !opts.noNumber) Feel.damageNumber(this.x, headY(this) - 6, absorbed, { color: '#93c5fd' });
+    if (absorbed > 0 && !opts.noNumber) Feel.damageNumber(this.x, headY(this) - 6, absorbed, { by: this.id, on: this.id, color: '#93c5fd' });
     return absorbed;
   }
 
@@ -485,6 +487,7 @@ class Hero extends Unit {
   // A fading body copy for dash and speed trails: the current sprite frame, or the circle without sprites.
   afterimage(color = this.color, alpha = 0.5, x = this.x, y = this.y) {
     if (!Feel.enabled) return;
+    if (this !== this.scene.me.hero) alpha *= CONFIG.feel.allyFx;
     if (this.sprite) this.sprite.ghost(color, alpha, x, y);
     else Feel.afterimage(x, y, 'circle', this.radius, color, 0, alpha);
   }
@@ -676,7 +679,7 @@ class Hero extends Unit {
     const d = this.def;
     const critMul = this.rollCrit(true), crit = critMul > 1;
     const empowered = this.spellbladeT > 0 && this.stats.spellblade > 0;
-    if (empowered) { this.spellbladeT = 0; Feel.ring(this.x, this.y, 55, 0xc084fc, { from: 8, duration: 260, width: 3 }); }
+    if (empowered) { this.spellbladeT = 0; Feel.ring(this.x, this.y, 55, Area.ally, { from: 8, duration: 260, width: 3 }); }
     const linkMul = Relics.heroDamageMul(this);
     const dmg = this.stats.damage * critMul * (empowered ? 1 + this.stats.spellblade : 1) * linkMul * this.kit.basicDmgMul;
     const struck = (e) => e.alive;
@@ -703,18 +706,18 @@ class Hero extends Unit {
       else if (crit) Feel.hitstop(stop.small);
     } else if (d.attack === 'splash') {
       shoot({
-        color: crit ? 0xffd23f : 0xff7a2a, kind: 'bolt', radius: crit ? 7 : 6, sprite: 'fireball', crit,
+        kind: 'bolt', radius: crit ? 7 : 6, sprite: 'fireball', crit,
         onHit: (p, tgt, px, py) => {
           for (const e of Combat.enemiesInRadius(px, py, d.splashRadius)) if (e === tgt || struck(e)) hit(e);
-          Feel.ring(px, py, d.splashRadius, 0xff7a2a, { from: 6, duration: 200, width: 3, fill: true });
-          Feel.burst(px, py, 0xff7a2a, 5);
+          Feel.ring(px, py, d.splashRadius, Area.ally, { from: 6, duration: 200, width: 2 });
+          Feel.burst(px, py, Area.ally, 5);
           Sfx.play('explode');
         },
       });
       Sfx.play('shoot');
     } else {
       const opts = {
-        color: crit ? 0xffd23f : 0xfef3c7, kind: 'arrow', sprite: 'arrow', crit,
+        kind: 'arrow', sprite: 'arrow', crit,
         onHit: (p, tgt) => { if (tgt) { hit(tgt); Hero.PASSIVES[this.heroKey].onHit?.(this, tgt, dmg); } },
       };
       shoot(opts);
@@ -747,8 +750,7 @@ class Hero extends Unit {
         knock: { x: e.x - this.x, y: e.y - this.y, force: p.knock },
       });
     }
-    Feel.ring(this.x, this.y, p.radius, p.def.color, { from: 12, duration: 280, width: 4, fill: true });
-    Feel.burst(this.x, this.y, p.def.color, 12);
+    Feel.blast(this.x, this.y, p.radius, Area.ally, 300);
     Sfx.play('thump');
   }
 
@@ -759,8 +761,7 @@ class Hero extends Unit {
       Combat.dealDamage(e, novaDmg, { source: this, isAttack: true, color: '#67e8f9' });
       if (e.alive) e.applySlow(p.slow, p.slowTime);
     }
-    Feel.ring(x, y, p.radius, p.def.color, { from: 8, duration: 320, width: 4, fill: true });
-    Feel.burst(x, y, p.def.color, 12);
+    Feel.blast(x, y, p.radius, Area.ally, 300);
     Sfx.play('explode');
   }
 
@@ -772,15 +773,7 @@ class Hero extends Unit {
       const next = Combat.closestEnemyCenter(from.x, from.y, p.chainRange, hitSet);
       if (!next) break;
       hitSet.add(next);
-      if (!this.scene.headless) {
-        const g = this.scene.add.graphics().setDepth(33);
-        g.lineStyle(3, 0x7ee8ff, 1);
-        const fy = first === from && !from.id ? from.y : bodyY(from), ny = bodyY(next);   // body to body
-        const jx = Math.sin(next.id * 12.9898 + i * 78.233) * 15, jy = Math.cos(next.id * 45.164 + i * 19.31) * 15;
-        const mx = (from.x + next.x) / 2 + jx, my = (fy + ny) / 2 + jy;
-        g.beginPath(); g.moveTo(from.x, fy); g.lineTo(mx, my); g.lineTo(next.x, ny); g.strokePath();
-        this.scene.tweens.add({ targets: g, alpha: 0, duration: 200, onComplete: () => g.destroy() });
-      }
+      Feel.bolt(from.id ? from : { x: from.x, y: from.y, height: 0 }, next, Area.ally);
       Combat.dealDamage(next, dmg * p.chainMul, { source: this, color: '#7ee8ff', elem: 'shock' });
       from = next;
     }

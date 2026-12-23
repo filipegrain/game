@@ -125,9 +125,9 @@ const Combat = {
     // damage numbers
     if (!opts.noNumber) {
       if (target.team === 'enemy') {
-        Feel.damageNumber(target.x, headY(target) - 6, dmg, { crit: opts.crit, color, small: !opts.source || !opts.source.isHero && !opts.skill });
+        if (src && src.isHero) Feel.damageNumber(target.x, headY(target) - 6, dmg, { by: src.id, on: target.id, crit: opts.crit, color });
       } else if (target.isHero && hpDmg > 0) {
-        Feel.damageNumber(target.x, headY(target) - 6, hpDmg, { color: '#ff5c5c' });
+        Feel.damageNumber(target.x, headY(target) - 6, hpDmg, { by: target.id, on: target.id, color: '#ff5c5c' });
       }
     }
 
@@ -352,7 +352,7 @@ const Combat = {
           this.dealDamage(e, cDmg, { source: opts.source, combo: true, color: def.color });
           if (e.alive && def.stun) e.applyStun(def.stun);
         }
-        Feel.ring(target.x, target.y, def.radius, def.ringColor, { from: 8, duration: 280, width: 5, fill: true });
+        Feel.ring(target.x, target.y, def.radius, Area.ally, { from: 8, duration: 280 });
         Feel.floatText(target.x, headY(target) - 18, def.name + '!', def.color, 13, 750);
       }
     }

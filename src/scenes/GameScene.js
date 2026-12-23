@@ -596,8 +596,10 @@ class GameScene extends Phaser.Scene {
     return a;
   }
 
+  // A shot wears its side's colour: red at the players' side, blue from it.
   spawnProjectile(o) {
-    const p = new Projectile(this, o);
+    const foe = o.hitTeam ? o.hitTeam === 'player' : !!o.target && o.target.team === 'player';
+    const p = new Projectile(this, { ...o, color: Area.color(foe), owner: foe ? null : Feel.owner });
     this.projectiles.push(p);
     return p;
   }
@@ -634,7 +636,7 @@ class GameScene extends Phaser.Scene {
   // Level-up choices are made while the game runs, so nothing is modal.
   modalOpen() { return false; }
 
-  later(delay, fn) { this.timers.push({ t: delay, fn }); }
+  later(delay, fn) { const by = Feel.owner; this.timers.push({ t: delay, fn: () => Feel.as(by, fn) }); }
 
   newId() { return ++this.idSeq; }
 
@@ -737,7 +739,7 @@ class GameScene extends Phaser.Scene {
     this.pathing.flush();
     Combat.rebuildEnemies(); Combat.rebuildPlayers();
     const e0 = this.enemies.length, a0 = this.allies.length;
-    for (const p of this.players) if (p.bot) p.bot.update(dt);   // bots decide first, like a player's input
+    for (const p of this.players) if (p.bot) Feel.as(p.hero.id, () => p.bot.update(dt));   // bots decide first, like a player's input
     this.stats.time += dt;
     for (const p of this.players) p.economy.update(dt);   // passive + Gold Mine tick (frozen by pause/hitstop/modal like everything else)
 
@@ -757,21 +759,24 @@ class GameScene extends Phaser.Scene {
       const pending = this.zoneEffects;
       this.zoneEffects = [];
       for (const z of pending) {
-        if (z.update(dt)) this.zoneEffects.push(z);
+        if (Feel.as(z.foe ? null : 0, () => z.update(dt))) this.zoneEffects.push(z);
         else if (z.g) z.g.destroy();
       }
     }
 
-    for (const h of this.heroes) h.update(dt);
+    for (const h of this.heroes) { Feel.owner = h.id; h.update(dt); }
+    Feel.owner = null;
     this.updateCorpses(dt);
     for (const e of this.enemies) e.update(dt);
     Combat.rebuildEnemies();
-    for (const a of this.allies) a.update(dt);
+    for (const a of this.allies) { Feel.owner = a.owner ? a.owner.hero.id : 0; a.update(dt); }   // a summon's effects are its hero's
+    Feel.owner = 0;
     for (const b of this.buildings) b.update(dt);
     for (const t of this.towers) t.update(dt);
     this.refreshKeepShield();
     this.keep.update(dt);
-    for (const p of this.projectiles) p.update(dt);
+    for (const p of this.projectiles) { Feel.owner = p.owner; p.update(dt); }
+    Feel.owner = null;
 
     Combat.rebuildEnemies(); Combat.rebuildPlayers();
     separateUnits(this.enemies, Combat.egrid, CONFIG.grid.separateStrength, dt);
@@ -806,6 +811,22 @@ class GameScene extends Phaser.Scene {
     g.strokeEllipse(u.x, u.y, w, w * CONFIG.view.kaijuSprite.shadowSquash);
   }
 
+  // A blow about to land covers the local hero (boss telegraphs and beams, exploding elites).
+  threatened(h) {
+    if (this.net) return this.net.dangerAt(h.x, h.y, h.radius);
+    return this.hazards.some(z => Math.hypot(h.x - z.x, h.y - z.y) <= z.r + h.radius) || this.enemies.some(e => e.isBoss && e.alive && e.threatAt(h.x, h.y, h.radius));
+  }
+
+  // The faint red outline at the local hero's feet while it stands in danger, easing in and out.
+  drawThreat(g) {
+    const h = this.me.hero, V = CONFIG.view.threat, on = h.alive && this.threatened(h);
+    this.threatA = Phaser.Math.Clamp((this.threatA || 0) + (on ? 1 : -1) * this.game.loop.delta / 1000 / V.ease, 0, 1);
+    if (!this.threatA) return;
+    const a = this.threatA * (0.8 + 0.2 * Math.sin(this.stats.time * V.pulse)), w = h.radius * V.size;
+    g.fillStyle(Area.enemy, V.fill * a); g.fillEllipse(h.x, h.y, w, w * CONFIG.view.squash);
+    g.lineStyle(2, Area.enemy, V.line * a); g.strokeEllipse(h.x, h.y, w, w * CONFIG.view.squash);
+  }
+
   drawOverlays() {
     const g = this.hpG;
     g.clear();
@@ -826,11 +847,12 @@ class GameScene extends Phaser.Scene {
       }
       if (e.elite) {   // elite ring in its first affix's colour; a lieutenant's is double
         const c = CONFIG.elites.types[e.elite.affixes[0]].color;
-        g.lineStyle(2, c, 0.9); g.strokeEllipse(e.x, e.y, (e.radius + 5) * 2, (e.radius + 5) * 1.2);
+        if (!e.elite.lt && e.label) e.label.setVisible(e === this.hovered || e === this.inspectTarget);
+        g.lineStyle(2, c, 0.55); g.strokeEllipse(e.x, e.y, (e.radius + 5) * 2, (e.radius + 5) * 1.2);
         if (e.elite.lt) g.strokeEllipse(e.x, e.y, (e.radius + 10) * 2, (e.radius + 10) * 1.2);
-        if (e.shieldHp > 0) { g.lineStyle(2, CONFIG.elites.types.shielded.color, 0.8); g.strokeCircle(e.x, bodyY(e), e.radius + 3); }
+        if (e.shieldHp > 0) { g.lineStyle(2, CONFIG.elites.types.shielded.color, 0.45); g.strokeCircle(e.x, bodyY(e), e.radius + 3); }
       }
-      if (e.hp < e.maxHp || e.isBoss || (e.elite && e.elite.lt)) bar(e.x, headY(e) - 8, e.isBoss ? 84 : Math.max(20, e.radius * 2.2), e.isBoss ? 6 : 4, e.hp / e.maxHp, e.isBoss ? 0xff3030 : 0xe04040);
+      if (e.hp < e.maxHp || e.isBoss || (e.elite && e.elite.lt)) bar(e.x, headY(e) - 8, e.isBoss ? 84 : Math.max(20, e.radius * 2.2), e.isBoss ? 6 : e.elite ? 4 : 2, e.hp / e.maxHp, e.isBoss ? 0xff3030 : 0xe04040);
       if (e.stunned) { g.fillStyle(e.status.frozen ? 0x9fe9ff : 0xffd23f, 1); g.fillCircle(e.x - 5, headY(e) - 14, 2.5); g.fillCircle(e.x + 5, headY(e) - 14, 2.5); }
       if (e.status.tauntT > 0) { g.fillStyle(0xffb347, 1); g.fillRect(e.x - 1.5, headY(e) - 20, 3, 7); g.fillRect(e.x - 1.5, headY(e) - 11, 3, 2.5); }
     }
@@ -841,27 +863,25 @@ class GameScene extends Phaser.Scene {
         sg.fillEllipse(a.x, a.y, w, w * (a.body.shadow ? CONFIG.view.kaijuSprite.shadowSquash : sq));
       }
       if (a.hp < a.maxHp) bar(a.x, headY(a) - 7, 20, 3, a.hp / a.maxHp, 0x4ade80);
-      if (a.atkSpeedMul > 1) { g.lineStyle(1.5, 0xffb347, 0.8); g.strokeCircle(a.x, a.y, a.radius + 3); }
     }
     const k = this.keep;
     bar(k.x, k.ry - k.height - 22, 140, 8, k.hp / k.maxHp, 0x4ade80);
     if (k.alive && k.invulnerable) {   // shield dome while a lane tower still stands
       const domeR = k.radius + 16;
-      g.fillStyle(0x60a5fa, 0.07); g.fillCircle(k.x, k.y - k.height / 2, domeR);
-      g.lineStyle(2, 0x93c5fd, 0.4); g.strokeCircle(k.x, k.y - k.height / 2, domeR);
+      g.fillStyle(0x60a5fa, 0.04); g.fillCircle(k.x, k.y - k.height / 2, domeR);
+      g.lineStyle(2, 0x93c5fd, 0.25); g.strokeCircle(k.x, k.y - k.height / 2, domeR);
     }
     for (const s of this.towers) if (s.alive && vis(s.x, s.y)) bar(s.x, headY(s) - 10, 56, 5, s.hp / s.maxHp, 0x4ade80);
     for (const s of this.buildings) if (s.alive && s.hp < s.maxHp && vis(s.x, s.y)) bar(s.x, headY(s) - 6, 44, 4, s.hp / s.maxHp, 0x4ade80);
     for (const h of this.heroes) {
       if (!h.alive || !vis(h.x, h.y)) continue;
       bar(h.x, headY(h) - 12, 44, 5, h.hp / h.maxHp, h.player ? h.player.color : 0x38bdf8);   // seat colour
-      if (h.status.armorT > 0) { g.lineStyle(3, 0xffb347, 0.7); g.strokeCircle(h.x, h.y, h.radius + 5); }
-      if (h.shieldHp > 0) { g.lineStyle(2, 0x93c5fd, 0.85); g.strokeCircle(h.x, h.y, h.radius + 8); }
-      if (h.wardHp > 0) {   // Runic Ward: fades over its last second
-        g.lineStyle(3, CONFIG.items.ward.color, 0.9 * Math.min(1, h.wardT)); g.strokeCircle(h.x, h.y, h.radius + 12);
-      }
+      // Protection is one bubble, thicker with a shield up; Runic Ward fades over its last second.
+      const ward = h.wardHp > 0 ? Math.min(1, h.wardT) : 0, guard = h.shieldHp > 0 ? 1 : Math.max(ward, h.status.armorT > 0 ? 0.6 : 0);
+      if (guard > 0) { g.lineStyle(h.shieldHp > 0 || ward ? 2.5 : 1.5, Area.ally, 0.55 * guard); g.strokeEllipse(h.x, h.y, (h.radius + 9) * 2, (h.radius + 9) * 2 * sq); }
       if (h.stunned) { g.fillStyle(0xffd23f, 1); g.fillCircle(h.x - 6, headY(h) - 20, 3); g.fillCircle(h.x + 6, headY(h) - 20, 3); }
     }
+    this.drawThreat(g);
     if (this.coop) this.drawNameTags(vis);
     if (this.mapEvents) this.mapEvents.draw();
 
@@ -884,7 +904,7 @@ class GameScene extends Phaser.Scene {
       ig.lineStyle(2, 0xff4040, 0.9); ig.strokeCircle(w.x, w.y, 12);
       ig.lineBetween(w.x - 16, w.y, w.x + 16, w.y); ig.lineBetween(w.x, w.y - 16, w.x, w.y + 16);
     } else {
-      const u = this.unitAt(w.x, w.y);   // hover ring on any inspectable unit
+      const u = this.hovered = this.unitAt(w.x, w.y);   // hover ring on any inspectable unit
       if (u) { ig.lineStyle(2, u.team === 'enemy' ? 0xff4040 : 0xffd23f, 0.6); this.strokeUnitRing(ig, u, 4); }
     }
     this.build.drawGhost(ig, w.x, w.y);

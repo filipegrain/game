@@ -28,7 +28,7 @@ class WarriorKit extends HeroKit {
   charge(def, x, y, key) {
     const h = this.hero, dir = this.dirTo(x, y), hitSet = new Set(), dmg = this.dmg(def);
     const sx = h.x, sy = h.y, sweepR = h.skillRadius(def.radius);
-    let lastRingX = sx, lastRingY = sy, anyHit = false;
+    let lastArcX = sx, lastArcY = sy, anyHit = false;
 
     const finish = () => {
       const ex = h.x, ey = h.y;
@@ -42,15 +42,12 @@ class WarriorKit extends HeroKit {
               if (def.trailAtkSpeed) u.applyAtkSpeed(def.trailAtkSpeed, def.trailHasteTime, 'chargeTrail');
             }
           }
-        }, (g, z, fade) => {
-          g.lineStyle(def.trailWidth, 0x38bdf8, 0.14 * fade); g.lineBetween(z.x1, z.y1, z.x2, z.y2);
-          g.lineStyle(3, 0x9cc8ff, 0.55 * fade); g.lineBetween(z.x1, z.y1, z.x2, z.y2);
-        }, 5);
+        }, 'trail');
       }
       if (def.shockRadius) {   // tier III: the rush ends in a shockwave with CD refund
         const list = this.areaHit(ex, ey, h.skillRadius(def.shockRadius), dmg * def.shockMul, def,
           { stun: h.skillDuration(def.shockStun), knock: def.shockKnock, hit: { elem: 'impact' } });
-        Feel.ring(ex, ey, h.skillRadius(def.shockRadius), 0x9cc8ff, { from: 10, duration: 340, width: 8, fill: true });
+        Feel.blast(ex, ey, h.skillRadius(def.shockRadius), Area.ally);
         Feel.shake(0.008, 140);
         Sfx.play('thump');
         if (list.length) this.scene.later(0.02, () => {
@@ -63,9 +60,9 @@ class WarriorKit extends HeroKit {
     this.dash(dir, Math.max(def.minDist, Math.min(def.range, dir.d)), def.speed, {
       color: 0x9cc8ff,
       onStep: () => {
-        if (Math.hypot(h.x - lastRingX, h.y - lastRingY) >= 58) {
-          lastRingX = h.x; lastRingY = h.y;
-          Feel.ring(h.x, h.y, sweepR, 0x9cc8ff, { from: h.radius, duration: 200, width: 4 });
+        if (Math.hypot(h.x - lastArcX, h.y - lastArcY) >= 58) {
+          lastArcX = h.x; lastArcY = h.y;
+          Feel.arc(h.x, h.y, sweepR, h.facing, 2.4, Area.ally);
         }
         for (const e of Combat.enemiesInRadius(h.x, h.y, sweepR)) {
           if (hitSet.has(e)) continue;
@@ -82,7 +79,6 @@ class WarriorKit extends HeroKit {
       },
       onEnd: finish,
     });
-    Feel.ring(sx, sy, sweepR, 0x9cc8ff, { from: h.radius, duration: 220, width: 4 });
     Sfx.play('dash');
   }
 
@@ -107,9 +103,8 @@ class WarriorKit extends HeroKit {
       if (def.allyShield) u.applyTempShield(u.maxHp * def.allyShield, dur);
     }
 
-    Feel.ring(h.x, h.y, r, 0xffb347, { from: 12, duration: 360, width: 7, fill: true });
-    Feel.ring(h.x, h.y, r * 0.65, 0x93c5fd, { from: 10, duration: 280, width: 4 });
-    Feel.floatText(h.x, headY(h) - 26, 'PROVOCAR!', '#ffb347', 14, 900);
+    Feel.blast(h.x, h.y, r, Area.ally);
+    Feel.floatText(h.x, headY(h) - 26, 'PROVOCAR!', '#9fd4ff', 14, 900);
     Feel.shake(0.007, 130);
     Sfx.play('thump');
   }
@@ -127,7 +122,7 @@ class WarriorKit extends HeroKit {
     if (def.pulseHeal) {
       for (const u of Combat.playerUnitsInRadius(h.x, h.y, r)) u.heal(u.maxHp * def.pulseHeal);
     }
-    Feel.ring(h.x, h.y, r, 0xffb347, { from: 12, duration: 280, width: 5, fill: true });
+    Feel.ring(h.x, h.y, r, Area.ally, { from: 12, duration: 280 });
     Sfx.play('thump');
   }
 
@@ -137,6 +132,7 @@ class WarriorKit extends HeroKit {
     this.spinDef = def;
     this.spinT = this.hero.skillDuration(def.duration);
     this.spinTick = 0;   // the first tick lands on cast
+    Feel.whirl(this.hero, this.hero.skillRadius(def.radius), this.spinT, Area.ally);
     Sfx.play('swoosh');
   }
 
@@ -160,9 +156,6 @@ class WarriorKit extends HeroKit {
       this.hit(e, dmg, def, { dot: true, knock: { x: e.x - h.x, y: e.y - h.y, force: def.knock } });
       if (e.alive && def.weaken) e.applyWeaken(def.weaken, def.weakenTime, h);   // enemies deal less damage to other allies
     }
-    const a = this.scene.stats.time * 14;
-    Feel.arc(h.x, h.y, r, a, Math.PI * 1.2, 0x7ee8ff, 200);
-    Feel.ring(h.x, h.y, r, 0x7ee8ff, { from: h.radius, duration: 200, width: 3 });
     Sfx.play('swoosh');
   }
 
@@ -184,19 +177,12 @@ class WarriorKit extends HeroKit {
           z.stompT = def.stompEvery;
           this.areaHit(z.x, z.y, h.skillRadius(def.stompRadius), this.dmg({ damage: def.stompDamage, adMul: def.stompAdMul }), def,
             { stun: h.skillDuration(def.stompStun), knock: def.stompKnock });
-          Feel.ring(z.x, z.y, h.skillRadius(def.stompRadius), 0xffd23f, { from: 8, duration: 260, width: 6, fill: true });
+          Feel.blast(z.x, z.y, h.skillRadius(def.stompRadius), Area.ally, 300);
           Sfx.play('thump');
         }
       }
-    }, (g, z, fade) => {
-      g.fillStyle(0xffd23f, 0.07 * fade); g.fillCircle(z.x, z.y, z.r);
-      g.lineStyle(2, 0xffd23f, 0.5 * fade); g.strokeCircle(z.x, z.y, z.r);
-      g.lineStyle(3, 0x6b4f2a, fade); g.lineBetween(z.x, z.y, z.x, z.y - 46);
-      const wave = Math.sin(this.scene.stats.time * 6) * 3;
-      g.fillStyle(0xd02020, fade); g.fillTriangle(z.x, z.y - 46, z.x + 26, z.y - 38 + wave, z.x, z.y - 30);
-    }, 6, def.aura ? { step: (z) => { z.x = h.x; z.y = h.y; } } : undefined);   // tier III: marches with the hero
-    if (def.aura) Feel.floatText(h.x, headY(h) - 26, 'COMANDO', '#ffd23f', 14, 900);
-    Feel.ring(c.x, c.y, r, 0xffd23f, { from: 10, duration: 350, width: 5 });
+    }, 'banner', def.aura ? { step: (z) => { z.x = h.x; z.y = h.y; } } : undefined);   // tier III: marches with the hero
+    if (def.aura) Feel.floatText(h.x, headY(h) - 26, 'COMANDO', '#9fd4ff', 14, 900);
     Sfx.play('build');
   }
 

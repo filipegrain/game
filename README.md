@@ -43,7 +43,7 @@ As teclas (exceto Q/W/E/R e D) podem ser reconfiguradas em **CONTROLES** no menu
 
 ## Mecânicas
 
-- **Ondas:** cada nova onda começa 8 s após a anterior ser eliminada. A cada 5 ondas surge um Kaiju Chefe (Enchente, Sereia do Capiroto, Pombo Raio, Tubatouro ou Sinistro), e na onda 30 chega o **Agora F*deu**.
+- **Ondas:** a primeira onda começa após 30 s e cada nova onda 20 s após a anterior ser eliminada. A cada 5 ondas surge um Kaiju Chefe (Enchente, Sereia do Capiroto, Pombo Raio, Tubatouro ou Sinistro), e na onda 30 chega o **Agora F*deu**.
 - **Elites e Sub-Alfas:** a partir da onda 5, kaijus podem surgir como elites (**Acelerado**, **Blindado**, **Parasita**, **Volátil**). A partir da onda 8, ondas sem chefe trazem um kaiju **Sub-Alfa** liderando uma rota, com corpo próprio (o Tenente) e os atributos de um Couraçado ou Rastejante reforçado.
 - **Modificadores de Onda:** a partir da onda 4, ondas periódicas (a cada 2 ondas sem chefe) ganham modificadores (**Frenesi**, **Carapaça**, **Enxame**).
 - **Dificuldades (Normal / Difícil):** o modo **Difícil** traz kaijus mais rápidos, resistentes e letais, mais elites, menos créditos, menor regeneração das baterias costeiras, ressurgimento mais longo e ondas com dois chefes já a partir da onda 20 (vs onda 25 no Normal).

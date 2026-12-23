@@ -104,9 +104,9 @@ const CONFIG = {
       loadingScale: 2.2,    // the picked hero on the loading screen
       leapLift: 40,         // px Leap Slam lifts the sprite off the ground at the top of the arc
       walkSpeed: 5,         // px/s above which the hero plays walk instead of idle
-      walkHzMin: 12,        // minimum walk cycle rate (Hz)
-      walkHzMax: 26,        // maximum walk cycle rate (Hz)
-      walkHzDiv: 14,        // speed divisor (px/s) for walk cycle rate
+      walkHzMin: 24,        // minimum walk cycle rate (Hz)
+      walkHzMax: 52,        // maximum walk cycle rate (Hz)
+      walkHzDiv: 7,         // speed divisor (px/s) for walk cycle rate
       idleHz: 7.5,          // idle breathing cycle rate (Hz)
       flyHz: 18,            // flight animation cycle rate (Hz)
       cardinalBias: 0.85,   // |cos(facing)| >= |sin(facing)| * this selects east/west
@@ -153,9 +153,9 @@ const CONFIG = {
       corpseTint: 0x666666, // multiply tint applied to dead unit corpses
       walkSpeed: 8,      // px/s: slower than this plays idle
       walkRef: 70,       // px/s at which the walk cycle plays at its authored speed
-      walkHzMin: 3,      // minimum walk cycle rate (Hz)
-      walkHzMax: 9,      // maximum walk cycle rate (Hz)
-      walkHzBase: 4.2,   // walk cycle rate at walkRef (Hz)
+      walkHzMin: 6,      // minimum walk cycle rate (Hz)
+      walkHzMax: 18,     // maximum walk cycle rate (Hz)
+      walkHzBase: 8.4,   // walk cycle rate at walkRef (Hz)
       attackLen: 0.24,   // attack pose duration (s)
       corpseTime: 1.5,   // s a body lies after death before fading out
       fadeTime: 0.5,     // s to fade it out
@@ -173,8 +173,8 @@ const CONFIG = {
       shadowSquash: 0.55,  // height of the ground shadow, × its width
       flash: 0x242424,     // added to the body when it is hit
       walkSpeed: 8,        // px/s: slower than this plays idle
-      walkHzMin: 0.55,     // walk cycles per second, slowest...
-      walkHzMax: 1.9,      // ...and fastest
+      walkHzMin: 1.1,      // walk cycles per second, slowest...
+      walkHzMax: 3.8,      // ...and fastest
       len: { idle: 2, fly: 0.9, attack: 0.9, special: 1.5 },   // s each clip takes at its own pace
       deathLen: 1.7,       // s the death animation takes; its last frame then lies there until corpseTime
       corpseTime: 4.5,     // s after dying before the body fades out
@@ -186,7 +186,7 @@ const CONFIG = {
         healLead: 0.5,     // s of wind-up before a shaman's heal (its 'cast' pose)
         strikeLate: 0.15,  // s an online puppet holds a wind-up whose hit has not arrived
         flash: 0x2a2a2a,
-        walkHzMax: 2.3,
+        walkHzMax: 4.6,
         len: { idle: 2, attack: 0.9, special: 1.2 },
         deathLen: 1.2, corpseTime: 1.8, fadeTime: 0.5,
       },
@@ -195,24 +195,24 @@ const CONFIG = {
       // { clip, from, to } (from there to `to` as the pose fills),
       // { clip, to, hold, hz, intro } (gets to `to` in `intro` s, then goes back and forth between `to` and `hold`, hz times a second) or { clip, loop } (cycles per second).
       sheets: {
-        warlord: { stride: 48, shadow: 118, poses: { cast: { clip: 'special', to: 2 / 3 } } },
-        necromancer: { stride: 70, shadow: 96, poses: { cast: { clip: 'special', to: 0.66 } } },
+        warlord: { stride: 24, shadow: 118, poses: { cast: { clip: 'special', to: 2 / 3 } } },
+        necromancer: { stride: 35, shadow: 96, poses: { cast: { clip: 'special', to: 0.66 } } },
         stormcaller: { shadow: 78, lift: 24, poses: { cast: { clip: 'special', to: 0.42 }, channel: { clip: 'special', to: 0.42, hold: 0.76, hz: 1.4, intro: 0 } } },
-        ravager: { stride: 62, shadow: 112, poses: { ready: { clip: 'attack', to: 0.32 }, charge: { clip: 'special', loop: 2 } } },
-        siegebreaker: { stride: 46, shadow: 128, poses: { channel: { clip: 'special', to: 0.62, hold: 0.76, hz: 1.1, intro: 0.5 } } },
+        ravager: { stride: 31, shadow: 112, poses: { ready: { clip: 'attack', to: 0.32 }, charge: { clip: 'special', loop: 2 } } },
+        siegebreaker: { stride: 23, shadow: 128, poses: { channel: { clip: 'special', to: 0.62, hold: 0.76, hz: 1.1, intro: 0.5 } } },
         // 0.6563: the moment the breath leaves the mouth, SPECIAL.breath / SPECIAL.length in tools/models/tyrant-rig.mjs (len.special is its length): change them together.
-        tyrant: { stride: 60, shadow: 150, len: { idle: 2, attack: 0.9, special: 2.4 }, deathLen: 3.2, corpseTime: 6,
+        tyrant: { stride: 30, shadow: 150, len: { idle: 2, attack: 0.9, special: 2.4 }, deathLen: 3.2, corpseTime: 6,
           poses: { cast: { clip: 'special', to: 0.6563 }, channel: { clip: 'special', from: 0.6563, to: 0.86 }, rift: { clip: 'attack', to: 0.5 } } },
-        grunt: { stride: 21, shadow: 44, len: { idle: 2, attack: 0.8 } },
-        runner: { stride: 91, shadow: 42, len: { idle: 2, attack: 0.6 } },
-        brute: { stride: 17, shadow: 60, walkHzMax: 1.5, len: { idle: 2, attack: 1 } },
-        archer: { stride: 25, shadow: 44 },
-        sapper: { stride: 22, shadow: 48 },
-        shaman: { stride: 50, shadow: 40, poses: { cast: { clip: 'special', to: 0.5 } } },
-        carrier: { stride: 90, shadow: 40 },
-        tenente: { stride: 48, shadow: 62, flash: 0x242424, deathLen: 1.6, corpseTime: 2.6 },
-        ally_soldier: { stride: 34, shadow: 34, len: { idle: 2, attack: 0.8 } },
-        ally_archer: { stride: 34, shadow: 34, len: { idle: 2, attack: 0.8 } },
+        grunt: { stride: 10.5, shadow: 44, len: { idle: 2, attack: 0.8 } },
+        runner: { stride: 45.5, shadow: 42, len: { idle: 2, attack: 0.6 } },
+        brute: { stride: 8.5, shadow: 60, walkHzMax: 3, len: { idle: 2, attack: 1 } },
+        archer: { stride: 12.5, shadow: 44 },
+        sapper: { stride: 11, shadow: 48 },
+        shaman: { stride: 25, shadow: 40, poses: { cast: { clip: 'special', to: 0.5 } } },
+        carrier: { stride: 45, shadow: 40 },
+        tenente: { stride: 24, shadow: 62, flash: 0x242424, deathLen: 1.6, corpseTime: 2.6 },
+        ally_soldier: { stride: 17, shadow: 34, len: { idle: 2, attack: 0.8 } },
+        ally_archer: { stride: 17, shadow: 34, len: { idle: 2, attack: 0.8 } },
       },
     },
     // Structures (src/entities/StructureSprite.js): atlases rendered from the 3D models by tools/models/render-defense.mjs.
@@ -298,8 +298,8 @@ const CONFIG = {
   // spawned, none alive). Clearing a wave levels the hero up once. Starting a wave also tops up every lane's creeps
   // from the Keep; clearing it pays wave gold plus Gold Mine income.
   waves: {
-    firstDelay: 15,
-    clearDelay: 15,             // s between a cleared wave and the next one
+    firstDelay: 30,
+    clearDelay: 20,             // s between a cleared wave and the next one
     // Late-game ramp: past wave `from` every enemy gets 1 + hp[N - 1] × (wave - from)^pow × HP and 1 + dmg[N - 1] × the
     // same × damage (N players; WaveManager.mods `ramp` and `dmg`).
     ramp: { from: 6, pow: 1.8, hp: [0.022, 0.029, 0.037, 0.041, 0.045, 0.049], dmg: [0.012, 0.015, 0.018, 0.0195, 0.021, 0.0225] },

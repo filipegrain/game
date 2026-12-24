@@ -17,7 +17,7 @@ class SimRecorder {
     this.walletIn = scene.players.map(() => ({ bounty: 0, wave: 0, mines: 0, tick: 0, skip: 0 }));   // per player id
     this.goldOut = {};       // category -> gold spent
     this.purchases = [];     // [wave, kind, key, level]
-    this.waves = [];         // per survived wave: [wave, duration, keepHp%, heroLevel, goldEarned, heroDeaths]
+    this.waves = [];         // per survived wave: [wave, duration, keepHp%, heroLevel, goldEarned, heroDeaths, lane towers standing, damage taken by heroes, by structures] (all but duration are running totals)
     this.bossWaves = [];     // per boss wave: [wave, [types]]
     this.bossFights = [];    // per boss killed: [type, wave, seconds from first damage to death]
     this.bossBorn = new Map();
@@ -35,7 +35,8 @@ class SimRecorder {
     on('heroDied', (h) => { this.heroDeaths.push([this.wave(), Math.round(scene.stats.time), h.level]); });
     on('waveCleared', (n) => {
       const k = scene.keep, h = scene.me.hero;
-      this.waves.push([n, +(scene.stats.time - this.waveStartT).toFixed(1), Math.round(k.hp / k.maxHp * 100), h.level, this.teamEarned(), this.heroDeaths.length]);
+      this.waves.push([n, +(scene.stats.time - this.waveStartT).toFixed(1), Math.round(k.hp / k.maxHp * 100), h.level, this.teamEarned(), this.heroDeaths.length,
+        scene.towers.filter(t => t.alive).length, SimRecorder.total(this.heroDamage), SimRecorder.total(this.structureDamage)]);
     });
     on('waveStart', (n, plan) => {
       if (plan && plan.bossList.length) this.bossWaves.push([n, plan.bossList.map(b => b.type)]);
@@ -144,6 +145,8 @@ class SimRecorder {
       creepOffLane: this.creepSamples ? +(this.creepOff / this.creepSamples).toFixed(3) : 0,
     };
   }
+
+  static total(byType) { return Math.round(Object.values(byType).reduce((s, d) => s + d, 0)); }
 
   wave() { return this.scene.waves ? this.scene.waves.wave : 0; }
 

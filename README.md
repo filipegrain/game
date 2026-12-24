@@ -24,6 +24,7 @@ Você também pode usar um servidor HTTP simples (`python -m http.server` em `ht
 No menu (**LITORAL DEFENSE**), escolha um Mech para ver suas 3 habilidades, 1 suprema, a passiva única e a **Mochila a Jato** nativa (fixa em **D**), e pressione **Enter** ou **JOGAR** para abrir o lobby:
 
 - **INICIAR** (ou **Enter**) começa a partida (co-op em tempo real de 3 a 6 Mechs; bots completam o esquadrão automaticamente até no mínimo 3 Mechs).
+- **ASSISTIR PARTIDA DE BOTS** começa a mesma partida (esquadrão, modo e dificuldade na tela) com um bot também no seu lugar, para você só assistir (veja *Assistir partida de bots*).
 - **MODO** alterna entre **Normal** e **Só Chefes** (só as ondas de chefe; veja Mecânicas).
 - **DIFICULDADE** alterna entre **Normal** e **Difícil**.
 - **+ ADICIONAR BOT** adiciona bots aliados na equipe (de 2 a 5 bots no lobby local), permitindo configurar o Mech (**TROCAR MECH**) e estilo de jogo (**ESTILO**).
@@ -39,7 +40,7 @@ No menu, **WIKI** abre as fichas de mechs, habilidades, módulos, protocolos, ka
 | A + clique esquerdo | Atacar-mover |
 | S | Parar |
 | Q / W / E / R | Habilidades (R é a Suprema). Habilidades miradas: pressione a tecla e clique com o botão esquerdo. No Cangaceiro de Ferro, pressionar **E** duas vezes planta o Sinalizador Tático nos seus pés. |
-| D | Mochila a Jato (nativa): decola e voa para frente na direção em que o mech está olhando por 2s, ignorando o terreno; recarga fixa de 10s. |
+| D | Mochila a Jato (nativa): decola e voa para frente na direção em que o mech está olhando por 0,5s, ignorando o terreno; recarga fixa de 10s. |
 | Espaço | Destravar ou travar a câmera no Mech (a partida começa travada no seu personagem). Destravada, mova pelas bordas da tela, arraste com o botão do meio ou clique no minimapa. |
 | Roda do mouse | Zoom (sobre o cursor) |
 | 1–4 | Construir: Torre Balística / Bateria de Mísseis / Torre Criogênica / Usina de Energia. Os botões ficam sempre visíveis na borda direita da tela. O seletor **MÁX**, no topo dessa coluna direita acima dos botões de torre, compra o maior nível que seus créditos cobrem e escolhe sozinho a especialização das torres de nível 3. |
@@ -51,6 +52,17 @@ No menu, **WIKI** abre as fichas de mechs, habilidades, módulos, protocolos, ka
 
 As teclas (exceto Q/W/E/R e D) podem ser reconfiguradas em **CONTROLES** no menu ou no menu da partida.
 
+### Assistir partida de bots
+
+| Entrada | Ação |
+|---|---|
+| **−** / **+** (teclado, teclado numérico ou os botões na barra do topo) | Diminuir / aumentar a velocidade: 0,5×, 1×, 2×, 4× ou 8×. Se o computador não acompanhar, a velocidade real aparece ao lado. |
+| 1–6 ou clique em um mech | Acompanhar esse bot: a câmera o segue e o painel mostra a vida, as habilidades e os créditos dele |
+| Clique em unidade ou estrutura | Inspecionar |
+| Espaço, roda do mouse, botão do meio, bordas, minimapa, M, P / Esc | Como em uma partida normal |
+
+Os bots lutam, constroem e escolhem os aprimoramentos sozinhos: quem assiste não dá ordens, e os botões de construção, evolução e venda não aparecem. Ao vencer a onda 30, você escolhe entre encerrar e seguir no Modo Infinito. A partida não conta para o recorde nem para o histórico.
+
 ## Mecânicas
 
 - **Ondas:** a primeira onda começa após 30 s e cada nova onda 20 s após a anterior ser eliminada. A cada 5 ondas surge um Kaiju Chefe (Enchente, Sereia do Capiroto, Pombo Raio, Tubatouro ou Sinistro) sempre na trilha do meio, e na onda 30 chega o **Agora F*deu**. Toda onda de chefe traz um só chefe; a partir da onda 25 (e no modo infinito) ele vem reforçado, com mais vida, dano e recompensa.
@@ -58,6 +70,7 @@ As teclas (exceto Q/W/E/R e D) podem ser reconfiguradas em **CONTROLES** no menu
 - **Elites e Sub-Alfas:** a partir da onda 5, kaijus podem surgir como elites (**Acelerado**, **Blindado**, **Parasita**, **Volátil**). A partir da onda 8, ondas sem chefe trazem um kaiju **Sub-Alfa** liderando uma rota, com corpo próprio (o Tenente) e os atributos de um Couraçado ou Rastejante reforçado.
 - **Modificadores de Onda:** a partir da onda 4, ondas periódicas (a cada 2 ondas sem chefe) ganham modificadores (**Frenesi**, **Carapaça**, **Enxame**).
 - **Dificuldades (Normal / Difícil):** o modo **Difícil** traz kaijus mais rápidos, resistentes e letais, mais elites, menos créditos, menor regeneração das baterias costeiras, ressurgimento mais longo e chefes reforçados já a partir da onda 20 (vs onda 25 no Normal).
+- **Curva de Pressão:** nas ondas 1 a 25 os kaijus comuns recebem vida e dano extras, com o pico entre as ondas 5 e 10, para que as rotas sejam disputadas desde cedo e não só nas ondas finais.
 - **Rotas e Defesas:** cada rota possui Baterias Costeiras e Mechs aliados (Mech de Patrulha e Mech Artilheiro) que avançam a partir da Base. Enquanto qualquer Bateria Costeira estiver de pé, a Base de Defesa fica protegida por um escudo. Evoluir a Base também fortalece mechs aliados, baterias costeiras e torres construídas.
 - **Créditos:** obtidos passivamente, por abates, recompensas de onda e **Usinas de Energia**. Você gasta em torres de defesa, melhorias, evoluções da Base e sorteios de módulos.
 - **Módulos, Sinergias e Protocolos:** ao limpar cada onda seu Mech sobe de nível e escolhe 1 módulo de melhoria; combinar pares específicos no Nível 2+ ativa **Sinergias** automáticas. Ao derrotar chefes, você escolhe 1 **Protocolo de Chefe** (relíquia permanente na partida). A cada 4 níveis também aprimora uma habilidade até o Tier III. Não há mana, apenas recargas. As escolhas aparecem quando a onda acaba, como **cards grandes no meio da tela**, cada um com o seu atalho. Eles nunca aparecem durante uma onda: se a próxima começar antes de você escolher, os cards somem e voltam no fim dela. O jogo não pausa, e o botão direito continua movendo o Mech através deles.
@@ -67,7 +80,7 @@ As teclas (exceto Q/W/E/R e D) podem ser reconfiguradas em **CONTROLES** no menu
 - **Lasers:** o ataque básico da Onça Atômica é um tiro de laser verde e fino (mais dois tiros extras em kaijus próximos), e o do Chumbo Grosso, um tiro de laser roxo que explode em pequena área. Cada tiro é um pequeno traço de luz que voa até o alvo, e uma Parede de Plasma no caminho amplifica o disparo.
 - **Mini Torreta:** a suprema da Onça Atômica acompanha o Mech. Se ele for destruído enquanto ela está ativa, a torreta passa a se mover e caçar kaijus sozinha, como um mech aliado de rota (primeiro na rota mais próxima), até seu tempo acabar, ser destruída ou o Mech voltar, quando retorna para o lado dele.
 - **Leitura da tela:** tudo que fere os jogadores aparece em **vermelho** (ataques, áreas e tiros de kaijus e chefes). Do seu lado, tiros e habilidades têm a cor do Mech: **azul** no Cangaceiro de Ferro, **roxo** no Chumbo Grosso e **verde** na Onça Atômica; torres, mechs aliados e os abrigos seguros contra golpes de chefes são azuis. O ponto fraco aberto de um chefe brilha em **amarelo**. As áreas são quase transparentes e a borda fica mais forte quando o golpe está para cair. Só aparecem os números de dano do seu mech, e golpes seguidos no mesmo grupo são somados. Os efeitos dos aliados e das torres ficam sempre fracos, para os do seu mech se destacarem, e um contorno vermelho leve surge aos pés do seu mech quando ele está numa área prestes a ser atingida. O nome de um elite comum aparece ao passar o cursor sobre ele.
-- **Mochila a Jato (nativa):** todos os mechs têm a tecla fixa **D**: o mech voa a 2,1× a sua velocidade normal por 2s para frente na direção em que está olhando (não segue o cursor), ignorando água, pedras, árvores e construções e limitado à borda do mapa; se o voo terminar sobre terreno bloqueado, pousa no ponto caminhável mais próximo. Pode atacar e ser atacado normalmente durante o voo; outras habilidades só disparam se pressionadas nos últimos 0,4s do voo, e ordens de movimento clicadas no ar esperam o pouso. Atordoado, mantém a direção. Recarga fixa de 10s e voo de 2s; a velocidade acompanha a velocidade normal do mech (módulos e sinergias de velocidade contam só por ela), sem aprimoramentos, e ela não aciona efeitos de conjuração de itens ou protocolos. Bots só a usam para escapar (retirada para a Base, sair de telegrafias/ameaças e fugir de corpo a corpo).
+- **Mochila a Jato (nativa):** todos os mechs têm a tecla fixa **D**: o mech voa a 2,1× a sua velocidade normal por 0,5s para frente na direção em que está olhando (não segue o cursor), ignorando água, pedras, árvores e construções e limitado à borda do mapa; se o voo terminar sobre terreno bloqueado, pousa no ponto caminhável mais próximo. Pode atacar e ser atacado normalmente durante o voo; outras habilidades só disparam se pressionadas nos últimos 0,4s do voo, e ordens de movimento clicadas no ar esperam o pouso. Atordoado, mantém a direção. Recarga fixa de 10s e voo de 0,5s; a velocidade acompanha a velocidade normal do mech (módulos e sinergias de velocidade contam só por ela), sem aprimoramentos, e ela não aciona efeitos de conjuração de itens ou protocolos. Bots só a usam para escapar (retirada para a Base, sair de telegrafias/ameaças e fugir de corpo a corpo).
 - **Torres Nível 3 Ramificadas:** quando uma estrutura chega ao nível 3, dois botões pequenos (**A** e **B**) aparecem sobre ela: passe o cursor para ler o que cada especialização faz e clique para escolher uma, de graça e em definitivo. Com o **MÁX** ligado, a escolha é automática ao construir ou evoluir até o nível 3: a especialização menos usada entre as suas construções daquele tipo e as da equipe (ex.: *Canhão Railgun* vs *Sniper Anti-Titã*, *Mísseis Napalm* vs *Morteiro EMP*, *Zero Nitrogênio* vs *Ruptura Tática*, *Subestação Tática* vs *Refinaria*).
 - **Combos Elementais:** combinar estados nos kaijus dispara reações automáticas: **Estilhaçar** (Congelado/Lento + Impacto), **Sobrecarga** (Vulnerável + Elétrico) e **Combustão** (Fogo + Tóxico).
 - **Eventos de Mapa:** eventos secundários (*Cápsula de Suprimentos*, *Portador Dourado*, *Bateria Sob Cerco*) surgem periodicamente nas rotas.

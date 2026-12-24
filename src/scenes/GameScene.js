@@ -18,10 +18,13 @@ class GameScene extends Phaser.Scene {
   // data.online: { net (NetClient), you (this browser's player id), players: [{ name, hero, skills }], match } from the
   // lobby: this browser shows an online room. It never steps the simulation: NetWorld (this.net) applies the room's
   // snapshots to the same entities, and the local player's actions go to the room as commands.
+  // data.spectate: a local match whose party is bots only, to watch (advance, watch): `me` is the bot being watched, its
+  // speed can change and `act` refuses the spectator's commands. RESTART and Retry pass it on.
   init(data) {
     this.simJob = data.sim || null;     // balance simulation run (see SimRunner)
     this.server = !!data.server;
     this.online = data.online || null;
+    this.spectate = !!data.spectate;
     this.match = this.online ? this.online.match : data.match || CONFIG.defaultMatch();
     CONFIG.useMatch(this.match);
     const rawParty = this.online ? this.online.players : data.party || [{ hero: data.hero || 'warrior', skills: data.skills }];
@@ -33,6 +36,8 @@ class GameScene extends Phaser.Scene {
   get coop() { return true; }
   // Balance sim and server room: no graphics, sprites, HUD or input.
   get headless() { return !!(this.simJob || this.server); }
+  // Leaves the best score and the run history alone.
+  get unranked() { return this.spectate || !!CONFIG.mode.unranked; }
 
   create() {
     if (this.simJob) SimRunner.beginRun(this);   // seeds Math.random before anything rolls dice
@@ -40,6 +45,7 @@ class GameScene extends Phaser.Scene {
     Feel.init(this);
     Combat.init(this);
     this.hitstop = 0;
+    this.speed = CONFIG.spectator.speed;   // × real time; only a spectated match changes it (changeSpeed)
     this.paused = false;
     this.ended = false;
     this.victoryPending = false;
@@ -55,6 +61,7 @@ class GameScene extends Phaser.Scene {
     this.projectiles = [];
     this.plasmaWalls = [];
     this.stats = { kills: 0, time: 0, wavesCleared: 0, eventsCompleted: 0 };
+    this.resetPace();
     this.nameTags = null;        // co-op player names above the heroes (drawNameTags); the scene object outlives a restart
     this.cursorMode = null;      // null | 'attack'
     this.camLocked = true;       // start locked on the local hero; the camera-lock key toggles to free
@@ -101,8 +108,12 @@ class GameScene extends Phaser.Scene {
     this.camTarget = { x: 0, y: 0 };
     this.snapCameraToHero();
     // Respawn snaps the view back to the local hero (lock state unchanged). scene.events outlives a scene restart,
-    // so drop the listener on shutdown.
-    this.onHeroRespawn = (h) => { if (h === this.me.hero) { this.jumpCameraTo(h.x, h.y); Sfx.play('respawn'); } };
+    // so drop the listener on shutdown. A spectator's free camera stays where it is.
+    this.onHeroRespawn = (h) => {
+      if (h !== this.me.hero) return;
+      if (this.camLocked || !this.spectate) this.jumpCameraTo(h.x, h.y);
+      Sfx.play('respawn');
+    };
     this.events.on('heroRespawn', this.onHeroRespawn);
     this.onWaveMusic = (wave, plan) => {
       if (this.headless) return;
@@ -207,6 +218,7 @@ class GameScene extends Phaser.Scene {
         return;
       }
       if (this.paused || this.modalOpen()) return;
+      if (this.spectate) { if (pointer.leftButtonDown()) this.selectAt(wx, wy); return; }
       const h = this.me.hero;
       if (pointer.rightButtonDown()) { this.rightDown(wx, wy); return; }
       if (pointer.leftButtonDown()) {
@@ -280,8 +292,10 @@ class GameScene extends Phaser.Scene {
   walkTarget(wx, wy) { return this.pathing.nearestWalkable(wx, wy, this.me.hero.radius, this.me.hero.ghost); }
 
   // Everything the local player does (input, HUD buttons) is a command (Commands): run here for a local game, sent
-  // to the room online, where the same command runs for this player. Returns the method's result locally.
+  // to the room online, where the same command runs for this player. Returns the method's result locally. A spectator
+  // only decides whether a won match goes on.
   act(cmd) {
+    if (this.spectate && cmd.c !== 'continueEndless') return undefined;
     if (!this.online) return Commands.run(this, this.me, cmd);
     this.online.net.send({ t: 'cmd', ...cmd });
     this.net.predict(cmd);
@@ -379,7 +393,7 @@ class GameScene extends Phaser.Scene {
   // Left-click selection: unit → grid building → Keep → clear.
   selectAt(wx, wy) {
     const u = this.unitAt(wx, wy);
-    if (u) { this.inspectUnit(u); Sfx.play('click'); return; }
+    if (u) { this.inspectUnit(u); if (this.spectate && u.isHero) this.watch(u.player); Sfx.play('click'); return; }
     const p = this.pathing;
     const b = p.buildingAt(p.tileOf(wx), p.tileOf(wy));
     if (b) { this.build.select(b); Sfx.play('click'); return; }
@@ -411,6 +425,9 @@ class GameScene extends Phaser.Scene {
       else this.togglePause();
       return;
     }
+    // by character, since '+' sits elsewhere (with or without Shift) on each keyboard; Ctrl +/- stays the browser's zoom
+    const speed = { '+': 1, '=': 1, '-': -1, _: -1 }[e.key];
+    if (this.spectate && speed && !e.ctrlKey && !e.metaKey) { this.changeSpeed(speed); return; }
     if (mod) return;   // ignore Ctrl/Shift chords so browser shortcuts (Ctrl+P) stay out of the game
     if (this.ui.offerKey(e)) return;   // the level-up cards borrow Q / W / E / R / D while they show
     const action = Keybinds.actionFor(code);
@@ -422,6 +439,7 @@ class GameScene extends Phaser.Scene {
       if (!e.repeat) this.setCamLocked(!this.camLocked);
       return;
     }
+    if (this.spectate) { if (code.startsWith('Digit')) this.watch(this.players[code.slice(5) - 1]); return; }
 
     const skillKey = code.startsWith('Key') ? code.slice(3) : '';
     if (skillKey === NATIVE_KEY) {
@@ -568,7 +586,7 @@ class GameScene extends Phaser.Scene {
       this.camTarget.y += my * C.edgeSpeed * dt;
       this.clampCamTarget();
     }
-    const k = Math.min(1, dt * C.smoothing), v = this.view();
+    const k = Math.min(1, dt * C.smoothing * Math.max(1, this.speed)), v = this.view();   // sped up, the hero outruns the easing
     this.scrollTo(v.x + (this.camTarget.x - v.x) * k, v.y + (this.camTarget.y - v.y) * k);
   }
 
@@ -708,9 +726,9 @@ class GameScene extends Phaser.Scene {
     const key = CONFIG.score.bestKey, won = data.won;
     let best = 0;
     try { best = parseInt(localStorage.getItem(key) || '0', 10) || 0; } catch (e) { /* ignore */ }
-    const newBest = !CONFIG.mode.unranked && data.score > best;
+    const newBest = !this.unranked && data.score > best;
     if (newBest) { try { localStorage.setItem(key, String(data.score)); } catch (e) { /* ignore */ } best = data.score; }
-    Object.assign(data, { best, newBest });
+    Object.assign(data, { best, newBest, unranked: this.unranked, spectate: this.spectate });
     if (won) this.cameras.main.flash(400, 255, 220, 120);
     else this.cameras.main.flash(400, 255, 80, 60);
     this.time.delayedCall(1800, () => {
@@ -739,10 +757,50 @@ class GameScene extends Phaser.Scene {
     if (this.ended) { this.updateCorpses(realDt); this.drawOverlays(); return; }   // the Keep's fall plays out
     if (this.online) { this.followCursor(realDt); this.net.update(realDt); this.drawOverlays(); return; }   // the room runs the game
     if (this.paused || this.modalOpen()) { this.drawOverlays(); return; }   // level-up pick and ascension freeze too
+    if (this.spectate) { this.advance(realDt); this.drawOverlays(); return; }   // no hitstop
     if (this.hitstop > 0) { this.hitstop -= realDt; this.drawOverlays(); return; }
     this.followCursor(realDt);
     this.step(realDt);
     this.drawOverlays();
+  }
+
+  // ---------------------------------------------------------------- spectator (data.spectate)
+  // One frame of a spectated match: realDt × speed of game time in steps of at most maxStep, as many as the frame's budget allows.
+  advance(realDt) {
+    const S = CONFIG.spectator, t0 = performance.now(), dt = realDt * this.speed, n = Math.max(1, Math.ceil(dt / S.maxStep));
+    for (let i = 0; i < n && !this.ended; i++) {
+      this.step(dt / n);
+      if (performance.now() - t0 > S.frameBudget) break;
+    }
+    const secs = (performance.now() - this.pace.at) / 1000;
+    if (secs < S.paceEvery) return;
+    const real = (this.stats.time - this.pace.time) / secs;
+    this.resetPace();
+    if (secs > S.paceEvery * 2) return;   // no frames were drawn (a hidden tab): that is not the machine's speed
+    this.shortSpeed = real < this.speed * S.shortfall ? real : null;
+  }
+
+  // Starts a new measure of the real speed. shortSpeed: the last one, when it fell clearly short of `speed`, else null.
+  resetPace() {
+    this.pace = { at: performance.now(), time: this.stats.time };
+    this.shortSpeed = null;
+  }
+
+  // The next (dir 1) or previous (-1) of CONFIG.spectator.speeds. The effects' tweens and particles (Feel.emitter) follow it.
+  changeSpeed(dir) {
+    const all = CONFIG.spectator.speeds;
+    this.speed = all[Phaser.Math.Clamp(all.indexOf(this.speed) + dir, 0, all.length - 1)];
+    this.tweens.timeScale = this.speed;
+    this.resetPace();
+  }
+
+  // Follow another bot: it becomes `me`, so the camera, the HUD and the full-strength effects are its.
+  watch(player) {
+    if (!player) return;
+    this.me = player;
+    this.camLocked = true;
+    this.snapCameraToHero();
+    this.events.emit('watching', player);
   }
 
   // Holding right-click keeps a move order following the cursor.
@@ -920,7 +978,7 @@ class GameScene extends Phaser.Scene {
     const ig = this.indG;
     ig.clear();
     const w = this.pointerWorld(), h = this.me.hero;
-    if (h.alive) {
+    if (h.alive && !this.spectate) {   // a bot's orders are not shown
       if (h.aiming) Feel.as(h.id, () => h.kit.drawIndicator(ig, h.aiming, w.x, w.y));   // in its colour
       // move destination
       if (h.order && (h.order.type === 'move' || h.order.type === 'amove')) {

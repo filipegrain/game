@@ -326,7 +326,13 @@ const CONFIG = {
     },
     enrage: { name: 'Fúria', desc: 'kaijus causam mais dano a cada segundo', color: 0xef2d2d, after: 150, perSec: 0.02 },   // a wave still alive after 150 s hits harder: +2% enemy damage per s past it
     skipGoldMul: 2,            // manual skip pays this × the seconds left on the interval
-    earlyHp: { mul: 0.30, holdWaves: 3, fadeToWave: 10 },   // waves 1-3 have +30% HP, fading linearly to +0% at wave 10
+    // Extra HP and damage of regular enemies (boss summons included, bosses not) by wave, on top of the growth below:
+    // straight lines between these points, the last one held after it (WaveManager.pressure). It makes waves 1-25
+    // press the lanes while heroes and towers are still ahead of the growth.
+    pressure: [
+      { wave: 1, hp: 2.6, dmg: 1.7 }, { wave: 5, hp: 3.8, dmg: 2.4 }, { wave: 10, hp: 3.2, dmg: 2.15 },
+      { wave: 15, hp: 2.45, dmg: 1.8 }, { wave: 20, hp: 1.8, dmg: 1.5 }, { wave: 25, hp: 1.3, dmg: 1.2 }, { wave: 30, hp: 1.05, dmg: 1 },
+    ],
     baseCount: 10,             // enemies in wave 1 (all spawns together)
     countPerWave: 2.75,        // + this many per wave after
     // Few but strong: multipliers on every regular enemy's stats and bounty (WaveManager.planWave's regMods; not on bosses).
@@ -346,7 +352,7 @@ const CONFIG = {
     bossPower: { 1: { hp: 1, dmg: 1 }, 2: { hp: 1.6, dmg: 1.2 }, 3: { hp: 2.2, dmg: 1.4 } },
     finalWave: 30,             // clearing this wave wins the run; it brings the final boss (a `final` def in CONFIG.bosses) instead of the bag's
     bossHpExp: 0.72,           // boss HP uses mods.hp^this instead of mods.hp: flatter than regular enemies
-    bossHpWaveMul: { 5: 3.1, 10: 2.9, 15: 1.6, 20: 1.1 },   // multiplies boss HP on these boss waves (others 1): keeps early boss fights >= 20 s (median)
+    bossHpWaveMul: { 5: 3.57, 10: 2.9, 15: 1.6, 20: 1.1 },   // multiplies boss HP on these boss waves (others 1): keeps early boss fights >= 20 s (median)
     unlocks: { grunt: 1, runner: 2, brute: 3, archer: 4, sapper: 6, shaman: 8 },
     weights: { grunt: 10, runner: 5, brute: 3, archer: 4, sapper: 2, shaman: 1.5 },
     spawnInterval: 0.55,       // seconds between spawns at one spawn point
@@ -413,8 +419,8 @@ const CONFIG = {
     hard: {
       name: 'Difícil',
       desc: 'Kaijus mais rápidos, resistentes e letais, economia apertada e chefes duplos mais cedo. Exige domínio para vencer.',
-      ramp: 1.19, elite: 1.95, hpMul: 1.28, dmgMul: 1.56,
-      speedMul: 1.05, goldMul: 0.88, respawnMul: 1.25, towerRegenMul: 0.5, strongBossFrom: 20,
+      ramp: 1.19, elite: 1.95, hpMul: 1.23, dmgMul: 1.47,
+      speedMul: 1.05, goldMul: 0.92, respawnMul: 1.25, towerRegenMul: 0.5, strongBossFrom: 20,
     },
   },
 
@@ -551,6 +557,13 @@ const CONFIG = {
     spawnWindow: 10,
   },
 
+  // ---------------------------------------------------------------- SPECTATOR
+  // A bots-only match started from the lobby (GameScene.spectate, GameScene.advance). maxStep: the longest simulation step (s; the
+  // balance sim's tick, so the bots play as they do there); a faster speed takes more steps per frame, never longer ones.
+  // frameBudget: ms of steps per frame before the rest is dropped, so a slow machine plays slower instead of freezing. Every
+  // paceEvery s the real speed is measured, and the HUD shows it when it falls below shortfall × the chosen one.
+  spectator: { speeds: [0.5, 1, 2, 4, 8], speed: 1, maxStep: 1 / 30, frameBudget: 24, paceEvery: 1, shortfall: 0.85 },
+
   // ---------------------------------------------------------------- HEROES
   // perLevel: flat hp / hpRegen / damage per level; attackSpeed and speed are fractions of the base per level
   // (speed growth capped at heroCommon.speedGrowthCap). Armor does not grow.
@@ -618,8 +631,8 @@ const CONFIG = {
   jetpack: {
     name: 'Mochila a Jato',
     key: 'D',
-    desc: 'Decola e voa para frente na direção em que o mech está olhando a 2,1× a velocidade normal por 2s, ignorando terreno e construções. Pode atacar e ser atacado durante o voo; habilidades só disparam se pressionadas nos últimos 0,4s do voo. Recarga fixa de 10s e sem aprimoramentos.',
-    cd: 10, duration: 2, speedMul: 2.1, lift: 28,
+    desc: 'Decola e voa para frente na direção em que o mech está olhando a 2,1× a velocidade normal por 0,5s, ignorando terreno e construções. Pode atacar e ser atacado durante o voo; uma habilidade pressionada nos últimos 0,4s do voo dispara no pouso. Recarga fixa de 10s e sem aprimoramentos.',
+    cd: 10, duration: 0.5, speedMul: 2.1, lift: 28,
     trail: 0.045, trailAlpha: 0.45, color: 0x38bdf8, landRing: 30,
   },
 
@@ -759,7 +772,7 @@ const CONFIG = {
     desc: 'Base de Defesa costeira: derrota se cair, mas fica protegida enquanto houver baterias costeiras de pé. Compre níveis para fortalecer mechs, baterias, torres construídas e a Base.',
     hp: 1600, hpPerLevel: 400,
     unlockEvery: 5,                  // waves per new level: level 2 at wave 5, level 3 at wave 10, ...
-    cost: { base: 700, growth: 1.55 },
+    cost: { base: 1400, growth: 1.55 },
     creepScaling: 0.42,              // creep hp/damage multiplier per level above 1 (geometric)
     towerScaling: 0.42,              // lane tower hp/damage multiplier per level above 1 (geometric)
     buildingScaling: 0.36,           // built tower hp/damage multiplier per level above 1 (geometric)
@@ -816,7 +829,7 @@ const CONFIG = {
     footprint: 2,   // each building occupies footprint x footprint tiles (top-left = placement tile). Buildings block movement and can be destroyed.
     regenPct: 0.02, // arrow / cannon / frost towers: max HP per second, always on (Gold Mines do not regenerate)
     arrow: {
-      name: 'Torre Balística', key: '1', cost: 200, color: 0x5a6270, core: 0xffffff, hp: 1500,
+      name: 'Torre Balística', key: '1', cost: 400, color: 0x5a6270, core: 0xffffff, hp: 1500,
       range: 410, damage: 280, rate: 1.75, projSpeed: 1000, desc: 'Disparos rápidos em alvo único.',
       specs: {
         a: { name: 'Canhão Railgun', desc: 'Disparos atravessam até 3 kaijus em linha e ganham +40 de alcance.', pierce: 3, rangeBonus: 40, dmgMul: 0.9, color: 0x38bdf8 },
@@ -824,7 +837,7 @@ const CONFIG = {
       },
     },
     cannon: {
-      name: 'Bateria de Mísseis', key: '2', cost: 400, color: 0x5a6270, core: 0xff9a3c, hp: 1800,
+      name: 'Bateria de Mísseis', key: '2', cost: 800, color: 0x5a6270, core: 0xff9a3c, hp: 1800,
       range: 390, damage: 340, rate: 0.48, aoe: 84, projSpeed: 480, desc: 'Disparos lentos com alto dano em área.',
       specs: {
         a: { name: 'Mísseis Napalm', desc: 'Deixam o solo em chamas por 3s aplicando Queimadura contínua nos kaijus.', burnDps: 150, burnTime: 3, aoeBonus: 18, color: 0xff5030 },
@@ -832,7 +845,7 @@ const CONFIG = {
       },
     },
     frost: {
-      name: 'Torre Criogênica', key: '3', cost: 250, color: 0x5a6270, core: 0x5ee0ff, hp: 1500,
+      name: 'Torre Criogênica', key: '3', cost: 500, color: 0x5a6270, core: 0x5ee0ff, hp: 1500,
       range: 340, damage: 185, rate: 1.15, aoe: 60, slow: 0.6, slowTime: 2, vuln: 0.2, vulnTime: 2, projSpeed: 620,
       desc: 'Desacelera kaijus em pequena área e faz com que recebam 20% mais dano.',
       specs: {
@@ -841,7 +854,7 @@ const CONFIG = {
       },
     },
     mine: {
-      name: 'Usina de Energia', key: '4', cost: 400, color: 0xd8b21c, core: null, hp: 800,
+      name: 'Usina de Energia', key: '4', cost: 800, color: 0xd8b21c, core: null, hp: 800,
       income: [16, 28, 44], desc: 'Gera créditos por segundo e paga um bônus a cada onda.',
       specs: {
         a: { name: 'Subestação Tática', desc: 'Acelera em +28% a cadência de todas as torres próximas dentro de 260px.', auraRadius: 260, auraRate: 0.28, color: 0x38bdf8 },
@@ -1322,7 +1335,7 @@ const CONFIG = {
       earlyLossWave: 5,        // any run lost before this wave
       bossFightMin: 20,        // median boss fight (first damage to death, s) shorter than this per wave and boss -> flag
       bossFightMinKills: 3,    // minimum kills of a wave/boss pair before bossFightMin flags it
-      winRange: { normal: [0.75, 0.85], hard: [0.4, 0.7] },   // share of won runs (sweep strategies that build) outside this -> flag
+      winRange: { normal: [0.75, 0.85], hard: [0.2, 0.5] },   // share of won runs (sweep strategies that build) outside this -> flag
     },
   },
 };

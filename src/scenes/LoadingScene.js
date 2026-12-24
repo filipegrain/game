@@ -17,7 +17,7 @@ class LoadingScene extends Phaser.Scene {
   constructor() { super('LoadingScene'); }
 
   // data: the lobby's local { party, match } (you first, then the bots; match: { map, difficulty, mode }), { hero, skills } for a party of
-  // one, or { online } from the lobby (GameScene.init); shown for this browser's player. A party of one gets the ?players=N dev teammates.
+  // one, or { online } from the lobby (GameScene.init); `spectate` with a party of bots only: a match to watch; shown for this browser's player. A party of one gets the ?players=N dev teammates.
   // Or { target, targetData, title, status, duration }: a transition to another scene (no match).
   init(data) {
     this.target = (data && data.target) || 'GameScene';
@@ -34,9 +34,9 @@ class LoadingScene extends Phaser.Scene {
     const me = data.online ? data.online.players[data.online.you] : rawParty[0];
     const targetN = Math.max(CONFIG.coop.minPlayers, Math.min(CONFIG.coop.maxPlayers, Number(new URLSearchParams(location.search).get('players')) || CONFIG.coop.minPlayers));
     const party = data.online ? null : Player.fillParty(rawParty, Math.max(rawParty.length, targetN));
-    this.startData = data.online ? { online: data.online } : { party, match: data.match };
+    this.startData = data.online ? { online: data.online } : { party, match: data.match, spectate: !!data.spectate };
     this.match = data.online ? data.online.match : (data.match || {});
-    this.isOnline = !!data.online;
+    this.kind = data.online ? 'ONLINE' : data.spectate ? 'PARTIDA DE BOTS' : 'LOCAL';
     this.shown = me;
     this.duration = CONFIG.ui.loadingTime;
   }
@@ -70,7 +70,7 @@ class LoadingScene extends Phaser.Scene {
     // What is played: map, difficulty and mode of this match (the current picks for what the lobby left out).
     const m = this.match, map = CONFIG.mapById(m.map || CONFIG.map.id), diff = CONFIG.difficulty[m.difficulty || CONFIG.difficultyId] || CONFIG.diff;
     const mode = CONFIG.modes[m.mode] || CONFIG.mode;
-    const info = [map.name, diff.name, mode.name, this.isOnline ? 'ONLINE' : 'LOCAL'].filter(Boolean).join('  ·  ');
+    const info = [map.name, diff.name, mode.name, this.kind].filter(Boolean).join('  ·  ');
     this.add.text(W / 2, 40, 'LITORAL DEFENSE', { fontFamily: FONT, fontSize: '16px', color: '#38bdf8', fontStyle: 'bold', align: 'center' }).setOrigin(0.5);
     this.add.text(W / 2, 64, info.toUpperCase(), { fontFamily: FONT, fontSize: '13px', color: '#93c5fd', fontStyle: 'bold', align: 'center' }).setOrigin(0.5);
 

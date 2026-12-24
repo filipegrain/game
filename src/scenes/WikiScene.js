@@ -461,7 +461,7 @@ class WikiScene extends Phaser.Scene {
   static nativeEntry() {
     const J = CONFIG.jetpack;
     return {
-      name: J.name, color: J.color, sub: 'NATIVA (' + NATIVE_KEY + ')  ·  Instantânea  ·  Recarga fixa ' + J.cd + 's  ·  ' + J.duration + 's de voo',
+      name: J.name, color: J.color, sub: 'NATIVA (' + NATIVE_KEY + ')  ·  Instantânea  ·  Recarga fixa ' + J.cd + 's  ·  ' + String(J.duration).replace('.', ',') + 's de voo',
       desc: J.desc, pic: { icons: ['jetpack'] }, extras: [],
     };
   }

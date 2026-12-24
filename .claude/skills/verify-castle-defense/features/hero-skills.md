@@ -9,7 +9,7 @@ The player moves the hero with right-click and casts Q/W/E, the ultimate on R an
 - `aim-cancel` cancels an aim with right-click or Escape, which starts no cooldown and gives no move order.
 - `instant-cast` covers the instant skills (the warrior's W and R, the archer's R), which fire on the key press.
 - `target-refused` covers a `target` skill clicked with no enemy near: no cooldown.
-- `jetpack` covers D: the hero flies toward the cursor for 2 s, over terrain and buildings (`hero.jetCd` starts at `CONFIG.jetpack.cd`).
+- `jetpack` covers D: the hero flies the way it is facing for `CONFIG.jetpack.duration` s, over terrain and buildings (`hero.jetCd` starts at `CONFIG.jetpack.cd`).
 - `cooldown-deny` shows that pressing a skill on cooldown does nothing.
 
 ## How to get to it (user POV)

@@ -267,6 +267,7 @@ const Feel = {
       e.setDepth(40);
       this.emitters[color] = e;
     }
+    this.emitters[color].timeScale = this.scene.tweens.timeScale;   // a spectated match's speed
     return this.emitters[color];
   },
 

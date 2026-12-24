@@ -26,7 +26,7 @@ class GameOverScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(d.won ? '#0b1622' : '#180b0e');
     this.g = this.add.graphics();
     const titleTxt = d.won ? (d.endlessWave > 30 ? 'VITÓRIA · INFINITO ONDA ' + d.endlessWave : 'VITÓRIA') : 'A BASE DE DEFESA CAIU';
-    this.add.text(640, 26, titleTxt, { fontFamily: FONT, fontSize: '32px', color: d.won ? GO.gold : '#ff5050', fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5);
+    this.add.text(640, 26, (d.spectate ? 'PARTIDA DE BOTS · ' : '') + titleTxt, { fontFamily: FONT, fontSize: '32px', color: d.won ? GO.gold : '#ff5050', fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5);
 
     // summary strip
     const strip = [
@@ -43,7 +43,7 @@ class GameOverScene extends Phaser.Scene {
     }
     const score = this.add.text(980, 66, 'PONTOS ' + fmtN(d.score), { fontFamily: FONT, fontSize: '26px', color: GO.gold, fontStyle: 'bold', stroke: '#000', strokeThickness: 5 }).setOrigin(0.5);
     this.tweens.add({ targets: score, scale: { from: 0.6, to: 1 }, duration: 500, ease: 'Back.easeOut' });
-    this.add.text(1110, 66, d.newBest ? 'NOVO RECORDE!' : 'Recorde ' + fmtN(d.best), { fontFamily: FONT, fontSize: '16px', color: d.newBest ? GO.good : '#cbd5e1', fontStyle: 'bold' }).setOrigin(0, 0.5);
+    this.add.text(1110, 66, d.newBest ? 'NOVO RECORDE!' : d.spectate ? 'Não conta p/ recorde' : 'Recorde ' + fmtN(d.best), { fontFamily: FONT, fontSize: '16px', color: d.newBest ? GO.good : '#cbd5e1', fontStyle: 'bold' }).setOrigin(0, 0.5);
 
     const Y = 92, H = 412, W = 304;
     this.heroColumn(this.panel(16, Y, W, H, 'DANO DO MECH', hexCss(hd.color)), s, t, hd);
@@ -51,7 +51,7 @@ class GameOverScene extends Phaser.Scene {
     this.goldColumn(this.panel(648, Y, W, H, 'CRÉDITOS', GO.gold), s, t);
     this.runColumn(this.panel(964, Y, W, H, 'PARTIDA', '#c4b5fd'), s);
     this.waveChart(this.panel(16, 514, 620, 130, 'DANO POR ONDA', '#cbd5e1'), s, hd);
-    this.compare(this.panel(648, 514, 620, 130, 'VS PARTIDAS ANTERIORES', '#cbd5e1'), s, t);
+    this.compare(this.panel(648, 514, 620, 130, 'VS PARTIDAS ANTERIORES', '#cbd5e1'), s, t, d.unranked);
 
     const mk = (x, label, color, fn) => {
       const r = this.add.rectangle(x, 658, 200, 44, color).setOrigin(0).setStrokeStyle(2, 0xffffff).setInteractive({ useHandCursor: true });
@@ -61,8 +61,8 @@ class GameOverScene extends Phaser.Scene {
     // an online room is over for everyone: Retry goes back to the lobby with this hero
     const retry = () => d.online
       ? this.scene.start('LoadingScene', { target: 'LobbyScene', targetData: { hero: d.hero, skills: d.skills }, title: 'SALA DE OPERAÇÕES', status: 'RETORNANDO AO LOBBY...' })
-      : this.scene.start('LoadingScene', { party: d.party, match: d.match });
-    mk(420, 'Jogar Novamente', 0x7a2a2a, retry);
+      : this.scene.start('LoadingScene', { party: d.party, match: d.match, spectate: d.spectate });
+    mk(420, d.spectate ? 'Assistir Novamente' : 'Jogar Novamente', 0x7a2a2a, retry);
     mk(660, 'Menu', 0x1f2937, () => this.scene.start('LoadingScene', { target: 'MenuScene', targetData: { hero: d.hero }, title: 'MENU PRINCIPAL', status: 'RETORNANDO AO MENU...' }));
     addFullscreenButtonTopRight(this, 8, 28);
     this.input.keyboard.on('keydown-ENTER', retry);
@@ -236,8 +236,8 @@ class GameOverScene extends Phaser.Scene {
 
   // This run against the previous run and the best earlier run with this hero (by score), in two side-by-side
   // tables; this run's value is green when it beats the previous run, red when it is worse.
-  compare(p, s, t) {
-    const { prev, best } = MatchStats.record(s);
+  compare(p, s, t, unranked) {
+    const { prev, best } = MatchStats.record(s, unranked);
     const cur = { score: s.score, wave: s.wave, heroDmg: t.hero, dps: t.dps, gold: t.goldIn, deaths: s.deaths };
     const metrics = [['Pontos', 'score', fmtN], ['Onda', 'wave', String], ['Dano mech', 'heroDmg', fmtN],
       ['DPS', 'dps', (v) => String(Math.round(v))], ['Créditos', 'gold', fmtN], ['Quedas', 'deaths', String, true]];

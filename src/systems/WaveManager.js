@@ -3,7 +3,7 @@
 // starts clearDelay s later. In single player that interval can be skipped for gold (skipGoldMul × seconds left); the
 // top bar's AUTO toggle skips every one of them (GameScene.step drives that, so WaveManager stays free of player
 // settings). In co-op it can't be skipped.
-// Waves 1-2 start with extra HP (earlyHp) fading out by wave 10.
+// Regular enemies get extra HP and damage by wave from CONFIG.waves.pressure (WaveManager.pressure).
 // Clearing a wave levels every hero up once, whoever killed its enemies.
 // Starting a wave tops up the creeps in every lane from the Keep (survivors walk back there to group up when a
 // wave is cleared, and each lane marches out together); clearing it pays the wave's gold plus each Gold
@@ -62,18 +62,26 @@ class WaveManager {
   get betweenWaves() { return this.nextIn != null; }
 
   mods(n) {
-    const W = CONFIG.waves, e = (n - 1) * W.scaling, E = W.earlyHp, R = CONFIG.waves.ramp, i = this.scene.players.length - 1;
+    const W = CONFIG.waves, e = (n - 1) * W.scaling, R = CONFIG.waves.ramp, i = this.scene.players.length - 1;
     const late = Math.pow(Math.max(0, n - R.from), R.pow) * CONFIG.diff.ramp;
-    const t = Math.max(0, Math.min(1, (E.fadeToWave - n) / (E.fadeToWave - E.holdWaves)));
     const D = CONFIG.diff;
     return {
-      hp: (1 + E.mul * t) * W.enemyMul * (1 + W.hpLinear * e) * Math.pow(W.hpExp, e) * (D.hpMul ?? 1),
+      hp: W.enemyMul * (1 + W.hpLinear * e) * Math.pow(W.hpExp, e) * (D.hpMul ?? 1),
       dmg: W.enemyMul * (1 + W.dmgPerWave * e) * (1 + R.dmg[i] * late) * (D.dmgMul ?? 1),
       speed: Math.min(W.speedCap, 1 + W.speedPerWave * e) * (D.speedMul ?? 1),
       gold: 1 + W.goldPerWaveScaling * (n - 1),
       wave: n,
       ramp: 1 + R.hp[i] * late,   // late-game HP ramp (regMods, Boss)
     };
+  }
+
+  // Regular enemies' extra { hp, dmg } on wave n: CONFIG.waves.pressure, straight lines between its points.
+  static pressure(n) {
+    const P = CONFIG.waves.pressure, i = P.findIndex(p => p.wave >= n);
+    if (i < 0) return P[P.length - 1];
+    if (i === 0) return P[0];
+    const a = P[i - 1], b = P[i], t = (n - a.wave) / (b.wave - a.wave);
+    return { hp: a.hp + (b.hp - a.hp) * t, dmg: a.dmg + (b.dmg - a.dmg) * t };
   }
 
   // Boss types the bag draws from: every boss but the final one.
@@ -133,9 +141,10 @@ class WaveManager {
       ? { type: WaveManager.pick(L.types), lane: Phaser.Math.Between(0, CONFIG.map.spawns.length - 1), elite: this.rollAffixes(L.affixes), lt: true }
       : null;
     const mods = Object.assign(this.mods(n), { bossWorth: worth || 1 });
+    const press = WaveManager.pressure(n);
     const regMods = Object.assign({}, mods, {
-      hp: mods.hp * W.regular.hp * CONFIG.coop.enemyHp[this.scene.players.length - 1] * mods.ramp * (mod.hp || 1),
-      dmg: mods.dmg * W.regular.dmg, gold: mods.gold * W.regular.gold * (mod.gold || 1), speed: mods.speed * (mod.speed || 1), rate: mod.rate || 1, armor: mod.armor || 0,
+      hp: mods.hp * press.hp * W.regular.hp * CONFIG.coop.enemyHp[this.scene.players.length - 1] * mods.ramp * (mod.hp || 1),
+      dmg: mods.dmg * press.dmg * W.regular.dmg, gold: mods.gold * W.regular.gold * (mod.gold || 1), speed: mods.speed * (mod.speed || 1), rate: mod.rate || 1, armor: mod.armor || 0,
     });
     return { n, list, bossList, lieutenant, count: regular + bossList.length + (lieutenant ? 1 : 0), mods, regMods, modifier };
   }

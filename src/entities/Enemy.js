@@ -124,8 +124,8 @@ class Enemy extends Unit {
   // Structure breakers (Sapper, Siegebreaker) skip units and go for any tower or building within their breaker range.
   pickTarget() {
     const s = this.status, sc = this.scene;
-    if (s.tauntT > 0 && s.tauntBy && s.tauntBy.alive) return s.tauntBy;
     const d = this.def;
+    if (s.tauntT > 0 && s.tauntBy && s.tauntBy.alive && !d.noAttack) return s.tauntBy;   // a carrier cannot strike back: it keeps running
     let best = null, bestD = Infinity;
     const consider = (t, maxD) => {
       if (!t.alive || t.invulnerable) return;

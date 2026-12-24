@@ -3,7 +3,8 @@
 // SKILLS opens MenuScene in bot mode) and its playstyle (a CONFIG.sim.strategies key, driving a SimBot); the bots are saved in
 // localStorage under PARTY_KEY. START plays it in this browser through LoadingScene with data.party: alone it is single
 // player, with a bot it is co-op and plays by the online rules (GameScene.coop: nothing pauses, no wave skips, gold
-// split 1/N, co-op scaling). Below: online co-op, which connects to the co-op server that served this page
+// split 1/N, co-op scaling). ASSISTIR PARTIDA DE BOTS plays the same party with a bot in your seat too, to watch
+// (data.spectate). Below: online co-op, which connects to the co-op server that served this page
 // (NetClient), then CREATE ROOM or JOIN a room by its 4-letter code with the name typed in here. In the room: the
 // seats (name, hero, ready, online), a hero change (skills: this browser's saved picks for that hero, set on the
 // menu), READY, and START for the host once the others are ready. The room's `start` goes through LoadingScene to
@@ -184,14 +185,22 @@ class LobbyScene extends Phaser.Scene {
   }
 
   // START: this browser plays the party, you first, then the bots (co-op rules once there is one).
-  startLocal() {
+  startLocal() { this.play({ name: this.name || undefined, hero: this.hero, skills: Hero.loadout(this.hero) }); }
+
+  // ASSISTIR PARTIDA DE BOTS: the same party with a bot playing your hero.
+  startBots() {
+    this.play({ name: LobbyScene.botName(-1), hero: this.hero, skills: Hero.loadout(this.hero, LobbyScene.botSkills(this.hero)), bot: true, strategy: CONFIG.coop.botStrategy }, true);
+  }
+
+  // The local game with `first` in seat 1 and the lobby's bots in the others.
+  play(first, spectate = false) {
     Sfx.resume();
     this.saveName();
     this.net.close();
-    const party = [{ name: this.name || undefined, hero: this.hero, skills: Hero.loadout(this.hero) },
+    const party = [first,
       ...this.bots.map((b, i) => ({ name: LobbyScene.botName(i), hero: b.hero, skills: b.skills, bot: true, strategy: b.strategy }))];
     Sfx.play('wave');
-    this.scene.start('LoadingScene', { party, match: { ...this.local } });
+    this.scene.start('LoadingScene', { party, match: { ...this.local }, spectate });
   }
 
   createRoom() { this.hello('create'); }
@@ -415,6 +424,7 @@ class LobbyScene extends Phaser.Scene {
     const sy = rowY(max) + 2;
     this.startBtn = this.actionRow(L, text, 'INICIAR', () => this.startLocal(), 0x7a2a2a, 0xff6060, true);
     text(X, sy + 4, 'co-op em tempo real: sem pausa, créditos divididos entre o esquadrão', 12, '#9ca3af', false);
+    menuButton(this, L, X + W - 250, sy, 250, 28, 'ASSISTIR PARTIDA DE BOTS', () => this.startBots(), 0x3b1f5c, 0xc084fc, 12);
 
     const oy = sy + 34, online = NetClient.available();
     text(X, oy, 'CO-OP ONLINE', 11, '#9ca3af');

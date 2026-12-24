@@ -132,7 +132,7 @@ function keyInfo(code) {
   let m;
   if ((m = /^Key([A-Z])$/.exec(code))) return { key: m[1].toLowerCase(), vk: m[1].charCodeAt(0), text: m[1].toLowerCase() };
   if ((m = /^Digit([0-9])$/.exec(code))) return { key: m[1], vk: 48 + +m[1], text: m[1] };
-  const t = { Space: [' ', 32, ' '], Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27], Tab: ['Tab', 9], ShiftLeft: ['Shift', 16], ControlLeft: ['Control', 17] }[code];
+  const t = { Space: [' ', 32, ' '], Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27], Tab: ['Tab', 9], ShiftLeft: ['Shift', 16], ControlLeft: ['Control', 17], Minus: ['-', 189, '-'], Equal: ['=', 187, '='], NumpadSubtract: ['-', 109, '-'], NumpadAdd: ['+', 107, '+'] }[code];
   if (!t) die('unknown key code ' + code);
   return { key: t[0], vk: t[1], text: t[2] };
 }

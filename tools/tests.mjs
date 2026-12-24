@@ -2,7 +2,9 @@
 // Fast deterministic unit & regression tests for gameplay, AI, pathing, combat, kits, structures and commands.
 // Run: node tools/tests.mjs (also invoked by tools/check.mjs). Exit 0 = all passed.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { loadGame } from './sim/realm.mjs';
 
@@ -11,7 +13,7 @@ loadGame(REPO, [
   'GameScene', 'Feel', 'Sfx', 'Hero', 'Unit', 'Ally', 'Summon', 'Enemy', 'Boss',
   'Building', 'Tower', 'Keep', 'Projectile', 'Pathing', 'Combat', 'BuildSystem',
   'WaveManager', 'Economy', 'ItemPicks', 'Ascension', 'Relics', 'MapEvents',
-  'Commands', 'SimBot', 'SKILL_KEYS', 'REGULAR_KEYS', 'ULT_KEY', 'separateUnits',
+  'Commands', 'SimBot', 'MatchStats', 'Player', 'SKILL_KEYS', 'REGULAR_KEYS', 'ULT_KEY', 'separateUnits',
 ]);
 
 let passed = 0, failed = 0;
@@ -571,6 +573,179 @@ test('Hero.itemStatSum: sums item-only stats across itemLevels', () => {
   assert.equal(h.itemStatSum('itemDamage'), CONFIG.items.sword.stats.itemDamage * 2);
   assert.equal(h.itemStatSum('critDamage'), CONFIG.items.edge.stats.critDamage * 3);
   assert.equal(h.itemStatSum('nonexistent'), 0);
+});
+
+// ------------------------------------------------------------------ Spectator (bots-only match)
+// The lobby and the loading screen are skipped by the sim's loader: load them to follow a match from its button.
+for (const f of ['LobbyScene', 'LoadingScene']) vm.runInThisContext(fs.readFileSync(path.join(REPO, 'src/scenes', f + '.js'), 'utf8') + `;globalThis.${f} = ${f};`, { filename: f + '.js' });
+globalThis.location ??= { search: '' };
+
+// The data GameScene gets after a lobby button (`startBots` or `startLocal`).
+function lobbyMatch(button) {
+  const lobby = new LobbyScene();
+  let sent = null;
+  lobby.init({ hero: 'mage' });
+  lobby.net = { close() { } };
+  lobby.scene.start = (key, data) => { sent = data; };
+  lobby[button]();
+  const loading = new LoadingScene();
+  loading.init(sent);
+  return loading.startData;
+}
+
+function spectated() {
+  const sc = new GameScene();
+  sc.init({ ...lobbyMatch('startBots'), server: true });
+  sc.create();
+  return sc;
+}
+
+// Runs `frames` screen frames of `ms` each; returns the length of every simulation step they took.
+function play(sc, frames, ms) {
+  sc.drawOverlays = () => { };   // browser only
+  const steps = [], step = sc.step;
+  sc.step = function (dt) { steps.push(dt); step.call(this, dt); };
+  try { for (let i = 0; i < frames; i++) sc.update(0, ms); } finally { delete sc.step; }
+  return steps;
+}
+
+test('spectator: the lobby button starts a match where every seat is a bot; INICIAR keeps yours human', () => {
+  const sc = spectated();
+  assert.equal(sc.spectate, true);
+  assert.equal(sc.players.length, CONFIG.coop.minPlayers);
+  assert.ok(sc.players.every(p => p.bot instanceof SimBot), 'every player should be driven by a SimBot');
+  assert.equal(sc.players[0].heroKey, 'mage', 'seat 1 plays the hero picked in the lobby');
+  const normal = new GameScene();
+  normal.init({ ...lobbyMatch('startLocal'), server: true });
+  normal.create();
+  assert.equal(normal.spectate, false);
+  assert.equal(normal.players[0].bot, null);
+});
+
+test('spectator: the player\'s commands are refused, but not the choice after the final wave', () => {
+  const sc = spectated(), h = sc.me.hero;
+  sc.me.economy.gold = 1e6;
+  sc.act({ c: 'move', x: h.x + 200, y: h.y });
+  sc.act({ c: 'keepUpgrade' });
+  sc.act({ c: 'place', type: 'mine', x: CONFIG.px(60), y: CONFIG.px(42) });
+  assert.equal(h.order, null);
+  assert.equal(sc.me.economy.gold, 1e6);
+  assert.equal(sc.buildings.length, 0);
+  sc.victoryPending = true;
+  sc.act({ c: 'continueEndless', go: true });
+  assert.equal(sc.victoryPending, false);
+  assert.equal(sc.waves.endless, true);
+  // the same order in a normal match goes through
+  const mine = makeScene('mage'), g = mine.me.hero;
+  mine.act({ c: 'move', x: g.x + 200, y: g.y });
+  assert.equal(g.order.type, 'move');
+});
+
+test('spectator: each speed plays that many game seconds, in steps no longer than 0.05 s', () => {
+  const budget = CONFIG.spectator.frameBudget;
+  CONFIG.spectator.frameBudget = Infinity;   // this machine's load must not decide the result
+  try {
+    for (const [presses, speed] of [[-1, 0.5], [0, 1], [1, 2], [2, 4], [3, 8]]) {
+      const sc = spectated();
+      for (let i = 0; i < Math.abs(presses); i++) sc.changeSpeed(Math.sign(presses));
+      sc.hitstop = 5;   // must not hold a spectated match
+      const steps = play(sc, 60, 1000 / 60);
+      assert.ok(Math.abs(sc.stats.time - speed) < 1e-6, `${speed}x: 1 s on screen played ${sc.stats.time} s`);
+      assert.ok(Math.max(...steps) <= 0.05, `${speed}x: step of ${Math.max(...steps)} s`);
+    }
+  } finally { CONFIG.spectator.frameBudget = budget; }
+});
+
+test('spectator: a machine too slow for the speed drops game time instead of piling it up', () => {
+  const budget = CONFIG.spectator.frameBudget, sc = spectated();
+  for (let i = 0; i < 3; i++) sc.changeSpeed(1);
+  CONFIG.spectator.frameBudget = 0;   // every step is over budget
+  try {
+    assert.equal(play(sc, 10, 50).length, 10, 'one step per frame');
+    assert.ok(sc.stats.time > 0 && sc.stats.time < 0.5);
+  } finally { CONFIG.spectator.frameBudget = budget; }
+});
+
+test('spectator: results leave the best score and the run history alone; a normal match writes them', () => {
+  const best = CONFIG.score.bestKey, history = CONFIG.score.historyKey;
+  const finish = (sc) => {
+    localStorage.setItem(best, '10'); localStorage.setItem(history, '[]');
+    sc.stats.kills = 1000;
+    const data = sc.endData(sc.me, false);
+    sc.showResults(data);
+    MatchStats.record(data.stats, data.unranked);
+    return { data, best: localStorage.getItem(best), runs: JSON.parse(localStorage.getItem(history)).length };
+  };
+  const seen = finish(spectated());
+  assert.deepEqual([seen.data.spectate, seen.data.newBest, seen.best, seen.runs], [true, false, '10', 0]);
+  assert.ok(seen.data.party.every(e => e.bot), 'watching again keeps every seat a bot');
+  const played = finish(makeScene());
+  assert.deepEqual([played.data.spectate, played.data.newBest, played.runs], [false, true, 1]);
+  assert.ok(+played.best > 10);
+});
+
+test('spectator: watching another bot moves the camera and the HUD events to it', () => {
+  const sc = spectated(), p = sc.players[2];
+  let shown = null;
+  sc.events.on('watching', (q) => { shown = q; });
+  p.hero.x = CONFIG.WORLD_W / 2; p.hero.y = CONFIG.WORLD_H / 2;
+  Combat.rebuildPlayers();
+  sc.camLocked = false;
+  sc.camTarget = { x: 0, y: 0 };
+  sc.selectAt(p.hero.x, bodyY(p.hero));
+  assert.equal(sc.me, p);
+  assert.equal(shown, p);
+  assert.equal(sc.camLocked, true);
+  assert.ok(Math.abs(sc.camTarget.x + sc.viewW / 2 - p.hero.x) < 1 && Math.abs(sc.camTarget.y + sc.viewH / 2 - p.hero.y) < 1, 'camera centred on the bot');
+});
+
+test('spectator: a hidden tab is not reported as a slow machine', () => {
+  const sc = spectated();
+  sc.changeSpeed(1);
+  sc.pace.at -= 6000;
+  sc.advance(1 / 60);
+  assert.equal(sc.shortSpeed, null);
+  sc.pace.at -= CONFIG.spectator.paceEvery * 1100;
+  sc.advance(1 / 60);
+  assert.ok(sc.shortSpeed < sc.speed, 'a slow second still shows');
+});
+
+test('Golden Carrier: a taunt does not make it attack', () => {
+  const sc = makeScene('warrior');
+  const h = sc.me.hero, e = sc.spawnEnemy('carrier', h.x + 20, h.y, sc.waves.regMods);
+  Combat.rebuildEnemies();
+  e.status.tauntT = 3; e.status.tauntBy = h;
+  let attacks = 0;
+  e.playAttack = () => { attacks++; };
+  for (let i = 0; i < 90; i++) e.update(1 / 30);
+  assert.equal(attacks, 0);
+});
+
+test('jetpack: a flight lasts half a second', () => {
+  const sc = makeScene('warrior');
+  const h = sc.me.hero;
+  h.facing = 0;
+  h.commandJetpack();
+  let t = 0;
+  while (h.flying && t < 5) { h.updateJetpack(1 / 60); t += 1 / 60; }
+  assert.ok(Math.abs(t - 0.5) < 0.04, `flight took ${t.toFixed(2)} s`);
+});
+
+test('waves: regular enemies get the pressure of their wave, bosses do not', () => {
+  const sc = makeScene('warrior');
+  const saved = CONFIG.waves.pressure, plans = {};
+  for (const [name, mul] of [['flat', 1], ['hard', 3]]) {
+    CONFIG.waves.pressure = [{ wave: 1, hp: 1, dmg: 1 }, { wave: 11, hp: mul, dmg: mul }];
+    plans[name] = [1, 5, 6, 20].map(n => sc.waves.planWave(n));
+  }
+  CONFIG.waves.pressure = saved;
+  const ratio = (i, set, stat) => +(plans.hard[i][set][stat] / plans.flat[i][set][stat]).toFixed(6);
+  const waveMod = (i) => (CONFIG.waves.modifiers.types[plans.hard[i].modifier]?.hp ?? 1) / (CONFIG.waves.modifiers.types[plans.flat[i].modifier]?.hp ?? 1);
+  assert.equal(ratio(0, 'regMods', 'hp'), 1, 'first point');
+  assert.equal(ratio(2, 'regMods', 'dmg'), 2, 'halfway between two points');
+  assert.equal(ratio(3, 'regMods', 'dmg'), 3, 'the last point holds');
+  assert.ok(Math.abs(ratio(2, 'regMods', 'hp') / waveMod(2) - 2) < 1e-4, 'HP follows the same line');
+  assert.equal(ratio(1, 'mods', 'hp'), 1, 'boss mods are untouched');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

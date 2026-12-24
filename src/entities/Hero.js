@@ -337,7 +337,8 @@ class Hero extends Unit {
 
   // ------------------------------------------------------------ native skill: jetpack (CONFIG.jetpack)
   // Fixed-key flight: ignores terrain, flies straight forward in the direction the mech is facing. It is not a kit cast,
-  // so items, relics, synergies and ascension never apply to it; while airborne `flying` blocks other skills (casts buffer).
+  // so items, relics, synergies and ascension never apply to it; while airborne the mech is
+  // invulnerable, does not attack, and `flying` blocks other skills (casts buffer).
   commandJetpack() {
     const ui = this.scene.events;
     if (!this.alive) return false;
@@ -349,6 +350,7 @@ class Hero extends Unit {
     this.order = null; this.path = null; this.autoTarget = null;
     this.vx = 0; this.vy = 0; this.kvx = 0; this.kvy = 0;
     this.jetT = J.duration; this.jetCd = J.cd;
+    this.invulnerable = true;   // until land()
     this.jetA = this.facing;
     this.facing = this.jetA;
     this.jetTrailT = 0;
@@ -380,6 +382,7 @@ class Hero extends Unit {
   land() {
     const J = CONFIG.jetpack, dest = this.scene.pathing.nearestWalkable(this.x, this.y, this.radius, this.ghost);
     this.x = dest.x; this.y = dest.y;
+    this.invulnerable = false;
     this.vx = 0; this.vy = 0; this.kvx = 0; this.kvy = 0;
     this.setAir();
     const o = this.order;   // a move queued mid-flight starts from the landing tile
@@ -559,12 +562,6 @@ class Hero extends Unit {
       this.tickBuffered(dt);
       this.atkCd -= dt;
       this.updateJetpack(dt);
-      if (this.alive && !this.stunned && this.atkCd <= 0) {
-        const o = this.order;
-        const pref = o && o.type === 'attack' && o.target && o.target.alive && !o.target.invulnerable && o.target.edgeDist(this.x, this.y) - this.radius <= this.def.range ? o.target : null;
-        const t = pref || Combat.nearestEnemy(this.x, this.y, this.def.range + this.radius);
-        if (t) this.snapAttack(t);
-      }
       this.syncGfx();
       return;
     }

@@ -908,7 +908,7 @@ class GameScene extends Phaser.Scene {
 
   // The faint red outline at the local hero's feet while it stands in danger, easing in and out.
   drawThreat(g) {
-    const h = this.me.hero, V = CONFIG.view.threat, on = h.alive && this.threatened(h);
+    const h = this.me.hero, V = CONFIG.view.threat, on = h.alive && !h.invulnerable && this.threatened(h);
     this.threatA = Phaser.Math.Clamp((this.threatA || 0) + (on ? 1 : -1) * this.game.loop.delta / 1000 / V.ease, 0, 1);
     if (!this.threatA) return;
     const a = this.threatA * (0.8 + 0.2 * Math.sin(this.stats.time * V.pulse)), w = h.radius * V.size;

@@ -80,7 +80,7 @@ class ArcherKit extends HeroKit {
         if (this.rapidAuraT <= 0) {
           this.rapidAuraT += d.auraTick;
           const ar = h.skillRadius(d.auraRadius);
-          for (const u of Combat.playerUnitsInRadius(h.x, h.y, ar)) {
+          for (const u of Combat.playerUnitsInRadius(h.x, h.y, ar, true)) {
             if (u === h) continue;
             if (d.allyAtkSpeed) u.applyAtkSpeed(d.allyAtkSpeed, d.auraLinger, 'rapidAura');
             if (d.allyArmor) u.applyArmor(d.allyArmor, d.auraLinger);

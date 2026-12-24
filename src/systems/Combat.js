@@ -196,8 +196,9 @@ const Combat = {
     return out;
   },
 
-  // Player units (heroes then allies) whose edge is within r.
-  playerUnitsInRadius(x, y, r) {
+  // Player units (heroes then allies) whose edge is within r. Invulnerable ones (a hero in jetpack flight) are left out
+  // unless `immune` is set: allied heals and buffs pass it, enemy effects don't.
+  playerUnitsInRadius(x, y, r, immune = false) {
     const g = this.ugrid;
     if (g.count === 0) return [];
     const out = [], buckets = g.buckets;
@@ -205,7 +206,7 @@ const Combat = {
       const b = buckets[ci];
       for (let i = 0; i < b.length; i++) {
         const u = b[i];
-        if (!u.alive || u.invulnerable) continue;
+        if (!u.alive || (u.invulnerable && !immune)) continue;
         const rr = r + u.radius, dx = u.x - x, dy = u.y - y;
         if (dx * dx + dy * dy <= rr * rr) out.push(u);
       }

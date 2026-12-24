@@ -36,7 +36,7 @@ class WarriorKit extends HeroKit {
       if (def.trailTime && Math.hypot(ex - sx, ey - sy) > def.trailMinDist) {
         const seg = { x1: sx, y1: sy, x2: ex, y2: ey };
         this.segmentZone(seg, def.trailWidth, h.skillDuration(def.trailTime), def.trailTick, (z) => {
-          for (const u of Combat.playerUnitsInRadius(z.cx, z.cy, z.scanR)) {
+          for (const u of Combat.playerUnitsInRadius(z.cx, z.cy, z.scanR, true)) {
             if (this.pointToSegDist(u.x, u.y, z) <= def.trailWidth / 2 + u.radius) {
               u.applyHaste(def.trailHaste, def.trailHasteTime);
               if (def.trailAtkSpeed) u.applyAtkSpeed(def.trailAtkSpeed, def.trailHasteTime, 'chargeTrail');
@@ -97,7 +97,7 @@ class WarriorKit extends HeroKit {
       e.applyTaunt(h, dur);
       if (def.vuln) e.applyVuln(def.vuln, dur);
     }
-    for (const u of Combat.playerUnitsInRadius(h.x, h.y, r)) {
+    for (const u of Combat.playerUnitsInRadius(h.x, h.y, r, true)) {
       if (u === h) continue;
       if (def.allyArmor) u.applyArmor(def.allyArmor, dur);
       if (def.allyShield) u.applyTempShield(u.maxHp * def.allyShield, dur);
@@ -120,7 +120,7 @@ class WarriorKit extends HeroKit {
     const dmg = this.dmg({ damage: def.pulseDamage, adMul: def.pulseAdMul });
     this.areaHit(h.x, h.y, r, dmg, def, { knock: def.pulseKnock, hit: { elem: 'impact', color: Area.tones().num } });
     if (def.pulseHeal) {
-      for (const u of Combat.playerUnitsInRadius(h.x, h.y, r)) u.heal(u.maxHp * def.pulseHeal);
+      for (const u of Combat.playerUnitsInRadius(h.x, h.y, r, true)) u.heal(u.maxHp * def.pulseHeal);
     }
     Feel.ring(h.x, h.y, r, Area.ally, { from: 12, duration: 280 });
     Sfx.play('thump');
@@ -167,7 +167,7 @@ class WarriorKit extends HeroKit {
         e.applyVuln(def.vuln, 0.35);
         if (def.slow) e.applySlow(def.slow, 0.4);   // tier II: the standard pins them
       }
-      for (const u of Combat.playerUnitsInRadius(z.x, z.y, z.r)) {
+      for (const u of Combat.playerUnitsInRadius(z.x, z.y, z.r, true)) {
         u.applyAtkSpeed(def.atkSpeed, 0.35, 'banner');
         if (def.allyHeal) u.heal(u.maxHp * def.allyHeal * 0.25);   // tier II: allies mend inside
       }
@@ -188,6 +188,7 @@ class WarriorKit extends HeroKit {
 
   update(dt) {
     super.update(dt);
+    if (this.hero.flying) return;   // no attacks in the air: the spin and the Taunt pulses resume on landing
     if (this.spinT > 0 && this.hero.alive) this.updateSpin(dt);
     if (this.tauntT > 0 && this.hero.alive) this.updateTaunt(dt);
   }

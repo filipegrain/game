@@ -428,14 +428,21 @@ const Feel = {
   whirl(h, r, time, color) {
     if (!this.enabled || !h) return;
     const W = CONFIG.feel.whirl, I = W.inner, g = this.scene.add.graphics().setDepth(34).setAlpha(this.seen(color)), state = { t: 0 };
+    const total = time + CONFIG.jetpack.duration;   // the spin pauses in flight, at most once (jetpack.cd outlasts it)
+    let air = 0, last = 0;
     const tw = this.scene.tweens.add({
-      targets: state, t: time, duration: time * 1000,
+      targets: state, t: total, duration: total * 1000,
       onUpdate: () => {
         if (!h.alive) { tw.stop(); g.destroy(); return; }
-        const fade = Math.min(1, state.t / W.fadeIn, (time - state.t) / W.fadeOut);
-        g.clear(); g.setPosition(h.x, h.y);
+        if (h.flying) air += state.t - last;
+        last = state.t;
+        const t = state.t - air;
+        g.clear();
+        if (h.flying || t >= time) return;
+        const fade = Math.min(1, t / W.fadeIn, (time - t) / W.fadeOut);
+        g.setPosition(h.x, h.y);
         for (let i = 0; i < W.blades; i++) {
-          const s = state.t * W.spin + i * Math.PI * 2 / W.blades;
+          const s = t * W.spin + i * Math.PI * 2 / W.blades;
           for (const [c, at, len, thick, alpha] of W.layers) this.crescent(g, 0, 0, r * at, s - len, s, r * thick, c == null ? color : c, alpha * fade);
           this.crescent(g, 0, 0, r * I.r, -s * I.spin - I.len, -s * I.spin, r * I.thick, CONFIG.view.area.allyMid, I.alpha * fade);
         }

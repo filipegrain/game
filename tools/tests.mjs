@@ -721,15 +721,61 @@ test('Golden Carrier: a taunt does not make it attack', () => {
   assert.equal(attacks, 0);
 });
 
-test('jetpack: a flight lasts half a second', () => {
+test('jetpack: a flight lasts 0.8 s', () => {
   const sc = makeScene('warrior');
   const h = sc.me.hero;
   h.facing = 0;
   h.commandJetpack();
   let t = 0;
   while (h.flying && t < 5) { h.updateJetpack(1 / 60); t += 1 / 60; }
-  assert.ok(Math.abs(t - 0.5) < 0.04, `flight took ${t.toFixed(2)} s`);
+  assert.ok(Math.abs(t - 0.8) < 0.04, `flight took ${t.toFixed(2)} s`);
 });
+
+for (const [hero, id, timer] of [['warrior', 'whirlwind', 'spinT'], ['warrior', 'taunt', 'tauntT'], ['mage', 'missiles', 'missileT']]) {
+  test(`jetpack: ${id} pauses in flight and resumes on landing`, () => {
+    const sc = makeScene(hero);
+    const h = sc.me.hero, e = sc.spawnEnemy('grunt', h.x + 40, h.y, sc.waves.regMods), key = SKILL_KEYS.find(k => h.skillIds[k] === id);
+    h.skillTiers[key] = 2;   // Taunt pulses from an ascension tier on
+    e.hp = e.maxHp = 1e6;
+    const step = () => { e.x = h.x + 40; e.y = h.y; Combat.rebuildEnemies(); Combat.rebuildPlayers(); h.atkCd = 9; h.update(1 / 60); for (const p of sc.projectiles) p.update(1 / 60); };
+    assert.ok(h.tryCast(key, h.x, h.y));
+    h.commandJetpack();
+    const left = h.kit[timer], hp = e.hp;
+    while (h.flying) step();
+    assert.equal(h.kit[timer], left, 'its time does not run in the air');
+    assert.equal(e.hp, hp, 'no damage from the air');
+    for (let i = 0; i < 150; i++) step();
+    assert.ok(e.hp < hp, 'it strikes again on the ground');
+  });
+}
+
+for (const hero of ['warrior', 'mage', 'archer']) {
+  test(`jetpack: the ${hero} is immune and does not attack in flight, and both end on landing`, () => {
+    const sc = makeScene(hero);
+    const h = sc.me.hero, e = sc.spawnEnemy('grunt', h.x + 40, h.y, sc.waves.regMods);
+    e.hp = e.maxHp = 1e6;
+    const near = () => { e.x = h.x + 40; e.y = h.y; Combat.rebuildEnemies(); Combat.rebuildPlayers(); };
+    h.commandJetpack();
+    h.commandAttack(e);
+    const hp = h.hp = h.maxHp / 2;
+    h.stats.hpRegen = 0;
+    while (h.flying) {
+      near();
+      assert.equal(Combat.dealDamage(h, 50, { source: e, knock: { x: 1, y: 0, force: 500 } }), 0);
+      assert.ok(!Combat.playerUnitsInRadius(h.x, h.y, 50).includes(h), 'enemy areas skip it');
+      assert.ok(Combat.playerUnitsInRadius(h.x, h.y, 50, true).includes(h), 'allied areas still reach it');
+      assert.notEqual(e.pickTarget(), h, 'enemies do not target it');
+      h.update(1 / 60);
+    }
+    assert.equal(h.hp, hp);
+    assert.equal(h.kvx, 0);
+    assert.equal(h.attackCount, 0, 'no basic attack in the air');
+    near();
+    assert.ok(Combat.dealDamage(h, 50, { source: e }) > 0, 'vulnerable again on the ground');
+    for (let i = 0; i < 120 && !h.attackCount; i++) { near(); h.update(1 / 60); }
+    assert.ok(h.attackCount > 0, 'the attack ordered in the air starts after landing');
+  });
+}
 
 test('waves: regular enemies get the pressure of their wave, bosses do not', () => {
   const sc = makeScene('warrior');

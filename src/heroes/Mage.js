@@ -47,7 +47,7 @@ class MageKit extends HeroKit {
           if (def.vuln) e.applyVuln(def.vuln, def.tick + def.slowLinger);
         }
       }
-      for (const u of Combat.playerUnitsInRadius(z.cx, z.cy, z.scanR)) {
+      for (const u of Combat.playerUnitsInRadius(z.cx, z.cy, z.scanR, true)) {
         if (this.pointToSegDist(u.x, u.y, z) <= thick / 2 + u.radius) {
           if (def.allyHaste) u.applyHaste(def.allyHaste, def.allyHasteTime);
           if (def.allyShield && !shieldCds.has(u)) {
@@ -143,6 +143,7 @@ class MageKit extends HeroKit {
 
   update(dt) {
     super.update(dt);
+    if (this.hero.flying) return;   // no attacks in the air: the salvos resume on landing
     if (this.missileT <= 0) { this.missileDef = null; return; }
     this.missileT -= dt;
     const h = this.hero, def = this.missileDef;

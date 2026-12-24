@@ -625,14 +625,15 @@ const CONFIG = {
   },
 
   // Native skill of every mech: fixed key, always available, not picked and with no ascension tiers. The mech flies
-  // toward the cursor at speedMul × its normal move speed for `duration` s, ignoring terrain (clamped to the map
-  // edge; lands on pathing.nearestWalkable if it ends over a blocked tile) and staying targetable/damageable.
+  // the way it faces at speedMul × its normal move speed for `duration` s, ignoring terrain (clamped to the map
+  // edge; lands on pathing.nearestWalkable if it ends over a blocked tile). In the air it is invulnerable and cannot attack
+  // (skills striking from the mech itself pause: the kits' update).
   // Fixed cooldown and duration; it is not a skill cast, so no cast effects apply to it.
   jetpack: {
     name: 'Mochila a Jato',
     key: 'D',
-    desc: 'Decola e voa para frente na direção em que o mech está olhando a 2,1× a velocidade normal por 0,5s, ignorando terreno e construções. Pode atacar e ser atacado durante o voo; uma habilidade pressionada nos últimos 0,4s do voo dispara no pouso. Recarga fixa de 10s e sem aprimoramentos.',
-    cd: 10, duration: 0.5, speedMul: 2.1, lift: 28,
+    desc: 'Decola e voa para frente na direção em que o mech está olhando a 2,1× a velocidade normal por 0,8s, ignorando terreno e construções. Durante o voo fica imune a dano e controle, mas não pode atacar: Ciclone de Plasma, pulsos do Grito de Desafio e Salva de Mísseis pausam até o pouso. Uma habilidade pressionada nos últimos 0,4s do voo dispara no pouso. Recarga fixa de 10s e sem aprimoramentos.',
+    cd: 10, duration: 0.8, speedMul: 2.1, lift: 28,
     trail: 0.045, trailAlpha: 0.45, color: 0x38bdf8, landRing: 30,
   },
 

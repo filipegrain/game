@@ -428,7 +428,7 @@ const Feel = {
   whirl(h, r, time, color) {
     if (!this.enabled || !h) return;
     const W = CONFIG.feel.whirl, I = W.inner, g = this.scene.add.graphics().setDepth(34).setAlpha(this.seen(color)), state = { t: 0 };
-    const total = time + CONFIG.jetpack.duration;   // the spin pauses in flight, at most once (jetpack.cd outlasts it)
+    const J = CONFIG.jetpack, total = time + J.duration * (1 + Math.ceil(time / J.cd));   // the spin pauses in flight: room for every flight that fits in it
     let air = 0, last = 0;
     const tw = this.scene.tweens.add({
       targets: state, t: total, duration: total * 1000,

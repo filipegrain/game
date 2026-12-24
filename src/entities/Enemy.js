@@ -125,7 +125,7 @@ class Enemy extends Unit {
   pickTarget() {
     const s = this.status, sc = this.scene;
     const d = this.def;
-    if (s.tauntT > 0 && s.tauntBy && s.tauntBy.alive && !d.noAttack) return s.tauntBy;   // a carrier cannot strike back: it keeps running
+    if (s.tauntT > 0 && s.tauntBy && this.validTarget(s.tauntBy) && !d.noAttack) return s.tauntBy;   // a carrier cannot strike back: it keeps running; a taunter in jetpack flight is let go until it lands
     let best = null, bestD = Infinity;
     const consider = (t, maxD) => {
       if (!t.alive || t.invulnerable) return;

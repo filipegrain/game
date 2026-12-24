@@ -749,6 +749,54 @@ for (const [hero, id, timer] of [['warrior', 'whirlwind', 'spinT'], ['warrior', 
   });
 }
 
+test('jetpack: a taunted enemy lets go of the hero in flight and returns to it on landing', () => {
+  const sc = makeScene('warrior');
+  const h = sc.me.hero, e = sc.spawnEnemy('grunt', h.x + 40, h.y, sc.waves.regMods);
+  Combat.rebuildEnemies();
+  e.applyTaunt(h, 5);
+  assert.equal(e.pickTarget(), h);
+  h.commandJetpack();
+  assert.notEqual(e.pickTarget(), h);
+  while (h.flying) h.update(1 / 60);
+  assert.equal(e.pickTarget(), h);
+});
+
+test('jetpack: the marching banner heals its hero in flight but strikes only on the ground', () => {
+  const sc = makeScene('warrior');
+  const h = sc.me.hero, e = sc.spawnEnemy('grunt', h.x + 40, h.y, sc.waves.regMods), key = SKILL_KEYS.find(k => h.skillIds[k] === 'banner');
+  h.skillTiers[key] = 2;
+  e.hp = e.maxHp = 1e6;
+  const step = () => { e.x = h.x + 40; e.y = h.y; Combat.rebuildEnemies(); Combat.rebuildPlayers(); h.atkCd = 9; h.update(1 / 60); };
+  assert.ok(h.tryCast(key, h.x, h.y));
+  while (e.hp === e.maxHp) step();   // the first stomp; the next would fall inside the flight
+  for (let t = 0; t < h.skillDef(key).stompEvery - 0.4; t += 1 / 60) step();
+  h.commandJetpack();
+  h.stats.hpRegen = 0; h.hp = h.maxHp / 2;
+  const hp = e.hp;
+  while (h.flying) step();
+  assert.equal(e.hp, hp, 'no stomp from the air');
+  assert.ok(h.hp > h.maxHp / 2, 'its heal reaches the flying hero');
+  for (let i = 0; i < 90; i++) step();
+  assert.ok(e.hp < hp, 'it stomps again on the ground');
+});
+
+test('jetpack: the spin is drawn to its end even with two flights in it', () => {
+  const time = 9.6, J = CONFIG.jetpack, h = { alive: true, flying: false, x: 0, y: 0 };
+  let tw, drawn = false;
+  const g = { setDepth: () => g, setAlpha: () => g, clear() {}, setPosition() {}, destroy() {} };
+  const fx = Object.assign(Object.create(Feel), { enabled: true, seen: () => 1, crescent: () => { drawn = true; }, scene: { add: { graphics: () => g }, tweens: { add: (o) => (tw = o) } } });
+  fx.whirl(h, 100, time, 0xffffff);
+  let shown = 0;
+  for (let t = 0.01; t <= tw.duration / 1000; t += 0.01) {
+    h.flying = t % J.cd < J.duration;   // two flights: at 0 s and when the cooldown is over
+    tw.targets.t = t; drawn = false;
+    tw.onUpdate();
+    if (h.flying) assert.ok(!drawn, 'hidden in the air');
+    if (drawn) shown += 0.01;
+  }
+  assert.ok(Math.abs(shown - time) < 0.05, `drawn for ${shown.toFixed(2)} s of ${time}`);
+});
+
 for (const hero of ['warrior', 'mage', 'archer']) {
   test(`jetpack: the ${hero} is immune and does not attack in flight, and both end on landing`, () => {
     const sc = makeScene(hero);

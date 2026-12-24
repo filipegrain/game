@@ -171,7 +171,7 @@ class WarriorKit extends HeroKit {
         u.applyAtkSpeed(def.atkSpeed, 0.35, 'banner');
         if (def.allyHeal) u.heal(u.maxHp * def.allyHeal * 0.25);   // tier II: allies mend inside
       }
-      if (def.stompEvery) {   // the banner stomps (tier III: harder, farther, stuns)
+      if (def.stompEvery && !(def.aura && h.flying)) {   // the banner stomps (tier III: harder, farther, stuns; it marches with the hero, so not in flight)
         z.stompT = (z.stompT == null ? def.stompEvery : z.stompT) - 0.25;
         if (z.stompT <= 0) {
           z.stompT = def.stompEvery;

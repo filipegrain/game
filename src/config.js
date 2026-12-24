@@ -632,7 +632,7 @@ const CONFIG = {
   jetpack: {
     name: 'Mochila a Jato',
     key: 'D',
-    desc: 'Decola e voa para frente na direção em que o mech está olhando a 2,1× a velocidade normal por 0,8s, ignorando terreno e construções. Durante o voo fica imune a dano e controle, mas não pode atacar: Ciclone de Plasma, pulsos do Grito de Desafio e Salva de Mísseis pausam até o pouso. Uma habilidade pressionada nos últimos 0,4s do voo dispara no pouso. Recarga fixa de 10s e sem aprimoramentos.',
+    desc: 'Decola e voa para frente na direção em que o mech está olhando a 2,1× a velocidade normal por 0,8s, ignorando terreno e construções. Durante o voo fica imune a dano e controle, mas não pode atacar: Ciclone de Plasma, pulsos do Grito de Desafio, golpes do Sinalizador que acompanha o mech e Salva de Mísseis pausam até o pouso. Uma habilidade pressionada nos últimos 0,4s do voo dispara no pouso. Recarga fixa de 10s e sem aprimoramentos.',
     cd: 10, duration: 0.8, speedMul: 2.1, lift: 28,
     trail: 0.045, trailAlpha: 0.45, color: 0x38bdf8, landRing: 30,
   },

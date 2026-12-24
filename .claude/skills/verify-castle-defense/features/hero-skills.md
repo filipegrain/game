@@ -28,7 +28,7 @@ Preconditions:
 - **Confirm cast.** Run `node $CDG wclick <x> <y> left` on the ground near the hero. `state` shows `aiming: null` and `cooldowns.E` near `CONFIG.skills.mage.pool.cd`.
 - **Target skill.** Press `KeyQ` and `wclick` empty ground: `aiming` is null and `cooldowns.Q` is still 0. With an enemy within range (560), read its position with `eval`, press `KeyQ` and `wclick` it at once: `cooldowns.Q` starts near 5.5.
 - **Instant.** With the warrior, `node $CDG wmove <x> <y>` then `node $CDG key KeyW` (or `KeyR`). The cooldown starts at once.
-- **Jetpack.** `node $CDG wmove <x> <y>` then `node $CDG key KeyD`. `gs.me.hero.jetCd` starts near 10 and the hero flies toward the cursor.
+- **Jetpack.** `node $CDG key KeyD`. `gs.me.hero.jetCd` starts near 10 and the hero flies the way it is facing, not toward the cursor.
 - **Cancel aim.** Run `node $CDG key KeyW` with the mage, then `node $CDG wclick <x> <y> right`. `aiming` is null, the cooldown is 0 and `hero.order` didn't change. Repeat with `node $CDG key Escape` instead of the right-click.
 - **Cooldown deny.** Press `KeyE` again while it's on cooldown. `aiming` stays null and the cooldown keeps counting down.
 - **Proof.** Capture `shot`, `state` and `logs` after each cast. `logs` must be `[]`.

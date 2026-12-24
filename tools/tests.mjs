@@ -256,6 +256,54 @@ test('Summon: atkSpeedMul affects rate and attack cooldown', () => {
   assert.equal(s.atkCd, 0.5);
 });
 
+test('Mini Torreta: fights on alone while its hero is dead, then escorts again', () => {
+  const sc = makeScene('archer');
+  const h = sc.me.hero, spawn = sc.pathing.nearestWalkable(CONFIG.px(CONFIG.map.spawns[1].x), CONFIG.px(CONFIG.map.spawns[1].y), 20, true);
+  h.kit.turret(h.skillDef('R'));
+  const s = h.kit.miniTurret;
+  const run = (n) => { for (let i = 0; i < n; i++) { Combat.rebuildEnemies(); s.update(0.05); } };
+  const e = sc.spawnEnemy('grunt', spawn.x, spawn.y, { hp: 1000, dmg: 1, speed: 1, gold: 1 });
+  h.die();
+  const before = Math.hypot(e.x - s.x, e.y - s.y);
+  run(40);
+  assert.ok(s.alive);
+  assert.ok(s.target === e, 'should hunt the far enemy');   // not equal(): its diff would print the whole scene
+  assert.ok(Math.hypot(e.x - s.x, e.y - s.y) < before - 100, 'should walk toward the far enemy');
+  // no enemy left: goes to its lane's hold point
+  e.alive = false;
+  s.life = 99;
+  run(600);
+  const p = sc.waves.holdPoint(s.soloLane);
+  assert.ok(Math.hypot(p.x - s.x, p.y - s.y) <= CONFIG.summon.returnDist, 'should wait at the hold point');
+  h.respawn();
+  run(40);
+  assert.equal(s.soloLane, null);
+  assert.ok(Math.hypot(h.x - s.x, h.y - s.y) < 120, 'should be back beside the hero');
+});
+
+test('Mini Torreta: alone, hunts its own lane before a nearer enemy in another', () => {
+  const sc = makeScene('archer');
+  const h = sc.me.hero;
+  h.kit.turret(h.skillDef('R'));
+  const s = h.kit.miniTurret;
+  h.die();
+  s.update(0.05);
+  const lane = s.soloLane, reach = s.spec.aggro * CONFIG.summon.leash;
+  const put = (d, l) => {
+    const e = sc.spawnEnemy('grunt', s.x, s.y - d, { hp: 1000, dmg: 1, speed: 1, gold: 1 });
+    e.lane = l;
+    return e;
+  };
+  const near = put(reach + 100, (lane + 1) % CONFIG.map.spawns.length), own = put(reach + 400, lane);
+  Combat.rebuildEnemies();
+  s.retargetT = 0;
+  s.update(0.05);
+  assert.ok(s.target === own, 'should pick the enemy in its own lane');
+  own.alive = false;
+  s.update(0.05);
+  assert.ok(s.target === near, 'should fall back to the nearest anywhere');
+});
+
 test('SimBot: Keep.onDamaged notifies bot leak tracker directly without SimRecorder', () => {
   const sc = makeScene();
   sc.recorder = null;

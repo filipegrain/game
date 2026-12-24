@@ -3,6 +3,8 @@
 // up, recalls it or marches it, and Keep levels don't rescale it. It fights the nearest enemy within `aggro`, else
 // hunts the nearest one anywhere on the map (like a creep), and only with no enemy left walks back to its anchor (the
 // spot it rose on, or `follow` px beside the hero).
+// An `escort` (Mini Torreta) stays beside its hero and shoots from there; while the hero is dead it fights on alone like
+// a lane creep: it hunts its lane's nearest enemy first, and with none left waits at that lane's hold point.
 // It fades after `life` s. Its hits go through the owner's kit (HeroKit.hit), so the hero is the source and the skill
 // id tags them: the sim and the match stats credit the skill. They are marked `summon`, so they never heal the hero
 // (Combat.dealDamage's lifesteal); hooks that hit through the kit for it (onEvery, onEnd) pass `hitOpts` too.
@@ -11,7 +13,7 @@
 // spec: { def (the merged skill def), x, y, radius, hp, armor, damage() (read on every hit),
 //         interval() (s between attacks), range, aggro,
 //         speed, life, color, shape, knock, sprite (WORLD_SPRITES unit) drawn at `scale`, heroSprite (hero key: a translucent
-//         HeroSprite), tint, arrows (shoots the hero's laser attack), takenMul (damage taken ×), follow (px),
+//         HeroSprite), tint, arrows (shoots the hero's laser attack), escort (+ leashHero px), takenMul (damage taken ×), follow (px),
 //         every + onEvery(summon) (a periodic action), onEnd(summon) (on death or expiry) }
 
 class Summon extends Unit {
@@ -32,6 +34,7 @@ class Summon extends Unit {
     this.everyT = spec.every || 0;
     this.retargetT = 0;
     this.target = null;
+    this.soloLane = null;   // the lane an escort fights in while its hero is dead
     this.rotates = true;
     this.airLift = 0; this.airSwell = 1;   // HeroSprite reads these (a summon never leaps)
     if (this.body && spec.scale) this.body.grow(spec.scale);   // a bigger golem
@@ -52,8 +55,11 @@ class Summon extends Unit {
   // An extra line for the inspect panel.
   inspectNote() { return 'Desativa em ' + Math.ceil(this.life) + 's'; }
 
+  // Beside its living hero (an escort whose hero is dead fights on its own).
+  get escorting() { return !!this.spec.escort && this.owner.hero.alive; }
+
   inAttackRange(e) {
-    const pad = this.spec.escort ? CONFIG.summon.escortRangePad : 0;
+    const pad = this.escorting ? CONFIG.summon.escortRangePad : 0;
     return !!(e && e.alive && !e.invulnerable && e.edgeDist(this.x, this.y) - this.radius <= this.range + pad);
   }
 
@@ -98,19 +104,22 @@ class Summon extends Unit {
     }
 
     const C = CONFIG.summon;
-    if (this.spec.escort) {
+    if (this.escorting) {
+      this.soloLane = null;
       this.updateEscort(dt);
       this.syncGfx();
       return;
     }
+    if (this.spec.escort && this.soloLane == null) this.goSolo();
 
     this.retargetT -= dt;
     if (this.retargetT <= 0 || !this.target || !this.target.alive) {
       this.retargetT = C.retarget;
       const t = this.target;
-      // nearest in aggro, else hunt the nearest anywhere on the map (like the lane creeps)
+      // nearest in aggro, else hunt: a lone escort in its lane first, then the nearest anywhere (like the lane creeps)
       if (!(t && t.alive && !t.invulnerable && t.edgeDist(this.x, this.y) <= this.spec.aggro * C.leash)) {
         this.target = Combat.nearestEnemyMatch(this.x, this.y, e => !e.invulnerable && e.edgeDist(this.x, this.y) <= this.spec.aggro)
+          || (this.soloLane != null && Combat.nearestEnemyMatch(this.x, this.y, e => !e.invulnerable && e.lane === this.soloLane))
           || Combat.nearestEnemyMatch(this.x, this.y, e => !e.invulnerable);
       }
     }
@@ -123,7 +132,8 @@ class Summon extends Unit {
       } else if (sp > 0) this.navigateTo(t.x, t.y, sp, dt, C.accel);
       else { this.vx = 0; this.vy = 0; }
     } else if (sp > 0) {
-      const h = this.owner.hero, a = this.spec.follow && h.alive ? this.followSpot(h) : this.anchor;
+      const h = this.owner.hero, a = this.spec.follow && h.alive ? this.followSpot(h)
+        : this.soloLane != null ? this.scene.waves.holdPoint(this.soloLane) : this.anchor;
       if (Math.hypot(a.x - this.x, a.y - this.y) > C.returnDist) this.navigateTo(a.x, a.y, sp, dt, C.accel, C.arriveDist);
       else { this.vx = 0; this.vy = 0; }
     } else {
@@ -132,28 +142,34 @@ class Summon extends Unit {
     this.syncGfx();
   }
 
+  // The hero fell: fight on alone in the nearest lane.
+  goSolo() {
+    const ds = this.scene.pathing.laneDistances(this.x, this.y);
+    this.soloLane = ds.indexOf(Math.min(...ds));
+    this.target = null;
+    this.clearNav();
+  }
+
   updateEscort(dt) {
     const C = CONFIG.summon, h = this.owner.hero;
-    const followSpd = h.alive ? Math.max(this.speed * this.speedMul, h.moveSpeed * C.escortSpeedMul) : this.speed * this.speedMul;
-    if (h.alive) {
-      const hd = Math.hypot(h.x - this.x, h.y - this.y);
-      if (hd > (this.spec.leashHero || C.escortLeash)) {
-        const snap = this.scene.pathing.nearestWalkable(
-          h.x + (Math.random() - 0.5) * C.escortSnapScatter,
-          h.y + (Math.random() - 0.5) * C.escortSnapScatter,
-          this.radius,
-          this.ghost
-        );
-        this.x = snap.x; this.y = snap.y;
-        this.vx = 0; this.vy = 0; this.clearNav();
-        Feel.ring(this.x, this.y, 26, Area.ally, { from: 4, duration: 220, width: 2 });
-      } else {
-        const spot = this.followSpot(h);
-        if (Math.hypot(spot.x - this.x, spot.y - this.y) > C.arriveDist) {
-          this.navigateTo(spot.x, spot.y, followSpd, dt, C.accel, C.arriveDist);
-        } else { this.vx = 0; this.vy = 0; }
-      }
-    } else { this.vx = 0; this.vy = 0; }
+    const followSpd = Math.max(this.speed * this.speedMul, h.moveSpeed * C.escortSpeedMul);
+    const hd = Math.hypot(h.x - this.x, h.y - this.y);
+    if (hd > (this.spec.leashHero || C.escortLeash)) {
+      const snap = this.scene.pathing.nearestWalkable(
+        h.x + (Math.random() - 0.5) * C.escortSnapScatter,
+        h.y + (Math.random() - 0.5) * C.escortSnapScatter,
+        this.radius,
+        this.ghost
+      );
+      this.x = snap.x; this.y = snap.y;
+      this.vx = 0; this.vy = 0; this.clearNav();
+      Feel.ring(this.x, this.y, 26, Area.ally, { from: 4, duration: 220, width: 2 });
+    } else {
+      const spot = this.followSpot(h);
+      if (Math.hypot(spot.x - this.x, spot.y - this.y) > C.arriveDist) {
+        this.navigateTo(spot.x, spot.y, followSpd, dt, C.accel, C.arriveDist);
+      } else { this.vx = 0; this.vy = 0; }
+    }
 
     const okTarget = (e) => this.inAttackRange(e);
     this.target = h.focusTarget(okTarget) || Combat.nearestEnemyMatch(this.x, this.y, okTarget);

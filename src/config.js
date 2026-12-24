@@ -741,7 +741,7 @@ const CONFIG = {
         name: 'Mini Torreta', ult: true, summon: true, cast: 'instant', cd: 78,
         life: 20, hp: 1400, hpHeroMul: 1.2, armor: 14, radius: 14, follow: 54, leashHero: 360,
         range: 340, rate: 2.6, damage: 180, adMul: 2.0, atkSpeedShare: 0.5, projSpeed: 1050, splash: 65, multi: 2,
-        desc: 'Invoca uma mini torreta onça-tanque por 20s que acompanha você e dispara rajadas duplas explosivas no mesmo alvo dos seus disparos. Pode ser destruída por inimigos; apenas uma pode existir por vez.',
+        desc: 'Invoca uma mini torreta onça-tanque por 20s que acompanha você e dispara rajadas duplas explosivas no mesmo alvo dos seus disparos. Se o Mech cair, ela segue lutando sozinha. Pode ser destruída por inimigos; apenas uma pode existir por vez.',
         up: [
           { name: 'Blindagem Pesada', desc: 'Mini Torreta ganha mais vida, armadura, dura 25s, causa mais dano e suas explosões maiores (90px) desaceleram kaijus.', hp: 1950, hpHeroMul: 1.5, armor: 22, life: 25, damage: 245, adMul: 2.6, splash: 90, slow: 0.7, slowTime: 1.8 },
           { name: 'Sobrecarga Felina', desc: 'Ataca até 3 alvos simultâneos com cadência de 3,4/s, dano amplificado e explode ao expirar ou ser destruída causando dano massivo em área.', multi: 3, rate: 3.4, damage: 315, adMul: 3.4, deathBlast: 210, deathDmgMul: 5.5 },

@@ -7,7 +7,7 @@ description: Exhaustively checks, on the real game code, that enemies can always
 
 **The promise.** Every enemy can always reach the Keep, each wave keeps to its own lane, creeps can always march to their lane's spawn, and nothing the player builds can wall a spawn off. Buildings *do* block movement and change routes on purpose. `BuildSystem.checkPlace` refuses the placement that would cut a spawn off (`Pathing.wouldDisconnect`).
 
-**The harm if it breaks.** Enemies stall or wander and a lane goes quiet. A wave can bypass a lane's towers. Or a player walls off the Keep and the run becomes unlosable. Playtests reach almost none of the ~3,850 legal placements and build orders, so this check covers them.
+**The harm if it breaks.** Enemies stall or wander and a lane goes quiet. A wave can bypass a lane's towers. Or a player walls off the Keep and the run becomes unlosable. Playtests reach almost none of the ~3,480 legal placements and build orders, so this check covers them.
 
 ## Run
 
@@ -24,7 +24,7 @@ You need Node 22+. There are no npm packages and no browser. The script loads th
 
 | ID | Plain statement | How it's checked |
 | --- | --- | --- |
-| P1 | Every spawn and lane tower stands on walkable ground with a route to the Keep. Every tile connected to the Keep has a flow route, and following `Pathing.flowNext` from any tile strictly descends to a goal next to the Keep | All ~4,650 walkable tiles: a 4-neighbour BFS from the Keep goals must find no tile with `dist = Infinity`, and each `flowNext` walk must strictly decrease with no loop |
+| P1 | Every spawn and lane tower stands on walkable ground with a route to the Keep. Every tile connected to the Keep has a flow route, and following `Pathing.flowNext` from any tile strictly descends to a goal next to the Keep | All ~4,230 walkable tiles: a 4-neighbour BFS from the Keep goals must find no tile with `dist = Infinity`, and each `flowNext` walk must strictly decrease with no loop |
 | P2 | Enemies from spawn *i*, routed by `Pathing.laneNext` (to lane *i*'s outer tower, then the Keep field), reach the Keep and pass within 3 tiles (96 px, the radius at which `laneNext` counts the outer tower as reached) of every tower of lane *i*. Creeps from lane *i*'s first tower reach spawn *i* the same way, past the same towers | One walk per spawn and one per lane |
 | P3 | For every building type and every tile (including off-map offsets), `checkPlace` accepts only sand/road footprints, and an accepted footprint leaves every spawn with a route to the Keep | Exhaustive: each accepted footprint is occupied and the Keep field is recomputed |
 | P4 | Buildings piling up on the route never wall a spawn off | An adversarial builder places up to 400 buildings, each on the current enemy route of some spawn (`checkPlace` then `occupyBuilding`, as the game does). After each one, every spawn must still reach the Keep |

@@ -43,7 +43,7 @@ No menu, **WIKI** abre as fichas de mechs, habilidades, módulos, protocolos, ka
 | D | Mochila a Jato (nativa): decola e voa para frente na direção em que o mech está olhando por 0,8s, ignorando o terreno, imune e sem poder atacar; recarga fixa de 10s. |
 | Espaço | Destravar ou travar a câmera no Mech (a partida começa travada no seu personagem). Destravada, mova pelas bordas da tela, arraste com o botão do meio ou clique no minimapa. |
 | Roda do mouse | Zoom (sobre o cursor) |
-| 1–4 | Construir: Torre Balística / Bateria de Mísseis / Torre Criogênica / Usina de Energia. Os botões ficam sempre visíveis na borda direita da tela. O seletor **MÁX**, no topo dessa coluna direita acima dos botões de torre, compra o maior nível que seus créditos cobrem e escolhe sozinho a especialização das torres de nível 3. |
+| 1–4 | Construir: Torre Balística / Bateria de Mísseis / Torre Criogênica / Usina de Energia. Os botões ficam sempre visíveis na parte de baixo da tela, à direita das habilidades. O seletor **MÁX**, no início dessa fileira, à esquerda dos botões de torre, compra o maior nível que seus créditos cobrem e escolhe sozinho a especialização das torres de nível 3. |
 | Q / W / E / R, D (com cards de escolha abertos) | Escolher o card marcado com a tecla; **D** sorteia novos módulos. Ao aprimorar uma habilidade, cada card usa a tecla da própria habilidade (Q / W / E / R). Sem cards na tela, as teclas voltam às habilidades. |
 | Clique esquerdo | Selecionar estrutura ou Base de Defesa (evoluir/vender), ou inspecionar unidade |
 | U | Evoluir a Base de Defesa |

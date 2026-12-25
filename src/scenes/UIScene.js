@@ -1,15 +1,14 @@
-// HUD overlay: top bar, hero panel, minimap, build column, level-up choices, tooltips, notices. It shows the local
+// HUD overlay: top bar, hero panel, minimap, build row, level-up choices, tooltips, notices. It shows the local
 // player (gs.me): its gold, hero and level-up choices; per-player events carry their Player or hero and the HUD
 // ignores the other players'. Nothing pauses: the pause button and key open the overlay as a MENU over the running game,
 // and the level-up picks show between waves, never during one, as a row of big cards mid-screen (OFFERS), answered with
 // Q / W / E / R, and D re-rolls.
 // Spectating (gs.spectate): it shows the bot being watched (the 'watching' event swaps it), a speed control joins the top bar,
-// and nothing that would give an order is there (build column, chips, upgrade / sell, level-up cards).
+// and nothing that would give an order is there (build row, chips, upgrade / sell, level-up cards).
 
 const FONT = 'Arial, Helvetica, sans-serif';
 // Off-screen arrows (bosses, teammates): inset of the arrow line from the playfield edges, and the gap between arrows.
-// The right edge is set further in, clear of the build column.
-const EDGE = { x: 30, right: 84, top: 22, bottom: 24, spread: 36 };
+const EDGE = { x: 30, top: 22, bottom: 24, spread: 36 };
 // Edge marker looks: disc radius r, arrow colour (a mate's is its seat colour, passed per marker), unit-colour
 // dot radius dr, label set back from the edge by (lx, ly).
 const EDGE_MARK = {
@@ -37,17 +36,19 @@ const STAT_FMT = {
 const PCT_STATS = new Set(['attackSpeed', 'cdr', 'lifesteal', 'skillLifesteal', 'thorns', 'critChance', 'critDamage', 'shield', 'ward', 'killHeal', 'spellblade', 'skillDamage']);
 const TIER_ROMAN = ['I', 'II', 'III', 'IV'];   // ascension tiers by level
 const PANEL_BOTTOM = CONFIG.ui.panelBottom;    // every bottom panel ends on this line
-const HERO_PANEL = {                            // bottom bar, from CONFIG.ui (the camera shares these edges)
-  x: (CONFIG.VIEW_W - CONFIG.ui.heroW) / 2,
+const HERO_PANEL = {                            // bottom bar, from CONFIG.ui (the camera shares these edges); its x is UIScene.heroX
   y: PANEL_BOTTOM - CONFIG.ui.heroH,
   w: CONFIG.ui.heroW,
   h: CONFIG.ui.heroH,
 };
-const HERO_BARS = { x: HERO_PANEL.x + 10, w: 190 };   // its HP and ascension-progress bars, left of the skills
+const BUILD_ROW = {                             // right of the hero panel: square buttons for MAX, each tower type and BASE
+  ...CONFIG.ui.buildRow,
+  width: (BUILD_TYPES.length + 2) * (CONFIG.ui.buildRow.size + CONFIG.ui.buildRow.gap) - CONFIG.ui.buildRow.gap,
+};
+const HERO_BARS = { inset: 10, w: 190 };   // the hero panel's HP and ascension-progress bars, left of the skills
 const SKILL_ICON = 23;   // px of a skill's icon on its tile
 const TOP_BAR = CONFIG.ui.topBar;
 const KEEP_BAR = { x: 490, w: 200 };   // Keep HP/status bar in the top bar (moved left to make room for sound controls)
-const COLUMN = { x: 1218, y: TOP_BAR + 8, w: 54, gap: 4, maxH: 22 };   // right edge: MAX toggle, tower shortcuts, BASE
 // Level-up choices: a row of cards in the middle of the playfield. While they show, PICK_KEYS take the cards in order
 // (a skill upgrade answers to the skill's own key) and REROLL_KEY buys a new item offer, instead of casting or flying.
 const PICK = { cy: (TOP_BAR + HERO_PANEL.y) / 2, head: 40, w: 230, h: 268, rerollH: 40, gap: 10, pad: 12 };
@@ -119,11 +120,13 @@ class UIScene extends Phaser.Scene {
     this.chips = new Map();
     this.menuOpen = false;   // co-op only: the pause overlay open as a menu while the game runs
     this.input.mouse.disableContextMenu();
+    // the hero panel is centred together with the build row, or alone for a spectator, who has no row
+    this.heroX = (CONFIG.VIEW_W - HERO_PANEL.w - (this.gs.spectate ? 0 : BUILD_ROW.left + BUILD_ROW.width)) / 2;
 
     this.createTopBar();
     this.createBottomPanel();
     this.createMinimap();
-    this.createRightColumn();
+    this.createBuildRow();
     this.createSelectionPanel();
     this.createOffer();
     this.createVictoryModal();
@@ -370,11 +373,11 @@ class UIScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ bottom panel (408×56): HP and ascension bars, then the skills
   createBottomPanel() {
-    const { x: X, y: Y, w: W, h: H } = HERO_PANEL;
+    const X = this.heroX, { y: Y, w: W, h: H } = HERO_PANEL;
     this.panelBg(X, Y, W, H);
     this.region(X, Y, W, H);
     this.barsG = this.add.graphics().setDepth(UI_DEPTH.content);   // both bars: HERO_BARS
-    const { x: BX, w: BW } = HERO_BARS;
+    const BX = X + HERO_BARS.inset, BW = HERO_BARS.w;
     this.hpText = this.text(BX + BW / 2, Y + 15, '', 10, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5).setDepth(UI_DEPTH.content + 2);
     this.ascText = this.text(BX + BW / 2, Y + 41, '', 9, '#d8b4fe').setOrigin(0.5);
     const pZone = this.add.zone(BX, Y + 4, BW, H - 8).setOrigin(0).setInteractive().setDepth(UI_DEPTH.content + 1);   // the bars tell the passive
@@ -416,7 +419,7 @@ class UIScene extends Phaser.Scene {
       const J = slot.def;
       return J.name + '  [' + NATIVE_KEY + ']  ·  NATIVA' +
         '\nAperte ' + NATIVE_KEY + ': voa para frente na direção que o mech está olhando a ' + J.speedMul + '× a velocidade normal por ' + String(J.duration).replace('.', ',') + 's, ignorando o terreno.' +
-        '\nPode atacar no ar; habilidades só disparam se pressionadas nos últimos ' + String(CONFIG.heroCommon.skillBufferTime).replace('.', ',') + 's do voo.' +
+        '\nNo ar fica imune a dano e controle, mas não pode atacar.\nHabilidades pressionadas nos últimos ' + String(CONFIG.heroCommon.skillBufferTime).replace('.', ',') + 's do voo disparam no pouso.' +
         '\nAo pousar, ordens guardadas executam. Recarga fixa de ' + J.cd + 's.' +
         '\nSem aprimoramentos nem efeitos de conjuração de itens/protocolos.';
     }
@@ -532,22 +535,22 @@ class UIScene extends Phaser.Scene {
     g.strokeRect(X + v.x * s, Y + v.y * s, v.w * s, v.h * s);
   }
 
-  // ------------------------------------------------------------------ right column
-  // One column on the right edge, always visible (but to a spectator): MAX toggle, a button per tower type, then BASE.
-  createRightColumn() {
+  // ------------------------------------------------------------------ build row
+  // One row at the bottom, right of the hero panel, always visible (but to a spectator): MAX toggle, a button per tower type, then BASE.
+  createBuildRow() {
     if (this.gs.spectate) return;
-    const { x: X, y: Y, w: W, gap, maxH } = COLUMN;
-    const buildY = Y + maxH + gap;
-    const keepY = buildY + BUILD_TYPES.length * (W + gap);
-    this.region(X - 4, Y - 4, W + 8, keepY + W - Y + 8);
-    this.maxBtn = this.button(X, Y, W, maxH, '', () => {
+    const { size: S, gap, left, width: W } = BUILD_ROW;
+    const X = this.heroX + HERO_PANEL.w + left, Y = HERO_PANEL.y + (HERO_PANEL.h - S) / 2;
+    const keepX = X + W - S;
+    this.region(X - 4, Y - 4, W + 8, S + 8);
+    this.maxBtn = this.button(X, Y, S, S, '', () => {
       Settings.toggle('maxBuild');   // persists; BuildSystem reads it
       this.refreshBuildButtons();
     }, { size: 9, color: TOGGLE_OFF, tip: () => 'Construção MÁX: paga pelo maior nível que seus créditos cobrirem\ne escolhe sozinha a especialização (A ou B) no nível 3' });
-    this.createBuildButtons(X, buildY);
-    this.keepBtn = this.button(X, keepY, W, W, 'BASE', () => this.gs.act({ c: 'keepUpgrade' }), { size: 9, color: 0x4a3a10, hover: 0x6a5418, stroke: 0xffd23f, tip: () => this.keepTip() });
-    this.keepBtn.txt.setPosition(X + W / 2, keepY + 20);
-    this.keepCostT = this.text(X + W / 2, keepY + 38, '', 8, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5);
+    this.createBuildButtons(X + S + gap, Y);
+    this.keepBtn = this.button(keepX, Y, S, S, 'BASE', () => this.gs.act({ c: 'keepUpgrade' }), { size: 9, color: 0x4a3a10, hover: 0x6a5418, stroke: 0xffd23f, tip: () => this.keepTip() });
+    this.keepBtn.txt.setPosition(keepX + S / 2, Y + 20);
+    this.keepCostT = this.text(keepX + S / 2, Y + 38, '', 8, '#ffd23f', { fontStyle: 'bold', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5);
   }
 
   keepTip() {
@@ -562,11 +565,11 @@ class UIScene extends Phaser.Scene {
   }
 
   createBuildButtons(X, Y) {
-    const S = COLUMN.w;
+    const { size: S, gap } = BUILD_ROW;
     this.buildBtns = {};
     BUILD_TYPES.forEach((type, i) => {
       const def = CONFIG.buildings[type];
-      const x = X, y = Y + i * (S + COLUMN.gap);
+      const x = X + i * (S + gap), y = Y;
       const b = this.button(x, y, S, S, '', () => {
         if (this.gs.build.placing === type) this.gs.build.cancel(); else this.gs.build.startPlacing(type);
       }, {
@@ -600,7 +603,7 @@ class UIScene extends Phaser.Scene {
   refreshBuildButtons() {
     if (this.gs.spectate) return;
     const on = !!BuildSystem.maxBuild(this.me);
-    this.maxBtn.txt.setText(on ? 'MÁX: ON' : 'MÁX: OFF');
+    this.maxBtn.txt.setText(on ? 'MÁX\nON' : 'MÁX\nOFF');
     this.maxBtn.setColor(on ? TOGGLE_ON : TOGGLE_OFF);
     this.maxBtn.bg.setStrokeStyle(2, on ? 0x7cf29a : 0x4b5563);
     BUILD_TYPES.forEach((type) => {
@@ -1098,7 +1101,7 @@ class UIScene extends Phaser.Scene {
 
   createTooltip() {
     this.tipBg = this.add.graphics().setDepth(UI_DEPTH.tooltip).setVisible(false);
-    this.tipText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', lineSpacing: 3 }).setDepth(UI_DEPTH.tooltip + 1).setVisible(false);
+    this.tipText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', lineSpacing: 3, wordWrap: { width: CONFIG.ui.tipW } }).setDepth(UI_DEPTH.tooltip + 1).setVisible(false);
   }
 
   // `src` is the tip text or a function returning it; a function is re-read every frame while the tip shows, so the
@@ -1115,12 +1118,14 @@ class UIScene extends Phaser.Scene {
 
   hideTip() { this.tipShown = false; this.tipText.setVisible(false); this.tipBg.setVisible(false); }
 
+  // Up and right of the cursor; left of it or below it where that side has no room. Always whole on screen.
   positionTip() {
     const p = this.input.activePointer, px = Resolution.pointerX(p), py = Resolution.pointerY(p);
     const w = this.tipText.width + 16, h = this.tipText.height + 12;
     let x = px + 16, y = py - h - 10;
     if (x + w > 1276) x = px - w - 10;
     if (y < TOP_BAR + 4) y = py + 20;
+    x = Math.max(4, x);
     if (y + h > PANEL_BOTTOM) y = PANEL_BOTTOM - h;
     this.tipBg.clear();
     this.tipBg.fillStyle(0x0b0e14, 0.95); this.tipBg.fillRoundedRect(x, y, w, h, 6);
@@ -1177,7 +1182,7 @@ class UIScene extends Phaser.Scene {
     this.setText(this.keepHpText, 'khp', k.invulnerable
       ? 'PROTEGIDA · ' + towersAlive + '/' + gs.towers.length + ' baterias'
       : Math.ceil(k.hp) + ' / ' + k.maxHp + ' · Nv ' + k.level);
-    if (gs.spectate) this.updateSpeed(); else this.updateRightColumn();
+    if (gs.spectate) this.updateSpeed(); else this.updateBuildRow();
 
     if (gs.online) this.updateNet();
     this.drawHeroPanel(dt);
@@ -1221,8 +1226,8 @@ class UIScene extends Phaser.Scene {
     }
   }
 
-  // The column's prices and states: the next Base level, each building with this gold and the MAX toggle.
-  updateRightColumn() {
+  // The row's prices and states: the next Base level, each building with this gold and the MAX toggle.
+  updateBuildRow() {
     const gs = this.gs, k = gs.keep, n = k.next, open = k.canUpgrade;
     this.setText(this.keepBtn.txt, 'keepbtn', 'BASE\nNv ' + k.level);
     this.setText(this.keepCostT, 'keepcost', open ? n.cost + ' CR' : 'ONDA ' + k.unlockWave);
@@ -1312,7 +1317,7 @@ class UIScene extends Phaser.Scene {
     const h = this.hero, Y = HERO_PANEL.y;
     const g = this.barsG;
     g.clear();
-    const { x: bx, w: bw } = HERO_BARS;
+    const bx = this.heroX + HERO_BARS.inset, bw = HERO_BARS.w;
     g.fillStyle(0x000000, 0.6); g.fillRect(bx, Y + 8, bw, 14);
     g.fillStyle(0x22c55e, 1); g.fillRect(bx, Y + 8, bw * Math.max(0, h.hp / h.maxHp), 14);
     const asc = this.me.ascension, maxed = SKILL_KEYS.every(k => asc.tier(k) >= CONFIG.heroCommon.ascensionMax);
@@ -1437,7 +1442,7 @@ class UIScene extends Phaser.Scene {
   // Where the line from the playfield centre to screen point (sx, sy) leaves the EDGE rect, with the angle `a` toward
   // the point; null when the point is inside it (on screen).
   edgePoint(sx, sy) {
-    const minX = EDGE.x, maxX = CONFIG.VIEW_W - EDGE.right, minY = TOP_BAR + EDGE.top, maxY = HERO_PANEL.y - EDGE.bottom;
+    const minX = EDGE.x, maxX = CONFIG.VIEW_W - EDGE.x, minY = TOP_BAR + EDGE.top, maxY = HERO_PANEL.y - EDGE.bottom;
     if (sx >= minX && sx <= maxX && sy >= minY && sy <= maxY) return null;
     const cx = 640, cy = (TOP_BAR + HERO_PANEL.y) / 2, dx = sx - cx, dy = sy - cy;
     const t = Math.min((dx > 0 ? (maxX - cx) / dx : dx < 0 ? (minX - cx) / dx : Infinity), (dy > 0 ? (maxY - cy) / dy : dy < 0 ? (minY - cy) / dy : Infinity));

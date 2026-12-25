@@ -26,8 +26,8 @@ const MUTANTS = {
   'spawn-inside-rock': { file: 'src/map.js', find: "{ name: 'CENTRO', x: 115.5, y: 39 }", replace: "{ name: 'CENTRO', x: 4.5, y: 2.5 }", expect: 'P1' },
   'flow-field-hole': { file: 'src/systems/Pathing.js', find: 'if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }', replace: 'if (nd < field[ni] && ni !== 36 * W + 60) { field[ni] = nd; heap.push(ni, nd); }', expect: 'P1' },   // (60,36): mid-lane road
   'outer-waypoint-wrong-lane': { file: 'src/systems/Pathing.js', find: 'const outer = this.layer(unit.ghost).outerDist[unit.lane];', replace: 'const outer = this.layer(unit.ghost).outerDist[(unit.lane + 1) % this.outerDist.length];', expect: 'P2' },   // on this map a lane's direct route already passes its towers, so skipping the outer tower alone is not a failure
-  'lane-guessed-in-junction': { file: 'src/config.js', find: 'laneKeepRadius: 448', replace: 'laneKeepRadius: 128', expect: 'P5' },
-  'battery-reaches-spawn': { file: 'src/map.js', find: '{ x: 44.5, y: 18.5 }', replace: '{ x: 112, y: 18.5 }', expect: 'P6' },
+  'lane-guessed-in-junction': { file: 'src/config.js', find: 'laneKeepRadius: 800', replace: 'laneKeepRadius: 128', expect: 'P5' },
+  'battery-reaches-spawn': { file: 'src/map.js', find: '{ x: 79, y: 18.5 }', replace: '{ x: 112, y: 18.5 }', expect: 'P6' },
 };
 
 const MUTANT_MAP = 'orla';   // the map whose tiles and markers the MUTANTS name

@@ -557,6 +557,7 @@ test('SimBot.SKILL_AI.trap: uses def.trigger instead of undefined triggerRadius'
   const bot = sc.players[0].bot || new SimBot(sc, sc.players[0], 'balanced', 1);
   const h = sc.players[0].hero;
   const def = CONFIG.skills.archer.trap;
+  h.x = CONFIG.px(CONFIG.map.rally[1].x); h.y = CONFIG.px(CONFIG.map.rally[1].y);   // open road: a hero spawn may stand beside rock
   const e = sc.spawnEnemy('grunt', h.x + 120, h.y, { hp: 100, dmg: 1, speed: 1, gold: 1 });
   e.vx = 0; e.vy = 0;
   // Armed traps at max count: dist = def.trigger * 2 - 1 (67) blocks; dist = def.trigger * 2 + 5 (73) allows (fallback 40*2=80 would wrongly block).

@@ -28,6 +28,8 @@ const CONFIG = {
     panelBottom: 716,   // every bottom panel ends on this line
     heroW: 408,         // hero panel width...
     heroH: 56,          // ...and height (the playfield ends at its top edge)
+    buildRow: { size: 54, gap: 4, left: 8 },   // build buttons right of the hero panel: square side, px between them, px from the panel
+    tipW: 420,          // px a tooltip's text wraps at (under half the screen, so it always fits on one side of the cursor)
     chipLift: 22,       // world px a building's upgrade chip floats above its head (headY)
     loadingTime: 1.0,   // s the loading screen's bar takes to fill before GameScene starts
     transitionTime: 0.35, // s the loading screen takes for the other transitions (to the menu, lobby or map editor)
@@ -331,8 +333,8 @@ const CONFIG = {
     // straight lines between these points, the last one held after it (WaveManager.pressure). It makes every wave
     // press the lanes, waves 5-10 the most, while heroes and towers are still ahead of the growth.
     pressure: [
-      { wave: 1, hp: 3.1, dmg: 2 }, { wave: 5, hp: 4.5, dmg: 2.8 }, { wave: 10, hp: 4, dmg: 2.65 },
-      { wave: 15, hp: 3.2, dmg: 2.3 }, { wave: 20, hp: 2.5, dmg: 2 }, { wave: 25, hp: 1.9, dmg: 1.65 }, { wave: 30, hp: 1.5, dmg: 1.35 },
+      { wave: 1, hp: 3.45, dmg: 2.25 }, { wave: 5, hp: 5.05, dmg: 3.15 }, { wave: 10, hp: 4.5, dmg: 2.95 },
+      { wave: 15, hp: 3.6, dmg: 2.6 }, { wave: 20, hp: 2.8, dmg: 2.25 }, { wave: 25, hp: 2.15, dmg: 1.85 }, { wave: 30, hp: 1.7, dmg: 1.5 },
     ],
     baseCount: 10,             // enemies in wave 1 (all spawns together)
     countPerWave: 2.75,        // + this many per wave after
@@ -577,10 +579,10 @@ const CONFIG = {
   heroes: {
     warrior: {
       name: 'Cangaceiro de Ferro', tagline: 'Corpo a corpo · tanque · corta tudo à frente', color: 0x3b82f6, radius: 15,
-      hp: 840, hpRegen: 6,
-      damage: 32, attackRate: 0.9, windup: 0.24, range: 34, armor: 7,
+      hp: 920, hpRegen: 6,
+      damage: 37, attackRate: 0.9, windup: 0.24, range: 34, armor: 9,
       speed: 255, accel: 9000, acquireRange: 220,
-      perLevel: { hp: 95, hpRegen: 0.8, damage: 4.5, attackSpeed: 0.035, speed: 0.008 },
+      perLevel: { hp: 105, hpRegen: 0.8, damage: 5.2, attackSpeed: 0.035, speed: 0.008 },
       attack: 'cleave', cleaveReach: 82, cleaveArc: 120, cleaveKnock: 60, attackDesc: 'Ataque: Lâmina de Plasma atinge todos os kaijus em cone à frente',
       desc: 'Jaeger de combate corpo a corpo com Lâmina de Plasma e blindagem pesada. A maior vida e armadura permitem segurar a linha de frente com provocações, propulsões em área, o sinalizador tático e o ciclone de plasma.',
     },
@@ -1262,7 +1264,7 @@ const CONFIG = {
       towerLeakDiv: 250,
       towerScoreEps: 0.05,   // only switch the chosen lane when its score beats the tie-break score by this much
       // co-op lanes (SimBot.coopFocus): each bot holds a lane no human is in and all bots group on a living boss
-      laneKeepRadius: 448,   // a human hero this close to the Keep (px) is in no lane: covers the hero spawns and the junction where the lanes merge, not the lanes' middle batteries
+      laneKeepRadius: 800,   // a human hero this close to the Keep (px) is in no lane: covers the hero spawns and the junction where the lanes merge, not the lanes' middle batteries
       laneSwitch: 0.75,      // a human's lane is set or changes once a lane is within this fraction of the runner-up's or current one's distance
       helpHumanFd: 20,       // a bot with a clear lane helps in a human's lane only against enemies this close to the Keep (flow distance)
       laneOwnThreatPad: 26,  // flow-distance beyond the lane's nearest standing battery that counts as threatening it

@@ -58,10 +58,8 @@ Object.assign(Boss.prototype, {
   // Tsunami: wide sweeping lane wave with 1 clear safe gap; enraged fires 2 alternating waves; opens NÚCLEO ABERTO after.
   tickTsunami(dt) {
     if (this.tsunami || this.casts.some(c => c.tsunami)) return;
-    this.tsunamiT -= dt;
-    if (this.tsunamiT > 0) return;
-    const aim = this.nearestHero(this.def.tsunamiAcquireRange) || (this.validTarget(this.target) ? this.target : null);
-    if (!aim) { this.tsunamiT = 0.6; return; }
+    const aim = this.skillFoe('tsunami', dt);
+    if (!aim) return;
     this.tsunamiT = this.tsunamiEvery;
     const a = Math.atan2(aim.y - this.y, aim.x - this.x);
     const gapSide = Math.random() < 0.5 ? -1 : 1;
@@ -155,8 +153,7 @@ Object.assign(Boss.prototype, {
   // ================================================================ 2. SEREIA DO CAPIROTO (Necromancer)
   tickVortexSummon(dt) {
     if (this.channelingSummon) return;
-    this.summonT -= dt;
-    if (this.summonT > 0) return;
+    if (!this.skillFoe('summon', dt)) return;
     this.summonT = this.def.summonEvery;
     const d = this.def, cx = this.x, cy = this.y;
     this.channelingSummon = true;
@@ -186,8 +183,8 @@ Object.assign(Boss.prototype, {
     }
     if (n > 0 || alive > 0) this.hadSummons = true;
 
-    // Pulling Abyssal Vortex centered near nearest hero (or boss)
-    const ref = this.nearestHero(d.vortexAcquireRange) || this;
+    // Pulling Abyssal Vortex centered on the foe it is fighting (or the boss)
+    const ref = this.engaged() || this;
     this.vortexT = d.vortexTime;
     this.addZone({
       x: ref.x, y: ref.y, r: d.vortexRadius, look: 'vortex', textColor: '#c084fc',
@@ -217,9 +214,7 @@ Object.assign(Boss.prototype, {
   // ================================================================ 3. POMBO RAIO (Stormcaller)
   tickSpinBeams(dt) {
     if (this.spin || this.casts.some(c => c.storm || c.spin)) return;
-    this.spinT -= dt;
-    if (this.spinT > 0) return;
-    if (!Combat.playerUnitsInRadius(this.x, this.y, this.def.spinLen + 120).length) { this.spinT = 0.8; return; }
+    if (!this.skillFoe('spin', dt)) return;
     this.spinT = this.def.spinEvery;
     const d = this.def, ox = this.x, oy = this.y, baseA = Math.random() * Math.PI * 2, dir = Math.random() < 0.5 ? 1 : -1;
     Sfx.play('lightning');
@@ -277,9 +272,7 @@ Object.assign(Boss.prototype, {
 
   tickSafeStorm(dt) {
     if (this.spin || this.casts.some(c => c.storm || c.spin)) return;
-    this.stormT -= dt;
-    if (this.stormT > 0) return;
-    if (!Combat.playerUnitsInRadius(this.x, this.y, this.def.stormRadius + 80).length) { this.stormT = 1.0; return; }
+    if (!this.skillFoe('storm', dt)) return;
     this.stormT = this.def.stormEvery;
     const d = this.def, cx = this.x, cy = this.y;
     const safes = this.pickSafePockets(d.stormRadius, d.stormSafeRadius);
@@ -301,33 +294,24 @@ Object.assign(Boss.prototype, {
     c.danger = { kind: 'safeZone', x: cx, y: cy, r: d.stormRadius, safes };
   },
 
-  // Chain bolt basic attack (Pombo Raio)
+  // Basic attack: a melee blow; with `chainCount` (Pombo Raio) its discharge leaps on to units near the one it hit.
   attack(t) {
     const d = this.def;
-    if (!d.chainCount) return Enemy.prototype.attack.call(this, t);
-    this.playAttack();
-    const structMul = d.structureMul || 1;
-    this.atkCd = 1 / this.rate;
-    this.facing = Math.atan2(t.y - this.y, t.x - this.x);
-    this.scene.spawnProjectile({
-      x: this.x, y: this.y, target: t, speed: d.projSpeed, kind: d.projKind || 'bolt', radius: 5,
-      onHit: (pr, tgt) => {
-        if (!tgt) return;
-        Combat.dealDamage(tgt, this.damage, { source: this, structureMul: structMul });
-        let from = tgt;
-        const hit = new Set([tgt]);
-        for (let i = 0; i < d.chainCount; i++) {
-          const next = Combat.playerUnitsInRadius(from.x, from.y, d.chainRange)
-            .filter(u => !hit.has(u))
-            .sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0];
-          if (!next) break;
-          hit.add(next);
-          Combat.dealDamage(next, this.damage * d.chainMul, { source: this });
-          Feel.bolt(from, next, Area.enemy);
-          from = next;
-        }
-      },
-    });
+    Enemy.prototype.attack.call(this, t);
+    if (!d.chainCount || !this.alive) return;   // thorns may have killed it
+    Feel.bolt(this, t, Area.enemy);
+    let from = t;
+    const hit = new Set([t]);
+    for (let i = 0; i < d.chainCount; i++) {
+      const next = Combat.playerUnitsInRadius(from.x, from.y, d.chainRange)
+        .filter(u => !hit.has(u))
+        .sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0];
+      if (!next) break;
+      hit.add(next);
+      Combat.dealDamage(next, this.damage * d.chainMul, { source: this });
+      Feel.bolt(from, next, Area.enemy);
+      from = next;
+    }
   },
 
   // ================================================================ 4. TUBATOURO (Ravager)
@@ -545,10 +529,8 @@ Object.assign(Boss.prototype, {
   // ================================================================ 6. AGORA F*DEU (Tyrant — 100% Exclusive Kit)
   tickAtomicBreath(dt) {
     if (this.breath || this.casts.some(c => c.tyrantMajor || c.rift)) return;
-    this.breathT -= dt;
-    if (this.breathT > 0) return;
-    const aim = this.nearestHero(this.def.breathLen + 140) || (this.validTarget(this.target) ? this.target : null);
-    if (!aim) { this.breathT = 0.6; return; }
+    const aim = this.skillFoe('breath', dt);
+    if (!aim) return;
     this.breathT = this.breathEvery;
     const d = this.def, ox = this.x, oy = this.y, centerA = Math.atan2(aim.y - oy, aim.x - ox);
     const sweepDir = Math.random() < 0.5 ? 1 : -1;
@@ -611,10 +593,9 @@ Object.assign(Boss.prototype, {
 
   tickTectonicRift(dt) {
     if (this.breath || this.casts.some(c => c.tyrantMajor)) return;
-    this.riftT -= dt;
-    if (this.riftT > 0) return;
+    const aim = this.skillFoe('rift', dt);
+    if (!aim) return;
     const d = this.def;
-    const aim = this.nearestHero(d.riftAcquireRange) || this;
     this.riftT = this.riftEvery;
     const count = this.enraged ? d.enrageRiftCount : d.riftCount;
     const baseA = Math.atan2(aim.y - this.y, aim.x - this.x);
@@ -653,8 +634,7 @@ Object.assign(Boss.prototype, {
 
   tickExtinctionPulse(dt) {
     if (!this.enraged || this.breath || this.casts.some(c => c.tyrantMajor || c.rift)) return;
-    this.pulseT -= dt;
-    if (this.pulseT > 0) return;
+    if (!this.skillFoe('pulse', dt)) return;
     this.pulseT = this.def.pulseEvery;
     const d = this.def, cx = this.x, cy = this.y;
     const safes = this.pickSafePockets(d.pulseRadius, d.pulseSafeRadius);

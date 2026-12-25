@@ -221,7 +221,7 @@ class SimBot {
       if (e.lane === lane && d < ownFd) { ownFd = d; own = e; }
     }
     if (own && fd > ownFd - B.focusStick) { focus = own; fd = ownFd; }
-    // A boss already fighting the hero outranks regular enemies, so kiting bosses are not left alive off the lane.
+    // A boss already fighting the hero outranks regular enemies, so one that chased a hero off the lane is not left alive.
     // A Sapper on a tower keeps priority unless the boss is on the hero and nothing regular is at the Keep.
     let boss = null, bossD = Infinity, raider = null, raiderD = Infinity;
     for (const e of sc.enemies) {

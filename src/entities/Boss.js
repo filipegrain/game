@@ -159,6 +159,7 @@ class Boss extends Enemy {
     if (!this.alive) return;
     this.trackProgress(dt);
     this.moveAndAttack(dt);
+    if (!this.alive) return;   // killed by thorns
     this.drawStateGfx();
     this.syncGfx();
   }
@@ -514,7 +515,7 @@ class Boss extends Enemy {
   // Pick 1 (solo) or 2 (co-op) walkable safe pockets inside a massive storm/pulse radius.
   pickSafePockets(r, safeR) {
     const sc = this.scene, BC = CONFIG.bossCommon, count = sc.players.length > 1 ? 2 : 1, out = [];
-    const ref = this.nearestHero(r) || this;
+    const ref = this.nearestHero(r, h => h.alive) || this;   // a mech in jetpack flight needs the shelter when it lands
     const baseA = Math.atan2(ref.y - this.y, ref.x - this.x);
     for (let i = 0; i < count; i++) {
       const a = baseA + (i === 0 ? 0.55 : -0.85) + (Math.random() - 0.5) * 0.4;
@@ -525,14 +526,40 @@ class Boss extends Enemy {
     return out;
   }
 
-  nearestHero(maxRange = Infinity) {
+  // The nearest mech it can hit (`ok`: another test), so never one in jetpack flight.
+  nearestHero(maxRange = Infinity, ok = h => this.validTarget(h)) {
     let best = null, bestD = maxRange;
     for (const h of this.scene.heroes) {
-      if (!h.alive) continue;
+      if (!ok(h)) continue;
       const d = Math.hypot(h.x - this.x, h.y - this.y);
       if (d <= bestD) { bestD = d; best = h; }
     }
     return best;
+  }
+
+  // ---------------------------------------------------------------- hunting (CONFIG.bossCommon)
+  // The nearest mech within huntRange comes before anything else; a taunt still overrides.
+  pickTarget() {
+    return this.taunter() || this.nearestHero(CONFIG.bossCommon.huntRange) || super.pickTarget();
+  }
+
+  get chaseMul() { return this.target && this.target.isHero ? CONFIG.bossCommon.huntSpeed : 1; }
+
+  // Whom a skill is started at: the nearest mech within engageRange, else the target if it is that close; null → keep closing in.
+  engaged() {
+    const r = this.radius + CONFIG.bossCommon.engageRange, t = this.target;
+    return this.nearestHero(r) || (this.validTarget(t) && t.edgeDist(this.x, this.y) <= r ? t : null);
+  }
+
+  // Runs down a skill's timer (`<skill>T`) → the foe to start it at once it is due, else null (with nobody near, it asks
+  // again after the def's `<skill>Retry` s, or bossCommon.engageRetry). The skill then sets its timer to its own cooldown.
+  skillFoe(skill, dt) {
+    const key = skill + 'T';
+    this[key] -= dt;
+    if (this[key] > 0) return null;
+    const foe = this.engaged();
+    if (!foe) this[key] = this.def[skill + 'Retry'] || CONFIG.bossCommon.engageRetry;
+    return foe;
   }
 
   // ---------------------------------------------------------------- mechanics dispatcher

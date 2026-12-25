@@ -16,7 +16,7 @@ import { gameFiles } from './sim/realm.mjs';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE = path.join(REPO, 'tools/balance-baseline.json');
 const LAST = path.join(REPO, '.verify/balance-last.json');   // the newest result, so unchanged code isn't simulated again
-const PLAYERS = 3, SEEDS = 6;
+const PLAYERS = 3, SEEDS = 24;   // single runs vary by many waves: with few seeds a mean moves by WARN on chance alone
 const WARN = 2;   // waves a hero's mean may move before it is reported
 
 const read = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };

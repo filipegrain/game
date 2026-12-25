@@ -120,12 +120,18 @@ class Enemy extends Unit {
     return true;
   }
 
+  // Who is taunting it, if it can be hit.
+  taunter() {
+    const s = this.status;
+    return s.tauntT > 0 && this.validTarget(s.tauntBy) ? s.tauntBy : null;
+  }
+
   // Nearest of: heroes, creeps and lane towers within aggro; buildings next to us; the Keep in range.
-  // Structure breakers (Sapper, Siegebreaker) skip units and go for any tower or building within their breaker range.
+  // Structure breakers (Sapper, Siegebreaker) skip units and go for any tower or building within their breaker range
+  // (a boss hunts the mechs near it first: Boss.pickTarget).
   pickTarget() {
-    const s = this.status, sc = this.scene;
-    const d = this.def;
-    if (s.tauntT > 0 && s.tauntBy && this.validTarget(s.tauntBy) && !d.noAttack) return s.tauntBy;   // a carrier cannot strike back: it keeps running; a taunter in jetpack flight is let go until it lands
+    const sc = this.scene, d = this.def, taunter = this.taunter();
+    if (taunter && !d.noAttack) return taunter;   // a carrier cannot strike back: it keeps running; a taunter in jetpack flight is let go until it lands
     let best = null, bestD = Infinity;
     const consider = (t, maxD) => {
       if (!t.alive || t.invulnerable) return;
@@ -202,10 +208,12 @@ class Enemy extends Unit {
     this.syncGfx();
   }
 
-  // Retarget, then chase / navigate / flow toward it and attack in range. Ranged bosses with `keepRange` back away
+  get chaseMul() { return 1; }   // × speed toward the current target (Boss)
+
+  // Retarget, then chase / navigate / flow toward it and attack in range. Ranged enemies with `keepRange` back away
   // from units that get too close while still shooting.
   moveAndAttack(dt) {
-    const sp = this.speed * this.speedMul, d = this.def;
+    const d = this.def;
     this.retargetT -= dt;
     // a lost target re-picks at once; with none, wait for the timer (a target-less pick every tick dominated the sim)
     if (this.retargetT <= 0 || (this.target && !this.validTarget(this.target))) {
@@ -215,7 +223,7 @@ class Enemy extends Unit {
       this.target = nt;
     }
 
-    const t = this.target;
+    const t = this.target, sp = this.speed * this.speedMul * this.chaseMul;
     if (!t) { if (!this.holdBack(dt)) this.followFlow(sp, dt); return; }
     const dist = t.edgeDist(this.x, this.y) - this.radius;
     if (d.keepRange && !t.isStructure && dist < d.keepRange) {

@@ -446,12 +446,17 @@ const CONFIG = {
   // A `final` boss never enters the bag: it comes alone on CONFIG.waves.finalWave.
   // A boss spawns first in its lane and replaces CONFIG.waves.bossReplaces regular enemies. `mechanics` lists the
   // telegraphed skills it runs (Boss.MECHANICS: slam, enrage, summon, storm, charge, mortar), each reading its own
-  // fields below; `chainCount` turns its attack into a chain bolt. A `multicast` boss keeps casting during its other
-  // casts and its charge. All of it runs from Boss.update(dt) (no Phaser timers or tweens), so pause, hitstop and stun
+  // fields below; `chainCount` makes its blow leap on to units near the target. Every boss fights up close: it hunts the
+  // nearest mech (bossCommon), attacks in melee, never backs off, and starts its skills only near a foe. A `multicast`
+  // boss keeps casting during its other casts and its charge. All of it runs from Boss.update(dt) (no Phaser timers or tweens), so pause, hitstop and stun
   // freeze it. With N players (GameScene.players.length) bosses get CONFIG.coop.bossHp / bossDmg (and the co-op ramp).
   // Bosses keep the normal control package: stun ×0.4, knockback ÷6, Polymorph 1s, normal slow/taunt.
   // Shared boss terrain-zone & safe-pocket tunables (src/entities/Boss.js, BossMechanics.js).
   bossCommon: {
+    huntRange: 480,    // px between centres: a mech this close is hunted before creeps, towers and buildings
+    huntSpeed: 1.6,    // × speed while closing in on a mech
+    engageRange: 260,  // px from the boss's edge: its skills start only with a mech or its target this close (Tubatouro's charge, which closes the gap, has its own range)
+    engageRetry: 0.5,  // s until a skill that is due but found nobody near asks again (a boss's `<skill>Retry` overrides it)
     zoneFirstTick: 0.15, zoneTick: 0.45, zoneSlowTime: 0.7, zoneHasteTime: 0.8, zonePullMinDist: 18,
     safePocketBaseDist: 175, safePocketStepDist: 35, safePocketMaxFrac: 0.58,
     exposedArcFallback: 2.0,  // weak-point arc used when an exposed point names a direction without an arc
@@ -464,7 +469,7 @@ const CONFIG = {
       hint: 'procure a brecha na maré e observe o brilho dorsal após o impacto',
       mechanics: ['slam', 'tsunami', 'enrage'],
       slamEvery: 8.5, slamRadius: 290, slamDamage: 120, slamWindup: 1.15, slamStun: 0.55, slamKnock: 340,
-      tsunamiEvery: 10, tsunamiAcquireRange: 1300, tsunamiWindup: 1.15, tsunamiRange: 1120, tsunamiSpeed: 460,
+      tsunamiEvery: 10, tsunamiRetry: 0.6, tsunamiWindup: 1.15, tsunamiRange: 1120, tsunamiSpeed: 460,
       tsunamiHalfWidth: 460, tsunamiGap: 112, tsunamiThick: 88,
       tsunamiDamage: 140, tsunamiStun: 0.55, tsunamiKnock: 380, tsunamiExpose: 3.2, tsunamiExposeMul: 1.75,
       fissureFirst: 300, fissureStep: 340, fissureRadius: 136, fissureTime: 4.5, fissureDps: 26, fissureSlow: 0.65,
@@ -472,28 +477,26 @@ const CONFIG = {
     },
     necromancer: {
       desc: 'Invocador abissal que abre vórtices gravitacionais e espalha marés corrosivas para fortalecer suas crias.',
-      name: 'Sereia do Capiroto', shape: 'circle', color: 0x7c3aed, radius: 52, hp: 2750, speed: 95, damage: 38, range: 280, rate: 0.8,
+      name: 'Sereia do Capiroto', shape: 'circle', color: 0x7c3aed, radius: 52, hp: 2750, speed: 95, damage: 62, range: 34, rate: 0.8,
       armor: 3, aggro: 320, gold: 225, boss: true, structureMul: 1,
       hint: 'sua couraça pulsa em sintonia com o enxame e o vórtice',
       mechanics: ['vortexSummon'],
-      ranged: true, projSpeed: 480, projKind: 'ball', keepRange: 220, kiteMul: 0.85,
       summonEvery: 10.5, summonFirst: 4, summonWindup: 1.25, summonRadius: 220, summonCount: 4, summonCap: 7, summonColor: 0xcbb6f0, summonHpMul: 0.45,
-      vortexAcquireRange: 960, vortexRadius: 460, vortexTime: 5.5, vortexPull: 78, vortexDps: 18,
+      vortexRadius: 460, vortexTime: 5.5, vortexPull: 78, vortexDps: 18,
       puddleCount: 3, puddleRadius: 164, puddleDistMin: 160, puddleDistSpan: 180, puddleTime: 5.5, puddleDps: 24, puddleSlow: 0.68, puddleEnemyHaste: 1.35,
       shellMul: 0.6, shellMinSummons: 2, breakExpose: 4.0, breakExposeMul: 1.75, breakSlow: 0.6,
     },
     stormcaller: {
       desc: 'Kaiju bioelétrico aéreo que varre a arena com feixes giratórios e tempestades atmosféricas.',
-      name: 'Pombo Raio', shape: 'diamond', color: 0x38bdf8, radius: 52, hp: 2600, speed: 90, damage: 42, range: 300, rate: 0.8,
+      name: 'Pombo Raio', shape: 'diamond', color: 0x38bdf8, radius: 52, hp: 2600, speed: 90, damage: 62, range: 34, rate: 0.8,
       armor: 4, aggro: 320, gold: 210, boss: true, structureMul: 1,
       hint: 'acompanhe o ritmo da descarga — toda sobrecarga exige pouso',
       mechanics: ['spinBeams', 'safeStorm'],
-      ranged: true, projSpeed: 520, projKind: 'bolt', keepRange: 240, kiteMul: 0.85,
-      chainCount: 2, chainMul: 0.55, chainRange: 240,
-      spinEvery: 10.5, spinFirst: 2.5, spinWindup: 1.0, spinDuration: 3.4, spinCount: 2, spinLen: 640, spinWidth: 48, spinSpeed: 1.0,
+      chainCount: 2, chainMul: 0.55, chainRange: 160,
+      spinEvery: 10.5, spinRetry: 0.8, spinFirst: 2.5, spinWindup: 1.0, spinDuration: 3.4, spinCount: 2, spinLen: 640, spinWidth: 48, spinSpeed: 1.0,
       spinTick: 0.25, spinDps: 95, spinSlow: 0.65, spinSlowTime: 1.2,
       spinZoneFirst: 0.8, spinZoneEvery: 0.95, spinZoneRadius: 112, spinZoneTime: 3.5, spinZoneDps: 22,
-      stormEvery: 14, stormFirst: 4.5, stormRange: 1800, stormRadius: 720, stormWindup: 2.1, stormDamage: 165, stormSlow: 0.55, stormSlowTime: 2,
+      stormEvery: 14, stormRetry: 1.0, stormFirst: 4.5, stormRadius: 720, stormWindup: 2.1, stormDamage: 165, stormSlow: 0.55, stormSlowTime: 2,
       stormSafeRadius: 82,
       overloadTime: 3.5, overloadMul: 1.8, overloadSlow: 0.25,
     },
@@ -516,7 +519,7 @@ const CONFIG = {
       hint: 'quando as patas cravam no chão, o calor precisa escapar por algum lado',
       mechanics: ['siegeMode'],
       structureBreaker: 520,
-      siegeEvery: 9.5, siegeRange: 920, siegeDuration: 5.0, siegeFrontMul: 0.35, siegeFrontArc: 2.8,
+      siegeEvery: 9.5, siegeRange: 330, siegeDuration: 5.0, siegeFrontMul: 0.35, siegeFrontArc: 2.8,
       siegeRearArc: 2.25, siegeRearMul: 2.0, siegeBreakPct: 0.08, siegeBreakStun: 1.8, siegeBreakBurstPct: 0.06, siegeBreakMul: 1.5,
       mortarCount: 3, mortarInterval: 1.35, mortarSpread: 90, mortarRadius: 240, mortarWindup: 1.15, mortarStructurePct: 0.08, mortarUnitDamage: 56,
       craterRadius: 176, craterTime: 6.0, craterDps: 30, craterSlow: 0.72,
@@ -529,10 +532,10 @@ const CONFIG = {
       hint: 'suas escamas resistem a tudo — vigie o instante em que o reator ventila calor',
       mechanics: ['atomicBreath', 'tectonicRift', 'extinctionPulse', 'enrage'],
       scalesMul: 0.84,
-      breathEvery: 11, breathWindup: 1.2, breathDuration: 2.8, breathLen: 1440, breathWidth: 114, breathArc: 2.45,
+      breathEvery: 11, breathRetry: 0.6, breathWindup: 1.2, breathDuration: 2.8, breathLen: 1440, breathWidth: 114, breathArc: 2.45,
       breathTick: 0.2, breathDps: 135, breathStructMul: 0.6,
       breathTrailFirst: 0.45, breathTrailEvery: 0.55, breathTrailRadius: 156, breathTrailTime: 5.0, breathTrailDps: 32,
-      riftEvery: 10, riftAcquireRange: 1950, riftWindup: 1.35, riftStagger: 0.22, riftSpread: 240,
+      riftEvery: 10, riftWindup: 1.35, riftStagger: 0.22, riftSpread: 240,
       riftCount: 3, enrageRiftCount: 4, riftLen: 1560, riftWidth: 132,
       riftDamage: 135, riftStun: 0.5, riftZoneRadius: 156, riftZoneTime: 4.5, riftZoneDps: 26,
       pulseEvery: 15, pulseRadius: 1560, pulseWindup: 2.5, pulseDamage: 220, pulseKnock: 420, pulseSafeRadius: 88,

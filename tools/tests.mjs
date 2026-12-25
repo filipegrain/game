@@ -182,6 +182,7 @@ test('Boss (Sereia): tickVortexSummon uses shown only (no c.danger) so bots can 
   const sc = makeScene();
   const b = new Boss(sc, 'necromancer', sc.keep.front.x, sc.keep.front.y, { wave: 5, hp: 1, dmg: 1, gold: 1 });
   sc.enemies.push(b);
+  sc.me.hero.x = b.x + 100; sc.me.hero.y = b.y;   // skills start only near a foe
   b.summonT = 0;
   b.tickVortexSummon(0.05);
   assert.equal(b.casts.length, 1);
@@ -217,6 +218,7 @@ test('Boss (Agora F*deu): tectonicRift blocks simultaneous extinctionPulse', () 
   const sc = makeScene();
   const b = new Boss(sc, 'tyrant', sc.keep.front.x, sc.keep.front.y, { wave: 30, hp: 1, dmg: 1, gold: 1 });
   sc.enemies.push(b);
+  sc.me.hero.x = b.x + 100; sc.me.hero.y = b.y;   // skills start only near a foe
   b.enraged = true;
   b.riftT = 0;
   b.pulseT = 0;
@@ -224,6 +226,74 @@ test('Boss (Agora F*deu): tectonicRift blocks simultaneous extinctionPulse', () 
   assert.ok(b.casts.some(c => c.rift), 'rift cast should be queued');
   b.tickExtinctionPulse(0.05);
   assert.ok(!b.casts.some(c => c.tyrantMajor), 'extinctionPulse must not overlap tectonicRift');
+});
+
+test('Boss: every boss is melee, closes in on a mech and starts no skill from afar', () => {
+  const sc = makeScene();
+  const { x, y } = sc.keep.front;
+  for (const type of Object.keys(CONFIG.bosses)) {
+    const d = CONFIG.bosses[type];
+    assert.ok(!d.ranged && !d.keepRange && d.range <= 60, type + ' must fight in melee');
+    const b = new Boss(sc, type, x, y, { wave: 10, hp: 1, dmg: 1, gold: 1, speed: 1 });
+    sc.enemies = [b];
+    for (const h of sc.heroes) { h.x = x + 5000; h.y = y; }
+    const h = sc.me.hero;
+    h.hp = h.maxHp;
+    h.x = x + 460; h.y = y;
+    Combat.rebuildEnemies(); Combat.rebuildPlayers();
+    assert.ok(b.pickTarget() === h, type + ' hunts the mech');
+    assert.ok(b.engaged() === null, type + ' is too far to start a skill');
+    b.target = h; b.retargetT = 9;
+    const before = h.edgeDist(b.x, b.y);
+    for (let i = 0; i < 5; i++) b.moveAndAttack(0.05);
+    assert.ok(h.edgeDist(b.x, b.y) < before, type + ' closes in');
+    h.x = b.x + b.radius + h.radius + 10; h.y = b.y;
+    assert.ok(b.engaged() === h, type + ' starts skills up close');
+    const bx = b.x, hp = h.hp;
+    b.atkCd = 0;
+    b.moveAndAttack(0.05);
+    assert.equal(b.x, bx, type + ' does not back off');
+    assert.ok(h.hp < hp || h.shieldHp > 0, type + ' hits at once, with no projectile');
+  }
+});
+
+test('Boss: starts no skill at a mech in jetpack flight', () => {
+  const sc = makeScene();
+  const { x, y } = sc.keep.front, h = sc.me.hero;
+  const b = new Boss(sc, 'warlord', x, y, { wave: 10, hp: 1, dmg: 1, gold: 1, speed: 1 });
+  sc.enemies = [b];
+  for (const o of sc.heroes) { o.x = x + 5000; o.y = y; }
+  h.x = x + 150; h.y = y;
+  h.invulnerable = true;
+  b.tsunamiT = 0;
+  b.tickTsunami(0.05);
+  assert.equal(b.casts.length, 0);
+  assert.equal(b.tsunamiT, CONFIG.bosses.warlord.tsunamiRetry);
+  h.invulnerable = false;
+  b.tsunamiT = 0;
+  b.tickTsunami(0.05);
+  assert.equal(b.casts.length, 1);
+});
+
+test('Boss (Pombo Raio): killed by thorns, its blow does not chain and its state is not drawn again', () => {
+  const sc = makeScene();
+  const { x, y } = sc.keep.front, [h, h2, h3] = sc.heroes;
+  const b = new Boss(sc, 'stormcaller', x, y, { wave: 10, hp: 1, dmg: 1, gold: 1, speed: 1 });
+  sc.enemies = [b];
+  h.x = x + b.radius + h.radius + 5; h.y = y;
+  h2.x = h.x + 40; h2.y = y;
+  h3.x = x + 5000; h3.y = y;
+  Combat.rebuildEnemies(); Combat.rebuildPlayers();
+  h.stats.thorns = 1; h.shieldHp = 0; h.wardHp = 0;
+  b.hp = 1; b.atkCd = 0; b.spinT = b.stormT = 99;
+  let drawn = 0;
+  b.drawStateGfx = () => { drawn++; };
+  const hp = h.hp, hp2 = h2.hp;
+  b.update(0.01);
+  assert.ok(h.hp < hp, 'the blow lands');
+  assert.equal(b.alive, false);
+  assert.equal(h2.hp, hp2, 'a dead boss chains no further');
+  assert.equal(drawn, 0);
 });
 
 test('Boss.dangerTimeAt: returns 0 inside an active beam', () => {

@@ -409,7 +409,7 @@ test('Relics.pick: warEng does not apply Keep level HP scaling to Gold Mines', (
   const sc = makeScene();
   sc.keep.level = 5;
   sc.me.economy.gold = 99999;
-  const p = sc.build.place('mine', 60, 42, sc.me, 1, false);
+  const p = sc.build.place('mine', 60, 40, sc.me, 1, false);
   assert.ok(p, 'mine should be placed');
   const mineHpBefore = p.maxHp;
   sc.me.relics.choices = ['warEng'];
@@ -441,7 +441,7 @@ test('MapEvents: carrier timer ticks down and fails event at 0', () => {
 test('BuildSystem.specialize: refuses dead buildings', () => {
   const sc = makeScene();
   sc.me.economy.gold = 99999;
-  const b = sc.build.place('arrow', 60, 42, sc.me, 3, false);
+  const b = sc.build.place('arrow', 60, 40, sc.me, 3, false);
   assert.ok(b && b.needsSpec);
   b.alive = false;
   assert.equal(sc.build.specialize(b, 'a'), false);
@@ -544,7 +544,7 @@ test('BuildSystem.drawGhost: draws additive levelMul.range bonus instead of mult
   const prevMax = Settings.data.maxBuild;
   Settings.data.maxBuild = true;
   try {
-    b.drawGhost(g, CONFIG.px(60), CONFIG.px(42));
+    b.drawGhost(g, CONFIG.px(60), CONFIG.px(40));
   } finally {
     Settings.data.maxBuild = prevMax;
   }
@@ -627,7 +627,7 @@ test('spectator: the player\'s commands are refused, but not the choice after th
   sc.me.economy.gold = 1e6;
   sc.act({ c: 'move', x: h.x + 200, y: h.y });
   sc.act({ c: 'keepUpgrade' });
-  sc.act({ c: 'place', type: 'mine', x: CONFIG.px(60), y: CONFIG.px(42) });
+  sc.act({ c: 'place', type: 'mine', x: CONFIG.px(60), y: CONFIG.px(40) });
   assert.equal(h.order, null);
   assert.equal(sc.me.economy.gold, 1e6);
   assert.equal(sc.buildings.length, 0);
@@ -840,6 +840,26 @@ test('waves: regular enemies get the pressure of their wave, bosses do not', () 
   assert.equal(ratio(3, 'regMods', 'dmg'), 3, 'the last point holds');
   assert.ok(Math.abs(ratio(2, 'regMods', 'hp') / waveMod(2) - 2) < 1e-4, 'HP follows the same line');
   assert.equal(ratio(1, 'mods', 'hp'), 1, 'boss mods are untouched');
+});
+
+test('SimBot.heroLane: a hero at a middle or outer battery is in its lane, one at a hero spawn in none', () => {
+  const sc = makeScene(), at = (x, y) => SimBot.heroLane({ pathing: sc.pathing, keep: sc.keep, laneGuess: new Map() }, { hero: { alive: true, x: CONFIG.px(x), y: CONFIG.px(y) } });
+  CONFIG.map.towers.forEach((l, lane) => l.slice(1).forEach(t => assert.equal(at(t.x, t.y), lane, `battery at (${t.x},${t.y})`)));
+  for (const s of CONFIG.map.heroes) assert.equal(at(s.x, s.y), null, `hero spawn at (${s.x},${s.y})`);
+});
+
+test('CONFIG.useMap: the front and the missing markers follow the side the enemies come from', () => {
+  const grid = Array(40).fill('.'.repeat(40)), keep = { x: 18, y: 18, w: 5, h: 5 };
+  try {
+    for (const [sx, sy, fx, fy] of [[38, 20, 1, 0], [2, 20, -1, 0], [20, 38, 0, 1], [20, 2, 0, -1]]) {
+      const m = { id: 'front-test', name: 't', grid, keep, spawns: [{ x: sx, y: sy }, { x: sx, y: sy }, { x: sx, y: sy }], towers: [[], [], []] };
+      MAPS.push(m);
+      try { CONFIG.useMap(m.id); } finally { MAPS.pop(); }
+      assert.deepEqual([CONFIG.front.x, CONFIG.front.y], [fx, fy]);
+      for (const p of [...m.rally, ...m.heroes]) assert.ok((p.x - 20.5) * fx + (p.y - 20.5) * fy > 2.5, `(${p.x},${p.y}) is in front of the Keep`);
+      assert.equal(new Set(m.heroes.map(p => p.x + ',' + p.y)).size, CONFIG.coop.maxPlayers);
+    }
+  } finally { CONFIG.useMap(MAPS[0].id); }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

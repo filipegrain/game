@@ -31,6 +31,7 @@ const CONFIG = {
     chipLift: 22,       // world px a building's upgrade chip floats above its head (headY)
     loadingTime: 1.0,   // s the loading screen's bar takes to fill before GameScene starts
     transitionTime: 0.35, // s the loading screen takes for the other transitions (to the menu, lobby or map editor)
+    minimapSize: 204,      // px of the minimap's longer side
     minimapInterval: 0.07, // s between minimap Graphics redraws (~14 Hz)
     pickGuard: 0.35,    // s the level-up cards ignore keys and clicks after they appear or one is used; same for a tower's A / B after an upgrade click
     pickRadius: 200,    // world px search radius around cursor when picking an enemy
@@ -327,11 +328,11 @@ const CONFIG = {
     enrage: { name: 'Fúria', desc: 'kaijus causam mais dano a cada segundo', color: 0xef2d2d, after: 150, perSec: 0.02 },   // a wave still alive after 150 s hits harder: +2% enemy damage per s past it
     skipGoldMul: 2,            // manual skip pays this × the seconds left on the interval
     // Extra HP and damage of regular enemies (boss summons included, bosses not) by wave, on top of the growth below:
-    // straight lines between these points, the last one held after it (WaveManager.pressure). It makes waves 1-25
-    // press the lanes while heroes and towers are still ahead of the growth.
+    // straight lines between these points, the last one held after it (WaveManager.pressure). It makes every wave
+    // press the lanes, waves 5-10 the most, while heroes and towers are still ahead of the growth.
     pressure: [
-      { wave: 1, hp: 2.6, dmg: 1.7 }, { wave: 5, hp: 3.8, dmg: 2.4 }, { wave: 10, hp: 3.2, dmg: 2.15 },
-      { wave: 15, hp: 2.45, dmg: 1.8 }, { wave: 20, hp: 1.8, dmg: 1.5 }, { wave: 25, hp: 1.3, dmg: 1.2 }, { wave: 30, hp: 1.05, dmg: 1 },
+      { wave: 1, hp: 3.1, dmg: 2 }, { wave: 5, hp: 4.5, dmg: 2.8 }, { wave: 10, hp: 4, dmg: 2.65 },
+      { wave: 15, hp: 3.2, dmg: 2.3 }, { wave: 20, hp: 2.5, dmg: 2 }, { wave: 25, hp: 1.9, dmg: 1.65 }, { wave: 30, hp: 1.5, dmg: 1.35 },
     ],
     baseCount: 10,             // enemies in wave 1 (all spawns together)
     countPerWave: 2.75,        // + this many per wave after
@@ -419,7 +420,7 @@ const CONFIG = {
     hard: {
       name: 'Difícil',
       desc: 'Kaijus mais rápidos, resistentes e letais, economia apertada e chefes duplos mais cedo. Exige domínio para vencer.',
-      ramp: 1.19, elite: 1.95, hpMul: 1.23, dmgMul: 1.47,
+      ramp: 1.19, elite: 1.95, hpMul: 1.33, dmgMul: 1.6,
       speedMul: 1.05, goldMul: 0.92, respawnMul: 1.25, towerRegenMul: 0.5, strongBossFrom: 20,
     },
   },
@@ -933,7 +934,10 @@ const CONFIG = {
   // ---------------------------------------------------------------- DYNAMIC MAP EVENTS
   events: {
     from: 4, every: 4, delay: 5,
-    supply: { name: 'Cápsula de Suprimentos', color: 0x38bdf8, radius: 110, holdTime: 6, duration: 35, gold: 90, desc: 'Permaneça dentro da zona na praia para resgatar créditos e 1 Módulo.' },
+    supply: { name: 'Cápsula de Suprimentos', color: 0x38bdf8, radius: 110, holdTime: 6, duration: 35, gold: 90,
+      towerAhead: 90, keepAhead: 220,          // px it lands in front (enemy side, CONFIG.front) of the lane's outermost standing battery, or of the Keep without one
+      scatterAhead: 80, scatterAcross: 140,    // px the spot varies in all along and across that direction
+      desc: 'Permaneça dentro da zona na praia para resgatar créditos e 1 Módulo.' },
     carrier: { name: 'Portador Dourado', color: 0xfacc15, hpMul: 0.8, duration: 60, escapeDist: 52, gold: 130, freeRerolls: 2, desc: 'Abata o Kaiju Dourado antes que escape para ganhar créditos e 2 Sorteios!' },
     battery: { name: 'Bateria Sob Cerco', color: 0x4ade80, regenBonus: 0.03, rewardMul: 0.15, desc: 'Proteja a Bateria Costeira marcada até o fim da onda para fortalecer as estruturas.' },
   },
@@ -1258,7 +1262,7 @@ const CONFIG = {
       towerLeakDiv: 250,
       towerScoreEps: 0.05,   // only switch the chosen lane when its score beats the tie-break score by this much
       // co-op lanes (SimBot.coopFocus): each bot holds a lane no human is in and all bots group on a living boss
-      laneKeepRadius: 352,   // a human hero this close to the Keep (px) is in no lane: covers the junction where the lanes merge
+      laneKeepRadius: 448,   // a human hero this close to the Keep (px) is in no lane: covers the hero spawns and the junction where the lanes merge, not the lanes' middle batteries
       laneSwitch: 0.75,      // a human's lane is set or changes once a lane is within this fraction of the runner-up's or current one's distance
       helpHumanFd: 20,       // a bot with a clear lane helps in a human's lane only against enemies this close to the Keep (flow distance)
       laneOwnThreatPad: 26,  // flow-distance beyond the lane's nearest standing battery that counts as threatening it
@@ -1364,25 +1368,34 @@ CONFIG.mapById = (id) => MAPS.find(m => m.id === id) || MAPS[0];
 CONFIG.isMap = (id) => MAPS.some(m => m.id === id);
 // Map `id` (a MAPS id; an unknown one picks the first) becomes CONFIG.map, the one every system reads, with its sizes.
 // The fields are the MAPS entry's own arrays and objects, so the map editor's edits reach MAPS too. → the id used.
-// A map without grid, keep, spawns or towers throws; missing rally points are added beside the Keep and missing
-// hero spawns in a north arc skipping blocked tiles (one per lane / per possible player), so no field of the
+// CONFIG.front is the side the enemies come from: the axis direction { x, y, angle } from the Keep to the spawns' middle.
+// A map without grid, keep, spawns or towers throws; missing rally points are added in front of the Keep and missing
+// hero spawns in an arc there skipping blocked tiles (one per lane / per possible player), so no field of the
 // previous map is left behind.
 CONFIG.useMap = (id) => {
   const m = CONFIG.mapById(id), k = m.keep;
   for (const f of ['grid', 'keep', 'spawns', 'towers']) if (!m[f]) throw new Error(`map '${m.id}' has no ${f}`);
+  const cx = k.x + k.w / 2, cy = k.y + k.h / 2, mid = (f) => m.spawns.reduce((s, p) => s + p[f], 0) / m.spawns.length;
+  const sx = mid('x') - cx, sy = mid('y') - cy, wide = Math.abs(sx) >= Math.abs(sy);
+  const fx = wide ? (sx < 0 ? -1 : 1) : 0, fy = wide ? 0 : (sy < 0 ? -1 : 1);
+  CONFIG.front = { x: fx, y: fy, angle: Math.atan2(fy, fx) };
+  // The tile point `ahead` tiles in front of the Keep's edge and `across` tiles sideways from its centre.
+  const inFront = (ahead, across) => {
+    const d = (wide ? k.w : k.h) / 2 + ahead;
+    return { x: cx + fx * d - fy * across, y: cy + fy * d + fx * across };
+  };
   m.desc = m.desc || '';
   m.rally = m.rally || [];
   m.heroes = m.heroes || [];
-  while (m.rally.length < m.spawns.length) m.rally.push({ x: k.x - 1, y: k.y + 1 + m.rally.length });
+  while (m.rally.length < m.spawns.length) m.rally.push(inFront(1, 1 + m.rally.length - (wide ? k.h : k.w) / 2));
   m.rally.length = m.spawns.length;
-  // Missing hero spawns arc north of the Keep, skipping blocked tiles (the current maps carry all six).
   const heroSpots = [];
-  for (let dy = 1; dy <= 6 && heroSpots.length < CONFIG.coop.maxPlayers; dy++)
-    for (let dx = -(CONFIG.coop.maxPlayers - 1); dx < CONFIG.coop.maxPlayers && heroSpots.length < CONFIG.coop.maxPlayers; dx += 2) {
-      const x = k.x + k.w / 2 + dx, y = k.y - dy, row = m.grid[Math.floor(y)];
+  for (let ahead = 1; ahead <= 6 && heroSpots.length < CONFIG.coop.maxPlayers; ahead++)
+    for (let across = -(CONFIG.coop.maxPlayers - 1); across < CONFIG.coop.maxPlayers && heroSpots.length < CONFIG.coop.maxPlayers; across += 2) {
+      const { x, y } = inFront(ahead, across), row = m.grid[Math.floor(y)];
       if (row && '.:='.includes(row[Math.floor(x)])) heroSpots.push({ x, y });
     }
-  while (m.heroes.length < CONFIG.coop.maxPlayers) m.heroes.push(heroSpots[m.heroes.length] || { x: k.x + k.w / 2, y: k.y - 1 });
+  while (m.heroes.length < CONFIG.coop.maxPlayers) m.heroes.push(heroSpots[m.heroes.length] || inFront(1, 0));
   m.heroes.length = CONFIG.coop.maxPlayers;
   Object.assign(CONFIG.map, m);
   CONFIG.MAP_W = m.grid[0].length;

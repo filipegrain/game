@@ -7,7 +7,7 @@ description: Exhaustively checks, on the real game code, that enemies can always
 
 **The promise.** Every enemy can always reach the Keep, each wave keeps to its own lane, creeps can always march to their lane's spawn, and nothing the player builds can wall a spawn off. Buildings *do* block movement and change routes on purpose. `BuildSystem.checkPlace` refuses the placement that would cut a spawn off (`Pathing.wouldDisconnect`).
 
-**The harm if it breaks.** Enemies stall or wander and a lane goes quiet. A wave can bypass a lane's towers. Or a player walls off the Keep and the run becomes unlosable. Playtests reach almost none of the ~2,750 legal placements and build orders, so this check covers them.
+**The harm if it breaks.** Enemies stall or wander and a lane goes quiet. A wave can bypass a lane's towers. Or a player walls off the Keep and the run becomes unlosable. Playtests reach almost none of the ~3,850 legal placements and build orders, so this check covers them.
 
 ## Run
 
@@ -24,7 +24,7 @@ You need Node 22+. There are no npm packages and no browser. The script loads th
 
 | ID | Plain statement | How it's checked |
 | --- | --- | --- |
-| P1 | Every spawn and lane tower stands on walkable ground with a route to the Keep. Every tile connected to the Keep has a flow route, and following `Pathing.flowNext` from any tile strictly descends to a goal next to the Keep | All ~3,700 walkable tiles: a 4-neighbour BFS from the Keep goals must find no tile with `dist = Infinity`, and each `flowNext` walk must strictly decrease with no loop |
+| P1 | Every spawn and lane tower stands on walkable ground with a route to the Keep. Every tile connected to the Keep has a flow route, and following `Pathing.flowNext` from any tile strictly descends to a goal next to the Keep | All ~4,650 walkable tiles: a 4-neighbour BFS from the Keep goals must find no tile with `dist = Infinity`, and each `flowNext` walk must strictly decrease with no loop |
 | P2 | Enemies from spawn *i*, routed by `Pathing.laneNext` (to lane *i*'s outer tower, then the Keep field), reach the Keep and pass within 3 tiles (96 px, the radius at which `laneNext` counts the outer tower as reached) of every tower of lane *i*. Creeps from lane *i*'s first tower reach spawn *i* the same way, past the same towers | One walk per spawn and one per lane |
 | P3 | For every building type and every tile (including off-map offsets), `checkPlace` accepts only sand/road footprints, and an accepted footprint leaves every spawn with a route to the Keep | Exhaustive: each accepted footprint is occupied and the Keep field is recomputed |
 | P4 | Buildings piling up on the route never wall a spawn off | An adversarial builder places up to 400 buildings, each on the current enemy route of some spawn (`checkPlace` then `occupyBuilding`, as the game does). After each one, every spawn must still reach the Keep |
@@ -81,8 +81,8 @@ After any change to the covered code, read the diff against this table, run `--s
 | --- | --- | --- |
 | `build-allows-trees-and-rocks` | drop the `isBuildable` rejection in `BuildSystem.check` | P3 |
 | `route-rule-skipped` | `checkPlace` never calls `wouldDisconnect` | P4 |
-| `spawn-inside-rock` | CENTRO spawn moved into rock at (4.5, 38.5) | P1 |
-| `flow-field-hole` | `fillField` never relaxes mid-lane tile (60,40) | P1 |
+| `spawn-inside-rock` | CENTRO spawn moved into rock at (4.5, 2.5) | P1 |
+| `flow-field-hole` | `fillField` never relaxes mid-lane tile (60,36) | P1 |
 | `outer-waypoint-wrong-lane` | `laneNext` routes each lane via the next lane's outer tower | P2 |
-| `lane-guessed-from-battery` | `heroLane` takes the lane of the nearest outer battery | P5 |
-| `battery-reaches-spawn` | OESTE's outer battery moved to (22, 25.5) | P6 |
+| `lane-guessed-in-junction` | `laneKeepRadius` cut to 128 px, short of where the lanes merge | P5 |
+| `battery-reaches-spawn` | NORTE's outer battery moved to (112, 18.5) | P6 |

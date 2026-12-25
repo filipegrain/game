@@ -23,11 +23,11 @@ const FILES = ['src/map.js', 'src/config.js', 'src/systems/Pathing.js', 'src/sys
 const MUTANTS = {
   'build-allows-trees-and-rocks': { file: 'src/systems/BuildSystem.js', find: 'if (!p.isBuildable(x, y)) terrain = true;', replace: '', expect: 'P3' },
   'route-rule-skipped': { file: 'src/systems/BuildSystem.js', find: 'if (this.scene.pathing.wouldDisconnect(tx, ty, CONFIG.buildings.footprint))', replace: 'if (false)', expect: 'P4' },
-  'spawn-inside-rock': { file: 'src/map.js', find: "{ name: 'CENTRO', x: 61, y: 11.5 }", replace: "{ name: 'CENTRO', x: 4.5, y: 38.5 }", expect: 'P1' },
-  'flow-field-hole': { file: 'src/systems/Pathing.js', find: 'if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }', replace: 'if (nd < field[ni] && ni !== 40 * W + 60) { field[ni] = nd; heap.push(ni, nd); }', expect: 'P1' },   // (60,40): mid-lane road
+  'spawn-inside-rock': { file: 'src/map.js', find: "{ name: 'CENTRO', x: 115.5, y: 39 }", replace: "{ name: 'CENTRO', x: 4.5, y: 2.5 }", expect: 'P1' },
+  'flow-field-hole': { file: 'src/systems/Pathing.js', find: 'if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }', replace: 'if (nd < field[ni] && ni !== 36 * W + 60) { field[ni] = nd; heap.push(ni, nd); }', expect: 'P1' },   // (60,36): mid-lane road
   'outer-waypoint-wrong-lane': { file: 'src/systems/Pathing.js', find: 'const outer = this.layer(unit.ghost).outerDist[unit.lane];', replace: 'const outer = this.layer(unit.ghost).outerDist[(unit.lane + 1) % this.outerDist.length];', expect: 'P2' },   // on this map a lane's direct route already passes its towers, so skipping the outer tower alone is not a failure
-  'lane-guessed-from-battery': { file: 'src/sim/SimBot.js', find: 'const ds = scene.pathing.laneDistances(h.x, h.y),', replace: 'const ds = CONFIG.map.towers.map(l => Math.hypot(h.x - CONFIG.px(l.at(-1).x), h.y - CONFIG.px(l.at(-1).y))),', expect: 'P5' },
-  'battery-reaches-spawn': { file: 'src/map.js', find: '{ x: 21, y: 34 }', replace: '{ x: 22, y: 25.5 }', expect: 'P6' },
+  'lane-guessed-in-junction': { file: 'src/config.js', find: 'laneKeepRadius: 448', replace: 'laneKeepRadius: 128', expect: 'P5' },
+  'battery-reaches-spawn': { file: 'src/map.js', find: '{ x: 44.5, y: 18.5 }', replace: '{ x: 112, y: 18.5 }', expect: 'P6' },
 };
 
 const MUTANT_MAP = 'orla';   // the map whose tiles and markers the MUTANTS name

@@ -16,7 +16,7 @@ class Unit {
     this.baseColor = o.color;   // `color` may be changed (Necromancer skeletons); a sprite body tints by the difference
     this.shape = o.shape || 'circle';
     this.alive = true;
-    this.facing = Math.PI;
+    this.facing = CONFIG.front.angle + (o.team === 'player' ? 0 : Math.PI);   // the two sides start facing each other
     this.clearStatus();
     this.flashT = 0;
     const headless = scene.headless;

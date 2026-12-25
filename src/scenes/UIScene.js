@@ -449,13 +449,14 @@ class UIScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ minimap
   createMinimap() {
-    const X = 8, W = 204, H = Math.round(W * CONFIG.MAP_H / CONFIG.MAP_W), Y = PANEL_BOTTOM - H - 4;
-    this.mm = { X, Y, W, H, s: W / CONFIG.WORLD_W };
+    const s = CONFIG.ui.minimapSize / Math.max(CONFIG.WORLD_W, CONFIG.WORLD_H);   // the map's longer side fills the size
+    const X = 8, W = Math.round(CONFIG.WORLD_W * s), H = Math.round(CONFIG.WORLD_H * s), Y = PANEL_BOTTOM - H - 4;
+    this.mm = { X, Y, W, H, s };
     this.region(X - 4, Y - 4, W + 8, H + 8);
     const bg = this.add.graphics().setDepth(UI_DEPTH.panel);
     bg.fillStyle(0x0f131a, 0.95); bg.fillRect(X - 4, Y - 4, W + 8, H + 8);
     bg.fillStyle(CONFIG.tileColors['.'], 1); bg.fillRect(X, Y, W, H);
-    const p = this.gs.pathing, s = this.mm.s, T = CONFIG.TILE;
+    const p = this.gs.pathing, T = CONFIG.TILE;
     const MM = { [TILE_T.KEEP]: 0x60a5fa };
     for (const ch in TILE_CHARS) MM[TILE_CHARS[ch]] = CONFIG.tileColors[ch];
     for (let y = 0; y < CONFIG.MAP_H; y++) for (let x = 0; x < CONFIG.MAP_W; x++) {

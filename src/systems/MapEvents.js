@@ -38,9 +38,9 @@ class MapEvents {
     if (type === 'supply') {
       const lane = Phaser.Math.Between(0, CONFIG.map.spawns.length - 1);
       const tw = sc.towers.filter(t => t.alive && t.lane === lane).pop() || sc.towers.find(t => t.alive);
-      const base = tw ? { x: tw.x, y: tw.y - 90 } : { x: sc.keep.x, y: sc.keep.y - 220 };
-      const pt = sc.pathing.nearestWalkable(base.x + (Math.random() - 0.5) * 140, base.y + (Math.random() - 0.5) * 80, 18, true);
-      const def = E.supply;
+      const def = E.supply, F = CONFIG.front, from = tw || sc.keep;
+      const ahead = (tw ? def.towerAhead : def.keepAhead) + (Math.random() - 0.5) * def.scatterAhead, across = (Math.random() - 0.5) * def.scatterAcross;
+      const pt = sc.pathing.nearestWalkable(from.x + F.x * ahead - F.y * across, from.y + F.y * ahead + F.x * across, 18, true);
       this.active = { type: 'supply', x: pt.x, y: pt.y, r: def.radius, prog: 0, left: def.duration, maxLeft: def.duration };
       sc.ping(pt.x, pt.y, def.color);
       sc.events.emit('notice', 'EVENTO: ' + def.name + ' — ' + def.desc);

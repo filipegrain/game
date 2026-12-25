@@ -19,7 +19,7 @@ class StructureSprite {
     this.sheet = SPRITES.structures[name];
     this.V = StructureSprite.view(name);
     this.turret = StructureSprite.aims(this.sheet);
-    this.oct = 2;          // where the turret points: SpriteBank.octant (2: south)
+    this.oct = SpriteBank.octant(CONFIG.front.angle);   // where the turret points: at first, where the Kaijus come from
     this.turnT = 0;
     this.target = null;    // the last thing shot at
     this.act = null;       // { clip, t }: the shot (or the plant's income pulse) playing out

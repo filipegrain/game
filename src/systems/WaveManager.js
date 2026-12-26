@@ -328,7 +328,7 @@ class WaveManager {
   }
 
   // Tops every lane up to `count` creeps (survivors count, wherever they went), 1 archer per `archerEvery`.
-  // They spawn at the lane's rally point just outside the Keep; the count grows every `perLaneEvery` waves, up to
+  // They spawn at the lane's rally point (at its hold point once its towers fell); the count grows every `perLaneEvery` waves, up to
   // `perLaneMax`, all × players. Lanes get creeps even after their towers fall. The new ones walk out to the lane's hold
   // point, where the survivors went when the last wave was cleared (recallLanes); the lane holds until everyone has
   // gathered (or `regroupWait` s pass), then marches together.
@@ -338,7 +338,7 @@ class WaveManager {
     const want = { archer: Math.max(1, Math.floor(count / A.archerEvery)) };
     want.soldier = count - want.archer;
     this.gatherLeft = CONFIG.map.towers.map((_, l) => {
-      const r = this.rallyPoint(l), creeps = this.laneCreeps(l);
+      const r = this.outerTower(l) ? this.rallyPoint(l) : this.holdPoint(l), creeps = this.laneCreeps(l);
       let i = creeps.length;
       for (const kind of ['soldier', 'archer']) {
         const have = creeps.filter(a => a.kind === kind).length;
@@ -352,22 +352,30 @@ class WaveManager {
     });
   }
 
-  // Where lane `l`'s creeps gather: the map's `rally[l]` (map editor: Rally tool).
+  // Where lane `l`'s new creeps appear while it has a tower: the map's `rally[l]` (map editor: Rally tool).
   rallyPoint(l) {
     const r = CONFIG.map.rally[l];
     return { x: CONFIG.px(r.x), y: CONFIG.px(r.y) };
   }
 
+  // Lane `l`'s outermost standing tower, or null once all have fallen.
+  outerTower(l) {
+    let out = null;
+    for (const t of this.scene.towers) if (t.alive && t.lane === l && (!out || t.order > out.order)) out = t;
+    return out;
+  }
+
   // Where lane `l`'s creeps (and its co-op bot, SimBot.waitPoint) hold between waves and gather before marching:
   // `allies.holdAhead` tiles in front of the lane's outermost standing tower, down the lane toward its enemy spawn;
-  // the rally point once the lane has no tower left. Walked on the building-free layer, as the creeps walk (ghosts).
+  // the site of its innermost tower, near the Keep, once the lane has none left. Walked on the building-free layer, as the creeps walk (ghosts).
   // Cached per lane by its outermost tower (that layer never changes), so the per-frame gather check doesn't re-walk
   // the flow field.
   holdPoint(l) {
-    const sc = this.scene, p = sc.pathing, T = CONFIG.TILE, free = p.layer(true);
-    let out = null;
-    for (const t of sc.towers) if (t.alive && t.lane === l && (!out || t.order > out.order)) out = t;
-    if (!out) return this.rallyPoint(l);
+    const p = this.scene.pathing, T = CONFIG.TILE, free = p.layer(true), out = this.outerTower(l);
+    if (!out) {
+      const site = CONFIG.map.towers[l][0];
+      return site ? { x: CONFIG.px(site.x), y: CONFIG.px(site.y) } : this.rallyPoint(l);
+    }
     const hit = this.holdCache[l];
     if (hit && hit.tower === out) return hit.pt;
     let pt = p.nearestWalkable(out.x, out.y, CONFIG.allies.slotSnap, true);

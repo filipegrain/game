@@ -796,14 +796,14 @@ const CONFIG = {
     hp: 1600, armor: 6, range: 390, damage: 160, rate: 1.2, projSpeed: 750,
     regenPct: 0.01,      // allied lane towers: max HP per second, always on (scaled by CONFIG.diff.towerRegenMul)
   },
-  allies: {              // lane creeps: spawned at the Keep when a wave starts, march down their lane toward the enemy spawn
+  allies: {              // lane creeps: spawned at their lane's rally point when a wave starts, march down their lane toward the enemy spawn
     perLane: 2,          // creeps per lane when the first wave starts (survivors count: a wave only tops a lane up)...
     perLaneEvery: 6,     // +1 per lane every this many waves...
     perLaneMax: 6,       // ...up to this many
     archerEvery: 4,      // 1 archer per this many creeps in a lane (at least 1)
     // When a wave is cleared the survivors walk to their lane's hold point, just in front (enemy side) of the lane's
-    // outermost standing tower (WaveManager.holdPoint; the rally point by the Keep once the lane has no tower left).
-    // When the next wave starts its new creeps spawn at the rally point and walk out to it, and the lane marches
+    // outermost standing tower (WaveManager.holdPoint; its innermost tower's site once the lane has no tower left).
+    // When the next wave starts its new creeps spawn at the rally point (at the hold point in a lane with no tower) and go to it, and the lane marches
     // together once gathered there.
     holdAhead: 3,        // tiles in front of the outermost standing tower, down the lane toward the enemy spawn
     regroupRadius: 90,   // a lane is gathered once all its creeps are this close (px) to its hold point...
@@ -813,7 +813,7 @@ const CONFIG = {
     // distance, than the slot, and paths to it from there)
     slotSnap: 12,        // px radius a hold or rally slot is moved by onto walkable ground (WaveManager.holdPoint/slotAround)
     regroupArrive: 4,    // px from its hold slot that counts as arrived
-    soldier: { desc: 'Mech leve corpo a corpo. Sai da Base a cada onda e patrulha sua rota.', name: 'Mech de Patrulha', shape: 'circle', color: 0x4a8fe0, radius: 10, hp: 640, damage: 64, range: 22, rate: 1.0, armor: 6, speed: 110, aggro: 230 },
+    soldier: { desc: 'Mech leve corpo a corpo. Chega à frente da rota a cada onda e a patrulha.', name: 'Mech de Patrulha', shape: 'circle', color: 0x4a8fe0, radius: 10, hp: 640, damage: 64, range: 22, rate: 1.0, armor: 6, speed: 110, aggro: 230 },
     archer: { desc: 'Mech artilheiro à distância: um para cada grupo de Mechs de Patrulha na rota.', name: 'Mech Artilheiro', shape: 'diamond', color: 0x6fb6ff, radius: 9, hp: 380, damage: 60, range: 210, rate: 0.9, armor: 2, speed: 110, aggro: 260, ranged: true, projSpeed: 600 },
   },
   // Hero summons (Stone Golem, Mirror Image; src/entities/Summon.js). Per-summon numbers are in the skill defs.

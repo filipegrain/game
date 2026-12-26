@@ -919,6 +919,19 @@ test('SimBot.heroLane: a hero at an outer battery is in its lane, one at a hero 
   for (const s of CONFIG.map.heroes) assert.equal(at(s.x, s.y), null, `hero spawn at (${s.x},${s.y})`);
 });
 
+test('WaveManager: creeps spawn at the rally point, and fall back to the inner battery site once the lane has no tower', () => {
+  const sc = makeScene(), w = sc.waves, px = (p) => ({ x: CONFIG.px(p.x), y: CONFIG.px(p.y) });
+  const near = (p) => { const l0 = w.laneCreeps(0); assert.ok(l0.length > 0); for (const a of l0) assert.ok(Math.hypot(a.x - p.x, a.y - p.y) < 90, `creep at (${a.x},${a.y}) is by (${p.x},${p.y})`); };
+  sc.allies = [];
+  w.spawnCreeps(1);
+  near(px(CONFIG.map.rally[0]));
+  for (const t of sc.towers) if (t.lane === 0) t.alive = false;
+  assert.deepEqual({ ...w.holdPoint(0) }, px(CONFIG.map.towers[0][0]));
+  sc.allies = [];
+  w.spawnCreeps(2);
+  near(px(CONFIG.map.towers[0][0]));
+});
+
 test('Pathing.moveUnit: a tiny push into a corner costs no more than a normal step', () => {
   // Separation pushes a wedged wide body (an elite brute, a boss) by ever smaller amounts; the sidestep scan once took one test per push length.
   const p = makeScene().pathing, r = CONFIG.bosses.warlord.radius;

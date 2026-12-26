@@ -21,6 +21,7 @@ const FILES = ['src/map.js', 'src/config.js', 'src/systems/Pathing.js', 'src/sys
 
 // Broken variants used to prove the check can fail. Each is a literal text edit on one real source file,
 // or an `edit` of MUTANT_MAP's entry in MAPS, relative to its own markers so that moving them does not break it.
+// With both, the `edit` alone must pass, so that a catch proves the code break and not the edited map.
 const MUTANTS = {
   'build-allows-trees-and-rocks': { file: 'src/systems/BuildSystem.js', find: 'if (!p.isBuildable(x, y)) terrain = true;', replace: '', expect: 'P3' },
   'route-rule-skipped': { file: 'src/systems/BuildSystem.js', find: 'if (this.scene.pathing.wouldDisconnect(tx, ty, CONFIG.buildings.footprint))', replace: 'if (false)', expect: 'P4' },
@@ -29,9 +30,17 @@ const MUTANTS = {
   'outer-waypoint-wrong-lane': { file: 'src/systems/Pathing.js', find: 'const outer = this.layer(unit.ghost).outerDist[unit.lane];', replace: 'const outer = this.layer(unit.ghost).outerDist[(unit.lane + 1) % this.outerDist.length];', expect: 'P2' },   // on this map a lane's direct route already passes its towers, so skipping the outer tower alone is not a failure
   'lane-guessed-in-junction': { file: 'src/config.js', find: 'laneKeepRadius: 800', replace: 'laneKeepRadius: 128', expect: 'P5' },
   'battery-reaches-spawn': { edit: m => Object.assign(m.towers[0].at(-1), { x: m.spawns[0].x - 3.5, y: m.spawns[0].y }), expect: 'P6' },
-  'boss-wedges-on-corner': { file: 'src/systems/Pathing.js', find: 'if (!slid && r > this.T / 2) this.sidestep(', replace: 'if (false) this.sidestep(', expect: 'P7' },
-  'boss-too-wide': { file: 'src/config.js', find: 'maxCollisionRadius: 30', replace: 'maxCollisionRadius: 34', expect: 'P7' },
+  'boss-wedges-on-corner': { file: 'src/systems/Pathing.js', find: 'if (!slid && r > this.T / 2) this.sidestep(', replace: 'if (false) this.sidestep(', edit: rockGates, expect: 'P7' },
+  'boss-too-wide': { file: 'src/config.js', find: 'maxCollisionRadius: 30', replace: 'maxCollisionRadius: 34', edit: rockGates, expect: 'P7' },
 };
+
+// A rock wall across the battlefield, halfway between the outer batteries and the spawns, with a gap 2 tiles wide (the
+// narrowest a lane may have) beside each lane's avenue: bosses must squeeze round its corners however open the map is.
+function rockGates(m) {
+  const x = Math.round((Math.max(...m.towers.map(l => l.at(-1).x)) + Math.min(...m.spawns.map(s => s.x))) / 2);
+  const gaps = new Set(m.spawns.flatMap(s => [Math.floor(s.y) + 1, Math.floor(s.y) + 2]));
+  m.grid = m.grid.map((row, y) => gaps.has(y) ? row : row.slice(0, x) + '#' + row.slice(x + 1));
+}
 
 const MUTANT_MAP = 'orla';   // the map the MUTANTS break
 
@@ -240,6 +249,8 @@ const mutantArg = process.argv.includes('--mutant') ? process.argv[process.argv.
 if (mutantArg) {
   const mu = MUTANTS[mutantArg];
   if (!mu) { console.error('no mutant ' + mutantArg); process.exit(1); }
+  const control = mu.file && mu.edit && run({ edit: mu.edit }, MUTANT_MAP, mu.expect).fails.find(f => f.prop === mu.expect);
+  if (control) { console.log(`mutant ${mutantArg}: its map edit alone already fails ${mu.expect} (${control.msg})`); process.exit(1); }
   const hit = run(mu, MUTANT_MAP, mu.expect).fails.find(f => f.prop === mu.expect);
   console.log(`mutant ${mutantArg}: ${hit ? `caught by ${mu.expect} (${hit.msg})` : `NOT CAUGHT (expected ${mu.expect})`}`);
   process.exit(hit ? 0 : 1);

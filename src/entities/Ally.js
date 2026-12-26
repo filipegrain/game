@@ -1,8 +1,8 @@
-// Allied lane creep: spawned at the Keep when a wave starts, marches down its lane (via the lane's outer tower) toward the
+// Allied lane creep: spawned at its lane's rally point when a wave starts, marches down its lane (via the lane's outer tower) toward the
 // enemy spawn and fights the enemies it meets. With nothing in aggro it hunts the nearest enemy in its own lane, then
 // anywhere on the map, and only walks on toward the spawn once no enemy is left. Keep levels scale its HP and damage.
 // When a wave is cleared the survivors walk to a slot (`holdSlot`) around their lane's hold point, in front of its
-// outermost standing tower (WaveManager.holdPoint); the next wave's creeps spawn by the Keep and walk out to it, and
+// outermost standing tower (WaveManager.holdPoint); the next wave's creeps spawn at the rally point and join them, and
 // WaveManager.updateGather releases the lane (`march`) once it has gathered. While regrouping a creep still fights
 // enemies in aggro but doesn't hunt.
 

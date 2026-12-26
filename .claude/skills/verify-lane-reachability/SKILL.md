@@ -89,5 +89,5 @@ After any change to the covered code, read the diff against this table, run `--s
 | `outer-waypoint-wrong-lane` | `laneNext` routes each lane via the next lane's outer tower | P2 |
 | `lane-guessed-in-junction` | `laneKeepRadius` cut to 128 px, short of where the lanes merge | P5 |
 | `battery-reaches-spawn` | NORTE's outer battery moved 3.5 tiles from its spawn | P6 |
-| `boss-wedges-on-corner` | `moveUnit` never calls `sidestep` | P7 |
-| `boss-too-wide` | `maxCollisionRadius` back to 34, wider than a 2-tile gap | P7 |
+| `boss-wedges-on-corner` | `moveUnit` never calls `sidestep`, on a map given a rock wall with a 2-tile gap per lane (`rockGates`) | P7 |
+| `boss-too-wide` | `maxCollisionRadius` back to 34, wider than a 2-tile gap, with the same `rockGates` wall | P7 |

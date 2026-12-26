@@ -913,9 +913,9 @@ test('waves: regular enemies get the pressure of their wave, bosses do not', () 
   assert.equal(ratio(1, 'mods', 'hp'), 1, 'boss mods are untouched');
 });
 
-test('SimBot.heroLane: a hero at a middle or outer battery is in its lane, one at a hero spawn in none', () => {
+test('SimBot.heroLane: a hero at an outer battery is in its lane, one at a hero spawn in none', () => {
   const sc = makeScene(), at = (x, y) => SimBot.heroLane({ pathing: sc.pathing, keep: sc.keep, laneGuess: new Map() }, { hero: { alive: true, x: CONFIG.px(x), y: CONFIG.px(y) } });
-  CONFIG.map.towers.forEach((l, lane) => l.slice(1).forEach(t => assert.equal(at(t.x, t.y), lane, `battery at (${t.x},${t.y})`)));
+  CONFIG.map.towers.forEach((l, lane) => assert.equal(at(l.at(-1).x, l.at(-1).y), lane, `outer battery of lane ${lane}`));
   for (const s of CONFIG.map.heroes) assert.equal(at(s.x, s.y), null, `hero spawn at (${s.x},${s.y})`);
 });
 

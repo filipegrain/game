@@ -19,18 +19,19 @@ import { fileURLToPath } from 'node:url';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const FILES = ['src/map.js', 'src/config.js', 'src/systems/Pathing.js', 'src/systems/Combat.js', 'src/entities/Structure.js', 'src/entities/Building.js', 'src/entities/Tower.js', 'src/entities/Keep.js', 'src/systems/BuildSystem.js', 'src/sim/SimBot.js'];
 
-// Broken variants used to prove the check can fail. Each is a literal text edit on one real source file.
+// Broken variants used to prove the check can fail. Each is a literal text edit on one real source file,
+// or an `edit` of MUTANT_MAP's entry in MAPS, relative to its own markers so that moving them does not break it.
 const MUTANTS = {
   'build-allows-trees-and-rocks': { file: 'src/systems/BuildSystem.js', find: 'if (!p.isBuildable(x, y)) terrain = true;', replace: '', expect: 'P3' },
   'route-rule-skipped': { file: 'src/systems/BuildSystem.js', find: 'if (this.scene.pathing.wouldDisconnect(tx, ty, CONFIG.buildings.footprint))', replace: 'if (false)', expect: 'P4' },
-  'spawn-inside-rock': { file: 'src/map.js', find: "{ name: 'CENTRO', x: 115.5, y: 39 }", replace: "{ name: 'CENTRO', x: 4.5, y: 2.5 }", expect: 'P1' },
+  'spawn-inside-rock': { edit: m => Object.assign(m.spawns[1], { x: 4.5, y: 2.5 }), expect: 'P1' },
   'flow-field-hole': { file: 'src/systems/Pathing.js', find: 'if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }', replace: 'if (nd < field[ni] && ni !== 36 * W + 60) { field[ni] = nd; heap.push(ni, nd); }', expect: 'P1' },   // (60,36): mid-lane road
   'outer-waypoint-wrong-lane': { file: 'src/systems/Pathing.js', find: 'const outer = this.layer(unit.ghost).outerDist[unit.lane];', replace: 'const outer = this.layer(unit.ghost).outerDist[(unit.lane + 1) % this.outerDist.length];', expect: 'P2' },   // on this map a lane's direct route already passes its towers, so skipping the outer tower alone is not a failure
   'lane-guessed-in-junction': { file: 'src/config.js', find: 'laneKeepRadius: 800', replace: 'laneKeepRadius: 128', expect: 'P5' },
-  'battery-reaches-spawn': { file: 'src/map.js', find: '{ x: 79, y: 18.5 }', replace: '{ x: 112, y: 18.5 }', expect: 'P6' },
+  'battery-reaches-spawn': { edit: m => Object.assign(m.towers[0].at(-1), { x: m.spawns[0].x - 3.5, y: m.spawns[0].y }), expect: 'P6' },
 };
 
-const MUTANT_MAP = 'orla';   // the map whose tiles and markers the MUTANTS name
+const MUTANT_MAP = 'orla';   // the map the MUTANTS break
 
 function load(mutant) {
   // Anything the code under test touches for drawing or sound is a no-op that returns itself.
@@ -44,7 +45,9 @@ function load(mutant) {
     }
     vm.runInContext(src, ctx, { filename: f });
   }
-  return vm.runInContext('({ CONFIG, MAPS, TILE_T, Pathing, Building, Tower, Keep, BuildSystem, SimBot })', ctx);
+  const game = vm.runInContext('({ CONFIG, MAPS, TILE_T, Pathing, Building, Tower, Keep, BuildSystem, SimBot })', ctx);
+  if (mutant?.edit) mutant.edit(game.MAPS.find(m => m.id === MUTANT_MAP));
+  return game;
 }
 
 // mapId: the MAPS id to check (CONFIG.useMap); none: the first map. The mutants are written for MUTANT_MAP.

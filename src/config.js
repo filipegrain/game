@@ -416,7 +416,7 @@ const CONFIG = {
     normal: {
       name: 'Normal',
       desc: 'Desafio equilibrado até a onda 30. Bons builds e posicionamento vencem o Agora F*deu.',
-      ramp: 1.12, elite: 1.60, hpMul: 1.18, dmgMul: 1.38,
+      ramp: 1.12, elite: 1.60, hpMul: 1.26, dmgMul: 1.5,
       speedMul: 1.0, goldMul: 0.95, respawnMul: 1.0, towerRegenMul: 1.0,
     },
     hard: {
@@ -1267,7 +1267,7 @@ const CONFIG = {
       towerLeakDiv: 250,
       towerScoreEps: 0.05,   // only switch the chosen lane when its score beats the tie-break score by this much
       // co-op lanes (SimBot.coopFocus): each bot holds a lane no human is in and all bots group on a living boss
-      laneKeepRadius: 800,   // a human hero this close to the Keep (px) is in no lane: covers the hero spawns and the junction where the lanes merge, not the lanes' middle batteries
+      laneKeepRadius: 800,   // a human hero this close to the Keep (px) is in no lane: covers the hero spawns and the junction where the lanes merge (the inner and middle batteries), not the lanes' outer batteries
       laneSwitch: 0.75,      // a human's lane is set or changes once a lane is within this fraction of the runner-up's or current one's distance
       helpHumanFd: 20,       // a bot with a clear lane helps in a human's lane only against enemies this close to the Keep (flow distance)
       laneOwnThreatPad: 26,  // flow-distance beyond the lane's nearest standing battery that counts as threatening it

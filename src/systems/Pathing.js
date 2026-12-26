@@ -245,9 +245,11 @@ class Pathing {
   }
 
   // A body wider than its route's tile (a boss) can overlap a corner by more than one nudge clears: move `a` px
-  // sideways toward the nearest side, within its radius, from which the way ahead is open.
+  // sideways toward the nearest side, within its radius, from which the way ahead is open. The scan steps at least 1 px:
+  // separation can push by a hair, and radius / hair tests freeze the game.
   sidestep(u, sx, sy, a, xMain, r, g) {
-    for (let off = a; off <= r; off += a) for (const side of [1, -1]) {
+    const scan = Math.max(a, 1);
+    for (let off = scan; off <= r; off += scan) for (const side of [1, -1]) {
       const o = off * side, n = a * side;
       if (this.circleBlocked(xMain ? u.x + sx : u.x + o, xMain ? u.y + o : u.y + sy, r, g)) continue;
       const nx = xMain ? u.x : u.x + n, ny = xMain ? u.y + n : u.y;

@@ -333,8 +333,8 @@ const CONFIG = {
     // straight lines between these points, the last one held after it (WaveManager.pressure). It makes every wave
     // press the lanes, waves 5-10 the most, while heroes and towers are still ahead of the growth.
     pressure: [
-      { wave: 1, hp: 4.15, dmg: 2.7 }, { wave: 5, hp: 6.05, dmg: 3.8 }, { wave: 10, hp: 5.4, dmg: 3.55 },
-      { wave: 15, hp: 4.3, dmg: 3.1 }, { wave: 20, hp: 3.35, dmg: 2.7 }, { wave: 25, hp: 2.6, dmg: 2.2 }, { wave: 30, hp: 2.05, dmg: 1.8 },
+      { wave: 1, hp: 4.55, dmg: 2.95 }, { wave: 5, hp: 6.65, dmg: 4.2 }, { wave: 10, hp: 5.95, dmg: 3.9 },
+      { wave: 15, hp: 4.75, dmg: 3.4 }, { wave: 20, hp: 3.7, dmg: 2.95 }, { wave: 25, hp: 2.85, dmg: 2.4 }, { wave: 30, hp: 2.25, dmg: 2 },
     ],
     baseCount: 10,             // enemies in wave 1 (all spawns together)
     countPerWave: 2.75,        // + this many per wave after
@@ -582,10 +582,10 @@ const CONFIG = {
   heroes: {
     warrior: {
       name: 'Cangaceiro de Ferro', tagline: 'Corpo a corpo · tanque · corta tudo à frente', color: 0x3b82f6, radius: 15,
-      hp: 920, hpRegen: 6,
-      damage: 37, attackRate: 0.9, windup: 0.24, range: 34, armor: 9,
+      hp: 1000, hpRegen: 6,
+      damage: 42, attackRate: 0.9, windup: 0.24, range: 34, armor: 10,
       speed: 255, accel: 9000, acquireRange: 220,
-      perLevel: { hp: 105, hpRegen: 0.8, damage: 5.2, attackSpeed: 0.035, speed: 0.008 },
+      perLevel: { hp: 115, hpRegen: 0.8, damage: 6.1, attackSpeed: 0.035, speed: 0.008 },
       attack: 'cleave', cleaveReach: 82, cleaveArc: 120, cleaveKnock: 60, attackDesc: 'Ataque: Lâmina de Plasma atinge todos os kaijus em cone à frente',
       desc: 'Jaeger de combate corpo a corpo com Lâmina de Plasma e blindagem pesada. A maior vida e armadura permitem segurar a linha de frente com provocações, propulsões em área, o sinalizador tático e o ciclone de plasma.',
     },

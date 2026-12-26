@@ -919,6 +919,19 @@ test('SimBot.heroLane: a hero at an outer battery is in its lane, one at a hero 
   for (const s of CONFIG.map.heroes) assert.equal(at(s.x, s.y), null, `hero spawn at (${s.x},${s.y})`);
 });
 
+test('Pathing.moveUnit: a tiny push into a corner costs no more than a normal step', () => {
+  // Separation pushes a wedged wide body (an elite brute, a boss) by ever smaller amounts; the sidestep scan once took one test per push length.
+  const p = makeScene().pathing, r = CONFIG.bosses.warlord.radius;
+  const tests = (push) => {
+    let n = 0;
+    p.circleBlocked = () => n++ > 0;   // the unit stands free, every way out is blocked
+    p.moveUnit({ x: 100, y: 100, radius: r }, push, 0);
+    return n;
+  };
+  const normal = tests(1);
+  assert.ok(tests(1e-4) <= normal, 'the scan is bounded by the radius, not by the push');
+});
+
 test('CONFIG.useMap: the front and the missing markers follow the side the enemies come from', () => {
   const grid = Array(40).fill('.'.repeat(40)), keep = { x: 18, y: 18, w: 5, h: 5 };
   try {

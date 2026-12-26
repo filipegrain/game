@@ -78,6 +78,7 @@ class Hero extends Unit {
     this.respawnT = 0;
     this.spot = { x, y };   // respawn point in px (Player sets its player's spawn point, CONFIG.map.heroes)
     this.trailT = 0;
+    this.baseHealing = false;   // recovering HP faster beside the Base (drawn by GameScene.drawBaseHeal; online: a status bit)
     this.invulnerable = false;
     this.recalcStats();
     this.hp = this.maxHp;
@@ -538,6 +539,7 @@ class Hero extends Unit {
   update(dt) {
     this.tickCooldowns(dt);
     if (!this.alive) {
+      this.baseHealing = false;
       if (this.sprite) { this.sprite.update(dt); this.sprite.sync(); }
       this.respawnT -= dt;
       this.kit.update(dt);   // lingering effects (zones, traps) keep ticking
@@ -549,7 +551,8 @@ class Hero extends Unit {
     if (this.sprite && !this.stunned) this.sprite.update(dt);   // stun and freeze hold the pose
 
     const s = this.stats;
-    this.hp = Math.min(this.maxHp, this.hp + s.hpRegen * dt);
+    this.baseHealing = this.hp < this.maxHp && this.restingAtBase();
+    this.hp = Math.min(this.maxHp, this.hp + this.regenRate * dt);
     if (this.spellbladeT > 0) this.spellbladeT -= dt;
     if (this.tempoT > 0) this.tempoT -= dt;
     if (this.aegisMoveT > 0) this.aegisMoveT -= dt;
@@ -620,6 +623,15 @@ class Hero extends Unit {
     }
     this.syncGfx();
   }
+
+  // Beside the Base with no enemy near: HP regenerates faster (CONFIG.keep.heal).
+  restingAtBase() {
+    const H = CONFIG.keep.heal, k = this.scene.keep;
+    return k.alive && k.edgeDist(this.x, this.y) <= H.radius && !Combat.nearestEnemy(this.x, this.y, H.foeRange);
+  }
+
+  // HP per second right now.
+  get regenRate() { return this.stats.hpRegen * (this.baseHealing ? CONFIG.keep.heal.mul : 1); }
 
   acquire() {
     const range = this.stats.acquireRange;

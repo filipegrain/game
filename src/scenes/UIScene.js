@@ -1366,12 +1366,14 @@ class UIScene extends Phaser.Scene {
     g.clear();
     const bx = this.heroX + HERO_BARS.inset, bw = HERO_BARS.w;
     g.fillStyle(0x000000, 0.6); g.fillRect(bx, Y + 8, bw, 14);
+    const heal = h.alive && h.baseHealing;   // recovering faster at the Base: a pulsing outline and the rate beside the HP
     g.fillStyle(0x22c55e, 1); g.fillRect(bx, Y + 8, bw * Math.max(0, h.hp / h.maxHp), 14);
+    if (heal) { const V = CONFIG.view.baseHeal; g.lineStyle(2, V.bar.color, this.gs.pulse(V.pulse, V.bar.dim)); g.strokeRect(bx, Y + 8, bw, 14); }
     const asc = this.me.ascension, maxed = SKILL_KEYS.every(k => asc.tier(k) >= CONFIG.heroCommon.ascensionMax);
     const every = CONFIG.heroCommon.ascensionEvery, into = maxed ? every : h.level % every;   // levels since the last ascension
     g.fillStyle(0x000000, 0.6); g.fillRect(bx, Y + 26, bw, 8);
     g.fillStyle(0xa855f7, 1); g.fillRect(bx, Y + 26, bw * into / every, 8);
-    this.setText(this.hpText, 'hp', Math.ceil(h.hp) + ' / ' + h.maxHp);
+    this.setText(this.hpText, 'hp', Math.ceil(h.hp) + ' / ' + h.maxHp + (heal ? '  +' + Math.round(h.regenRate) + '/s BASE' : ''));
     this.setText(this.ascText, 'asc', maxed ? 'Habilidades no máximo' : 'Aprimoramento no Nv ' + (h.level - into + every));
 
     // skills: the Graphics is redrawn only while something animates (cooldown, pulse, denied, aiming or tier)

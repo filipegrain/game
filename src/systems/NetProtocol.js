@@ -6,7 +6,7 @@
 
 const NetFlags = {
   STUN: 1, SLOW: 2, FROZEN: 4, POLY: 8, TAUNT: 16, HASTE: 32, ARMOR: 64, INVULNERABLE: 128, VULNERABLE: 256, ENRAGED: 512,
-  SHIELD: 1024, WARD: 2048, BUSY: 4096, WINDUP: 8192, JET: 16384,   // heroes: an Aegis shield, a Runic Ward, a kit motion, a wind-up, the native jetpack flight; SHIELD also a Shielded elite's
+  SHIELD: 1024, WARD: 2048, BUSY: 4096, WINDUP: 8192, JET: 16384, BASE_HEAL: 32768,   // heroes: an Aegis shield, a Runic Ward, a kit motion, a wind-up, the native jetpack flight, healing at the Base; SHIELD also a Shielded elite's
 
   of(u) {
     const s = u.status, F = NetFlags;
@@ -19,7 +19,7 @@ const NetFlags = {
   ofHero(h) {
     const F = NetFlags;
     return F.of(h) | (h.shieldHp > 0 ? F.SHIELD : 0) | (h.wardHp > 0 ? F.WARD : 0) | (h.kit.busy ? F.BUSY : 0) | (h.windupT > 0 ? F.WINDUP : 0)
-      | (h.jetT > 0 ? F.JET : 0);
+      | (h.jetT > 0 ? F.JET : 0) | (h.baseHealing ? F.BASE_HEAL : 0);
   },
 };
 

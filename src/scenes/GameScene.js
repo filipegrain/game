@@ -906,14 +906,32 @@ class GameScene extends Phaser.Scene {
     return this.hazards.some(z => Math.hypot(h.x - z.x, h.y - z.y) <= z.r + h.radius) || this.enemies.some(e => e.isBoss && e.alive && e.threatAt(h.x, h.y, h.radius));
   }
 
+  // A pulse between `dim` and 1, `rate` rad/s of match time.
+  pulse(rate, dim) { return 1 - (1 - dim) / 2 * (1 - Math.sin(this.stats.time * rate)); }
+
+  // A pulsing ring on the ground at hero `h`'s feet, under its body (V: CONFIG.view.threat or baseHeal).
+  drawFootRing(h, V, color, alpha) {
+    const g = this.shadowG, a = alpha * this.pulse(V.pulse, V.dim), w = h.radius * V.size, sq = CONFIG.view.squash;
+    g.fillStyle(color, V.fill * a); g.fillEllipse(h.x, h.y, w, w * sq);
+    g.lineStyle(2, color, V.line * a); g.strokeEllipse(h.x, h.y, w, w * sq);
+  }
+
   // The faint red outline at the local hero's feet while it stands in danger, easing in and out.
-  drawThreat(g) {
+  drawThreat() {
     const h = this.me.hero, V = CONFIG.view.threat, on = h.alive && !h.invulnerable && this.threatened(h);
     this.threatA = Phaser.Math.Clamp((this.threatA || 0) + (on ? 1 : -1) * this.game.loop.delta / 1000 / V.ease, 0, 1);
-    if (!this.threatA) return;
-    const a = this.threatA * (0.8 + 0.2 * Math.sin(this.stats.time * V.pulse)), w = h.radius * V.size;
-    g.fillStyle(Area.enemy, V.fill * a); g.fillEllipse(h.x, h.y, w, w * CONFIG.view.squash);
-    g.lineStyle(2, Area.enemy, V.line * a); g.strokeEllipse(h.x, h.y, w, w * CONFIG.view.squash);
+    if (this.threatA) this.drawFootRing(h, V, Area.enemy, this.threatA);
+  }
+
+  // Hero `h` healing at the Base: a pulsing green ring at its feet and plus signs rising over it, faint for a teammate.
+  drawBaseHeal(g, h) {
+    const V = CONFIG.view.baseHeal, t = this.stats.time, seen = ZoneFx.opacity(h.id);
+    this.drawFootRing(h, V, V.color, seen);
+    for (let i = 0; i < V.n; i++) {
+      const k = (t * V.speed + i / V.n) % 1, x = h.x + (V.n > 1 ? i / (V.n - 1) * 2 - 1 : 0) * h.radius * V.spread, y = bodyY(h) - k * V.rise, s = V.arm, a = seen * Math.sin(k * Math.PI);
+      g.fillStyle(0x000000, 0.5 * a); g.fillRect(x - s - 1, y - 3, s * 2 + 2, 6); g.fillRect(x - 3, y - s - 1, 6, s * 2 + 2);
+      g.fillStyle(V.color, a); g.fillRect(x - s, y - 2, s * 2, 4); g.fillRect(x - 2, y - s, 4, s * 2);
+    }
   }
 
   drawOverlays() {
@@ -964,13 +982,14 @@ class GameScene extends Phaser.Scene {
     for (const s of this.buildings) if (s.alive && s.hp < s.maxHp && vis(s.x, s.y)) bar(s.x, headY(s) - 6, 44, 4, s.hp / s.maxHp, 0x4ade80);
     for (const h of this.heroes) {
       if (!h.alive || !vis(h.x, h.y)) continue;
+      if (h.baseHealing) this.drawBaseHeal(g, h);
       bar(h.x, headY(h) - 12, 44, 5, h.hp / h.maxHp, h.player ? h.player.color : 0x38bdf8);   // seat colour
       // Protection is one bubble, thicker with a shield up; Runic Ward fades over its last second.
       const ward = h.wardHp > 0 ? Math.min(1, h.wardT) : 0, guard = h.shieldHp > 0 ? 1 : Math.max(ward, h.status.armorT > 0 ? 0.6 : 0);
       if (guard > 0) { g.lineStyle(h.shieldHp > 0 || ward ? 2.5 : 1.5, Area.tones(h.id).ally, 0.55 * guard); g.strokeEllipse(h.x, h.y, (h.radius + 9) * 2, (h.radius + 9) * 2 * sq); }
       if (h.stunned) { g.fillStyle(0xffd23f, 1); g.fillCircle(h.x - 6, headY(h) - 20, 3); g.fillCircle(h.x + 6, headY(h) - 20, 3); }
     }
-    this.drawThreat(g);
+    this.drawThreat();
     if (this.coop) this.drawNameTags(vis);
     if (this.mapEvents) this.mapEvents.draw();
 

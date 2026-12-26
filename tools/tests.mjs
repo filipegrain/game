@@ -13,7 +13,7 @@ loadGame(REPO, [
   'GameScene', 'Feel', 'Sfx', 'Hero', 'Unit', 'Ally', 'Summon', 'Enemy', 'Boss',
   'Building', 'Tower', 'Keep', 'Projectile', 'Pathing', 'Combat', 'BuildSystem',
   'WaveManager', 'Economy', 'ItemPicks', 'Ascension', 'Relics', 'MapEvents',
-  'Commands', 'SimBot', 'MatchStats', 'Player', 'SKILL_KEYS', 'REGULAR_KEYS', 'ULT_KEY', 'separateUnits',
+  'Commands', 'NetFlags', 'SimBot', 'MatchStats', 'Player', 'SKILL_KEYS', 'REGULAR_KEYS', 'ULT_KEY', 'separateUnits',
 ]);
 
 let passed = 0, failed = 0;
@@ -644,6 +644,27 @@ test('Hero.itemStatSum: sums item-only stats across itemLevels', () => {
   assert.equal(h.itemStatSum('itemDamage'), CONFIG.items.sword.stats.itemDamage * 2);
   assert.equal(h.itemStatSum('critDamage'), CONFIG.items.edge.stats.critDamage * 3);
   assert.equal(h.itemStatSum('nonexistent'), 0);
+});
+
+test('Hero: HP regenerates twice as fast beside the Base, only with no enemy near', () => {
+  const sc = makeScene('warrior'), h = sc.me.hero, k = sc.keep, H = CONFIG.keep.heal;
+  sc.enemies.length = 0;
+  const gain = (x, foe) => {
+    sc.enemies.length = 0;
+    if (foe) sc.spawnEnemy('grunt', x + foe, k.y, sc.waves.regMods);
+    Combat.rebuildEnemies(); Combat.rebuildPlayers();
+    h.x = x; h.y = k.y; h.hp = 100; h.order = null; h.autoTarget = null;
+    h.update(0.05);
+    return [(h.hp - 100) / 0.05 / h.stats.hpRegen, h.baseHealing, !!(NetFlags.ofHero(h) & NetFlags.BASE_HEAL)];
+  };
+  const at = k.rx + k.rw + H.radius - 20, near = (r, mul, on) => { assert.ok(Math.abs(r[0] - mul) < 1e-6, `×${r[0]}`); assert.equal(r[1], on); assert.equal(r[2], on); };
+  near(gain(at, 0), 2, true);
+  near(gain(at, H.foeRange - 50), 1, false);
+  near(gain(at, H.foeRange + 100), 2, true);
+  near(gain(k.rx + k.rw + H.radius + 20, 0), 1, false);
+  gain(at, 0);
+  h.hp = h.maxHp; h.update(0.05);
+  assert.equal(h.baseHealing, false, 'nothing to show at full HP');
 });
 
 // ------------------------------------------------------------------ Spectator (bots-only match)

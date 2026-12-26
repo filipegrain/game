@@ -99,7 +99,10 @@ const CONFIG = {
       mine: { blink: 8, glow: 0.25 },
       cloud: { height: 74, bob: 3, flashSpeed: 23, flashAt: 0.75, alpha: 0.8, dark: 0x36234f, lit: 0x8259b5, glow: 0.35, flashGlow: 0.7 },
     },
-    threat: { size: 3.4, fill: 0.12, line: 0.45, pulse: 7, ease: 0.15 },   // the local hero in danger: ring width × radius, alphas, pulse (rad/s), s to fade
+    threat: { size: 3.4, fill: 0.12, line: 0.45, pulse: 7, dim: 0.6, ease: 0.15 },   // the local hero in danger: ring width × radius, alphas, pulse (rad/s, and the share of the alphas at its faintest), s to fade
+    // a mech healing at the Base: green ring at its feet (as in threat) and `n` plus signs of half-size `arm` px
+    // climbing `rise` px, `speed` climbs per second, spread over `spread` × its radius; `bar`: the HUD's HP bar outline
+    baseHeal: { color: 0x4ade80, size: 5.5, fill: 0.2, line: 0.9, pulse: 4, dim: 0.5, n: 4, arm: 8, rise: 70, speed: 0.6, spread: 2.2, bar: { color: 0xbbf7d0, dim: 0.3 } },
     projLift: 14,         // projectiles fly this high (from a structure: start at its top, descend to this)
     missilePod: { side: 16, height: 58 }, // mage shoulder missile pod lateral offset and launch height (px)
     // Hero sprites (src/entities/HeroSprite.js): sheets rendered from the 3D models by tools/models/render-skin.mjs, drawn
@@ -793,6 +796,8 @@ const CONFIG = {
       rate: 1.35, ratePerLevel: 0.05, rateMax: 1.8, shotsEvery: 2
     },   // +1 shot every shotsEvery levels
     repair: { from: 4, base: 10, perLevel: 2 },   // HP/s to the Keep and structures within repairRadius
+    // a mech this close (px) to the walls, with no enemy within foeRange px of it, regenerates HP `mul` times as fast
+    heal: { mul: 2, radius: 160, foeRange: 500 },
     repairRadius: 1200,  // a repairing Keep also repairs structures this close (px), same HP/s
   },
   tower: {               // allied lane tower (fixed on the map; destroyed for good)

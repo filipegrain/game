@@ -309,6 +309,7 @@ class NetWorld {
     const F = NetFlags;
     h.shieldHp = f & F.SHIELD ? 1 : 0;
     h.wardHp = h.wardT = f & F.WARD ? 1 : 0;
+    h.baseHealing = !!(f & F.BASE_HEAL);
     h.kit.motion = f & F.BUSY ? NET_MOTION : null;
     const jet = !!(f & F.JET);
     h.jetT = jet ? 1 : 0;   // the client's "airborne" flag (the room runs the flight)

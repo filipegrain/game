@@ -8,7 +8,6 @@ const GO = {
 
 const fmtDec = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 const fmtN = (n) => n >= 1e6 ? fmtDec(n / 1e6) + 'M' : n >= 1e5 ? fmtDec(n / 1e3) + 'k' : Math.round(n).toLocaleString('pt-BR');
-const fmtT = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const hexCss = (c) => '#' + c.toString(16).padStart(6, '0');
 
 class GameOverScene extends Phaser.Scene {
@@ -66,7 +65,7 @@ class GameOverScene extends Phaser.Scene {
   // The run in five numbers; the previous run's stands below each, green when this run did better, red when worse.
   // `better`: 1 when higher is better, -1 when lower is, 0 for neither (a short run is a fast win or an early defeat).
   tiles(s, t, prev) {
-    const list = [['ONDA', 'wave', s.wave, String, 1], ['TEMPO', 'time', s.time, fmtT, 0], ['ABATES', 'kills', s.kills, fmtN, 1],
+    const list = [['ONDA', 'wave', s.wave, String, 1], ['TEMPO', 'time', s.time, MatchStats.clock, 0], ['ABATES', 'kills', s.kills, fmtN, 1],
       ['DANO DO MECH', 'heroDmg', Math.round(t.hero), fmtN, 1], ['QUEDAS', 'deaths', s.deaths, String, -1]];
     const w = (GO.w - GO.gap * (list.length - 1)) / list.length, y = 178, h = 92;
     list.forEach(([name, key, v, fmt, better], i) => {

@@ -33,6 +33,10 @@ const CONFIG = {
     chipLift: 22,       // world px a building's upgrade chip floats above its head (headY)
     loadingTime: 1.0,   // s the loading screen's bar takes to fill before GameScene starts
     transitionTime: 0.35, // s the loading screen takes for the other transitions (to the menu, lobby or map editor)
+    clock: { gap: 6, size: 13 },   // match clock in the top bar: px between it and the Base's bar on its right, and font px
+    // Dead teammates under the top bar's left end, one row each: name and seconds until they return (at least `textGap`
+    // px apart), on a `fill` box with a border in the seat's colour.
+    fallen: { x: 8, y: 30, w: 208, rowH: 22, gap: 3, size: 12, pad: 10, textGap: 10, fill: 0x0f131a, alpha: 0.88, radius: 5, border: 1.5, borderAlpha: 0.9 },
     minimapSize: 204,      // px of the minimap's longer side
     minimapInterval: 0.07, // s between minimap Graphics redraws (~14 Hz)
     pickGuard: 0.35,    // s the level-up cards ignore keys and clicks after they appear or one is used; same for a tower's A / B after an upgrade click

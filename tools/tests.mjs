@@ -959,5 +959,18 @@ test('CONFIG.useMap: the front and the missing markers follow the side the enemi
   } finally { CONFIG.useMap(MAPS[0].id); }
 });
 
+// ------------------------------------------------------------------ HUD clock
+test('MatchStats.clock: mm:ss, with hours from an hour on', () => {
+  for (const [s, out] of [[0, '00:00'], [59.99, '00:59'], [60, '01:00'], [1507.4, '25:07'], [3599.9, '59:59'], [3600, '1:00:00'], [36125, '10:02:05']]) assert.equal(MatchStats.clock(s), out);
+});
+
+test('match clock: stats.time counts simulated seconds from 0 and restarts with the scene', () => {
+  const sc = makeScene();
+  assert.equal(sc.stats.time, 0);
+  for (let i = 0; i < 40; i++) sc.step(0.05);
+  assert.equal(MatchStats.clock(sc.stats.time + 1e-6), '00:02');
+  assert.equal(makeScene().stats.time, 0);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

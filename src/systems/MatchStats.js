@@ -124,7 +124,7 @@ class MatchStats {
     r(out.dmg); r(out.dmg.skills); r(out.dmg.buildings); r(out.taken); r(out.takenBy); r(out.goldIn); r(out.crits);
     out.deadTime = Math.round(out.deadTime); out.best.dmg = Math.round(out.best.dmg);
     return Object.assign(out, {
-      heroKey: me.heroKey, skills: SKILL_KEYS.map(k => h.skillIds[k]), time: Math.round(this.now()),
+      heroKey: me.heroKey, skills: SKILL_KEYS.map(k => h.skillIds[k]), time: Math.floor(this.now()),
       wave: sc.waves.wave, wavesCleared: sc.stats.wavesCleared, level: h.level, kills: sc.stats.kills,
       unspent: me.economy.gold, score: score || 0, towersTotal: sc.towers.length,
       items: Object.assign({}, h.itemLevels), ascensions: Object.fromEntries(SKILL_KEYS.map(k => [h.skillIds[k], h.skillTiers[k] || 0])),
@@ -135,6 +135,12 @@ class MatchStats {
       mapId: CONFIG.map.id,
       difficulty: CONFIG.difficultyId,
     });
+  }
+
+  // Match time in s as the HUD clock and the game-over screen write it: mm:ss, h:mm:ss from an hour on.
+  static clock(time) {
+    const s = Math.floor(time), h = Math.floor(s / 3600), two = n => String(n).padStart(2, '0');
+    return (h ? h + ':' : '') + two(Math.floor(s / 60) % 60) + ':' + two(s % 60);
   }
 
   // Derived totals shared by the game-over screen and the run history.

@@ -166,7 +166,8 @@ class UIScene extends Phaser.Scene {
     on('skillDenied', (k, h) => { if (h === this.hero) { this.skillDenied[k] = 0.25; Sfx.play('error'); } });
     on('heroDied', (h) => {
       const p = this.gs.players.find(x => x.hero === h);
-      this.notice((h === this.hero ? 'Mech' : p.name + ' (' + h.def.name + ')') + ' abatido! Retorno em ' + Math.ceil(h.respawnT) + 's');
+      // a teammate's countdown stays on screen in its own row (updateFallen)
+      this.notice(h === this.hero ? 'Mech abatido! Retorno em ' + Math.ceil(h.respawnT) + 's' : p.name + ' (' + h.def.name + ') abatido!');
     });
     on('netFailed', (msg) => this.setText(this.netLost, 'netLost', msg.toUpperCase()));
     on('pauseChanged', (p) => this.pauseLayer.setVisible(p));
@@ -280,6 +281,9 @@ class UIScene extends Phaser.Scene {
       z.on('pointerout', () => this.hideTip());
       return img;
     });
+    const clock = CONFIG.ui.clock;
+    this.clockText = this.text(KEEP_BAR.x - clock.gap, mid, '', clock.size, '#e5e7eb', { fontStyle: 'bold' }).setOrigin(1, 0.5);
+    this.clockText.setInteractive().on('pointerover', () => this.showTip('Tempo de partida')).on('pointerout', () => this.hideTip());
     this.keepBarG = this.add.graphics().setDepth(UI_DEPTH.content);
     this.keepHpText = this.text(KEEP_BAR.x + KEEP_BAR.w / 2, mid, '', 9, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
     const pauseTip = () => 'Menu, a partida continua (' + Keybinds.label('pause') + ' / Esc)';
@@ -1001,6 +1005,7 @@ class UIScene extends Phaser.Scene {
     this.edgeLabels = [0, 1, 2, 3].map(() => this.text(0, 0, '', 12, '#ff8a8a', { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.panel - 1));
     this.mateLabels = this.gs.players.map(p => this.text(0, 0, p.name, 11, p.colorCss, { fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(UI_DEPTH.panel - 1).setVisible(false));
     this.vigG = this.add.graphics().setDepth(UI_DEPTH.panel - 2);
+    this.createFallen();
 
     this.pauseLayer = this.add.container(0, 0).setDepth(UI_DEPTH.window + 20).setVisible(false);
     const dim = this.add.rectangle(0, 0, 1280, 720, 0x000000, 0.65).setOrigin(0).setInteractive();
@@ -1049,6 +1054,46 @@ class UIScene extends Phaser.Scene {
   }
 
   overlayOpen() { return this.menuOpen; }
+
+  // One row per dead teammate, from their death to their return. Drawing only: clicks go through it to the world.
+  createFallen() {
+    const F = CONFIG.ui.fallen;
+    this.fallenG = this.add.graphics().setDepth(UI_DEPTH.panel);
+    this.fallenBottom = 0;       // screen y where the rows end, 0 without any
+    this.fallenRows = this.gs.players.map(p => {
+      const row = {
+        name: this.text(F.x + F.pad, 0, '', F.size, p.colorCss, { fontStyle: 'bold' }).setOrigin(0, 0.5).setVisible(false),
+        time: this.text(F.x + F.w - F.pad, 0, 'volta em 000s', F.size, '#ffffff', { fontStyle: 'bold' }).setOrigin(1, 0.5).setVisible(false),
+      };
+      this.fitLine(row.name, p.name, F.w - F.pad * 2 - F.textGap - row.time.width);
+      return row;
+    });
+  }
+
+  // Sets one line of text, cut with an ellipsis where it would pass maxW px.
+  fitLine(obj, str, maxW) {
+    obj.setText(str);
+    for (let n = str.length - 1; n > 0 && obj.width > maxW; n--) obj.setText(str.slice(0, n).trimEnd() + '…');
+  }
+
+  updateFallen() {
+    const F = CONFIG.ui.fallen, gs = this.gs;
+    const dead = gs.ended ? [] : gs.players.filter(p => p !== this.me && !p.hero.alive);
+    for (const p of dead) this.setText(this.fallenRows[p.id].time, 'fallen' + p.id, 'volta em ' + Math.max(0, Math.ceil(p.hero.respawnT)) + 's');
+    const ids = dead.map(p => p.id).join();
+    if (this.cache.fallen === ids) return;
+    this.cache.fallen = ids;
+    const g = this.fallenG.clear();
+    for (const r of this.fallenRows) { r.name.setVisible(false); r.time.setVisible(false); }
+    dead.forEach((p, i) => {
+      const y = F.y + i * (F.rowH + F.gap), r = this.fallenRows[p.id];
+      g.fillStyle(F.fill, F.alpha); g.fillRoundedRect(F.x, y, F.w, F.rowH, F.radius);
+      g.lineStyle(F.border, p.color, F.borderAlpha); g.strokeRoundedRect(F.x, y, F.w, F.rowH, F.radius);
+      r.name.setY(y + F.rowH / 2).setVisible(true);
+      r.time.setY(y + F.rowH / 2).setVisible(true);
+    });
+    this.fallenBottom = dead.length ? F.y + dead.length * (F.rowH + F.gap) : 0;
+  }
 
   // Opens or closes the in-game menu overlay while the match keeps running.
   togglePauseMenu(force) {
@@ -1144,6 +1189,7 @@ class UIScene extends Phaser.Scene {
     if (covered !== this.cache.paused) { this.cache.paused = covered; if (covered) this.hideTip(); }
 
     // top bar
+    this.setText(this.clockText, 'clock', MatchStats.clock(gs.stats.time));   // online: the room's time (NetWorld)
     this.setText(this.goldText, 'gold', String(this.me.economy.gold));
     this.updateOffer();
     this.refreshVictoryModal();
@@ -1204,6 +1250,7 @@ class UIScene extends Phaser.Scene {
     // death
     if (!h.alive && !gs.ended) this.setText(this.deathText, 'death', 'MECH ABATIDO\nRetorno em ' + Math.ceil(h.respawnT) + 's');
     else this.setText(this.deathText, 'death', '');
+    this.updateFallen();
 
     this.drawEdgeIndicators();
     // keep hit vignette
@@ -1431,8 +1478,12 @@ class UIScene extends Phaser.Scene {
     label.setPosition(edge.x - Math.cos(edge.a) * lx, edge.y - Math.sin(edge.a) * ly).setVisible(true);
   }
 
-  // Moves an edge arrow along its edge until it clears the ones already placed, and records it.
+  // Moves an edge arrow along its edge until it clears the dead teammates' rows and the ones already placed, and records it.
   spreadEdge(edge, placed) {
+    const F = CONFIG.ui.fallen, m = EDGE_MARK.boss.r + 4;
+    if (edge.y < this.fallenBottom + m && edge.x < F.x + F.w + m) {
+      if (edge.side) edge.y = this.fallenBottom + m; else edge.x = F.x + F.w + m;
+    }
     while (placed.some(q => Math.hypot(q.x - edge.x, q.y - edge.y) < EDGE.spread)) {
       if (edge.side) edge.y += EDGE.spread; else edge.x += EDGE.spread * 1.7;
     }

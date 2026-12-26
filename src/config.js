@@ -316,7 +316,7 @@ const CONFIG = {
   // from the Keep; clearing it pays wave gold plus Gold Mine income.
   waves: {
     firstDelay: 30,
-    clearDelay: 20,             // s between a cleared wave and the next one
+    clearDelay: 10,             // s between a cleared wave and the next one
     // Late-game ramp: past wave `from` every enemy gets 1 + hp[N - 1] × (wave - from)^pow × HP and 1 + dmg[N - 1] × the
     // same × damage (N players; WaveManager.mods `ramp` and `dmg`).
     ramp: { from: 6, pow: 1.8, hp: [0.022, 0.029, 0.037, 0.041, 0.045, 0.049], dmg: [0.012, 0.015, 0.018, 0.0195, 0.021, 0.0225] },
@@ -335,15 +335,16 @@ const CONFIG = {
     skipGoldMul: 2,            // manual skip pays this × the seconds left on the interval
     // Extra HP and damage of regular enemies (boss summons included, bosses not) by wave, on top of the growth below:
     // straight lines between these points, the last one held after it (WaveManager.pressure). It makes every wave
-    // press the lanes, waves 5-10 the most, while heroes and towers are still ahead of the growth.
+    // press the lanes. HP adds the most on waves 5-10, while heroes and towers are still ahead of the growth, and fades after;
+    // damage keeps rising, so late waves are short but hit hard.
     pressure: [
-      { wave: 1, hp: 4.55, dmg: 2.95 }, { wave: 5, hp: 6.65, dmg: 4.2 }, { wave: 10, hp: 5.95, dmg: 3.9 },
-      { wave: 15, hp: 4.75, dmg: 3.4 }, { wave: 20, hp: 3.7, dmg: 2.95 }, { wave: 25, hp: 2.85, dmg: 2.4 }, { wave: 30, hp: 2.25, dmg: 2 },
+      { wave: 1, hp: 4.55, dmg: 2.95 }, { wave: 5, hp: 6.65, dmg: 4.2 }, { wave: 10, hp: 5.95, dmg: 4.5 },
+      { wave: 15, hp: 4.75, dmg: 5.2 }, { wave: 20, hp: 3.7, dmg: 6 }, { wave: 25, hp: 2.85, dmg: 8 }, { wave: 30, hp: 2.25, dmg: 9 },
     ],
     baseCount: 10,             // enemies in wave 1 (all spawns together)
     countPerWave: 2.75,        // + this many per wave after
     // Few but strong: multipliers on every regular enemy's stats and bounty (WaveManager.planWave's regMods; not on bosses).
-    regular: { hp: 3.6, dmg: 1.75, gold: 4 },
+    regular: { hp: 1.9, dmg: 1.75, gold: 4 },
     enemyMul: 1.15,            // flat multiplier on enemy hp and damage
     scaling: 1.0,              // how fast waves ramp: e = (wave-1) * scaling
     hpLinear: 0.18,            // hp mul = enemyMul * (1 + hpLinear*e) * hpExp^e
@@ -426,7 +427,7 @@ const CONFIG = {
     hard: {
       name: 'Difícil',
       desc: 'Kaijus mais rápidos, resistentes e letais, economia apertada e chefes duplos mais cedo. Exige domínio para vencer.',
-      ramp: 1.19, elite: 1.95, hpMul: 1.33, dmgMul: 1.6,
+      ramp: 1.19, elite: 1.7, hpMul: 1.33, dmgMul: 1.6,
       speedMul: 1.05, goldMul: 0.92, respawnMul: 1.25, towerRegenMul: 0.5, strongBossFrom: 20,
     },
   },
@@ -441,7 +442,7 @@ const CONFIG = {
     normal: { name: 'Normal' },
     bossFight: {
       name: 'Só Chefes', desc: 'Só as ondas de chefe. As ondas puladas pagam níveis, módulos e créditos como se vencidas.',
-      bossesOnly: true, unranked: true, prep: 40, creditEvery: 1, fightSecs: { base: 8, perWaveSq: 0.15 },
+      bossesOnly: true, unranked: true, prep: 40, creditEvery: 1, fightSecs: { base: 20, perWaveSq: 0.055 },
     },
   },
 
@@ -1189,7 +1190,7 @@ const CONFIG = {
     bot: {
       thinkEvery: 0.25,      // s between movement decisions
       skillEvery: 0.1,       // s between skill checks
-      skipsIntervals: true,  // bot skips every wave interval (collecting the same skip gold) so runs are not 20 s idle
+      skipsIntervals: true,  // bot skips every wave interval (collecting the same skip gold) so runs are not 10 s idle
       retreatHp: 0.32,        // fall back to the Keep below this HP fraction...
       homeRadius: 70,        // px from the Keep's front where a retreating hero counts as home
       resumeHp: 0.65,        // ...and return to the fight above this one,

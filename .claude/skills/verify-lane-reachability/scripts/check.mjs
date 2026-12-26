@@ -29,6 +29,8 @@ const MUTANTS = {
   'outer-waypoint-wrong-lane': { file: 'src/systems/Pathing.js', find: 'const outer = this.layer(unit.ghost).outerDist[unit.lane];', replace: 'const outer = this.layer(unit.ghost).outerDist[(unit.lane + 1) % this.outerDist.length];', expect: 'P2' },   // on this map a lane's direct route already passes its towers, so skipping the outer tower alone is not a failure
   'lane-guessed-in-junction': { file: 'src/config.js', find: 'laneKeepRadius: 800', replace: 'laneKeepRadius: 128', expect: 'P5' },
   'battery-reaches-spawn': { edit: m => Object.assign(m.towers[0].at(-1), { x: m.spawns[0].x - 3.5, y: m.spawns[0].y }), expect: 'P6' },
+  'boss-wedges-on-corner': { file: 'src/systems/Pathing.js', find: 'if (!slid && r > this.T / 2) this.sidestep(', replace: 'if (false) this.sidestep(', expect: 'P7' },
+  'boss-too-wide': { file: 'src/config.js', find: 'maxCollisionRadius: 30', replace: 'maxCollisionRadius: 34', expect: 'P7' },
 };
 
 const MUTANT_MAP = 'orla';   // the map the MUTANTS break
@@ -104,14 +106,16 @@ function run(mutant, mapId, only) {
 
   // P2: lane routes. An enemy from spawn i (Pathing.laneNext via the lane's outer tower) reaches the Keep and passes
   // every tower of lane i; a creep from lane i's first tower reaches spawn i the same way in reverse.
-  // "Passes" = comes within PASS_R, the radius at which laneNext counts the outer tower as reached (flow distance 3).
-  // A looser radius lets any route into the Keep pass every tower that stands near it, so dropping the
-  // outer waypoint would go unnoticed (the outer-waypoint-wrong-lane mutant).
+  // "Passes" the outer tower = comes within PASS_R, the radius at which laneNext counts it as reached (flow distance 3);
+  // a looser radius would let a dropped outer waypoint go unnoticed (the outer-waypoint-wrong-lane mutant). "Passes" an
+  // inner tower = comes near enough for every Kaiju that attacks to notice it (Enemy.pickTarget: its edge within aggro).
   const PASS_R = 3 * T;
+  const NOTICE = Math.min(...Object.values(CONFIG.enemies).filter(d => !d.noAttack).map(d => d.structureBreaker || d.aggro));
+  const passes = (t, u) => t.order === m.towers[t.lane].length - 1 ? Math.hypot(t.x - u.x, t.y - u.y) <= PASS_R : t.edgeDist(u.x, u.y) <= NOTICE;
   const walk = (x, y, lane, field) => {
     const u = { x, y, lane, viaOuter: true }, near = new Set(), otherOuter = new Set();
     for (let steps = 0; steps < W * H; steps++) {
-      for (const t of scene.towers) if (t.lane === lane && Math.hypot(t.x - u.x, t.y - u.y) <= PASS_R) near.add(t.order);
+      for (const t of scene.towers) if (t.lane === lane && passes(t, u)) near.add(t.order);
       for (let ol = 0; ol < p.outerDist.length; ol++) {
         if (ol !== lane && p.flowDistAt(u.x, u.y, p.outerDist[ol]) <= 3) otherOuter.add(m.spawns[ol].name);
       }
@@ -158,6 +162,25 @@ function run(mutant, mapId, only) {
     if (Tower.reachesSpawn(t, s)) fail('P6', `battery ${j + 1} of ${m.spawns[lane].name} reaches the ${s.name} spawn (${Math.round(CONFIG.px(Math.hypot(t.x - s.x, t.y - s.y)))} px, range ${CONFIG.tower.range})`);
   })));
 
+  // P7: every boss body fits down every lane: walking the enemy route with the game's collision (Pathing.moveUnit), as
+  // Enemy.followFlow does, it reaches the Keep without wedging on a rock, a pond or a narrow gap.
+  const STEP = 3;   // px per move, about a boss's step in one tick
+  for (const [type, d] of Object.entries(CONFIG.bosses)) m.spawns.forEach((s, lane) => {
+    const u = { x: s.x * T, y: s.y * T, radius: d.radius, lane, viaOuter: true };
+    let best = Infinity, idle = 0, via = true;
+    for (;;) {
+      if (scene.keep.edgeDist(u.x, u.y) - u.radius <= d.range) break;   // in reach of the Keep
+      const n = p.laneNext(u, p.dist);
+      if (!n) break;
+      const dx = n.tx * T + T / 2 - u.x, dy = n.ty * T + T / 2 - u.y, l = Math.hypot(dx, dy) || 1;
+      p.moveUnit(u, dx / l * STEP, dy / l * STEP);
+      if (via !== u.viaOuter) { via = u.viaOuter; best = Infinity; }
+      const left = p.flowDistAt(u.x, u.y, via ? p.outerDist[lane] : p.dist);
+      if (left < best) { best = left; idle = 0; }
+      else if (++idle > 200) { fail('P7', `${type} (radius ${d.radius}) coming from ${s.name} wedges at tile (${(u.x / T).toFixed(1)},${(u.y / T).toFixed(1)})`); break; }
+    }
+  });
+
   // P3: for every building type and tile, BuildSystem.checkPlace accepts only sand/road footprints, and an
   // accepted footprint leaves every spawn with a route to the Keep. Keep levels gate no building, so level 1 covers all.
   const fp = CONFIG.buildings.footprint;
@@ -203,7 +226,7 @@ function run(mutant, mapId, only) {
 }
 
 const report = (name, r) => {
-  const props = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'];
+  const props = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'];
   console.log(`${name}: ${JSON.stringify(r.stats)}`);
   for (const pr of props) {
     const fs_ = r.fails.filter(f => f.prop === pr);

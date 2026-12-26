@@ -297,7 +297,7 @@ const CONFIG = {
     ...MAPS[0],
     sandCost: 3,                    // flow-field cost of a sand tile (road = 1): waves keep to the lanes
     spawnClear: 4,                  // no building within this many tiles of an enemy spawn
-    maxCollisionRadius: 34,         // caps terrain collision radius so doubled bosses don't wedge in lanes (full radius stays for combat hitboxes)
+    maxCollisionRadius: 30,         // caps terrain collision radius so a boss fits through a gap 2 tiles wide (full radius stays for combat hitboxes)
   },
 
   startGold: 200,
@@ -333,8 +333,8 @@ const CONFIG = {
     // straight lines between these points, the last one held after it (WaveManager.pressure). It makes every wave
     // press the lanes, waves 5-10 the most, while heroes and towers are still ahead of the growth.
     pressure: [
-      { wave: 1, hp: 3.45, dmg: 2.25 }, { wave: 5, hp: 5.05, dmg: 3.15 }, { wave: 10, hp: 4.5, dmg: 2.95 },
-      { wave: 15, hp: 3.6, dmg: 2.6 }, { wave: 20, hp: 2.8, dmg: 2.25 }, { wave: 25, hp: 2.15, dmg: 1.85 }, { wave: 30, hp: 1.7, dmg: 1.5 },
+      { wave: 1, hp: 4.15, dmg: 2.7 }, { wave: 5, hp: 6.05, dmg: 3.8 }, { wave: 10, hp: 5.4, dmg: 3.55 },
+      { wave: 15, hp: 4.3, dmg: 3.1 }, { wave: 20, hp: 3.35, dmg: 2.7 }, { wave: 25, hp: 2.6, dmg: 2.2 }, { wave: 30, hp: 2.05, dmg: 1.8 },
     ],
     baseCount: 10,             // enemies in wave 1 (all spawns together)
     countPerWave: 2.75,        // + this many per wave after

@@ -22,7 +22,7 @@ Covers pathing, boss/enemy/ally/summon/bot AI, combat combos, hero kits, structu
 ```sh
 node tools/check.mjs --fast
 ```
-Runs `tools/tests.mjs` plus `verify-lane-reachability` (`P1`–`P6`) and its 7 self-test mutants.
+Runs `tools/tests.mjs` plus `verify-lane-reachability` (`P1`–`P7`) and its 9 self-test mutants.
 - **Done when:** output ends with `all checks passed` and exit code `0`.
 
 ## 4. Co-op online server tests (when `server/`, `Net*`, or `Commands.js` changed, or full run requested)

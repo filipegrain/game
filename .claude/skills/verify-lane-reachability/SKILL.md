@@ -7,7 +7,7 @@ description: Exhaustively checks, on the real game code, that enemies can always
 
 **The promise.** Every enemy can always reach the Keep, each wave keeps to its own lane, creeps can always march to their lane's spawn, and nothing the player builds can wall a spawn off. Buildings *do* block movement and change routes on purpose. `BuildSystem.checkPlace` refuses the placement that would cut a spawn off (`Pathing.wouldDisconnect`).
 
-**The harm if it breaks.** Enemies stall or wander and a lane goes quiet. A wave can bypass a lane's towers. Or a player walls off the Keep and the run becomes unlosable. Playtests reach almost none of the ~1,770 legal placements and build orders, so this check covers them.
+**The harm if it breaks.** Enemies stall or wander and a lane goes quiet. A wave can bypass a lane's towers. Or a player walls off the Keep and the run becomes unlosable. Playtests reach almost none of the ~1,220 legal placements and build orders, so this check covers them.
 
 ## Run
 
@@ -24,19 +24,20 @@ You need Node 22+. There are no npm packages and no browser. The script loads th
 
 | ID | Plain statement | How it's checked |
 | --- | --- | --- |
-| P1 | Every spawn and lane tower stands on walkable ground with a route to the Keep. Every tile connected to the Keep has a flow route, and following `Pathing.flowNext` from any tile strictly descends to a goal next to the Keep | All ~2,270 walkable tiles: a 4-neighbour BFS from the Keep goals must find no tile with `dist = Infinity`, and each `flowNext` walk must strictly decrease with no loop |
-| P2 | Enemies from spawn *i*, routed by `Pathing.laneNext` (to lane *i*'s outer tower, then the Keep field), reach the Keep and pass within 3 tiles (96 px, the radius at which `laneNext` counts the outer tower as reached) of every tower of lane *i*. Creeps from lane *i*'s first tower reach spawn *i* the same way, past the same towers | One walk per spawn and one per lane |
+| P1 | Every spawn and lane tower stands on walkable ground with a route to the Keep. Every tile connected to the Keep has a flow route, and following `Pathing.flowNext` from any tile strictly descends to a goal next to the Keep | All ~1,720 walkable tiles: a 4-neighbour BFS from the Keep goals must find no tile with `dist = Infinity`, and each `flowNext` walk must strictly decrease with no loop |
+| P2 | Enemies from spawn *i*, routed by `Pathing.laneNext` (to lane *i*'s outer tower, then the Keep field), reach the Keep and pass every tower of lane *i*: within 3 tiles (96 px, the radius at which `laneNext` counts it as reached) of the outer one, and near enough to the others for every Kaiju that attacks to notice them (edge within the smallest `aggro`, 120 px). Creeps from lane *i*'s first tower reach spawn *i* the same way, past the same towers | One walk per spawn and one per lane |
 | P3 | For every building type and every tile (including off-map offsets), `checkPlace` accepts only sand/road footprints, and an accepted footprint leaves every spawn with a route to the Keep | Exhaustive: each accepted footprint is occupied and the Keep field is recomputed |
 | P4 | Buildings piling up on the route never wall a spawn off | An adversarial builder places up to 400 buildings, each on the current enemy route of some spawn (`checkPlace` then `occupyBuilding`, as the game does). After each one, every spawn must still reach the Keep |
 | P5 | A hero walking out along lane *i*'s route is never taken for being in another lane (`SimBot.heroLane`), so bots cover the lanes the players left | One walk per lane on the route and 2 tiles to each side of it, from the Keep to the spawn |
 | P6 | No battery reaches an enemy spawn (`Tower.reachesSpawn`; the map editor warns about the same) | Every battery against every spawn |
+| P7 | Every boss body fits down every lane: walking the enemy route with the game's own collision, it reaches the Keep without wedging on a rock, a pond or a narrow gap | One `Pathing.moveUnit` walk per boss type and spawn, no buildings, failing after 200 steps without flow progress |
 
 **Scope and assumptions.**
 - Gold is treated as unlimited (`me.economy.canAfford → true`), which is a superset of real states.
 - P4 is one deterministic build order: the strongest attempt to wall off a route, not every order. Soundness of the route rule for *any* order follows from `checkPlace` running `wouldDisconnect` against the current occupancy before every placement, which P4 exercises.
 
 **Not covered.**
-- Unit-level movement: `moveUnit` collision and sliding, big units (Boss radius 30) squeezing through 1-tile gaps between buildings. An enemy that stops making flow progress attacks the nearest building (`Enemy.trackProgress`), which is the runtime fallback.
+- Unit-level movement: units pushing each other, and bosses squeezing through 1-tile gaps between buildings. An enemy that stops making flow progress attacks the nearest building (`Enemy.trackProgress`), which is the runtime fallback.
 - Hero and creep A* (`findPath`, 12,000-iteration cap).
 - Enemies that target units or structures instead of walking.
 - `SimBot` placement and selling (selling only frees tiles).
@@ -49,6 +50,7 @@ You need Node 22+. There are no npm packages and no browser. The script loads th
 - **`FAIL P2`** means a lane now crosses another lane's outer tower or skips one of its towers. Check `CONFIG.map.towers` order (outermost = outer waypoint) and `Pathing.laneNext`.
 - **`FAIL P5`** means the bots misjudge a player's lane. Lanes must come from `Pathing.laneDistances`, never from battery positions.
 - **`FAIL P6`** means a battery was placed too close to a rift, or `CONFIG.tower.range` grew. Move the battery toward the Keep.
+- **`FAIL P7`** means a boss stops for good at the tile named. Look there for a gap narrower than 2 tiles (widen it) or a rock or water tile touching the route; otherwise `Pathing.moveUnit`/`sidestep` or `map.maxCollisionRadius` changed.
 - **Real bug or modelling error?** Open the tile named in the message in the game (the `verify-castle-defense` skill: world position = tile × 32 + 16). If the game agrees, it's a real bug. Report it in those words and don't change product code unless the user asks. If the game disagrees, the checker has drifted from the code. Fix `check.mjs`, never by narrowing a property until it passes.
 - **`mutant text not found`** under `--self-test` means the code moved. Update that entry in `MUTANTS` to an equivalent break in the new code.
 
@@ -66,6 +68,7 @@ If a design change legitimately alters the promise (for example, a lane without 
 | P4 | as P3, plus `src/systems/Pathing.js` `occupyBuilding` |
 | P5 | `src/sim/SimBot.js` `heroLane`; `src/systems/Pathing.js` `laneDistances`; `src/config.js` `sim.bot.laneSwitch`, `laneKeepRadius` |
 | P6 | `src/entities/Tower.js` `reachesSpawn`; `src/config.js` `tower.range`; `src/map.js` `towers`, `spawns` |
+| P7 | `src/systems/Pathing.js` `moveUnit`, `sidestep`, `collisionRadius`, `laneNext`; `src/config.js` `map.maxCollisionRadius`, `bosses` radii; `src/map.js` `grid` |
 
 **Sync commit: the commit that introduced the sketch map (`f2d27ba`).** To see whether the check needs another look:
 
@@ -86,3 +89,5 @@ After any change to the covered code, read the diff against this table, run `--s
 | `outer-waypoint-wrong-lane` | `laneNext` routes each lane via the next lane's outer tower | P2 |
 | `lane-guessed-in-junction` | `laneKeepRadius` cut to 128 px, short of where the lanes merge | P5 |
 | `battery-reaches-spawn` | NORTE's outer battery moved 3.5 tiles from its spawn | P6 |
+| `boss-wedges-on-corner` | `moveUnit` never calls `sidestep` | P7 |
+| `boss-too-wide` | `maxCollisionRadius` back to 34, wider than a 2-tile gap | P7 |

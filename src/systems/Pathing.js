@@ -198,7 +198,7 @@ class Pathing {
 
   // Caps terrain collision radius so doubled bosses don't wedge in lanes.
   collisionRadius(r) {
-    return Math.min(r * 0.75, CONFIG.map.maxCollisionRadius || 34);
+    return Math.min(r * 0.75, CONFIG.map.maxCollisionRadius);
   }
 
   // Moves a unit with axis-separated sliding. Returns true if it bumped into something.
@@ -234,12 +234,25 @@ class Pathing {
       if (xMain ? !movedX : !movedY) {
         const a = Math.max(Math.abs(sx), Math.abs(sy));
         const opts = xMain ? [[sx, a], [sx, -a]] : [[a, sy], [-a, sy]];
+        let slid = false;
         for (const [mx, my] of opts) {
-          if (!this.circleBlocked(u.x + mx, u.y + my, r, g)) { u.x += mx; u.y += my; break; }
+          if (!this.circleBlocked(u.x + mx, u.y + my, r, g)) { u.x += mx; u.y += my; slid = true; break; }
         }
+        if (!slid && r > this.T / 2) this.sidestep(u, sx, sy, a, xMain, r, g);
       }
     }
     return bumped;
+  }
+
+  // A body wider than its route's tile (a boss) can overlap a corner by more than one nudge clears: move `a` px
+  // sideways toward the nearest side, within its radius, from which the way ahead is open.
+  sidestep(u, sx, sy, a, xMain, r, g) {
+    for (let off = a; off <= r; off += a) for (const side of [1, -1]) {
+      const o = off * side, n = a * side;
+      if (this.circleBlocked(xMain ? u.x + sx : u.x + o, xMain ? u.y + o : u.y + sy, r, g)) continue;
+      const nx = xMain ? u.x : u.x + n, ny = xMain ? u.y + n : u.y;
+      if (!this.circleBlocked(nx, ny, r, g)) { u.x = nx; u.y = ny; return; }
+    }
   }
 
   // Thick line of sight for a circle of radius r (steps farther in open ground where 3x3 tiles are clear).

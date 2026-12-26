@@ -140,26 +140,21 @@ class MatchStats {
   // Derived totals shared by the game-over screen and the run history.
   static totals(s) {
     const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
-    const spell = sum(s.dmg.skills), hero = s.dmg.attack + spell + s.dmg.other;
-    const alive = Math.max(1, s.time - s.deadTime);
-    return {
-      spell, hero, team: s.dmg.laneTowers + s.dmg.creeps + sum(s.dmg.buildings) + s.dmg.keep + (s.dmg.teammates || 0),
-      dps: hero / alive, goldIn: sum(s.goldIn), goldOut: sum(s.goldOut),
-    };
+    const hero = s.dmg.attack + sum(s.dmg.skills) + s.dmg.other;
+    return { hero, dps: hero / Math.max(1, s.time - s.deadTime), goldIn: sum(s.goldIn) };
   }
 
-  // Run history in localStorage (CONFIG.score.historyKey): newest last, capped. Returns the previous run and the
-  // best earlier run with the same hero, both before this one is added (an `unranked` run, GameScene.unranked, is not).
+  // Run history in localStorage (CONFIG.score.historyKey): newest last, capped. Returns the previous run
+  // (null without one) and adds this one, unless it is `unranked` (GameScene.unranked).
   static record(s, unranked = false) {
     const key = CONFIG.score.historyKey, t = MatchStats.totals(s);
     let runs = [];
     try { runs = JSON.parse(localStorage.getItem(key) || '[]'); if (!Array.isArray(runs)) runs = []; } catch (e) { runs = []; }
     const prev = runs[runs.length - 1] || null;
-    const best = runs.filter(x => x.hero === s.heroKey).reduce((a, x) => (!a || x.score > a.score ? x : a), null);
-    if (unranked) return { prev, best };
+    if (unranked) return prev;
     runs.push({ hero: s.heroKey, score: s.score, wave: s.wave, time: s.time, kills: s.kills, level: s.level,
       heroDmg: Math.round(t.hero), dps: Math.round(t.dps), gold: t.goldIn, deaths: s.deaths, at: Date.now() });
     try { localStorage.setItem(key, JSON.stringify(runs.slice(-CONFIG.score.historyMax))); } catch (e) { /* ignore */ }
-    return { prev, best };
+    return prev;
   }
 }

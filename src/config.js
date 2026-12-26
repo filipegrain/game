@@ -1220,6 +1220,9 @@ const CONFIG = {
       dodgeHomeBias: 25,     // ...preferring, by up to this many px, spots toward the Keep
       safePocketRange: 380,  // prefer running into a safeZone telegraph's safe pocket when within this many px
       telegraphReorder: 40,  // only re-issue the dodge move when the target point moved this far
+      detourLook: 320,       // px ahead a travelling bot looks for boss ground hazards to walk round...
+      detourStep: 90,        // ...in steps of this many px...
+      detourTurn: 0.15,      // ...this many radians wide of the hazard's edge
       hazardFallbackTime: 0.65,  // s assumed left when an explosive elite hazard threatens the hero
       bigHitHpDrop: 0.22,    // react to threats immediately after losing this HP fraction in one think interval
       focusStick: 15,        // keep fighting on the current lane unless another lane's enemy is this much closer to the Keep (flow distance)

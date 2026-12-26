@@ -940,6 +940,101 @@ test('SimBot.heroLane: a hero at an outer battery is in its lane, one at a hero 
   for (const s of CONFIG.map.heroes) assert.equal(at(s.x, s.y), null, `hero spawn at (${s.x},${s.y})`);
 });
 
+// A co-op scene with nothing on the map but the given enemies ([type, lane, x, y] in tiles) and every queue empty.
+function leftoverScene(...foes) {
+  const sc = makeScene('warrior');
+  sc.enemies.length = 0; sc.allies.length = 0;
+  for (const q of sc.waves.queues) q.items = [];
+  const out = foes.map(([type, lane, x, y]) => {
+    const e = sc.spawnEnemy(type, CONFIG.px(x), CONFIG.px(y), sc.waves.regMods);
+    e.lane = lane;
+    return e;
+  });
+  Combat.rebuildEnemies(); Combat.rebuildPlayers();
+  return { sc, foes: out };
+}
+
+test("SimBot.coopFocus: bots go after a leftover enemy in a human's lane once the wave has spawned", () => {
+  const outer = CONFIG.map.towers[2].at(-1), { sc, foes: [e] } = leftoverScene(['archer', 2, outer.x, outer.y]);
+  const bot = sc.players[1].bot, human = new Set([2]);
+  assert.ok(sc.pathing.flowDistAt(e.x, e.y) > CONFIG.sim.bot.helpHumanFd, 'the leftover is far from the Keep');
+  assert.equal(bot.coopFocus(0, human), e);
+  sc.waves.queues[1].items.push({ type: 'grunt', at: 5 });
+  assert.equal(bot.coopFocus(0, human), null, "while the wave is spawning the human's lane is the human's");
+});
+
+test('SimBot: an enemy on a blocked tile (flow distance Infinity) is still a focus', () => {
+  const outer = CONFIG.map.towers[0].at(-1), { sc, foes: [e] } = leftoverScene(['grunt', 0, outer.x, outer.y]);
+  const bot = sc.players[1].bot;
+  sc.pathing.flowDistAt = () => Infinity;
+  assert.equal(bot.coopFocus(0, new Set()), e, 'own lane');
+  assert.equal(bot.coopFocus(1, new Set()), e, 'another lane');
+  assert.equal(bot.soloFocus(), e, 'solo');
+});
+
+test('SimBot: the melee bot a front-armored boss is facing attacks it instead of circling', () => {
+  const sc = makeScene('mage'), pl = sc.players[1], h = pl.hero, bot = pl.bot, at = CONFIG.map.towers[1].at(-1);
+  assert.equal(pl.heroKey, 'warrior');
+  sc.enemies.length = 0; sc.allies.length = 0;
+  for (const q of sc.waves.queues) q.items = [];
+  const boss = sc.spawnEnemy('ravager', CONFIG.px(at.x + 8), CONFIG.px(at.y), sc.waves.curMods);
+  boss.lane = 1; boss.target = h;
+  h.x = boss.x - boss.radius - h.radius - 10; h.y = boss.y;
+  boss.facing = Math.PI;
+  Combat.rebuildEnemies(); Combat.rebuildPlayers();
+  assert.ok(boss.weakSide(), 'the ravager has front armor');
+  bot.think();
+  assert.equal(h.order && h.order.type, 'attack');
+  boss.target = sc.players[2].hero;   // busy with someone else: go round to its back
+  h.order = null;
+  bot.think();
+  assert.equal(h.order && h.order.type, 'move');
+});
+
+test('SimBot.detour: a travelling bot walks round a boss ground hazard, and through it when there is no way round', () => {
+  const outer = CONFIG.map.towers[1].at(-1), { sc, foes: [e] } = leftoverScene(['shaman', 1, outer.x, outer.y]);
+  const bot = sc.players[1].bot, h = bot.hero;
+  sc.pathing.circleBlocked = () => false; sc.pathing.los = () => true;   // open ground: only the hazard matters
+  h.x = e.x - 700; h.y = e.y;
+  const z = { bossHazard: true, x: e.x - 500, y: e.y + 5, r: 120 };
+  sc.zoneEffects = [z];
+  const goal = { x: e.x, y: e.y };
+  let steps = 0;
+  for (; steps < 200 && h.x < z.x + z.r; steps++) {
+    const to = bot.detour(goal) || goal, d = Math.hypot(to.x - h.x, to.y - h.y), s = Math.min(1, 40 / d);
+    h.x += (to.x - h.x) * s; h.y += (to.y - h.y) * s;
+    assert.ok(!bot.inGroundHazard(h.x, h.y), `step ${steps} is in the hazard`);
+  }
+  assert.ok(steps < 40, `past the hazard in ${steps} steps`);
+  h.x = e.x - 700; h.y = e.y;
+  sc.pathing.los = () => false;
+  assert.equal(bot.detour(goal), null);
+  assert.equal(bot.crossing, true);
+});
+
+test('SimBot: having crossed a ground hazard does not stop the bot from dodging the next one', () => {
+  const outer = CONFIG.map.towers[1].at(-1), { sc, foes: [e] } = leftoverScene(['shaman', 1, outer.x, outer.y]);
+  const bot = sc.players[1].bot, h = bot.hero;
+  sc.pathing.circleBlocked = () => false; sc.pathing.los = () => true;
+  h.x = e.x - h.stats.acquireRange; h.y = e.y; h.jetCd = 99;   // in reach of its target, no jetpack
+  sc.zoneEffects = [{ bossHazard: true, x: h.x, y: h.y, r: 120 }];
+  Combat.rebuildPlayers();
+  bot.crossing = true;   // left over from the last walk
+  for (let i = 0; i < 6; i++) {
+    bot.think();
+    assert.ok(h.order && h.order === bot.dodgeTo, `think ${i} keeps walking out`);
+  }
+});
+
+test('SimBot.contestSupply: a retreating bot does not keep the others from the capsule', () => {
+  const sc = makeScene(), [me, a, b] = sc.players, at = { x: a.hero.x, y: a.hero.y, r: 60 };
+  me.hero.alive = false;
+  b.hero.x = a.hero.x + 300;
+  assert.equal(b.bot.contestSupply(at), false, 'the nearer bot takes it');
+  a.bot.retreating = true;
+  assert.equal(b.bot.contestSupply(at), true);
+});
+
 test('WaveManager: creeps spawn at the rally point, and fall back to the inner battery site once the lane has no tower', () => {
   const sc = makeScene(), w = sc.waves, px = (p) => ({ x: CONFIG.px(p.x), y: CONFIG.px(p.y) });
   const near = (p) => { const l0 = w.laneCreeps(0); assert.ok(l0.length > 0); for (const a of l0) assert.ok(Math.hypot(a.x - p.x, a.y - p.y) < 90, `creep at (${a.x},${a.y}) is by (${p.x},${p.y})`); };

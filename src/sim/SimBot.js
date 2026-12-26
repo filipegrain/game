@@ -20,6 +20,8 @@ class SimBot {
     this.retreating = false;
     this.homeT = 0;          // s the retreating hero has stood at the Keep
     this.dodgeTo = null;     // the move order of the current telegraph dodge
+    this.detourSide = 0;     // ±1: the side it is walking round a boss ground hazard on
+    this.crossing = false;   // walking through a ground hazard there is no way round
     this.lane = null;        // co-op: the lane this bot holds (laneAssignment)
     this.focus = null;
     this.laneRR = player.id % Math.max(1, CONFIG.map.spawns.length);
@@ -86,6 +88,9 @@ class SimBot {
     const frac = h.hp / h.maxHp;
     const home = this.home();
     const dist = SimBot.dist;
+    // Only the walk `detour` chose may cross a hazard, never a dodge; detour sets the flag again while that walk goes on.
+    const crossing = this.crossing && h.order && h.order.type === 'move' && h.order !== this.dodgeTo;
+    this.crossing = false;
     this.homeT = this.retreating && dist(h, home) <= B.homeRadius ? this.homeT + B.thinkEvery : 0;
     const rested = frac >= B.resumeHp || (this.homeT >= B.retreatWait && frac >= B.retreatReady);
     if (this.retreating && rested) this.retreating = false;
@@ -109,8 +114,8 @@ class SimBot {
       }
       return;
     }
-    // persistent ground hazard (vortex/puddle/crater): step clear when not mid-windup
-    if (this.inGroundHazard(h.x, h.y) && h.windupT <= 0) {
+    // persistent ground hazard (vortex/puddle/crater): step clear when not mid-windup, unless crossing it is the only way
+    if (!crossing && h.windupT <= 0 && this.inGroundHazard(h.x, h.y)) {
       this.dodgeTelegraph();
       return;
     }
@@ -164,7 +169,9 @@ class SimBot {
     }
 
     // Flanking behind Sinistro (rear weak point) or Tubatouro (frontal armor).
-    const weak = effectiveFocus.isBoss ? effectiveFocus.weakSide() : null;
+    // Front armor turns with the boss to face its target, so the hero it is fighting can't get behind it: that one just attacks.
+    const facesMe = effectiveFocus.isBoss && effectiveFocus.exposedDir == null && effectiveFocus.target === h && !effectiveFocus.stunned;
+    const weak = effectiveFocus.isBoss && !facesMe ? effectiveFocus.weakSide() : null;
     if (weak) {
       const dBoss = dist(h, effectiveFocus);
       if (dBoss <= h.stats.acquireRange + B.engageMargin + B.flankRangePad) {
@@ -201,11 +208,39 @@ class SimBot {
       return;
     }
     if (dF > reach) {
-      // travel (ignoring enemies on the way) toward the threat
-      if (!(o && o.type === 'move' && dist(o, effectiveFocus) < 120)) h.commandMove(effectiveFocus.x, effectiveFocus.y);
+      // travel (ignoring enemies on the way) toward the threat, round the ground hazards in between
+      const via = this.detour(effectiveFocus);
+      if (via) h.commandMove(via.x, via.y);
+      else if (!(o && o.type === 'move' && dist(o, effectiveFocus) < 120)) h.commandMove(effectiveFocus.x, effectiveFocus.y);
     } else if (!(o && o.type === 'amove' && dist(o, effectiveFocus) < 120)) {
       h.commandAttackMove(effectiveFocus.x, effectiveFocus.y);
     }
+  }
+
+  // The next step round a boss ground hazard lying ahead on the way to `to`, or null to walk straight: nothing is in the
+  // way, or neither side is open (`crossing`: walk through it, instead of stepping in and back out for ever).
+  detour(to) {
+    const h = this.hero, B = this.B, pad = h.radius + B.dodgePad;
+    const dT = SimBot.dist(h, to), aT = Math.atan2(to.y - h.y, to.x - h.x), ahead = Math.min(dT, B.detourLook);
+    let zone = null, zd = Infinity;
+    for (const z of this.scene.zoneEffects || []) {
+      if (!z.bossHazard) continue;
+      const dx = z.x - h.x, dy = z.y - h.y, along = dx * Math.cos(aT) + dy * Math.sin(aT);
+      const off = Math.hypot(dx - Math.cos(aT) * Phaser.Math.Clamp(along, 0, ahead), dy - Math.sin(aT) * Phaser.Math.Clamp(along, 0, ahead));
+      if (along > 0 && off <= z.r + pad && along < zd) { zd = along; zone = z; }
+    }
+    if (!zone) { this.detourSide = 0; return null; }
+    const d = SimBot.dist(h, zone) || 1, aZ = Math.atan2(zone.y - h.y, zone.x - h.x);
+    const turn = Math.asin(Math.min(1, (zone.r + pad) / d)) + B.detourTurn;   // just past the tangent
+    const first = this.detourSide || (Combat.angleDiff(aT, aZ) >= 0 ? -1 : 1);   // the shorter way round
+    for (const side of [first, -first]) {
+      const a = aZ + side * turn, x = h.x + Math.cos(a) * B.detourStep, y = h.y + Math.sin(a) * B.detourStep;
+      if (!this.isSafeStep(x, y)) continue;
+      this.detourSide = side;
+      return { x, y };
+    }
+    this.crossing = true;
+    return null;
   }
 
   // Solo focus: the enemy closest to the Keep along the flow field. Like a player, stay on the lane being cleared unless
@@ -217,8 +252,8 @@ class SimBot {
     for (const e of sc.enemies) {
       if (!e.alive) continue;
       const d = p.flowDistAt(e.x, e.y);
-      if (d < fd) { fd = d; focus = e; }
-      if (e.lane === lane && d < ownFd) { ownFd = d; own = e; }
+      if (!focus || d < fd) { fd = d; focus = e; }   // an enemy on a blocked tile has distance Infinity and still counts
+      if (e.lane === lane && (!own || d < ownFd)) { ownFd = d; own = e; }
     }
     if (own && fd > ownFd - B.focusStick) { focus = own; fd = ownFd; }
     // A boss already fighting the hero outranks regular enemies, so one that chased a hero off the lane is not left alive.
@@ -243,12 +278,13 @@ class SimBot {
     return me && me.current ? me.current() : null;
   }
 
-  // The nearest living hero to a supply capsule walks in and holds the zone; other heroes fight as usual.
+  // The nearest living hero to a supply capsule walks in and holds the zone; other heroes fight as usual. A retreating
+  // bot is not coming, so it doesn't count.
   contestSupply(a) {
     const h = this.hero;
     let best = h, bd = Math.hypot(h.x - a.x, h.y - a.y);
     for (const o of this.scene.heroes) {
-      if (!o.alive || o === h) continue;
+      if (!o.alive || o === h || (o.player.bot && o.player.bot.retreating)) continue;
       const d = Math.hypot(o.x - a.x, o.y - a.y);
       if (d < bd) { bd = d; best = o; }
     }
@@ -265,7 +301,8 @@ class SimBot {
   // Co-op focus: a living boss first (every bot picks the same one, the oldest, so they fight it together), unless an
   // enemy of the bot's own lane is breaking a structure or nearing the Keep; else the enemy of its lane closest to the
   // Keep; while that lane is still spawning, nothing (hold the lane); once it is clear, the most threatening enemy of
-  // another bot's lane, and of a human's lane only when it nears the Keep.
+  // another lane. A human's lane counts only when that enemy nears the Keep, until the whole wave has spawned: then the
+  // bots go after whatever is left, wherever it is.
   // human: the lanes the human players are in (laneAssignment).
   // Co-op focus (Lane Guardian rule):
   // - Hold this bot's assigned lane while it has enemies threatening its coastal battery (unless the wave is the final
@@ -275,6 +312,7 @@ class SimBot {
     const sc = this.scene, p = sc.pathing, B = this.B;
     let own = null, ownFd = Infinity, help = null, helpFd = Infinity, boss = null, bossUrgent = false, ownUrgent = false;
     let laneTowerFd = Infinity;
+    const spawning = sc.waves.queues.some(q => q.items.length);
     for (const tw of sc.towers) {
       if (tw.alive && tw.lane === lane) laneTowerFd = Math.min(laneTowerFd, p.flowDistAt(tw.x, tw.y));
     }
@@ -293,13 +331,13 @@ class SimBot {
       if (e.lane === lane) {
         // Prioritize sappers/lieutenants threatening this lane's structures
         const effD = (e.def.structureBreaker || (e.elite && e.elite.lt)) ? d - B.laneLtLead : d;
-        if (effD < ownFd) { ownFd = effD; own = e; }
+        if (!own || effD < ownFd) { ownFd = effD; own = e; }
         if (d <= ownThreatCut || (e.target && e.target.isStructure) || e.def.structureBreaker) ownUrgent = true;
         continue;
       }
-      if (human.has(e.lane) && d > B.helpHumanFd) continue;
+      if (spawning && human.has(e.lane) && d > B.helpHumanFd) continue;
       const effD = e.def.structureBreaker ? d - B.laneBreakerLead : d;
-      if (effD < helpFd) { helpFd = effD; help = e; }
+      if (!help || effD < helpFd) { helpFd = effD; help = e; }
     }
     if (boss && (bossUrgent || !ownUrgent)) return boss;
     if (own) return own;

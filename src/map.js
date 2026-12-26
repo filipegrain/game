@@ -8,7 +8,7 @@ const MAPS = [
   {
     id: 'orla',
     name: 'Orla Atlântica',
-    desc: 'Cidade litorânea brasileira: kaijus emergem do oceano a leste, em três praias, e avançam rumo à Base de Defesa a oeste.',
+    desc: 'Cidade litorânea brasileira: kaijus emergem do oceano a leste, em três pontos da praia, e avançam rumo à Base de Defesa a oeste.',
     grid: [
       '#######T##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~####################.........~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
       '##########~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',

@@ -249,10 +249,11 @@ class Pathing {
   // separation can push by a hair, and radius / hair tests freeze the game.
   sidestep(u, sx, sy, a, xMain, r, g) {
     const scan = Math.max(a, 1);
+    const [fx, fy] = xMain ? [sx, 0] : [0, sy], [px, py] = xMain ? [0, 1] : [1, 0];   // the step ahead, the sideways axis
     for (let off = scan; off <= r; off += scan) for (const side of [1, -1]) {
       const o = off * side, n = a * side;
-      if (this.circleBlocked(xMain ? u.x + sx : u.x + o, xMain ? u.y + o : u.y + sy, r, g)) continue;
-      const nx = xMain ? u.x : u.x + n, ny = xMain ? u.y + n : u.y;
+      if (this.circleBlocked(u.x + fx + px * o, u.y + fy + py * o, r, g)) continue;
+      const nx = u.x + px * n, ny = u.y + py * n;
       if (!this.circleBlocked(nx, ny, r, g)) { u.x = nx; u.y = ny; return; }
     }
   }

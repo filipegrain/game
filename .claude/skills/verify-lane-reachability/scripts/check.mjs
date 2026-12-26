@@ -25,7 +25,7 @@ const MUTANTS = {
   'build-allows-trees-and-rocks': { file: 'src/systems/BuildSystem.js', find: 'if (!p.isBuildable(x, y)) terrain = true;', replace: '', expect: 'P3' },
   'route-rule-skipped': { file: 'src/systems/BuildSystem.js', find: 'if (this.scene.pathing.wouldDisconnect(tx, ty, CONFIG.buildings.footprint))', replace: 'if (false)', expect: 'P4' },
   'spawn-inside-rock': { edit: m => Object.assign(m.spawns[1], { x: 4.5, y: 2.5 }), expect: 'P1' },
-  'flow-field-hole': { file: 'src/systems/Pathing.js', find: 'if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }', replace: 'if (nd < field[ni] && ni !== 36 * W + 60) { field[ni] = nd; heap.push(ni, nd); }', expect: 'P1' },   // (60,36): mid-lane road
+  'flow-field-hole': { file: 'src/systems/Pathing.js', find: 'if (nd < field[ni]) { field[ni] = nd; heap.push(ni, nd); }', replace: 'if (nd < field[ni] && ni !== 36 * W + 60) { field[ni] = nd; heap.push(ni, nd); }', expect: 'P1' },   // (60,36): sand between the NORTE and CENTRO avenues
   'outer-waypoint-wrong-lane': { file: 'src/systems/Pathing.js', find: 'const outer = this.layer(unit.ghost).outerDist[unit.lane];', replace: 'const outer = this.layer(unit.ghost).outerDist[(unit.lane + 1) % this.outerDist.length];', expect: 'P2' },   // on this map a lane's direct route already passes its towers, so skipping the outer tower alone is not a failure
   'lane-guessed-in-junction': { file: 'src/config.js', find: 'laneKeepRadius: 800', replace: 'laneKeepRadius: 128', expect: 'P5' },
   'battery-reaches-spawn': { edit: m => Object.assign(m.towers[0].at(-1), { x: m.spawns[0].x - 3.5, y: m.spawns[0].y }), expect: 'P6' },
